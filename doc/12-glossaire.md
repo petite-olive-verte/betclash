@@ -1,0 +1,68 @@
+# 12 — Glossaire
+
+Le vocabulaire partagé du projet. Terme français (produit) → identifiant technique (code) → définition.
+
+| Terme | Code | Définition |
+|---|---|---|
+| **Évènement** | `Event` | Une édition d'une rencontre (« Olympiade de l'adresse, édition 2 »). Racine de tout ; porte la configuration des modules et le code de partie. |
+| **Module** | `ModuleInterface`, `ModuleConfig` | Brique fonctionnelle autonome, activable et configurable par évènement : Duels, Teams, Betting, Games, Titles, Admin. Core est le tronc commun. |
+| **Phase** | `Phase` | Tranche du programme (« Samedi — duels »), typée par ce qu'elle déclenche : `duels`, `draft`, `team_matches`, `vote`, `ceremony`. Une seule active à la fois. |
+| **Code de partie** | `join_code` | 6 caractères affichés sur l'écran maître pour rejoindre. |
+| **Lobby** | topic `lobby` | La salle d'attente avant le lancement : liste vivante des participants. |
+| **Participant** | `Participant` | Une personne dans **un** évènement : pseudo, avatar, rôle. Porte les points et les jetons. |
+| **Compte** | `User` | Identité persistante optionnelle, rattachée à 0..n participants. Obligatoire pour l'organisateur. |
+| **Session anonyme** | `Session` | Cookie qui relie un téléphone à un participant sans compte. |
+| **Code de reprise** | `recovery_code` | 4 chiffres personnels pour retrouver son participant depuis un autre appareil. |
+| **Joueur** | `role = player` | Participant apparié dans les duels. |
+| **Spectateur / Public** | `role = spectator` | Participant qui parie et vote mais ne joue pas ; le dimanche, les équipes qui ne jouent pas sont le public. |
+| **Organisateur** | `owner_user_id` | Le compte qui a créé l'évènement. Commissaire de droit. |
+| **Commissaire** | `COMMISSIONER` | Dirige l'évènement : phases, tours, litiges, annulations, pénalités, boosts. Décision finale. |
+| **Greffier** | `SCOREKEEPER` | Saisit manches et scores. Rôle délégué. |
+| **Parrain** | `sponsor_id` | Participant dont le jeu a été retenu ; porte matériel et règle le jour J. |
+| **Capitaine** | `Team.captain_id` | Désigné par le classement des duels ; choisit son équipe au draft. |
+| **Écran maître** | `/master` | L'écran projeté : spectacle, lecture seule, piloté par l'état. |
+| **Écran joueur** | `/e/{code}` | Le téléphone : toutes les actions. |
+| **Desk / Tableau de bord** | `/desk` | L'écran du greffier et du commissaire. |
+| **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche, capacité en terrains). |
+| **Catalogue** | module `Games` | L'ensemble des jeux proposés, validés ou refusés pour un évènement. |
+| **Tour** | `Round` | Une vague de duels simultanés générée par l'appariement. L'Olympiade en a 5. |
+| **Duel** | `Duel` | Un contre un, sur un jeu, en X manches gagnantes. Le sujet d'un marché. |
+| **Manche** | `Leg` | Une unité de jeu dans un duel ou un match ; la première manche saisie ferme les paris. |
+| **Bye** | `status = bye` | Tour sans adversaire (effectif impair) ; compte comme une victoire. |
+| **Système suisse** | `SwissPairing` | Appariement par niveau, sans élimination, sans rematch — ici avec la contrainte supplémentaire « jamais deux fois le même jeu ». |
+| **Buchholz** | `buchholz` | Départage : somme des points des adversaires rencontrés. |
+| **Barème** | `config.duels.points` | Points par résultat : 2–0 → 4, 2–1 → 3, 1–2 → 1, 0–2 → 0. |
+| **Points** | `points` | La monnaie **sportive** : classement individuel et par équipe. Ne s'achète pas avec des jetons. |
+| **Jetons** | `LedgerEntry.amount` | La monnaie de **pari**, virtuelle. Se gagne sur le terrain, se mise sur les autres. |
+| **Cagnotte (d'un joueur)** | solde = `SUM(ledger)` | Ses jetons disponibles. |
+| **Cagnotte (d'un marché)** | `pool` | Total misé sur un marché, par camp et en tout. |
+| **Ledger / Livre de comptes** | `bet_ledger_entry` | Journal append-only de tous les mouvements de jetons. |
+| **La maison** | `participant_id = NULL` | Source des amorces, boosts et centimes d'arrondi. N'a pas de solde, ne gagne jamais. |
+| **Passerelle à sens unique / Règle d'or** | `GoldenRuleTest` | Le terrain remplit la cagnotte ; la cagnotte ne remplit jamais le terrain. |
+| **Marché** | `Market` | Un pari ouvert sur un sujet (duel ou match) et un type (`winner`, `exact_score`, `margin`, `best_player`). |
+| **Camp / Issue** | `Outcome` | Une option sur laquelle miser (« Alice », « 2–1 », « Bob meilleur joueur »). |
+| **Mise / Pari** | `Bet` | Des jetons posés par un participant sur un camp. |
+| **Pari mutuel** | `Odds::fromPools` | Système où les mises font les cotes : la cagnotte est partagée par les gagnants au prorata. |
+| **Cote** | `Odds::decimal` | `total / cagnotte du camp`. Vivante tant que le marché est ouvert, figée à la fermeture. |
+| **Amorce** | `house_seed` | Jetons de la maison posés sur chaque camp à l'ouverture (+5/+5) pour qu'il y ait toujours une cote. |
+| **Boost** | `house_boost` | Jetons de la maison ajoutés par le commissaire sur un camp délaissé. |
+| **Plafond** | `max_stake_ratio` | Part maximale de sa cagnotte misable sur un marché (20 %). |
+| **Fermeture / Coup d'envoi** | `MarketClosed` | Moment où les mises ne sont plus acceptées : la première manche. |
+| **Règlement** | `Settlement`, `MarketSettled` | Distribution de la cagnotte aux gagnants, arrondie au jeton supérieur. |
+| **Remboursement / Annulation** | `MarketVoided` | Toutes les mises rendues : égalité, forfait, blessure, match arrangé. |
+| **Paris annexes** | `side_markets` | Marchés secondaires d'un match d'équipe : score exact, écart, meilleur joueur. |
+| **Ticket** | `BetSlipComponent` | Le panneau persistant en bas de l'écran joueur où l'on compose et valide une mise. |
+| **Feed** | `bet_feed_item`, topic `feed` | Le fil des moments du marché et des décisions du commissaire. |
+| **Match arrangé** | `DuelCancelled(reason=fixed)` | Duel joué sans sérieux : annulé, remboursé, rejoué, −3 points au fautif. |
+| **Pénalité** | `admin_penalty` | Points (rarement jetons) retirés par le commissaire, motivés et publics. |
+| **Équipe** | `Team` | Groupe formé au draft ; joue le round robin du dimanche. |
+| **Draft** | `Draft`, `DraftPick` | Constitution des équipes par choix successifs des capitaines, en serpentin, devant tout le monde. |
+| **Round robin** | `RoundRobin` | Chaque équipe affronte toutes les autres. |
+| **Rotation** | `public = teams − {a, b}` | Qui joue, qui est public, à chaque match. |
+| **Vote 3·2·1** | `Vote.rank` | Chacun classe trois jeux ; 3, 2, 1 points ; pas le sien. |
+| **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |
+| **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. |
+| **Cérémonie / Remise des prix** | phase `ceremony` | Révélation des titres un par un sur l'écran maître. |
+| **Évènement de domaine** | `DomainEvent` | Fait immuable émis par un module et écouté par d'autres (`DuelSettled`). Seul canal entre modules. |
+| **Topic** | `/event/{id}/…` | Canal Mercure sur lequel le serveur pousse des mises à jour. |
+| **Registre « moment » / « marché »** | design system | Les deux tons visuels : spectacle sombre lu à 3 m (écran maître) ; dense et clair (écran joueur). |

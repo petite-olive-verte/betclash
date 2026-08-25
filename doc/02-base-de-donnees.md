@@ -1,0 +1,478 @@
+# 02 — Base de données
+
+PostgreSQL 16, Doctrine ORM. Toutes les clés primaires sont des **UUID v7** (`symfony/uid`, triables par date de création). Tous les horodatages sont `timestamptz`. Les configurations libres sont en `jsonb`.
+
+## 1. Principes
+
+1. **Le solde n'existe pas en base.** Il se calcule : `SELECT SUM(amount) FROM ledger_entry WHERE participant_id = ?`. Une vue matérialisée `participant_balance` peut servir de cache de lecture, jamais de source de vérité.
+2. **Tout est rattaché à un `event`.** Chaque table métier porte `event_id` (redondant parfois, mais c'est la clé de partition des autorisations, des topics Mercure, des purges).
+3. **Un module = un préfixe de table.** `core_*`, `duel_*`, `team_*`, `bet_*`, `game_*`, `title_*`, `admin_*`. Une table ne référence une table d'un autre module **que par UUID sans contrainte FK**, sauf vers `core_event` et `core_participant`.
+4. **Rien ne se supprime physiquement** pendant un évènement en cours : annulations et corrections sont de nouveaux enregistrements (statut, ledger inverse, entrée d'audit).
+
+## 2. Schéma d'ensemble
+
+```mermaid
+erDiagram
+    core_user ||--o{ core_participant : "possède (optionnel)"
+    core_event ||--o{ core_participant : "accueille"
+    core_event ||--o{ core_module_config : "active"
+    core_event ||--o{ core_phase : "découpe"
+    core_participant ||--o{ core_session : "ouvre"
+    core_event ||--o{ core_event_staff : "délègue"
+
+    core_phase ||--o{ duel_round : "contient"
+    duel_round ||--o{ duel_duel : "apparie"
+    duel_duel ||--o{ duel_leg : "manches"
+    core_participant ||--o{ duel_duel : "joue (a, b)"
+    game_game ||--o{ duel_duel : "sur"
+
+    core_event ||--o{ team_team : "forme"
+    team_team ||--o{ team_member : "compte"
+    core_event ||--|| team_draft : "draft"
+    team_draft ||--o{ team_draft_pick : "choix"
+    core_phase ||--o{ team_match : "round robin"
+    team_match ||--o{ team_match_leg : "manches"
+
+    core_event ||--o{ bet_market : "ouvre"
+    bet_market ||--o{ bet_outcome : "camps"
+    bet_market ||--o{ bet_bet : "mises"
+    bet_outcome ||--o{ bet_bet : "sur"
+    core_participant ||--o{ bet_bet : "parie"
+    core_event ||--o{ bet_ledger_entry : "livre"
+    core_participant ||--o{ bet_ledger_entry : "mouvements"
+
+    core_event ||--o{ game_game : "catalogue"
+    core_participant ||--o{ game_game : "propose / parraine"
+    core_event ||--o{ game_vote : "votes"
+
+    core_event ||--o{ title_title : "décerne"
+    core_event ||--o{ admin_audit_log : "journalise"
+```
+
+## 3. Module Core
+
+### `core_user` — compte optionnel
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| email | citext UNIQUE | |
+| password_hash | text | ou null si login magique |
+| display_name | varchar(40) | |
+| created_at | timestamptz | |
+
+### `core_event`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| owner_user_id | uuid FK → core_user | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige) |
+| name | varchar(80) | « Olympiade de l'adresse » |
+| edition | varchar(40) | « Édition 2 » |
+| slug | varchar(80) UNIQUE | URL publique |
+| join_code | char(6) UNIQUE (partiel : `WHERE status <> 'archived'`) | Code de partie, alphabet sans ambiguïté (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`) |
+| join_code_rotated_at | timestamptz | régénérable par l'organisateur |
+| status | enum `draft · open · running · finished · archived` | machine à états, voir [03-flow-partie.md](03-flow-partie.md) §1 |
+| starts_at, ends_at | timestamptz | |
+| timezone | varchar(40) | `Europe/Paris` |
+| settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
+| created_at, updated_at | | |
+
+### `core_module_config`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| module_key | varchar(32) | `duels`, `betting`… UNIQUE (event_id, module_key) |
+| enabled | bool | |
+| config | jsonb | validé contre `ModuleInterface::configSchema()` |
+| updated_at | | |
+
+Exemple de `config` pour `betting` (Olympiade éd. 2) :
+
+```json
+{
+  "starting_tokens": 100,
+  "max_stake_ratio": 0.20,
+  "house_seed_per_outcome": 5,
+  "rounding": "ceil",
+  "close_at": "first_leg",
+  "forbid_own_duel": true,
+  "forbid_own_team_match": true,
+  "side_markets": ["exact_score", "margin", "best_player"],
+  "boost_enabled": true,
+  "rewards": {
+    "duel_won": 10,
+    "team_match_won": 10,
+    "game_approved": 10,
+    "best_game": 50
+  }
+}
+```
+
+Exemple pour `duels` :
+
+```json
+{
+  "pairing": "swiss",
+  "rounds": 5,
+  "legs_to_win": 2,
+  "points": {"2-0": 4, "2-1": 3, "1-2": 1, "0-2": 0},
+  "fixed_match_penalty": -3,
+  "constraints": {"no_rematch": true, "no_same_game": true}
+}
+```
+
+### `core_phase`
+
+Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| position | smallint | ordre |
+| kind | enum `duels · draft · team_matches · vote · ceremony · free` | ce que la phase déclenche |
+| label | varchar(60) | « Samedi — duels » |
+| status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
+| starts_at | timestamptz nullable | pour le programme |
+| settings | jsonb | ex. pour `vote` : `{"scope": "duel_games"}` |
+
+### `core_participant`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| user_id | uuid FK nullable | rattachement optionnel |
+| nickname | varchar(24) | UNIQUE (event_id, lower(nickname)) |
+| avatar | varchar(32) | identifiant d'avatar prédéfini |
+| role | enum `player · spectator` | un spectateur parie mais ne joue pas |
+| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels futurs sont des byes |
+| joined_at | timestamptz | |
+| last_seen_at | timestamptz | présence dans le lobby |
+
+### `core_session` — session anonyme (le « façon Kahoot »)
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| participant_id | uuid FK | |
+| token_hash | char(64) | SHA-256 du jeton stocké en cookie ; jamais le jeton en clair |
+| user_agent_hint | varchar(120) | aide à la reconnexion (voir [05-flow-invitation.md](05-flow-invitation.md) §5) |
+| created_at, last_used_at, revoked_at | timestamptz | |
+
+### `core_event_staff` — délégation de rôles
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| participant_id | uuid FK | un greffier est d'abord un participant (il a rejoint par code) |
+| role | enum `commissioner · scorekeeper` | UNIQUE (event_id, participant_id, role) |
+| granted_by | uuid FK → core_participant | |
+| granted_at, revoked_at | | |
+
+L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
+
+## 4. Module Duels
+
+### `duel_round`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid | |
+| number | smallint | 1..N, UNIQUE (phase_id, number) |
+| status | enum `pending · published · running · closed` | |
+| published_at, closed_at | | |
+
+### `duel_duel`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, round_id | uuid | |
+| participant_a_id, participant_b_id | uuid FK | `a < b` (UUID) pour l'unicité ; CHECK a ≠ b |
+| game_id | uuid | → `game_game`, sans FK inter-module |
+| table_label | varchar(20) | « Terrain 3 » |
+| status | enum `announced · betting_open · running · settled · cancelled · bye` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 |
+| legs_to_win | smallint | copié de la config à la création (le duel reste juste si la config change) |
+| winner_id | uuid nullable | |
+| score_a, score_b | smallint | manches gagnées |
+| points_a, points_b | smallint | issus du barème, figés au règlement |
+| started_at, settled_at, cancelled_at | timestamptz | |
+| cancel_reason | text | |
+| version | int | verrou optimiste |
+
+Contraintes :
+- UNIQUE (event_id, participant_a_id, participant_b_id) **partielle** `WHERE status NOT IN ('cancelled')` — jamais deux fois le même adversaire (un duel annulé pour match arrangé est rejoué : nouveau duel, même paire, l'ancien est `cancelled`).
+- L'unicité « jamais deux fois le même jeu » par joueur est vérifiée par l'algorithme d'appariement et par une requête dans `Duels\Service\PublishRound` ; un index n'exprime pas bien une contrainte sur deux colonnes de participants.
+
+### `duel_leg` — manche
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| duel_id | uuid FK | |
+| number | smallint | UNIQUE (duel_id, number) |
+| winner_id | uuid FK → core_participant | |
+| score_a, score_b | int nullable | score interne à la manche si le jeu en a un |
+| recorded_by | uuid FK → core_participant | le greffier |
+| recorded_at | timestamptz | |
+
+### `duel_ranking_snapshot` (cache de lecture)
+
+Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au draft (capitaines) et à l'affichage ; la source de vérité reste `duel_duel`.
+
+| Colonne | Type |
+|---|---|
+| event_id, participant_id | uuid, PK composite |
+| points | int |
+| wins, losses, legs_for, legs_against | int |
+| buchholz | numeric | départage suisse (somme des points des adversaires) |
+| rank | int |
+| computed_at | timestamptz |
+
+## 5. Module Teams
+
+### `team_team`
+`id, event_id, name, color, captain_id (uuid → participant), seed (smallint), points, wins, losses, created_at`
+
+### `team_member`
+`id, team_id, participant_id, picked_at_round (smallint), UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe.
+
+### `team_draft`
+`id, event_id UNIQUE, mode enum (draft · random · free), status enum (pending · running · completed), order jsonb (liste ordonnée des team_id, ex. serpentin), current_pick smallint, version int`
+
+### `team_draft_pick`
+`id, draft_id, pick_number smallint UNIQUE (draft_id, pick_number), team_id, participant_id, picked_by (uuid capitaine), picked_at`
+
+### `team_match`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid | |
+| number | smallint | ordre dans le round robin |
+| team_a_id, team_b_id | uuid FK | |
+| game_id | uuid | |
+| status | enum `announced · betting_open · running · settled · cancelled` | même machine que `duel_duel` |
+| legs_to_win | smallint | |
+| winner_team_id | uuid nullable | |
+| score_a, score_b | smallint | |
+| best_player_id | uuid nullable | désigné par le greffier, résout le pari annexe |
+| started_at, settled_at, cancelled_at | | |
+| version | int | |
+
+### `team_match_leg`
+Identique à `duel_leg` avec `match_id`.
+
+## 6. Module Betting
+
+### `bet_ledger_entry` — **le livre de comptes, append-only**
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | v7 → ordre chronologique |
+| event_id | uuid FK | |
+| participant_id | uuid FK nullable | **null = la maison** (amorce, boost, centimes absorbés) |
+| amount | int | signé. Jetons entiers, jamais de décimales |
+| kind | enum | voir ci-dessous |
+| reference_type | varchar(32) | `market`, `bet`, `duel`, `team_match`, `game`, `penalty`, `manual` |
+| reference_id | uuid nullable | |
+| idempotency_key | varchar(80) UNIQUE | ex. `settle:market:{id}:bet:{id}`, garantit qu'un règlement rejoué n'écrit pas deux fois |
+| memo | varchar(120) | texte du feed : « +26 · pari sur Bob » |
+| created_by | uuid nullable | participant ou staff à l'origine (manuel) |
+| created_at | timestamptz | |
+
+`kind` :
+
+| kind | signe | source |
+|---|---|---|
+| `starting_tokens` | + | `ParticipantJoined` |
+| `duel_won` | + | `DuelSettled` |
+| `team_match_won` | + | `TeamMatchSettled`, une entrée par membre |
+| `game_approved` | + | `GameApproved` |
+| `best_game` | + | `BestGameElected` |
+| `bet_stake` | − | `PlaceBet` |
+| `bet_withdrawn` | + | `WithdrawBet` (inverse exact de la mise) |
+| `bet_payout` | + | `SettleMarket` (gain brut, mise comprise) |
+| `bet_refund` | + | `VoidMarket` |
+| `house_seed` | − (maison) | `OpenMarket` |
+| `house_boost` | − (maison) | `BoostMarket` |
+| `house_rounding` | − (maison) | `SettleMarket`, complément d'arrondi |
+| `penalty_tokens` | − | Admin (rare ; la pénalité de référence est en points, pas en jetons) |
+| `manual_adjustment` | ± | Admin, toujours avec `memo` et `created_by` |
+
+Règles (renforcées par un trigger PostgreSQL **et** par le code) :
+- `UPDATE` et `DELETE` interdits sur cette table (`CREATE RULE … DO INSTEAD NOTHING` ou trigger `RAISE EXCEPTION`).
+- Index `(participant_id, event_id)` et `(event_id, reference_type, reference_id)`.
+- Le solde d'un participant **doit** rester ≥ 0 : vérifié dans la transaction de mise sous verrou (voir [06-paris-et-cotes.md](06-paris-et-cotes.md) §5). Un trigger de garde est un filet supplémentaire.
+
+### `bet_participant_balance` — vue matérialisée (lecture)
+
+```sql
+CREATE MATERIALIZED VIEW bet_participant_balance AS
+SELECT event_id, participant_id, SUM(amount) AS balance, MAX(created_at) AS as_of
+FROM bet_ledger_entry WHERE participant_id IS NOT NULL
+GROUP BY event_id, participant_id;
+```
+
+Rafraîchie après chaque transaction ledger (`REFRESH … CONCURRENTLY`) ou remplacée par une requête directe : à 40 participants et quelques milliers de lignes, la somme directe est instantanée. **Décision : v1 = somme directe, pas de vue.** La vue reste documentée comme option de montée en charge.
+
+### `bet_market`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| subject_type | enum `duel · team_match` | |
+| subject_id | uuid | → duel_duel / team_match, sans FK |
+| kind | enum `winner · exact_score · margin · best_player` | un marché par type par sujet ; UNIQUE (subject_type, subject_id, kind) |
+| status | enum `open · closed · settled · voided` | |
+| max_stake_ratio | numeric(4,3) | copié de la config à l'ouverture |
+| opened_at, closed_at, settled_at, voided_at | | |
+| winning_outcome_id | uuid nullable | |
+| void_reason | text | |
+| version | int | |
+
+### `bet_outcome` — un camp
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| market_id | uuid FK | |
+| label | varchar(40) | « Alice », « 2–0 », « Écart ≥ 2 » |
+| ref_participant_id | uuid nullable | pour `winner` (duel) et `best_player` |
+| ref_team_id | uuid nullable | pour `winner` (match d'équipe) |
+| ref_value | varchar(20) nullable | `"2-0"` pour exact_score, `">=2"` pour margin |
+| position | smallint | ordre d'affichage |
+
+Le total misé par camp **n'est pas stocké** : `SELECT outcome_id, SUM(amount) FROM bet_bet WHERE market_id = ? AND status = 'active' GROUP BY outcome_id`, plus l'amorce et le boost lus dans le ledger (`reference_id = market_id`, `kind IN ('house_seed','house_boost')`). Voir [06-paris-et-cotes.md](06-paris-et-cotes.md) §3.
+
+### `bet_bet` — une mise
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, market_id, outcome_id, participant_id | uuid | |
+| amount | int | > 0, CHECK |
+| status | enum `active · withdrawn · won · lost · refunded` | |
+| payout | int nullable | figé au règlement (brut, mise comprise) |
+| odds_at_placement | numeric(8,3) | **indicatif seulement** — en mutuel la cote finale est celle de la fermeture. Sert au feed et aux stats |
+| placed_at, withdrawn_at, settled_at | | |
+
+Index `(market_id, status)`, `(participant_id, event_id)`. Un participant peut avoir **plusieurs mises** sur un même marché (il en ajoute) ; le plafond s'applique à la somme de ses mises actives sur ce marché.
+
+### `bet_feed_item` — le fil du marché
+
+`id, event_id, kind enum (big_bet · upset · payout · boost · market_open · market_close), payload jsonb, created_at`. Table de présentation, purgeable. Alimentée par `Betting\Realtime\FeedProjector`.
+
+## 7. Module Games
+
+### `game_game`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| proposed_by | uuid FK → participant nullable | null = ajouté par l'organisateur |
+| sponsor_id | uuid FK nullable | = `proposed_by` une fois validé (le parrain) |
+| name | varchar(60) | |
+| material | text | |
+| rules | text | 3 lignes max (limite UI, pas base) |
+| win_condition | text | |
+| format | enum `duel · team · both` | |
+| leg_duration_min | smallint | |
+| status | enum `proposed · approved · rejected · retired` | |
+| reviewed_by, reviewed_at | | |
+
+### `game_vote`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid | la phase de vote (samedi soir / dimanche) |
+| voter_id | uuid FK | |
+| game_id | uuid FK | |
+| rank | smallint | 1, 2, 3 → 3, 2, 1 points ; CHECK 1..3 |
+| cast_at | | |
+
+UNIQUE (phase_id, voter_id, rank) et UNIQUE (phase_id, voter_id, game_id). Interdiction de voter pour son jeu : CHECK impossible (jointure), vérifié dans `Games\Service\CastVote` + test.
+
+## 8. Module Titles
+
+### `title_title`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| key | varchar(32) | `duel_champion`, `team_champion`, `best_bettor`, `best_creator`, `absolute_champion` |
+| label | varchar(60) | |
+| rule | jsonb | `{"source": "ranking", "ranking": "individual"}` ou `{"source": "composite", "of": ["duel_champion","team_champion","best_bettor","best_creator"], "method": "rank_sum"}` |
+| position | smallint | ordre de révélation |
+| status | enum `pending · computed · revealed` | |
+| winner_participant_id, winner_team_id | uuid nullable | |
+| standings | jsonb | top N figé au calcul, pour la cérémonie |
+| computed_at, revealed_at | | |
+
+## 9. Module Admin
+
+### `admin_audit_log`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id | uuid FK | |
+| actor_participant_id | uuid nullable | |
+| actor_user_id | uuid nullable | |
+| action | varchar(48) | `score.recorded`, `score.corrected`, `duel.cancelled`, `penalty.applied`, `market.boosted`, `staff.granted`, `config.changed`, `join_code.rotated` |
+| subject_type, subject_id | | |
+| before, after | jsonb | diff |
+| reason | text | obligatoire pour `corrected`, `cancelled`, `penalty` |
+| ip_hash | char(64) | |
+| created_at | timestamptz | |
+
+Append-only comme le ledger. Toute action de staff écrit ici via un `AuditMiddleware` sur les commandes du module Admin, et les listeners des modules Duels/Teams y écrivent la saisie de score (`recorded_by` est déjà dans `duel_leg`, l'audit ajoute le contexte).
+
+### `admin_penalty`
+`id, event_id, participant_id, points int (négatif), tokens int (négatif, optionnel), reason text, related_duel_id uuid nullable, applied_by, applied_at`. Les points de pénalité sont lus par `Duels\Service\RecomputeRanking` (via `Admin\Contract\PenaltyReaderInterface`).
+
+## 10. Requêtes de référence
+
+Solde :
+```sql
+SELECT COALESCE(SUM(amount), 0) FROM bet_ledger_entry
+WHERE event_id = :event AND participant_id = :p;
+```
+
+Cagnotte d'un marché par camp (avec maison) :
+```sql
+SELECT o.id, o.label,
+       COALESCE(b.total, 0) + COALESCE(h.total, 0) AS pool
+FROM bet_outcome o
+LEFT JOIN (SELECT outcome_id, SUM(amount) total FROM bet_bet
+           WHERE market_id = :m AND status = 'active' GROUP BY outcome_id) b ON b.outcome_id = o.id
+LEFT JOIN (SELECT reference_id AS outcome_id, SUM(-amount) total FROM bet_ledger_entry
+           WHERE reference_type = 'outcome' AND kind IN ('house_seed','house_boost')
+           GROUP BY reference_id) h ON h.outcome_id = o.id
+WHERE o.market_id = :m ORDER BY o.position;
+```
+(Les entrées maison d'amorce sont référencées sur l'**outcome**, pas sur le marché, pour savoir de quel côté elles tombent.)
+
+Classement parieurs (jetons gagnés par les paris uniquement, pas la cagnotte totale — sinon le champion des duels serait aussi meilleur parieur) :
+```sql
+SELECT participant_id, SUM(amount) AS betting_net
+FROM bet_ledger_entry
+WHERE event_id = :event AND kind IN ('bet_stake','bet_withdrawn','bet_payout','bet_refund')
+GROUP BY participant_id ORDER BY betting_net DESC;
+```
+
+## 11. Migrations et données de test
+
+- Migrations Doctrine versionnées, une par PR, jamais éditées après merge.
+- `App\DataFixtures\OlympiadeFixtures` : l'évènement de référence (édition 2) avec sa configuration complète, 24 participants, le catalogue de jeux. C'est le jeu de données des tests fonctionnels et de la démo.
+- Un `bin/console betclash:event:seed olympiade-2026` recharge cet évènement en dev.
