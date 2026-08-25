@@ -13,6 +13,8 @@
 6. [Paris & cotes](06-paris-et-cotes.md) — le cœur du produit, avec les formules.
 7. [Temps réel](07-temps-reel.md) et [Appariement suisse](08-appariement-suisse.md) — les deux risques techniques.
 8. [CI/CD](09-ci-cd.md), [Sécurité](10-securite.md).
+9. [Backlog](13-tickets.md) — les tickets, étape par étape.
+10. [Brief de design](14-design-brief.md) — autonome, à copier tel quel dans Claude Design.
 
 ## Conventions dans ces documents
 

@@ -26,6 +26,8 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 | [Sécurité & intégrité](doc/10-securite.md) | Anti-triche, autorisations, audit |
 | [Décisions](doc/11-decisions.md) | Journal des décisions d'architecture (ADR) |
 | [Glossaire](doc/12-glossaire.md) | Vocabulaire partagé |
+| [Backlog](doc/13-tickets.md) | Tickets de développement par étape |
+| [Brief de design](doc/14-design-brief.md) | Document autonome à donner à Claude Design |
 
 ## Statut
 
