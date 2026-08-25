@@ -13,7 +13,7 @@
 6. [Paris & cotes](06-paris-et-cotes.md) — le cœur du produit, avec les formules.
 7. [Temps réel](07-temps-reel.md) et [Appariement suisse](08-appariement-suisse.md) — les deux risques techniques.
 8. [CI/CD](09-ci-cd.md), [Sécurité](10-securite.md).
-9. [Backlog](13-tickets.md) — les tickets, étape par étape.
+9. [Plan MVP](13-tickets.md) — **à lire avant de coder** : ce qu'on construit en 5–6 jours, ce qui attend.
 10. [Brief de design](14-design-brief.md) — autonome, à copier tel quel dans Claude Design.
 
 ## Conventions dans ces documents
@@ -23,7 +23,9 @@
 - « Doit » = invariant à faire respecter par le code (test unitaire attendu). « Devrait » = recommandation.
 - Les noms de code (entités, évènements de domaine, topics Mercure) sont en anglais ; la prose est en français.
 
-## Feuille de route (extraite du brief)
+## Feuille de route (cible)
+
+> Le **MVP** ([13-tickets.md](13-tickets.md)) traverse les étapes 1 à 6 en version réduite en une semaine ; la feuille de route ci-dessous est celle de la plateforme complète, reprise après l'évènement.
 
 | Étape | Livrable | Doc de référence |
 |---|---|---|
