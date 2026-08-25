@@ -1,0 +1,36 @@
+# BetClash
+
+**BetClash transforme n'importe quelle rencontre entre amis en un vrai tournoi : des duels,
+des équipes, des cotes en direct — et une monnaie qui ne s'achète pas, elle se gagne sur le
+terrain.**
+
+Plateforme web multi-évènements (Symfony 7 · Symfony UX · Mercure · PostgreSQL). Premier cas
+d'usage : l'[Olympiade de l'adresse](https://petite-olive-verte.github.io/betclash-event-olympiade-de-ladresse/),
+édition 2, 10 & 11 octobre 2026.
+
+## Documentation
+
+Toute la documentation technique vit dans [`doc/`](doc/README.md) :
+
+| Document | Contenu |
+|---|---|
+| [Architecture](doc/01-architecture.md) | Monolithe modulaire, modules, couches, évènements de domaine |
+| [Base de données](doc/02-base-de-donnees.md) | Schéma complet, ledger append-only, invariants |
+| [Flow d'une partie](doc/03-flow-partie.md) | Cycle de vie d'un évènement, machines à états, tours, draft, titres |
+| [Flow des utilisateurs](doc/04-flow-utilisateurs.md) | Rôles, sessions anonymes, comptes, écrans |
+| [Flow d'invitation](doc/05-flow-invitation.md) | Code de partie, QR, lobby, reconnexion |
+| [Paris & cotes](doc/06-paris-et-cotes.md) | Pari mutuel, calcul des cotes, règlement, remboursement |
+| [Temps réel](doc/07-temps-reel.md) | Topics Mercure, autorisation, stratégie de diffusion |
+| [Appariement suisse](doc/08-appariement-suisse.md) | Algorithme à double contrainte adversaire + jeu |
+| [CI/CD](doc/09-ci-cd.md) | Pipeline GitHub Actions, environnements, déploiement |
+| [Sécurité & intégrité](doc/10-securite.md) | Anti-triche, autorisations, audit |
+| [Décisions](doc/11-decisions.md) | Journal des décisions d'architecture (ADR) |
+| [Glossaire](doc/12-glossaire.md) | Vocabulaire partagé |
+| [Plan MVP](doc/13-tickets.md) | **Ce qu'on construit maintenant** : l'Olympiade en 5–6 jours, ce qui est coupé et pourquoi |
+| [Brief de design](doc/14-design-brief.md) | Document autonome à donner à Claude Design |
+
+## Statut
+
+Phase de design — aucun code applicatif pour l'instant. Les documents 01 → 12 décrivent la
+cible ; le [plan MVP](doc/13-tickets.md) décrit ce qu'on construit d'abord, en quelques jours,
+pour faire tourner l'Olympiade. En cas de divergence, le MVP gagne jusqu'au 11 octobre 2026.

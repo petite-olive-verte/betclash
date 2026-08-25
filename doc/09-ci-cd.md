@@ -1,0 +1,134 @@
+# 09 — CI/CD, environnements, déploiement
+
+## 1. Pipeline (GitHub Actions)
+
+Un workflow `ci.yml` sur chaque push et pull request, avec des jobs parallèles quand c'est possible :
+
+```mermaid
+flowchart LR
+    subgraph fast["Rapide (~2 min)"]
+        CS[php-cs-fixer<br/>--dry-run --diff]
+        ST[phpstan<br/>niveau max]
+        LINT[tsc --noEmit<br/>+ oxlint]
+        ARCH[deptrac<br/>frontières de modules]
+    end
+    subgraph test["Tests (~5 min)"]
+        UNIT[phpunit unit<br/>sans base]
+        FUNC[phpunit functional<br/>Postgres service]
+        BUILD[vite build]
+    end
+    subgraph e2e["E2E (~8 min)"]
+        PW[playwright<br/>Postgres + Mercure]
+    end
+    CS & ST & LINT & ARCH --> UNIT & FUNC & BUILD
+    UNIT & FUNC & BUILD --> PW
+    PW --> DEPLOY{main ?}
+    DEPLOY -- oui --> STAGING[Déploiement staging]
+    STAGING -- tag v* --> PROD[Déploiement production]
+```
+
+### 1.1 Jobs
+
+| Job | Commande | Bloque le merge ? |
+|---|---|---|
+| `cs` | `vendor/bin/php-cs-fixer fix --dry-run --diff` | ✔ |
+| `phpstan` | `vendor/bin/phpstan analyse --memory-limit=1G` (niveau `max`, extensions symfony + doctrine, cache restauré) | ✔ |
+| `deptrac` | `vendor/bin/deptrac analyse` — couches `Module\*` ne dépendent que de `Shared`, de leurs propres sous-namespaces, et de `Module\*\Event`/`Contract` des autres | ✔ |
+| `ts` | `npm ci && npx tsc --noEmit && npx oxlint assets/` | ✔ |
+| `unit` | `vendor/bin/phpunit --testsuite unit` | ✔ |
+| `functional` | `vendor/bin/phpunit --testsuite functional` avec service Postgres 16, `dama/doctrine-test-bundle` (chaque test dans une transaction annulée) | ✔ |
+| `build` | `npm run build` → artefact `public/build` | ✔ |
+| `e2e` | `npx playwright test` — services Postgres + Mercure, serveur Symfony (`symfony server:start` ou `php -S`), Chromium seul | ✔ sur `main`, **facultatif** sur PR (label `e2e`) tant que la suite est jeune |
+| `security` | `composer audit` + `npm audit --audit-level=high` | avertissement |
+
+### 1.2 Conventions
+
+- **PHP 8.3**, Composer avec `--prefer-dist`, cache de `vendor/` et `.phpstan-cache/` par hash du lockfile.
+- Tous les outils sont **épinglés** dans `composer.json` / `package.json` ; Dependabot ouvre les PR de mise à jour (hebdo, groupées).
+- Une PR = un sujet ; squash merge sur `main` ; messages de commit en français, à l'impératif descriptif comme sur le dépôt de la page évènement (`feat: …`, `fix: …`, `docs: …`).
+- `main` est **toujours déployable**. Pas de branche `develop`.
+
+## 2. Environnements
+
+| Env | Où | Données | Mercure | Usage |
+|---|---|---|---|---|
+| `dev` | `compose.yaml` local : `php` (FrankenPHP), `postgres`, `mercure`, `mailpit` | fixtures Olympiade | conteneur | Développement |
+| `test` | CI | fixtures + transactions annulées | conteneur en E2E, `SpyHub` en fonctionnel | Tests |
+| `staging` | un VPS (ou Fly.io / Clever Cloud) | copie anonymisée ou fixtures | service | Répétition générale, démos, QA sur vrais téléphones |
+| `prod` | même hébergeur, instance séparée | réelles | service | Le jour J |
+
+**Hébergement conseillé** : une seule machine (2 vCPU / 4 Go) suffit largement — un conteneur **FrankenPHP** (qui embarque Caddy **et** un hub Mercure : un seul binaire, un seul port, TLS automatique) + Postgres managé ou conteneur avec sauvegardes. FrankenPHP est aussi l'image de dev, donc parité.
+
+## 3. Déploiement
+
+`deploy.yml`, déclenché par le succès de `ci.yml` sur `main` (staging) et par un tag `v*` (prod) :
+
+1. Build de l'image Docker (`Dockerfile` multi-stage : `composer install --no-dev`, `vite build`, `cache:warmup`) → GHCR, taguée par SHA et par tag.
+2. SSH sur la machine : `docker compose pull && docker compose up -d --no-deps app`.
+3. Dans le conteneur : `bin/console doctrine:migrations:migrate --no-interaction` puis `bin/console cache:clear`.
+4. Smoke test : `GET /health` (vérifie DB + hub Mercure) doit répondre 200 ; sinon rollback à l'image précédente (`docker compose up -d app@previous`).
+5. Notification (Discord/Slack webhook) avec le SHA et le changelog.
+
+Les migrations sont **additives** pendant un évènement en cours (pas de suppression de colonne le samedi). Règle : une migration destructive n'est mergée que hors période d'évènement.
+
+Secrets (GitHub Environments, protégés pour `prod`) : `APP_SECRET`, `DATABASE_URL`, `MERCURE_JWT_SECRET`, `MERCURE_PUBLISHER_JWT_KEY`, `MERCURE_SUBSCRIBER_JWT_KEY`, `MASTER_TOKEN_SECRET`, `MAILER_DSN`.
+
+## 4. Le jour J : runbook
+
+Avant :
+- Gel des déploiements 48 h avant (`prod` est **verrouillé** : l'environnement GitHub exige une approbation).
+- Sauvegarde Postgres complète ; `pg_dump` toutes les 15 min pendant l'évènement (cron sur la machine), copie hors machine.
+- Répétition générale sur staging avec 10 vrais téléphones, une semaine avant.
+- Tester le Wi-Fi de la salle et prévoir un partage de connexion de secours.
+
+Pendant :
+- Un **écran de supervision** minimal (`/e/{code}/desk` onglet « santé ») : connexions Mercure actives, dernière publication, latence DB, erreurs récentes.
+- Logs en JSON (Monolog) → fichier + `docker logs`, niveau `info` pour tout ce qui touche au ledger.
+- Sentry (ou équivalent) pour les exceptions, avec l'`eventId` en tag.
+
+Après :
+- Export JSON de l'évènement ([03-flow-partie.md](03-flow-partie.md) §9), archivage, levée du gel.
+
+## 5. Qualité : réglages
+
+### PHPStan (`phpstan.neon`)
+```neon
+parameters:
+    level: max
+    paths: [src, tests]
+    symfony: { containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml }
+    doctrine: { objectManagerLoader: tests/object-manager.php }
+includes:
+    - vendor/phpstan/phpstan-symfony/extension.neon
+    - vendor/phpstan/phpstan-doctrine/extension.neon
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+```
+
+### PHP-CS-Fixer
+`@Symfony`, `@Symfony:risky`, `declare_strict_types`, `final_class` (sauf entités Doctrine), `native_function_invocation`.
+
+### Playwright (`playwright.config.ts`)
+- `projects: [{ name: 'chromium' }]`, `workers: 1` en CI (un seul hub Mercure, les tests partagent l'évènement de fixtures), `retries: 1`.
+- Fixtures maison : `masterPage`, `playerPage(nickname)` qui créent un contexte, rejoignent par code, retournent la page.
+- Traces et vidéos conservées sur échec, uploadées en artefact.
+
+### Deptrac (`deptrac.yaml`)
+Couches par regex sur les namespaces : `Shared`, `Core`, `Duels`, `Teams`, `Betting`, `Games`, `Titles`, `Admin`, plus `*Event` et `*Contract` par module. Règle : `X` → `Shared`, `Core`, `Y\Event`, `Y\Contract` seulement.
+
+## 6. Scripts
+
+`composer.json` :
+```json
+"scripts": {
+  "check": ["@cs", "@stan", "@test"],
+  "cs": "php-cs-fixer fix --dry-run --diff",
+  "cs:fix": "php-cs-fixer fix",
+  "stan": "phpstan analyse",
+  "deptrac": "deptrac analyse",
+  "test": "phpunit",
+  "test:unit": "phpunit --testsuite unit",
+  "e2e": "npx playwright test"
+}
+```
+
+`make dev` (ou `just dev`) : `docker compose up -d && composer install && npm install && bin/console doctrine:migrations:migrate -n && bin/console betclash:event:seed olympiade-2026 && npm run dev`.
