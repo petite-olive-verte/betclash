@@ -1,0 +1,10 @@
+/vendor/
+/node_modules/
+/var/
+/public/build/
+/.env.local
+/.env.*.local
+/.phpunit.cache/
+/test-results/
+/playwright-report/
+.DS_Store
