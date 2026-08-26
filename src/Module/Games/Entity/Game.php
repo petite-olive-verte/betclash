@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Games\Entity;
+
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Domain\GameStatus;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Une épreuve du catalogue. `tables` est sa capacité : le nombre de duels qui
+ * peuvent s'y dérouler en même temps (doc/08-appariement-suisse.md §1).
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'game_game')]
+#[ORM\UniqueConstraint(name: 'uniq_game_game_name', columns: ['event_id', 'name'])]
+class Game
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Event::class)]
+    #[ORM\JoinColumn(name: 'event_id', nullable: false, onDelete: 'CASCADE')]
+    private Event $event;
+
+    /**
+     * Null quand le jeu vient de l'organisateur et non d'un participant.
+     */
+    #[ORM\ManyToOne(targetEntity: Participant::class)]
+    #[ORM\JoinColumn(name: 'proposed_by', nullable: true, onDelete: 'SET NULL')]
+    private ?Participant $proposedBy;
+
+    #[ORM\ManyToOne(targetEntity: Participant::class)]
+    #[ORM\JoinColumn(name: 'sponsor_id', nullable: true, onDelete: 'SET NULL')]
+    private ?Participant $sponsor = null;
+
+    #[ORM\Column(length: 60)]
+    private string $name;
+
+    #[ORM\Column(type: Types::TEXT)]
+    private string $material;
+
+    #[ORM\Column(type: Types::TEXT)]
+    private string $rules;
+
+    #[ORM\Column(name: 'win_condition', type: Types::TEXT)]
+    private string $winCondition;
+
+    #[ORM\Column(length: 8, enumType: GameFormat::class)]
+    private GameFormat $format;
+
+    #[ORM\Column(name: 'leg_duration_min', type: Types::SMALLINT)]
+    private int $legDurationMin;
+
+    #[ORM\Column(name: 'tables', type: Types::SMALLINT, options: ['default' => 1])]
+    private int $tables;
+
+    #[ORM\Column(length: 16, enumType: GameStatus::class)]
+    private GameStatus $status = GameStatus::Proposed;
+
+    #[ORM\Column(name: 'reviewed_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $reviewedAt = null;
+
+    public function __construct(
+        Event $event,
+        string $name,
+        string $material,
+        string $rules,
+        string $winCondition,
+        GameFormat $format,
+        int $legDurationMin,
+        int $tables = 1,
+        ?Participant $proposedBy = null,
+    ) {
+        $this->id = Uuid::v7();
+        $this->event = $event;
+        $this->name = $name;
+        $this->material = $material;
+        $this->rules = $rules;
+        $this->winCondition = $winCondition;
+        $this->format = $format;
+        $this->legDurationMin = $legDurationMin;
+        $this->tables = $tables;
+        $this->proposedBy = $proposedBy;
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getEvent(): Event
+    {
+        return $this->event;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function getMaterial(): string
+    {
+        return $this->material;
+    }
+
+    public function getRules(): string
+    {
+        return $this->rules;
+    }
+
+    public function getWinCondition(): string
+    {
+        return $this->winCondition;
+    }
+
+    public function getFormat(): GameFormat
+    {
+        return $this->format;
+    }
+
+    public function getLegDurationMin(): int
+    {
+        return $this->legDurationMin;
+    }
+
+    public function getTables(): int
+    {
+        return $this->tables;
+    }
+
+    public function getStatus(): GameStatus
+    {
+        return $this->status;
+    }
+
+    public function getProposedBy(): ?Participant
+    {
+        return $this->proposedBy;
+    }
+
+    public function getSponsor(): ?Participant
+    {
+        return $this->sponsor;
+    }
+
+    public function getReviewedAt(): ?\DateTimeImmutable
+    {
+        return $this->reviewedAt;
+    }
+
+    /**
+     * Retenu au catalogue : celui qui l'a proposé en devient le parrain — c'est
+     * lui qui apporte le matériel et arbitre la règle le jour J.
+     */
+    public function approve(): void
+    {
+        $this->status = GameStatus::Approved;
+        $this->sponsor = $this->proposedBy;
+        $this->reviewedAt = new \DateTimeImmutable();
+    }
+
+    public function reject(): void
+    {
+        $this->status = GameStatus::Rejected;
+        $this->reviewedAt = new \DateTimeImmutable();
+    }
+}

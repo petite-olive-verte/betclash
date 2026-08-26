@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\Entity;
+
+use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Domain\ParticipantStatus;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Une personne dans un évènement : pseudo, avatar, rôle. Elle porte les points
+ * et les jetons. Pas de compte en MVP — la session anonyme suffit.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'core_participant')]
+#[ORM\UniqueConstraint(name: 'uniq_core_participant_nickname', columns: ['event_id', 'nickname'])]
+class Participant
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Event::class, inversedBy: 'participants')]
+    #[ORM\JoinColumn(name: 'event_id', nullable: false, onDelete: 'CASCADE')]
+    private Event $event;
+
+    #[ORM\Column(length: 24)]
+    private string $nickname;
+
+    #[ORM\Column(length: 32)]
+    private string $avatar;
+
+    #[ORM\Column(length: 16, enumType: ParticipantRole::class)]
+    private ParticipantRole $role;
+
+    #[ORM\Column(length: 16, enumType: ParticipantStatus::class)]
+    private ParticipantStatus $status = ParticipantStatus::Active;
+
+    #[ORM\Column(name: 'joined_at', type: Types::DATETIMETZ_IMMUTABLE)]
+    private \DateTimeImmutable $joinedAt;
+
+    #[ORM\Column(name: 'last_seen_at', type: Types::DATETIMETZ_IMMUTABLE)]
+    private \DateTimeImmutable $lastSeenAt;
+
+    public function __construct(
+        Event $event,
+        string $nickname,
+        string $avatar,
+        ParticipantRole $role,
+    ) {
+        $this->id = Uuid::v7();
+        $this->event = $event;
+        $this->nickname = $nickname;
+        $this->avatar = $avatar;
+        $this->role = $role;
+        $this->joinedAt = new \DateTimeImmutable();
+        $this->lastSeenAt = $this->joinedAt;
+        $event->addParticipant($this);
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getEvent(): Event
+    {
+        return $this->event;
+    }
+
+    public function getNickname(): string
+    {
+        return $this->nickname;
+    }
+
+    public function getAvatar(): string
+    {
+        return $this->avatar;
+    }
+
+    public function getRole(): ParticipantRole
+    {
+        return $this->role;
+    }
+
+    public function setRole(ParticipantRole $role): void
+    {
+        $this->role = $role;
+    }
+
+    public function getStatus(): ParticipantStatus
+    {
+        return $this->status;
+    }
+
+    public function getJoinedAt(): \DateTimeImmutable
+    {
+        return $this->joinedAt;
+    }
+
+    public function getLastSeenAt(): \DateTimeImmutable
+    {
+        return $this->lastSeenAt;
+    }
+
+    public function seen(): void
+    {
+        $this->lastSeenAt = new \DateTimeImmutable();
+    }
+}

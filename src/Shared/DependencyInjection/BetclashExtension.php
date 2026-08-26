@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\DependencyInjection;
+
+use App\Shared\Config\BetclashConfig;
+use App\Shared\Config\BettingConfig;
+use App\Shared\Config\DuelsConfig;
+use App\Shared\Config\EventConfig;
+use App\Shared\Config\RewardsConfig;
+use App\Shared\Config\TeamsConfig;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Extension\Extension;
+
+/**
+ * Traduit `config/betclash.yaml` en un graphe d'objets typés, construit une
+ * fois pour toutes à la compilation du conteneur.
+ */
+final class BetclashExtension extends Extension
+{
+    public function load(array $configs, ContainerBuilder $container): void
+    {
+        /** @var array{
+         *     event: array{name: string, edition: string, slug: string, timezone: string, starts_at: string, ends_at: string|null},
+         *     duels: array{rounds: int, legs_to_win: int, points: array<string, int>, fixed_match_penalty: int},
+         *     teams: array{count: int, legs_to_win: int},
+         *     betting: array{starting_tokens: int, max_stake_ratio: float, house_seed: int, rewards: array{duel_won: int, team_match_won: int, game_approved: int, best_game: int}},
+         *     titles: list<string>,
+         * } $config */
+        $config = $this->processConfiguration(new Configuration(), $configs);
+
+        $container->register(BetclashConfig::class, BetclashConfig::class)
+            ->setPublic(true)
+            ->setArguments([
+                new Definition(EventConfig::class, [
+                    $config['event']['name'],
+                    $config['event']['edition'],
+                    $config['event']['slug'],
+                    $config['event']['timezone'],
+                    $config['event']['starts_at'],
+                    $config['event']['ends_at'],
+                ]),
+                new Definition(DuelsConfig::class, [
+                    $config['duels']['rounds'],
+                    $config['duels']['legs_to_win'],
+                    $config['duels']['points'],
+                    $config['duels']['fixed_match_penalty'],
+                ]),
+                new Definition(TeamsConfig::class, [
+                    $config['teams']['count'],
+                    $config['teams']['legs_to_win'],
+                ]),
+                new Definition(BettingConfig::class, [
+                    $config['betting']['starting_tokens'],
+                    $config['betting']['max_stake_ratio'],
+                    $config['betting']['house_seed'],
+                    new Definition(RewardsConfig::class, [
+                        $config['betting']['rewards']['duel_won'],
+                        $config['betting']['rewards']['team_match_won'],
+                        $config['betting']['rewards']['game_approved'],
+                        $config['betting']['rewards']['best_game'],
+                    ]),
+                ]),
+                $config['titles'],
+            ])
+        ;
+    }
+}

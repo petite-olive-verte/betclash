@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\Entity;
+
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * La session anonyme : le cookie qui relie un téléphone à un participant, sans
+ * compte. Seule l'empreinte du jeton est stockée, jamais le jeton lui-même.
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'core_session')]
+#[ORM\UniqueConstraint(name: 'uniq_core_session_token', columns: ['token_hash'])]
+class Session
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Participant::class)]
+    #[ORM\JoinColumn(name: 'participant_id', nullable: false, onDelete: 'CASCADE')]
+    private Participant $participant;
+
+    #[ORM\Column(name: 'token_hash', length: 64)]
+    private string $tokenHash;
+
+    #[ORM\Column(name: 'user_agent_hint', length: 120, nullable: true)]
+    private ?string $userAgentHint;
+
+    #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column(name: 'last_used_at', type: Types::DATETIMETZ_IMMUTABLE)]
+    private \DateTimeImmutable $lastUsedAt;
+
+    #[ORM\Column(name: 'revoked_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $revokedAt = null;
+
+    public function __construct(
+        Participant $participant,
+        string $tokenHash,
+        ?string $userAgentHint = null,
+    ) {
+        $this->id = Uuid::v7();
+        $this->participant = $participant;
+        $this->tokenHash = $tokenHash;
+        $this->userAgentHint = $userAgentHint;
+        $this->createdAt = new \DateTimeImmutable();
+        $this->lastUsedAt = $this->createdAt;
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getParticipant(): Participant
+    {
+        return $this->participant;
+    }
+
+    public function getTokenHash(): string
+    {
+        return $this->tokenHash;
+    }
+
+    public function getUserAgentHint(): ?string
+    {
+        return $this->userAgentHint;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getLastUsedAt(): \DateTimeImmutable
+    {
+        return $this->lastUsedAt;
+    }
+
+    public function isRevoked(): bool
+    {
+        return null !== $this->revokedAt;
+    }
+
+    public function used(): void
+    {
+        $this->lastUsedAt = new \DateTimeImmutable();
+    }
+
+    public function revoke(): void
+    {
+        $this->revokedAt ??= new \DateTimeImmutable();
+    }
+}
