@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Marché introuvable — {{ event.name }}{% endblock %}
+
+{% block body %}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">Marché introuvable</h1>
+        </header>
+
+        <div class="card">
+            <p class="card__text">
+                Ce duel n'est pas — ou n'est plus — de cette partie. Reviens à la
+                partie : les duels ouverts aux paris y sont listés.
+            </p>
+            <a class="button button--quiet" href="{{ path('player', {code: event.joinCode}) }}">La partie</a>
+        </div>
+    </main>
+{% endblock %}

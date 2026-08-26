@@ -1,7 +1,7 @@
 /*
  * L'écran du téléphone, registre « marché » : dense, lisible à bout de bras.
- * Traduction des artboards « Joueur · Entrée » et « Joueur · Entrée, pseudo
- * pris » (design/Écran Joueur.dc.html). Aucune couleur, aucune taille n'est
+ * Traduction des artboards « Joueur · … » de design/Écran Joueur.dc.html —
+ * l'entrée, le lobby, puis le marché. Aucune couleur, aucune taille n'est
  * inventée ici : tout vient de assets/styles/tokens/.
  */
 
@@ -210,3 +210,220 @@
 @keyframes row-enter{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
 
 .list__empty{margin:0; font-size:var(--text-sm); color:var(--text-faint)}
+
+/* ---- Marché (artboards « Joueur · Marché ouvert », « ...fermé »,
+       « ...réglé », « ...mon duel », « Ticket déplié », « Ticket erreur ») ---- */
+
+.screen--market{gap:var(--sp-4)}
+
+.market__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3)}
+.market__back{font-size:var(--text-sm); color:var(--text-muted)}
+.market__back:hover{color:var(--text)}
+.wallet__cap{font-size:var(--text-micro); font-weight:600; color:var(--text-muted)}
+
+.market__title{display:flex; align-items:center; flex-wrap:wrap; gap:var(--sp-2)}
+.market__duel{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--text-lg);
+  line-height:var(--lh-tight);
+  letter-spacing:.02em;
+  text-transform:uppercase;
+}
+
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:var(--sp-1) var(--sp-3);
+  border-radius:var(--radius-pill);
+  font-size:var(--text-micro);
+  font-weight:700;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  white-space:nowrap;
+}
+.badge--live{background:var(--jeton-wash); color:var(--jeton)}
+.badge--info{background:var(--info-wash); color:var(--info)}
+.badge--gold{background:var(--gold-wash); color:var(--gold)}
+.badge--quiet{background:var(--surface-2); color:var(--text-muted)}
+.badge__dot{width:6px; height:6px; border-radius:var(--radius-pill); background:currentColor; animation:badge-pulse 1.6s infinite}
+@keyframes badge-pulse{0%,100%{opacity:1} 50%{opacity:.25}}
+
+/* Un joueur du duel voit les cotes, il ne peut pas les jouer : elles s'effacent. */
+.board-holder--mine .board__camps{opacity:.45}
+
+.board{display:flex; flex-direction:column; gap:var(--sp-3)}
+.board--dimmed .board__camps{opacity:.55}
+.board__camps{display:flex; gap:var(--sp-3)}
+.board__caveat{margin:0; font-size:var(--text-micro); color:var(--text-faint)}
+.board__pool{
+  display:flex;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  margin:0;
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-sm);
+  color:var(--text-muted);
+}
+.board__pool-value{font-weight:800; color:var(--jeton)}
+
+.camp{
+  flex:1;
+  min-width:0;
+  min-height:132px;
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  padding:var(--sp-4) var(--sp-3);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+}
+.camp__head{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.camp__label{font-size:var(--text-sm); font-weight:700}
+.camp__crown{
+  font-size:var(--text-micro);
+  font-weight:800;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--gold);
+  white-space:nowrap;
+}
+.camp__odds{font-family:var(--font-display); font-size:var(--text-xl); line-height:var(--lh-tight)}
+.camp__arrow{margin-left:var(--sp-1); font-size:var(--text-sm)}
+.camp__foot{margin-top:auto; display:flex; flex-direction:column; gap:var(--sp-1)}
+.camp__share{font-size:var(--text-xs); color:var(--text-muted)}
+
+.camp--winner{background:var(--gold-wash); border:2px solid var(--gold)}
+.camp--winner .camp__odds{color:var(--gold)}
+.camp--beaten{opacity:.6}
+
+/* Le sens du mouvement est posé par le contrôleur « odds », jamais par le
+   serveur : lui ne pousse qu'un état. */
+.camp--up .camp__odds{color:var(--market-up); animation:odds-move var(--dur-slow) var(--ease-out)}
+.camp--down .camp__odds{color:var(--market-down); animation:odds-move var(--dur-slow) var(--ease-out)}
+@keyframes odds-move{from{transform:scale(1.12)} to{transform:none}}
+
+.bar{height:6px; border-radius:3px; background:var(--surface-2); overflow:hidden}
+.bar__fill{height:100%; background:var(--jeton); transition:width var(--dur-base) var(--ease-out)}
+
+.band{
+  margin:0;
+  padding:var(--sp-3);
+  text-align:center;
+  background:var(--surface);
+  border:1px dashed var(--line-strong);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-sm);
+  font-weight:700;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.band--void{
+  background:var(--info-wash);
+  border-style:solid;
+  border-color:var(--info);
+  color:var(--info);
+  text-transform:none;
+  letter-spacing:normal;
+  font-weight:600;
+}
+
+.card__note{
+  margin:0;
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  text-align:center;
+  font-size:var(--text-sm);
+  line-height:var(--lh-normal);
+  color:var(--text-muted);
+}
+.card__note-strong{color:var(--text)}
+
+.slip{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+  padding:var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);
+}
+.slip__camps{display:flex; flex-wrap:wrap; gap:var(--sp-2); margin:0; padding:0; border:none}
+.slip__camps .card__eyebrow{flex-basis:100%; padding:0}
+.slip__camps .segment__choice{flex:1 1 40%}
+.segment__odds{font-weight:800; color:var(--gold)}
+
+.slip__amount{display:flex; align-items:center; gap:var(--sp-2)}
+.slip__input{
+  flex:1;
+  min-width:0;
+  padding:var(--sp-3);
+  text-align:center;
+  font-family:var(--font-body);
+  font-size:var(--text-lg);
+  font-weight:800;
+  color:var(--text);
+  background:var(--surface-2);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+}
+.slip__input:focus{outline:none; border-color:var(--gold); box-shadow:var(--focus-ring)}
+.slip__quick{
+  min-width:56px;
+  min-height:48px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--text-sm);
+  font-weight:700;
+  cursor:pointer;
+}
+.slip__quick:active{border-color:var(--gold)}
+
+.slip__line{display:flex; justify-content:space-between; gap:var(--sp-3); margin:0; font-size:var(--text-sm); color:var(--text-muted)}
+.slip__line-value{color:var(--text)}
+.slip__error{
+  margin:0;
+  padding:var(--sp-3);
+  background:var(--error-wash);
+  border:1px solid var(--error);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-sm);
+  color:var(--error);
+}
+
+.mine{display:flex; flex-direction:column; gap:var(--sp-2)}
+.mine__row{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  padding:var(--sp-2) var(--sp-3);
+  background:var(--surface-2);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-sm);
+}
+.mine__what{min-width:0}
+.mine__status{color:var(--text-faint)}
+.mine__gain{margin-left:auto; font-weight:700; color:var(--text-muted); white-space:nowrap}
+.mine__gain--won{color:var(--jeton)}
+.mine__withdraw{
+  padding:var(--sp-1) var(--sp-2);
+  background:none;
+  border:none;
+  font-family:var(--font-body);
+  font-size:var(--text-sm);
+  font-weight:700;
+  color:var(--info);
+  cursor:pointer;
+}

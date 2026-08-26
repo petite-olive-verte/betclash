@@ -1,0 +1,6 @@
+{# Une mise vient d'entrer ou de sortir : les cotes ont bougé pour toute la
+   salle (doc/07-temps-reel.md §3). Le tableau part entier — les parts se
+   recalculent ensemble. #}
+<turbo-stream action="replace" target="market-odds">
+    <template>{{ include('market/_odds.html.twig') }}</template>
+</turbo-stream>

@@ -21,8 +21,8 @@ services:
     # tests puissent vérifier ce qui est émis (doc/01-architecture.md §3).
     App\Tests\Support\SpyBus: ~
 
-    # Les services du marché n'ont pas encore d'appelant : leurs écrans et
-    # leurs handlers arrivent aux tickets suivants (MVP-11, MVP-13, MVP-14).
+    # Une partie des services du marché n'a pas encore d'appelant : l'ouverture
+    # et la clôture arrivent avec les duels (MVP-13, MVP-14).
     # Sans cette redéclaration publique, le conteneur les retirerait à la
     # compilation et les tests ne pourraient plus les atteindre.
     App\Module\Betting\Service\:

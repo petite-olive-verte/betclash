@@ -1,0 +1,117 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ title }} — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {% set open = market.acceptsBets %}
+    {# Le registre du badge suit l'état du marché ; son libellé vient du domaine. #}
+    {% set badges = {'open': 'live', 'closed': 'info', 'settled': 'gold', 'voided': 'quiet'} %}
+
+    <main class="screen screen--market">
+        <header class="market__top">
+            {# La grille du tour arrive avec MVP-17 : le retour mène pour
+               l'instant à l'écran de la partie. #}
+            <a class="market__back" href="{{ path('player', {code: event.joinCode}) }}">‹ La partie</a>
+            <span class="wallet tnum">
+                {{ wallet }}<span class="wallet__unit">jetons</span>
+                {% if open and not mine %}<span class="wallet__cap">· max {{ allowance.remaining }}</span>{% endif %}
+            </span>
+        </header>
+
+        <div class="market__title">
+            <h1 class="market__duel">{{ title }}</h1>
+            <span class="badge badge--{{ badges[market.status.value] }}">
+                {%- if open %}<span class="badge__dot"></span>{% endif -%}
+                {{ market.status.label }}
+            </span>
+        </div>
+
+        {# Les tuiles se grisent pour un joueur du duel, et le fragment poussé
+           n'en sait rien : la nuance tient sur cette enveloppe, que Mercure ne
+           remplace pas. #}
+        <div class="board-holder{{ mine ? ' board-holder--mine' }}">
+            {{ include('market/_odds.html.twig') }}
+        </div>
+
+        {% if market.status.value == 'closed' %}
+            <p class="band">Paris fermés — dernières cotes</p>
+        {% elseif market.status.value == 'voided' %}
+            <p class="band band--void">Remboursé : {{ market.voidReason }}</p>
+        {% endif %}
+
+        {% if mine %}
+            <p class="card__note">
+                Tu ne paries pas sur ton propre duel.<br>
+                <span class="card__note-strong">Va plutôt gagner tes manches.</span>
+            </p>
+        {% elseif open %}
+            <form class="slip" method="post" action="{{ path('market_bet', {code: event.joinCode, id: market.id}) }}"
+                  {{ stimulus_controller('stake') }}>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
+
+                <fieldset class="slip__camps">
+                    <legend class="card__eyebrow">Ta sélection</legend>
+                    {% for row in board.rows %}
+                        <input class="segment__radio" type="radio" name="outcome" id="camp-{{ row.outcomeId }}"
+                               value="{{ row.outcomeId }}"{{ selected == row.outcomeId or (selected is null and loop.first) ? ' checked' }}>
+                        <label class="segment__choice" for="camp-{{ row.outcomeId }}">
+                            {{ row.label }}
+                            <span class="tnum segment__odds">{{ row.hasOdds ? row.decimal|number_format(2, ',', ' ') : '—' }}</span>
+                        </label>
+                    {% endfor %}
+                </fieldset>
+
+                <div class="slip__amount">
+                    <input class="slip__input tnum" type="number" inputmode="numeric" name="amount" min="1"
+                           step="1" value="{{ amount ?? 10 }}" aria-label="Mise en jetons"
+                           {{ stimulus_target('stake', 'amount') }}>
+                    {% for shortcut in [5, 10] %}
+                        <button class="slip__quick" type="button"
+                                {{ stimulus_action('stake', 'fill') }} data-stake-value-param="{{ shortcut }}">{{ shortcut }}</button>
+                    {% endfor %}
+                    <button class="slip__quick" type="button"
+                            {{ stimulus_action('stake', 'fill') }} data-stake-value-param="{{ allowance.remaining }}">max</button>
+                </div>
+
+                <p class="slip__line tnum">
+                    <span>Plafond restant sur ce duel</span>
+                    <span class="slip__line-value">{{ allowance.remaining }} jeton{{ allowance.remaining > 1 ? 's' }} max</span>
+                </p>
+
+                {% if error %}
+                    <p class="slip__error">{{ error }}</p>
+                {% endif %}
+
+                <button class="button" type="submit">Miser</button>
+            </form>
+        {% endif %}
+
+        {% if bets is not empty %}
+            <section class="mine">
+                <h2 class="card__eyebrow">Mes mises</h2>
+                {% for bet in bets %}
+                    <div class="mine__row">
+                        <span class="mine__what tnum">
+                            {{ bet.amount }} sur {{ bet.outcome.label }}
+                            <span class="mine__status">{{ bet.status.label }}</span>
+                        </span>
+                        {% if bet.status.value == 'active' %}
+                            <span class="mine__gain tnum">gain potentiel {{ board.payout(bet.outcome.id.toRfc4122, bet.amount) }}</span>
+                            {% if open %}
+                                <form method="post" action="{{ path('market_withdraw', {code: event.joinCode, id: market.id}) }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
+                                    <input type="hidden" name="bet" value="{{ bet.id }}">
+                                    <button class="mine__withdraw" type="submit">Retirer</button>
+                                </form>
+                            {% endif %}
+                        {% elseif bet.status.value == 'won' %}
+                            <span class="mine__gain mine__gain--won tnum">+{{ bet.payout - bet.amount }} jetons</span>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </section>
+        {% endif %}
+    </main>
+{% endblock %}

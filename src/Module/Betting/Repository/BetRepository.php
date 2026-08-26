@@ -43,6 +43,27 @@ final class BetRepository extends ServiceEntityRepository
     }
 
     /**
+     * Ce qu'un parieur a posé sur un marché, retraits et règlements compris —
+     * la section « mes mises » de la page marché (MVP-11).
+     *
+     * Tout y est, y compris ce qui a quitté la cagnotte : le joueur doit
+     * pouvoir relire ce qu'il a fait, comme le livre de comptes le garde.
+     *
+     * @return list<Bet>
+     */
+    public function of(Market $market, Participant $participant): array
+    {
+        return $this->createQueryBuilder('b')
+            ->andWhere('b.market = :market')
+            ->andWhere('b.participant = :participant')
+            ->setParameter('market', $market)
+            ->setParameter('participant', $participant)
+            ->orderBy('b.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Les mises encore posées sur un marché, dans l'ordre où elles sont
      * tombées — l'UUID v7 rend cet ordre gratuit.
      *
