@@ -1,0 +1,14 @@
+# Analyse statique au niveau max (doc/09-ci-cd.md §5).
+# L'extension Symfony a besoin du conteneur compilé de l'env `dev`
+# (`bin/console cache:warmup`), l'extension Doctrine du gestionnaire d'entités
+# exposé par tests/object-manager.php.
+parameters:
+    level: max
+    tmpDir: .phpstan-cache
+    paths:
+        - src
+        - tests
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    doctrine:
+        objectManagerLoader: tests/object-manager.php
