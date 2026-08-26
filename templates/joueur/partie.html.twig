@@ -3,6 +3,8 @@
 {% block title %}{{ identite.nickname }} — {{ event.name }}{% endblock %}
 
 {% block body %}
+    {{ include('temps-reel/_abonnement.html.twig') }}
+
     <main class="ecran">
         <header class="entete">
             <p class="entete__marque">BetClash</p>
