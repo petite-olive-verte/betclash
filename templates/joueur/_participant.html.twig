@@ -1,0 +1,6 @@
+{# Une ligne de la liste « dans la partie », côté téléphone. #}
+<div class="ligne">
+    <span class="ligne__avatar">{{ avatar_glyph(participant.avatar) }}</span>
+    <span class="ligne__pseudo">{{ participant.nickname }}</span>
+    <span class="ligne__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}</span>
+</div>
