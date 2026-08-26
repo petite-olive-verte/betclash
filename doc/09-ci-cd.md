@@ -46,7 +46,9 @@ flowchart LR
 - **PHP 8.3**, Composer avec `--prefer-dist`, cache de `vendor/` et `.phpstan-cache/` par hash du lockfile.
 - Tous les outils sont **épinglés** dans `composer.json` / `package.json` ; Dependabot ouvre les PR de mise à jour (hebdo, groupées).
 - Une PR = un sujet ; squash merge sur `main` ; messages de commit en français, à l'impératif descriptif comme sur le dépôt de la page évènement (`feat: …`, `fix: …`, `docs: …`).
-- `main` est **toujours déployable**. Pas de branche `develop`.
+- `main` est **toujours déployable**. `develop` est la branche d'intégration : les PR de
+  ticket y sont fusionnées au fil de l'eau (y compris par les agents sandcastle), et
+  `develop` remonte dans `main` par une PR relue.
 
 ## 2. Environnements
 
