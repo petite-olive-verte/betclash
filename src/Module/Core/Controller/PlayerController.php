@@ -27,46 +27,46 @@ final class PlayerController extends AbstractController
         private readonly EventFinder $events,
         private readonly ParticipantRepository $participants,
         private readonly Subscription $subscription,
-        private readonly BalanceReaderInterface $soldes,
+        private readonly BalanceReaderInterface $balances,
     ) {
     }
 
-    #[Route('/e/{code}', name: 'partie', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
+    #[Route('/e/{code}', name: 'player', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
     public function __invoke(string $code, Request $request): Response
     {
         $event = $this->events->joinable($code);
 
         if (null === $event) {
-            return $this->render('joueur/code-inconnu.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
         }
 
         if (!$this->isGranted(EventVoter::PARTICIPANT, $event)) {
-            return $this->redirectToRoute('rejoindre', ['code' => $event->getJoinCode()->value]);
+            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
         }
 
-        $identite = $this->getUser();
-        \assert($identite instanceof ParticipantIdentity);
+        $identity = $this->getUser();
+        \assert($identity instanceof ParticipantIdentity);
 
-        $moi = $this->participants->find($identite->participantId);
-        \assert($moi instanceof Participant);
+        $me = $this->participants->find($identity->participantId);
+        \assert($me instanceof Participant);
 
         $lobby = $this->participants->lobby($event);
 
-        return $this->render('joueur/partie.html.twig', [
+        return $this->render('player/player.html.twig', [
             'event' => $event,
-            'identite' => $identite,
+            'identity' => $identity,
             'staff' => $this->isGranted(EventVoter::STAFF, $event),
             // Le compteur porte la salle entière ; la liste, tout le monde
             // sauf soi — on se lit déjà en haut de l'écran.
             'total' => \count($lobby),
-            'autres' => \array_values(\array_filter(
+            'others' => \array_values(\array_filter(
                 $lobby,
-                static fn (Participant $participant): bool => !$participant->getId()->equals($identite->participantId),
+                static fn (Participant $participant): bool => !$participant->getId()->equals($identity->participantId),
             )),
             // La cagnotte n'est pas une colonne : c'est la somme du livre de
             // comptes (doc/02-base-de-donnees.md §1).
-            'cagnotte' => $this->soldes->balance($moi),
-            'topics' => $this->subscription->forPlayer($request, $event->getId(), $identite->participantId),
+            'wallet' => $this->balances->balance($me),
+            'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
     }
 }

@@ -17,6 +17,7 @@ use App\Module\Core\Event\ParticipantJoined;
 use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -45,7 +46,7 @@ final class LedgerTest extends WebTestCase
 
         // `SchemaTool` ne connaît que les entités : le trigger de la migration
         // se pose à la main, sinon la suite testerait une table sans filet.
-        foreach (LedgerGuard::pose() as $sql) {
+        foreach (LedgerGuard::install() as $sql) {
             $entityManager->getConnection()->executeStatement($sql);
         }
 
@@ -54,30 +55,33 @@ final class LedgerTest extends WebTestCase
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
     }
 
-    public function testEntrerDansLaPartieCrediteLaCagnotteDeDepart(): void
+    #[TestDox('Entrer dans la partie crédite la cagnotte de départ')]
+    public function testJoiningTheGameCreditsTheStartingWallet(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $bob = $this->participant('Bob');
-        $entrees = $this->entrees();
+        $entries = $this->entries();
 
-        self::assertCount(1, $entrees);
-        self::assertSame(100, $entrees[0]->getAmount());
-        self::assertSame(LedgerKind::StartingTokens, $entrees[0]->getKind());
-        self::assertSame('+100 · cagnotte de départ', $entrees[0]->getMemo());
+        self::assertCount(1, $entries);
+        self::assertSame(100, $entries[0]->getAmount());
+        self::assertSame(LedgerKind::StartingTokens, $entries[0]->getKind());
+        self::assertSame('+100 · cagnotte de départ', $entries[0]->getMemo());
         self::assertSame(100, $this->wallet()->balance($bob));
     }
 
-    public function testUnSpectateurEntreAvecLaMemeCagnotte(): void
+    #[TestDox('Un spectateur entre avec la même cagnotte')]
+    public function testASpectatorJoinsWithTheSameWallet(): void
     {
-        $this->rejoint('Alice', role: 'spectator');
+        $this->joins('Alice', role: 'spectator');
 
         self::assertSame(100, $this->wallet()->balance($this->participant('Alice')));
     }
 
-    public function testLaCagnotteDeDepartNeSeCreditePasDeuxFois(): void
+    #[TestDox('La cagnotte de départ ne se crédite pas deux fois')]
+    public function testTheStartingWalletIsNotCreditedTwice(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $bob = $this->participant('Bob');
 
         // Le message rejoué : un handler relancé, un `betclash:seed` repassé.
@@ -85,16 +89,17 @@ final class LedgerTest extends WebTestCase
             new ParticipantJoined($bob->getId(), $bob->getEvent()->getId(), $bob->getRole()),
         );
 
-        self::assertCount(1, $this->entrees());
+        self::assertCount(1, $this->entries());
         self::assertSame(100, $this->wallet()->balance($bob));
     }
 
-    public function testUneClePriseRendLEcritureDOrigineSansEnCreerUneAutre(): void
+    #[TestDox("Une clé prise rend l'écriture d'origine sans en créer une autre")]
+    public function testATakenKeyReturnsTheOriginalEntryWithoutCreatingAnother(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $bob = $this->participant('Bob');
 
-        $rejeu = $this->ledger()->append(new LedgerEntry(
+        $replay = $this->ledger()->append(new LedgerEntry(
             $bob->getEvent(),
             $bob,
             100,
@@ -103,13 +108,14 @@ final class LedgerTest extends WebTestCase
             'une seconde tentative',
         ));
 
-        self::assertSame('+100 · cagnotte de départ', $rejeu->getMemo());
-        self::assertCount(1, $this->entrees());
+        self::assertSame('+100 · cagnotte de départ', $replay->getMemo());
+        self::assertCount(1, $this->entries());
     }
 
-    public function testLeSoldeEstLaSommeDuLivre(): void
+    #[TestDox('Le solde est la somme du livre')]
+    public function testTheBalanceIsTheSumOfTheLedger(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $bob = $this->participant('Bob');
 
         $this->ledger()->append(new LedgerEntry(
@@ -126,12 +132,13 @@ final class LedgerTest extends WebTestCase
         self::assertSame(80, $this->wallet()->balance($bob));
     }
 
-    public function testLaMaisonEcritSansParticipantEtNeToucheAucunSolde(): void
+    #[TestDox('La maison écrit sans participant et ne touche aucun solde')]
+    public function testTheHouseWritesWithoutParticipantAndTouchesNoBalance(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $bob = $this->participant('Bob');
 
-        $amorce = $this->ledger()->append(new LedgerEntry(
+        $seed = $this->ledger()->append(new LedgerEntry(
             $bob->getEvent(),
             null,
             -5,
@@ -142,43 +149,47 @@ final class LedgerTest extends WebTestCase
             Uuid::v7(),
         ));
 
-        self::assertNull($amorce->getParticipant());
+        self::assertNull($seed->getParticipant());
         self::assertSame(100, $this->wallet()->balance($bob));
     }
 
-    public function testLeLivreRefuseQuOnReecriveUneLigne(): void
+    #[TestDox("Le livre refuse qu'on réécrive une ligne")]
+    public function testTheLedgerRefusesRewritingARow(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $this->expectException(DriverException::class);
         $this->expectExceptionMessageMatches('/append-only/');
 
-        $this->connexion()->executeStatement('UPDATE bet_ledger_entry SET amount = 1000');
+        $this->connection()->executeStatement('UPDATE bet_ledger_entry SET amount = 1000');
     }
 
-    public function testLeLivreRefuseQuOnEnEffaceUne(): void
+    #[TestDox("Le livre refuse qu'on en efface une")]
+    public function testTheLedgerRefusesDeletingARow(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $this->expectException(DriverException::class);
         $this->expectExceptionMessageMatches('/append-only/');
 
-        $this->connexion()->executeStatement('DELETE FROM bet_ledger_entry');
+        $this->connection()->executeStatement('DELETE FROM bet_ledger_entry');
     }
 
-    public function testLeLivreRefuseQuOnLeVide(): void
+    #[TestDox("Le livre refuse qu'on le vide")]
+    public function testTheLedgerRefusesBeingTruncated(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $this->expectException(DriverException::class);
         $this->expectExceptionMessageMatches('/append-only/');
 
-        $this->connexion()->executeStatement('TRUNCATE bet_ledger_entry');
+        $this->connection()->executeStatement('TRUNCATE bet_ledger_entry');
     }
 
-    public function testLEcranJoueurLitLeSoldeDuLivreEtPasLaConfiguration(): void
+    #[TestDox("L'écran joueur lit le solde du livre, et pas la configuration")]
+    public function testThePlayerScreenReadsTheBalanceFromTheLedgerNotTheConfig(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $bob = $this->participant('Bob');
 
         $this->ledger()->append(new LedgerEntry(
@@ -194,24 +205,24 @@ final class LedgerTest extends WebTestCase
 
         $this->client->request('GET', '/e/'.$this->code);
 
-        self::assertSelectorTextContains('.cagnotte', '80');
+        self::assertSelectorTextContains('.wallet', '80');
     }
 
-    private function rejoint(string $pseudo, string $avatar = 'renard', string $role = 'player'): void
+    private function joins(string $nickname, string $avatar = 'renard', string $role = 'player'): void
     {
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
-            'pseudo' => $pseudo,
+            'nickname' => $nickname,
             'avatar' => $avatar,
             'role' => $role,
         ]);
     }
 
-    private function participant(string $pseudo): Participant
+    private function participant(string $nickname): Participant
     {
         $participant = self::getContainer()->get(EntityManagerInterface::class)
             ->getRepository(Participant::class)
-            ->findOneBy(['nickname' => $pseudo]);
+            ->findOneBy(['nickname' => $nickname]);
 
         self::assertInstanceOf(Participant::class, $participant);
 
@@ -221,7 +232,7 @@ final class LedgerTest extends WebTestCase
     /**
      * @return list<LedgerEntry>
      */
-    private function entrees(): array
+    private function entries(): array
     {
         return self::getContainer()->get(EntityManagerInterface::class)
             ->getRepository(LedgerEntry::class)
@@ -238,7 +249,7 @@ final class LedgerTest extends WebTestCase
         return self::getContainer()->get(Wallet::class);
     }
 
-    private function connexion(): \Doctrine\DBAL\Connection
+    private function connection(): \Doctrine\DBAL\Connection
     {
         return self::getContainer()->get(EntityManagerInterface::class)->getConnection();
     }

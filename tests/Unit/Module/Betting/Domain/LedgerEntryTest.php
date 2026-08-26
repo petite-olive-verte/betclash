@@ -13,6 +13,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,12 +23,13 @@ use PHPUnit\Framework\TestCase;
  */
 final class LedgerEntryTest extends TestCase
 {
-    public function testUnMouvementDeZeroJetonNaRienAEcrire(): void
+    #[TestDox("Un mouvement de zéro jeton n'a rien à écrire")]
+    public function testAZeroTokenMovementHasNothingToWrite(): void
     {
         $this->expectException(InvalidLedgerEntry::class);
 
         new LedgerEntry(
-            $this->evenement(),
+            $this->event(),
             null,
             0,
             LedgerKind::HouseSeed,
@@ -36,7 +38,8 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUneCagnotteDeDepartNePeutPasDebiter(): void
+    #[TestDox('Une cagnotte de départ ne peut pas débiter')]
+    public function testAStartingWalletCannotDebit(): void
     {
         $participant = $this->participant();
 
@@ -52,7 +55,8 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUneMiseNePeutPasCrediter(): void
+    #[TestDox('Une mise ne peut pas créditer')]
+    public function testABetCannotCredit(): void
     {
         $participant = $this->participant();
 
@@ -68,11 +72,12 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUnAjustementManuelVaDansLesDeuxSens(): void
+    #[TestDox('Un ajustement manuel va dans les deux sens')]
+    public function testAManualAdjustmentGoesBothWays(): void
     {
         $participant = $this->participant();
 
-        $retrait = new LedgerEntry(
+        $withdrawal = new LedgerEntry(
             $participant->getEvent(),
             $participant,
             -3,
@@ -80,7 +85,7 @@ final class LedgerEntryTest extends TestCase
             IdempotencyKey::fromString('manual:1'),
             'correction',
         );
-        $ajout = new LedgerEntry(
+        $added = new LedgerEntry(
             $participant->getEvent(),
             $participant,
             3,
@@ -89,11 +94,12 @@ final class LedgerEntryTest extends TestCase
             'correction',
         );
 
-        self::assertSame(-3, $retrait->getAmount());
-        self::assertSame(3, $ajout->getAmount());
+        self::assertSame(-3, $withdrawal->getAmount());
+        self::assertSame(3, $added->getAmount());
     }
 
-    public function testUnMouvementDeLaMaisonNaPasDeParticipant(): void
+    #[TestDox("Un mouvement de la maison n'a pas de participant")]
+    public function testAHouseMovementHasNoParticipant(): void
     {
         $participant = $this->participant();
 
@@ -109,12 +115,13 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUnMouvementDeJoueurExigeSonParticipant(): void
+    #[TestDox('Un mouvement de joueur exige son participant')]
+    public function testAPlayerMovementRequiresItsParticipant(): void
     {
         $this->expectException(InvalidLedgerEntry::class);
 
         new LedgerEntry(
-            $this->evenement(),
+            $this->event(),
             null,
             100,
             LedgerKind::StartingTokens,
@@ -123,14 +130,15 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUneEcritureResteDansLEvenementDeSonParticipant(): void
+    #[TestDox("Une écriture reste dans l'évènement de son participant")]
+    public function testAnEntryStaysInItsParticipantsEvent(): void
     {
         $participant = $this->participant();
 
         $this->expectException(InvalidLedgerEntry::class);
 
         new LedgerEntry(
-            $this->evenement(),
+            $this->event(),
             $participant,
             100,
             LedgerKind::StartingTokens,
@@ -139,7 +147,8 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    public function testUnMemoTropLongEstRefuse(): void
+    #[TestDox('Un mémo trop long est refusé')]
+    public function testATooLongMemoIsRejected(): void
     {
         $participant = $this->participant();
 
@@ -155,7 +164,7 @@ final class LedgerEntryTest extends TestCase
         );
     }
 
-    private function evenement(): Event
+    private function event(): Event
     {
         return new Event(
             'Olympiade de l\'adresse',
@@ -171,7 +180,7 @@ final class LedgerEntryTest extends TestCase
     private function participant(): Participant
     {
         return new Participant(
-            $this->evenement(),
+            $this->event(),
             Nickname::fromString('Alice'),
             'renard',
             ParticipantRole::Player,

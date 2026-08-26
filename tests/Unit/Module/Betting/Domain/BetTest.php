@@ -17,6 +17,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -27,124 +28,134 @@ use Symfony\Component\Uid\Uuid;
  */
 final class BetTest extends TestCase
 {
-    public function testUneMiseNaitActiveEtRetientSaCoteIndicative(): void
+    #[TestDox('Une mise naît active et retient sa cote indicative')]
+    public function testABetIsBornActiveAndKeepsItsIndicativeOdds(): void
     {
-        $mise = $this->mise(10);
+        $bet = $this->bet(10);
 
-        self::assertSame(BetStatus::Active, $mise->getStatus());
-        self::assertSame(10, $mise->getAmount());
-        self::assertSame(2.857, $mise->getOddsAtPlacement());
-        self::assertNull($mise->getPayout());
+        self::assertSame(BetStatus::Active, $bet->getStatus());
+        self::assertSame(10, $bet->getAmount());
+        self::assertSame(2.857, $bet->getOddsAtPlacement());
+        self::assertNull($bet->getPayout());
     }
 
-    public function testUneMiseDeZeroJetonNexistePas(): void
+    #[TestDox("Une mise de zéro jeton n'existe pas")]
+    public function testAZeroTokenBetDoesNotExist(): void
     {
         $this->expectException(InvalidBet::class);
 
-        $this->mise(0);
+        $this->bet(0);
     }
 
-    public function testOnNeMisePlusSurUnMarcheFerme(): void
+    #[TestDox('On ne mise plus sur un marché fermé')]
+    public function testNoMoreBettingOnAClosedMarket(): void
     {
-        $camp = $this->camp();
-        $camp->getMarket()->close();
+        $outcome = $this->outcome();
+        $outcome->getMarket()->close();
 
         $this->expectException(InvalidBet::class);
 
-        new Bet($camp, $this->participant($camp->getMarket()->getEvent()), 10, 1.0);
+        new Bet($outcome, $this->participant($outcome->getMarket()->getEvent()), 10, 1.0);
     }
 
-    public function testOnNeMiseQueDansSaProprePartie(): void
+    #[TestDox('On ne mise que dans sa propre partie')]
+    public function testYouOnlyBetInYourOwnGame(): void
     {
-        $camp = $this->camp();
+        $outcome = $this->outcome();
 
         $this->expectException(InvalidBet::class);
 
-        new Bet($camp, $this->participant($this->evenement()), 10, 1.0);
+        new Bet($outcome, $this->participant($this->event()), 10, 1.0);
     }
 
-    public function testUnRetraitRendLesJetonsEtHorodateSonGeste(): void
+    #[TestDox('Un retrait rend les jetons et horodate son geste')]
+    public function testAWithdrawalReturnsTheTokensAndStampsTheGesture(): void
     {
-        $mise = $this->mise(10);
-        $mise->withdraw();
+        $bet = $this->bet(10);
+        $bet->withdraw();
 
-        self::assertSame(BetStatus::Withdrawn, $mise->getStatus());
-        self::assertNotNull($mise->getWithdrawnAt());
+        self::assertSame(BetStatus::Withdrawn, $bet->getStatus());
+        self::assertNotNull($bet->getWithdrawnAt());
     }
 
-    public function testUneMiseNeQuitteLaCagnotteQuUneFois(): void
+    #[TestDox("Une mise ne quitte la cagnotte qu'une fois")]
+    public function testABetLeavesThePoolOnlyOnce(): void
     {
-        $mise = $this->mise(10);
-        $mise->withdraw();
+        $bet = $this->bet(10);
+        $bet->withdraw();
 
         $this->expectException(InvalidBet::class);
 
-        $mise->refund();
+        $bet->refund();
     }
 
-    public function testUnReglementRejoueNeRecrediteRien(): void
+    #[TestDox('Un règlement rejoué ne recrédite rien')]
+    public function testAReplayedSettlementCreditsNothing(): void
     {
-        $mise = $this->mise(10);
-        $mise->win(29);
+        $bet = $this->bet(10);
+        $bet->win(29);
 
-        self::assertSame(29, $mise->getPayout());
+        self::assertSame(29, $bet->getPayout());
 
         $this->expectException(InvalidBet::class);
 
-        $mise->win(29);
+        $bet->win(29);
     }
 
-    public function testUnGainNePeutPasEtreInferieurASaMise(): void
+    #[TestDox('Un gain ne peut pas être inférieur à sa mise')]
+    public function testAPayoutCannotBeLowerThanItsBet(): void
     {
         $this->expectException(InvalidBet::class);
 
-        $this->mise(10)->win(9);
+        $this->bet(10)->win(9);
     }
 
-    public function testUneMisePerdanteNeToucheRien(): void
+    #[TestDox('Une mise perdante ne touche rien')]
+    public function testALosingBetGetsNothing(): void
     {
-        $mise = $this->mise(10);
-        $mise->lose();
+        $bet = $this->bet(10);
+        $bet->lose();
 
-        self::assertSame(BetStatus::Lost, $mise->getStatus());
-        self::assertSame(0, $mise->getPayout());
+        self::assertSame(BetStatus::Lost, $bet->getStatus());
+        self::assertSame(0, $bet->getPayout());
     }
 
-    public function testUnRemboursementRendLaMiseEntiere(): void
+    #[TestDox('Un remboursement rend la mise entière')]
+    public function testARefundReturnsTheWholeBet(): void
     {
-        $mise = $this->mise(10);
-        $mise->refund();
+        $bet = $this->bet(10);
+        $bet->refund();
 
-        self::assertSame(BetStatus::Refunded, $mise->getStatus());
-        self::assertNull($mise->getPayout());
+        self::assertSame(BetStatus::Refunded, $bet->getStatus());
+        self::assertNull($bet->getPayout());
     }
 
-    private function mise(int $montant): Bet
+    private function bet(int $amount): Bet
     {
-        $camp = $this->camp();
+        $outcome = $this->outcome();
 
-        return new Bet($camp, $this->participant($camp->getMarket()->getEvent()), $montant, 2.857);
+        return new Bet($outcome, $this->participant($outcome->getMarket()->getEvent()), $amount, 2.857);
     }
 
-    private function camp(): Outcome
+    private function outcome(): Outcome
     {
-        $marche = new Market(
-            $this->evenement(),
+        $market = new Market(
+            $this->event(),
             SubjectType::Duel,
             Uuid::v7(),
             MarketKind::Winner,
             0.20,
         );
 
-        return new Outcome($marche, OutcomeDraft::joueur('Bob', Uuid::v7()), 0);
+        return new Outcome($market, OutcomeDraft::player('Bob', Uuid::v7()), 0);
     }
 
-    private function participant(Event $evenement): Participant
+    private function participant(Event $event): Participant
     {
-        return new Participant($evenement, Nickname::fromString('Chloé'), 'renard', ParticipantRole::Player);
+        return new Participant($event, Nickname::fromString('Chloé'), 'renard', ParticipantRole::Player);
     }
 
-    private function evenement(): Event
+    private function event(): Event
     {
         return new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234'));
     }

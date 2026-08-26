@@ -21,7 +21,7 @@ enum BetStatus: string
      * Seule la mise encore posée pèse dans la cagnotte du camp, donc dans la
      * cote : un retrait rend les jetons et sort du calcul.
      */
-    public function compteDansLaCagnotte(): bool
+    public function countsInPool(): bool
     {
         return self::Active === $this;
     }

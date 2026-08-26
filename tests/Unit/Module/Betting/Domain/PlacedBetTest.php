@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Module\Betting\Domain;
 
 use App\Module\Betting\Domain\Exception\InvalidSettlement;
 use App\Module\Betting\Domain\PlacedBet;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,23 +14,26 @@ use PHPUnit\Framework\TestCase;
  */
 final class PlacedBetTest extends TestCase
 {
-    public function testUneMiseSeLit(): void
+    #[TestDox('Une mise se lit')]
+    public function testABetCanBeRead(): void
     {
-        $mise = new PlacedBet('m1', 'bob', 10);
+        $bet = new PlacedBet('m1', 'bob', 10);
 
-        self::assertSame('m1', $mise->id);
-        self::assertSame('bob', $mise->outcomeId);
-        self::assertSame(10, $mise->amount);
+        self::assertSame('m1', $bet->id);
+        self::assertSame('bob', $bet->outcomeId);
+        self::assertSame(10, $bet->amount);
     }
 
-    public function testUneMiseNulleEstRefusee(): void
+    #[TestDox('Une mise nulle est refusée')]
+    public function testAZeroBetIsRejected(): void
     {
         $this->expectException(InvalidSettlement::class);
 
         new PlacedBet('m1', 'bob', 0);
     }
 
-    public function testUneMiseSansIdentifiantEstRefusee(): void
+    #[TestDox('Une mise sans identifiant est refusée')]
+    public function testABetWithoutAnIdentifierIsRejected(): void
     {
         $this->expectException(InvalidSettlement::class);
 

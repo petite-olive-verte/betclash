@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Module\Core\Domain;
 use App\Module\Core\Domain\Exception\InvalidJoinCode;
 use App\Module\Core\Domain\JoinCode;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,7 +16,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class JoinCodeTest extends TestCase
 {
-    public function testUnCodeTireAuHasardEstLisible(): void
+    #[TestDox('Un code tiré au hasard est lisible')]
+    public function testARandomlyDrawnCodeIsReadable(): void
     {
         for ($i = 0; $i < 200; ++$i) {
             $code = JoinCode::random();
@@ -25,26 +27,28 @@ final class JoinCodeTest extends TestCase
         }
     }
 
-    public function testLAlphabetEcarteLesCaracteresAmbigusEtNeRepeteRien(): void
+    #[TestDox("L'alphabet écarte les caractères ambigus et ne répète rien")]
+    public function testTheAlphabetDropsAmbiguousCharactersAndRepeatsNothing(): void
     {
-        foreach (['0', 'O', '1', 'I'] as $ambigu) {
-            self::assertStringNotContainsString($ambigu, JoinCode::ALPHABET);
+        foreach (['0', 'O', '1', 'I'] as $ambiguous) {
+            self::assertStringNotContainsString($ambiguous, JoinCode::ALPHABET);
         }
 
-        $symboles = \str_split(JoinCode::ALPHABET);
-        self::assertSame($symboles, \array_values(\array_unique($symboles)));
+        $symbols = \str_split(JoinCode::ALPHABET);
+        self::assertSame($symbols, \array_values(\array_unique($symbols)));
     }
 
-    #[DataProvider('saisiesTolerees')]
-    public function testLaSaisieEstNormalisee(string $saisie, string $attendu): void
+    #[DataProvider('toleratedInputs')]
+    #[TestDox('La saisie est normalisée')]
+    public function testInputIsNormalised(string $input, string $expected): void
     {
-        self::assertSame($attendu, JoinCode::fromString($saisie)->value);
+        self::assertSame($expected, JoinCode::fromString($input)->value);
     }
 
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function saisiesTolerees(): iterable
+    public static function toleratedInputs(): iterable
     {
         yield 'déjà propre' => ['K7PM3X', 'K7PM3X'];
         yield 'en minuscules' => ['k7pm3x', 'K7PM3X'];
@@ -52,18 +56,19 @@ final class JoinCodeTest extends TestCase
         yield 'avec des espaces' => [' K7P M3X ', 'K7PM3X'];
     }
 
-    #[DataProvider('saisiesRefusees')]
-    public function testUneSaisieIllisibleEstRefusee(string $saisie): void
+    #[DataProvider('rejectedInputs')]
+    #[TestDox('Une saisie illisible est refusée')]
+    public function testUnreadableInputIsRejected(string $input): void
     {
         $this->expectException(InvalidJoinCode::class);
 
-        JoinCode::fromString($saisie);
+        JoinCode::fromString($input);
     }
 
     /**
      * @return iterable<string, array{string}>
      */
-    public static function saisiesRefusees(): iterable
+    public static function rejectedInputs(): iterable
     {
         yield 'trop court' => ['K7PM3'];
         yield 'trop long' => ['K7PM3XY'];
@@ -73,7 +78,8 @@ final class JoinCodeTest extends TestCase
         yield 'vide' => [''];
     }
 
-    public function testDeuxCodesSeComparentParLeurValeur(): void
+    #[TestDox('Deux codes se comparent par leur valeur')]
+    public function testTwoCodesCompareByValue(): void
     {
         self::assertTrue(JoinCode::fromString('k7pm3x')->equals(JoinCode::fromString('K7PM3X')));
         self::assertFalse(JoinCode::fromString('K7PM3X')->equals(JoinCode::fromString('K7PM3Y')));

@@ -90,9 +90,9 @@ class LedgerEntry
             throw new InvalidLedgerEntry('Un mouvement de zéro jeton n\'a rien à écrire.');
         }
 
-        $signe = $kind->sign();
+        $sign = $kind->sign();
 
-        if (0 !== $signe && $signe !== ($amount <=> 0)) {
+        if (0 !== $sign && $sign !== ($amount <=> 0)) {
             throw new InvalidLedgerEntry(\sprintf('Un mouvement « %s » ne peut pas valoir %+d jetons.', $kind->value, $amount));
         }
 

@@ -1,0 +1,13 @@
+{# Une arrivée, poussée sur `lobby` (doc/07-temps-reel.md §2). Le même message
+   sert l'écran maître et les téléphones : Turbo n'applique que les actions
+   dont la cible existe sur l'écran qui les reçoit. #}
+<turbo-stream action="append" target="lobby-grid">
+    <template>{{ include('master/_participant.html.twig') }}</template>
+</turbo-stream>
+<turbo-stream action="append" target="lobby-list">
+    <template>{{ include('player/_participant.html.twig') }}</template>
+</turbo-stream>
+<turbo-stream action="update" targets=".lobby-count">
+    <template>{{ total }}</template>
+</turbo-stream>
+<turbo-stream action="remove" target="lobby-empty"></turbo-stream>

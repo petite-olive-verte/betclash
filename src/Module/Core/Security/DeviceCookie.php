@@ -21,14 +21,14 @@ final readonly class DeviceCookie
 
     public static function identify(Request $request): string
     {
-        $existant = $request->cookies->getString(self::NAME);
+        $existing = $request->cookies->getString(self::NAME);
 
-        return '' === $existant ? \bin2hex(\random_bytes(16)) : $existant;
+        return '' === $existing ? \bin2hex(\random_bytes(16)) : $existing;
     }
 
-    public static function create(string $identifiant, bool $secure): Cookie
+    public static function create(string $identifier, bool $secure): Cookie
     {
-        return Cookie::create(self::NAME, $identifiant)
+        return Cookie::create(self::NAME, $identifier)
             ->withExpires(new \DateTimeImmutable(self::LIFETIME))
             ->withPath('/')
             ->withHttpOnly(true)

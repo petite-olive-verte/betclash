@@ -24,7 +24,7 @@ final class Topic
      */
     private const string SELECTEUR_DUEL = 'duel/{duelId}';
 
-    private const string SELECTEUR_MARCHE = 'market/{marketId}';
+    private const string MARKET_SELECTOR = 'market/{marketId}';
 
     private function __construct()
     {
@@ -32,32 +32,32 @@ final class Topic
 
     public static function lobby(Uuid $eventId): string
     {
-        return self::canal($eventId, 'lobby');
+        return self::channel($eventId, 'lobby');
     }
 
     public static function state(Uuid $eventId): string
     {
-        return self::canal($eventId, 'state');
+        return self::channel($eventId, 'state');
     }
 
     public static function ranking(Uuid $eventId): string
     {
-        return self::canal($eventId, 'ranking');
+        return self::channel($eventId, 'ranking');
     }
 
     public static function duel(Uuid $eventId, Uuid $duelId): string
     {
-        return self::canal($eventId, 'duel/'.$duelId->toRfc4122());
+        return self::channel($eventId, 'duel/'.$duelId->toRfc4122());
     }
 
     public static function market(Uuid $eventId, Uuid $marketId): string
     {
-        return self::canal($eventId, 'market/'.$marketId->toRfc4122());
+        return self::channel($eventId, 'market/'.$marketId->toRfc4122());
     }
 
     public static function participant(Uuid $eventId, Uuid $participantId): string
     {
-        return self::canal($eventId, 'participant/'.$participantId->toRfc4122());
+        return self::channel($eventId, 'participant/'.$participantId->toRfc4122());
     }
 
     /**
@@ -73,8 +73,8 @@ final class Topic
             self::lobby($eventId),
             self::state($eventId),
             self::ranking($eventId),
-            self::canal($eventId, self::SELECTEUR_DUEL),
-            self::canal($eventId, self::SELECTEUR_MARCHE),
+            self::channel($eventId, self::SELECTEUR_DUEL),
+            self::channel($eventId, self::MARKET_SELECTOR),
         ];
     }
 
@@ -88,8 +88,8 @@ final class Topic
         return 1 === \preg_match('#^/event/[^/]+/participant/[^/]+$#', $topic);
     }
 
-    private static function canal(Uuid $eventId, string $suffixe): string
+    private static function channel(Uuid $eventId, string $suffix): string
     {
-        return '/event/'.$eventId->toRfc4122().'/'.$suffixe;
+        return '/event/'.$eventId->toRfc4122().'/'.$suffix;
     }
 }

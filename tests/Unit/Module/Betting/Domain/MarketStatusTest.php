@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Betting\Domain;
 
 use App\Module\Betting\Domain\MarketStatus;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,46 +15,52 @@ use PHPUnit\Framework\TestCase;
  */
 final class MarketStatusTest extends TestCase
 {
-    public function testUnMarcheOuvertSeFermeOuSAnnule(): void
+    #[TestDox("Un marché ouvert se ferme ou s'annule")]
+    public function testAnOpenMarketClosesOrIsVoided(): void
     {
-        self::assertTrue(MarketStatus::Open->peutAllerVers(MarketStatus::Closed));
-        self::assertTrue(MarketStatus::Open->peutAllerVers(MarketStatus::Voided));
-        self::assertFalse(MarketStatus::Open->peutAllerVers(MarketStatus::Settled));
+        self::assertTrue(MarketStatus::Open->canGoTo(MarketStatus::Closed));
+        self::assertTrue(MarketStatus::Open->canGoTo(MarketStatus::Voided));
+        self::assertFalse(MarketStatus::Open->canGoTo(MarketStatus::Settled));
     }
 
-    public function testUnMarcheFermeSeRegleOuSAnnule(): void
+    #[TestDox("Un marché fermé se règle ou s'annule")]
+    public function testAClosedMarketSettlesOrIsVoided(): void
     {
-        self::assertTrue(MarketStatus::Closed->peutAllerVers(MarketStatus::Settled));
-        self::assertTrue(MarketStatus::Closed->peutAllerVers(MarketStatus::Voided));
-        self::assertFalse(MarketStatus::Closed->peutAllerVers(MarketStatus::Open));
+        self::assertTrue(MarketStatus::Closed->canGoTo(MarketStatus::Settled));
+        self::assertTrue(MarketStatus::Closed->canGoTo(MarketStatus::Voided));
+        self::assertFalse(MarketStatus::Closed->canGoTo(MarketStatus::Open));
     }
 
-    public function testUnMarcheRegleNeSAnnuleQuApresCoup(): void
+    #[TestDox("Un marché réglé ne s'annule qu'après coup")]
+    public function testASettledMarketIsOnlyVoidedAfterwards(): void
     {
-        self::assertTrue(MarketStatus::Settled->peutAllerVers(MarketStatus::Voided));
-        self::assertFalse(MarketStatus::Settled->peutAllerVers(MarketStatus::Closed));
+        self::assertTrue(MarketStatus::Settled->canGoTo(MarketStatus::Voided));
+        self::assertFalse(MarketStatus::Settled->canGoTo(MarketStatus::Closed));
     }
 
-    public function testUnMarcheAnnuleEstUnTerminus(): void
+    #[TestDox('Un marché annulé est un terminus')]
+    public function testAVoidedMarketIsATerminus(): void
     {
-        foreach (MarketStatus::cases() as $cible) {
-            self::assertFalse(MarketStatus::Voided->peutAllerVers($cible));
+        foreach (MarketStatus::cases() as $target) {
+            self::assertFalse(MarketStatus::Voided->canGoTo($target));
         }
     }
 
-    public function testAucunMarcheNeRevientSurLuiMeme(): void
+    #[TestDox('Aucun marché ne revient sur lui-même')]
+    public function testNoMarketLoopsBackOnItself(): void
     {
-        foreach (MarketStatus::cases() as $statut) {
-            self::assertFalse($statut->peutAllerVers($statut));
+        foreach (MarketStatus::cases() as $status) {
+            self::assertFalse($status->canGoTo($status));
         }
     }
 
-    public function testSeulUnMarcheOuvertAccepteLesMises(): void
+    #[TestDox('Seul un marché ouvert accepte les mises')]
+    public function testOnlyAnOpenMarketAcceptsBets(): void
     {
-        self::assertTrue(MarketStatus::Open->accepteLesMises());
+        self::assertTrue(MarketStatus::Open->acceptsBets());
 
-        foreach ([MarketStatus::Closed, MarketStatus::Settled, MarketStatus::Voided] as $statut) {
-            self::assertFalse($statut->accepteLesMises());
+        foreach ([MarketStatus::Closed, MarketStatus::Settled, MarketStatus::Voided] as $status) {
+            self::assertFalse($status->acceptsBets());
         }
     }
 }

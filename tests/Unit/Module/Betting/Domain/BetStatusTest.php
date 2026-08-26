@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Betting\Domain;
 
 use App\Module\Betting\Domain\BetStatus;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,12 +14,13 @@ use PHPUnit\Framework\TestCase;
  */
 final class BetStatusTest extends TestCase
 {
-    public function testSeuleUneMiseActivePeseDansLaCagnotte(): void
+    #[TestDox('Seule une mise active pèse dans la cagnotte')]
+    public function testOnlyAnActiveBetWeighsInThePool(): void
     {
-        self::assertTrue(BetStatus::Active->compteDansLaCagnotte());
+        self::assertTrue(BetStatus::Active->countsInPool());
 
-        foreach ([BetStatus::Withdrawn, BetStatus::Won, BetStatus::Lost, BetStatus::Refunded] as $statut) {
-            self::assertFalse($statut->compteDansLaCagnotte());
+        foreach ([BetStatus::Withdrawn, BetStatus::Won, BetStatus::Lost, BetStatus::Refunded] as $status) {
+            self::assertFalse($status->countsInPool());
         }
     }
 }

@@ -37,9 +37,9 @@ final class ParticipantRepository extends ServiceEntityRepository
         /** @var list<Participant> $participants */
         $participants = $this->createQueryBuilder('p')
             ->andWhere('p.event = :event')
-            ->andWhere('p.status = :actif')
+            ->andWhere('p.status = :active')
             ->setParameter('event', $event)
-            ->setParameter('actif', ParticipantStatus::Active)
+            ->setParameter('active', ParticipantStatus::Active)
             ->orderBy('p.joinedAt', 'ASC')
             ->addOrderBy('p.id', 'ASC')
             ->getQuery()

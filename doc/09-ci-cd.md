@@ -145,6 +145,6 @@ AssetMapper, il n'y a pas de build, et le `package.json` de la racine ne sert qu
 l'outillage sandcastle.
 
 Les cibles PHP tournent sur la machine si son `php` tient le `>= 8.3` de `composer.json`,
-dans le conteneur `app` sinon — `RUNNER=hote|docker` force le choix. La CI, elle, appelle
+dans le conteneur `app` sinon — `RUNNER=host|docker` force le choix. La CI, elle, appelle
 les outils directement : ce qui a échoué doit se lire dans le log du job, pas derrière une
 cible `make`.

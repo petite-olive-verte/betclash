@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Entrer dans la partie — {{ event.name }}{% endblock %}
+
+{% block body %}
+    <form method="post" class="screen">
+        <header class="header">
+            <p class="header__brand">BetClash</p>
+            <h1 class="header__title">{{ event.name }}</h1>
+            <p class="header__meta">{{ event.edition }} · 10 &amp; 11 octobre</p>
+        </header>
+
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('join') }}">
+
+        <div class="field">
+            <span class="field__label">Code de partie</span>
+            <output class="field__input field__input--code tnum">{{ event.joinCode }}</output>
+        </div>
+
+        <div class="field{{ error ? ' field--rejected' : '' }}">
+            <label class="field__label" for="nickname">Ton pseudo</label>
+            <input class="field__input" type="text" id="nickname" name="nickname" value="{{ nickname }}"
+                   placeholder="ex. Bob" maxlength="24" autocomplete="off" autofocus required>
+            {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+        </div>
+
+        <div class="field">
+            <span class="field__label">Ton avatar</span>
+            <div class="avatars">
+                {% for key, glyph in avatars %}
+                    <input class="avatars__radio" type="radio" name="avatar" id="avatar-{{ key }}"
+                           value="{{ key }}"{{ key == avatar ? ' checked' : '' }}>
+                    <label class="avatars__choice" for="avatar-{{ key }}" title="{{ key }}">{{ glyph }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="segment">
+            <input class="segment__radio" type="radio" name="role" id="role-player"
+                   value="player"{{ role.value == 'player' ? ' checked' : '' }}>
+            <label class="segment__choice" for="role-player">🎯 Je joue</label>
+            <input class="segment__radio" type="radio" name="role" id="role-spectator"
+                   value="spectator"{{ role.value == 'spectator' ? ' checked' : '' }}>
+            <label class="segment__choice" for="role-spectator">🎲 Je regarde</label>
+        </div>
+
+        <button class="button push" type="submit">Entrer dans la partie</button>
+    </form>
+{% endblock %}

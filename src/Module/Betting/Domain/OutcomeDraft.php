@@ -36,13 +36,13 @@ final readonly class OutcomeDraft
     }
 
     /** Le camp d'un joueur : le marché `winner` d'un duel en compte deux. */
-    public static function joueur(string $label, Uuid $participantId): self
+    public static function player(string $label, Uuid $participantId): self
     {
         return new self($label, refParticipantId: $participantId);
     }
 
     /** Le camp d'une équipe : le marché `winner` d'un match du dimanche. */
-    public static function equipe(string $label, Uuid $teamId): self
+    public static function team(string $label, Uuid $teamId): self
     {
         return new self($label, refTeamId: $teamId);
     }

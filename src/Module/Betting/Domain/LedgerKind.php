@@ -6,7 +6,7 @@ namespace App\Module\Betting\Domain;
 
 /**
  * La nature d'un mouvement de jetons (doc/02-base-de-donnees.md §7). Elle
- * porte le sens du montant : le code appelant écrit `-$mise`, il ne choisit
+ * porte le sens du montant : le code appelant écrit `-$bet`, il ne choisit
  * pas si une mise débite.
  *
  * Le MVP n'en produit que quelques-unes pour l'instant ; la liste entière est

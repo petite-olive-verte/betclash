@@ -30,14 +30,14 @@ final class LedgerEntryRepository extends ServiceEntityRepository
      */
     public function balance(Participant $participant): int
     {
-        $somme = $this->createQueryBuilder('l')
+        $sum = $this->createQueryBuilder('l')
             ->select('SUM(l.amount)')
             ->andWhere('l.participant = :participant')
             ->setParameter('participant', $participant)
             ->getQuery()
             ->getSingleScalarResult();
 
-        return (int) $somme;
+        return (int) $sum;
     }
 
     public function findOneByIdempotencyKey(IdempotencyKey $key): ?LedgerEntry
@@ -54,35 +54,35 @@ final class LedgerEntryRepository extends ServiceEntityRepository
      *
      * @return array<string, int> outcomeId => jetons apportés
      */
-    public function apportsMaisonParCamp(array $outcomeIds): array
+    public function houseSeedsByOutcome(array $outcomeIds): array
     {
         if ([] === $outcomeIds) {
             return [];
         }
 
-        /** @var list<LedgerEntry> $ecritures */
-        $ecritures = $this->createQueryBuilder('l')
-            ->andWhere('l.referenceType = :camp')
-            ->andWhere('l.referenceId IN (:camps)')
-            ->andWhere('l.kind IN (:apports)')
-            ->setParameter('camp', ReferenceType::Outcome)
-            ->setParameter('camps', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outcomeIds))
-            ->setParameter('apports', [LedgerKind::HouseSeed, LedgerKind::HouseBoost])
+        /** @var list<LedgerEntry> $entries */
+        $entries = $this->createQueryBuilder('l')
+            ->andWhere('l.referenceType = :outcomeType')
+            ->andWhere('l.referenceId IN (:outcomeIds)')
+            ->andWhere('l.kind IN (:seedKinds)')
+            ->setParameter('outcomeType', ReferenceType::Outcome)
+            ->setParameter('outcomeIds', \array_map(static fn (Uuid $id): string => $id->toRfc4122(), $outcomeIds))
+            ->setParameter('seedKinds', [LedgerKind::HouseSeed, LedgerKind::HouseBoost])
             ->getQuery()
             ->getResult();
 
-        $apports = [];
+        $seeds = [];
 
-        foreach ($ecritures as $ecriture) {
-            $camp = $ecriture->getReferenceId()?->toRfc4122();
+        foreach ($entries as $entry) {
+            $outcome = $entry->getReferenceId()?->toRfc4122();
 
-            if (null === $camp) {
+            if (null === $outcome) {
                 continue;
             }
 
-            $apports[$camp] = ($apports[$camp] ?? 0) - $ecriture->getAmount();
+            $seeds[$outcome] = ($seeds[$outcome] ?? 0) - $entry->getAmount();
         }
 
-        return $apports;
+        return $seeds;
     }
 }

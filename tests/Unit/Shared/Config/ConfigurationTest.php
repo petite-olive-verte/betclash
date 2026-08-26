@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Shared\Config;
 
 use App\Shared\DependencyInjection\Configuration;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
@@ -17,9 +18,10 @@ use Symfony\Component\Yaml\Yaml;
  */
 final class ConfigurationTest extends TestCase
 {
-    public function testLeFichierDeLEditionEstValideEtComplet(): void
+    #[TestDox("Le fichier de l'édition est valide et complet")]
+    public function testTheEditionFileIsValidAndComplete(): void
     {
-        $config = self::process(self::fichierDeLEdition());
+        $config = self::process(self::editionFile());
 
         $event = self::section($config, 'event');
         self::assertSame("Olympiade de l'adresse", $event['name']);
@@ -54,7 +56,8 @@ final class ConfigurationTest extends TestCase
         );
     }
 
-    public function testLeStrictMinimumSuffitLeResteAUnDefaut(): void
+    #[TestDox('Le strict minimum suffit, le reste a un défaut')]
+    public function testTheBareMinimumIsEnoughTheRestHasADefault(): void
     {
         $config = self::process([
             'event' => [
@@ -77,8 +80,9 @@ final class ConfigurationTest extends TestCase
     /**
      * @param array<mixed, mixed> $edition
      */
-    #[DataProvider('editionsRefusees')]
-    public function testUneEditionIncoherenteEstRefusee(array $edition): void
+    #[DataProvider('rejectedEditions')]
+    #[TestDox('Une édition incohérente est refusée')]
+    public function testAnInconsistentEditionIsRejected(array $edition): void
     {
         $this->expectException(InvalidConfigurationException::class);
 
@@ -88,7 +92,7 @@ final class ConfigurationTest extends TestCase
     /**
      * @return iterable<string, array{array<mixed, mixed>}>
      */
-    public static function editionsRefusees(): iterable
+    public static function rejectedEditions(): iterable
     {
         yield 'sans évènement' => [['duels' => ['rounds' => 3]]];
         yield 'slug majuscule' => [self::edition(['event' => ['slug' => 'Olympiade-2026']])];
@@ -104,16 +108,16 @@ final class ConfigurationTest extends TestCase
     /**
      * L'édition de référence, à laquelle on greffe l'incohérence à tester.
      *
-     * @param array<string, array<string, mixed>> $ecarts
+     * @param array<string, array<string, mixed>> $gaps
      *
      * @return array<mixed, mixed>
      */
-    private static function edition(array $ecarts): array
+    private static function edition(array $gaps): array
     {
-        $edition = self::fichierDeLEdition();
+        $edition = self::editionFile();
 
-        foreach ($ecarts as $section => $valeurs) {
-            $edition[$section] = \array_merge(self::section($edition, $section), $valeurs);
+        foreach ($gaps as $section => $values) {
+            $edition[$section] = \array_merge(self::section($edition, $section), $values);
         }
 
         return $edition;
@@ -122,12 +126,12 @@ final class ConfigurationTest extends TestCase
     /**
      * @return array<mixed, mixed>
      */
-    private static function fichierDeLEdition(): array
+    private static function editionFile(): array
     {
-        $fichier = Yaml::parseFile(\dirname(__DIR__, 4).'/config/betclash.yaml');
-        self::assertIsArray($fichier);
+        $file = Yaml::parseFile(\dirname(__DIR__, 4).'/config/betclash.yaml');
+        self::assertIsArray($file);
 
-        return self::section($fichier, 'betclash');
+        return self::section($file, 'betclash');
     }
 
     /**
@@ -135,10 +139,10 @@ final class ConfigurationTest extends TestCase
      *
      * @return array<mixed, mixed>
      */
-    private static function section(array $config, string $cle): array
+    private static function section(array $config, string $key): array
     {
-        self::assertArrayHasKey($cle, $config);
-        $section = $config[$cle];
+        self::assertArrayHasKey($key, $config);
+        $section = $config[$key];
         self::assertIsArray($section);
 
         return $section;

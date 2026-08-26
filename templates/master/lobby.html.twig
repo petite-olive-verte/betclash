@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ event.name }} — écran maître{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Registre « moment » : fond saturé, une seule information à la fois,
+       lisible du fond de la salle (doc/15-maquettes.md §3). #}
+    <main class="master">
+        <p class="master__brand">BetClash</p>
+
+        <div class="invitation">
+            <div class="invitation__qr">{{ qr_svg(link) }}</div>
+            <div class="invitation__text">
+                <p class="invitation__call">Rejoins la partie</p>
+                <p class="invitation__code tnum">{{ event.joinCode }}</p>
+                <p class="invitation__url">{{ readableLink }}</p>
+            </div>
+        </div>
+
+        <section class="lobby">
+            <p class="lobby__counter tnum"><span class="lobby-count">{{ total }}</span> dans la partie</p>
+
+            <div class="lobby__grid" id="lobby-grid">
+                {% for participant in lobby %}
+                    {{ include('master/_participant.html.twig') }}
+                {% endfor %}
+            </div>
+
+            {% if total == 0 %}
+                <div class="lobby__empty" id="lobby-empty">
+                    <p class="lobby__empty-title">Personne pour l'instant.</p>
+                    <p class="lobby__empty-text">Scanne le code — le premier arrivé ouvre le bal.</p>
+                </div>
+            {% endif %}
+        </section>
+
+        <footer class="master__footer">
+            <p class="master__edition">{{ event.name }} · {{ event.edition }}</p>
+            {# « 10 & 11 octobre » : le mois ne se répète que si l'édition l'enjambe. #}
+            {% set sameMonth = event.endsAt and event.startsAt|date('m', event.timezone) == event.endsAt|date('m', event.timezone) %}
+            <p class="master__dates">
+                {{- event.startsAt|format_datetime(pattern: sameMonth ? 'd' : 'd MMMM', locale: 'fr', timezone: event.timezone) -}}
+                {%- if event.endsAt %} &amp; {{ event.endsAt|format_datetime(pattern: 'd MMMM', locale: 'fr', timezone: event.timezone) }}{% endif -%}
+            </p>
+        </footer>
+    </main>
+{% endblock %}

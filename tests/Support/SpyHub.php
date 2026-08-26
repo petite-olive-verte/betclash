@@ -22,7 +22,7 @@ use Symfony\Component\Mercure\Update;
 final class SpyHub implements HubInterface
 {
     /** @var list<Update> */
-    private static array $publiees = [];
+    private static array $published = [];
 
     public function __construct(private readonly HubInterface $hub)
     {
@@ -50,9 +50,9 @@ final class SpyHub implements HubInterface
 
     public function publish(Update $update): string
     {
-        self::$publiees[] = $update;
+        self::$published[] = $update;
 
-        return 'espion-'.\count(self::$publiees);
+        return 'espion-'.\count(self::$published);
     }
 
     /**
@@ -60,16 +60,16 @@ final class SpyHub implements HubInterface
      *
      * @return list<Update>
      */
-    public static function sur(string $topic): array
+    public static function on(string $topic): array
     {
         return \array_values(\array_filter(
-            self::$publiees,
+            self::$published,
             static fn (Update $update): bool => \in_array($topic, $update->getTopics(), true),
         ));
     }
 
-    public static function oublie(): void
+    public static function forget(): void
     {
-        self::$publiees = [];
+        self::$published = [];
     }
 }

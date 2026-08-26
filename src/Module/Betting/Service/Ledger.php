@@ -28,10 +28,10 @@ final readonly class Ledger
 
     public function append(LedgerEntry $entry): LedgerEntry
     {
-        $deja = $this->entries->findOneByIdempotencyKey($entry->getIdempotencyKey());
+        $already = $this->entries->findOneByIdempotencyKey($entry->getIdempotencyKey());
 
-        if (null !== $deja) {
-            return $deja;
+        if (null !== $already) {
+            return $already;
         }
 
         $this->entityManager->persist($entry);

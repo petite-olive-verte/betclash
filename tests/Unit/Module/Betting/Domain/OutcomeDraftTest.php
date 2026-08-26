@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Module\Betting\Domain;
 
 use App\Module\Betting\Domain\Exception\InvalidMarket;
 use App\Module\Betting\Domain\OutcomeDraft;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -15,27 +16,30 @@ use Symfony\Component\Uid\Uuid;
  */
 final class OutcomeDraftTest extends TestCase
 {
-    public function testUnCampSurUnJoueurPorteSonPseudo(): void
+    #[TestDox('Un camp sur un joueur porte son pseudo')]
+    public function testAnOutcomeOnAPlayerCarriesItsNickname(): void
     {
         $alice = Uuid::v7();
-        $camp = OutcomeDraft::joueur('Alice', $alice);
+        $outcome = OutcomeDraft::player('Alice', $alice);
 
-        self::assertSame('Alice', $camp->label);
-        self::assertSame($alice, $camp->refParticipantId);
-        self::assertNull($camp->refTeamId);
+        self::assertSame('Alice', $outcome->label);
+        self::assertSame($alice, $outcome->refParticipantId);
+        self::assertNull($outcome->refTeamId);
     }
 
-    public function testUnCampABesoinDUnLibelle(): void
+    #[TestDox("Un camp a besoin d'un libellé")]
+    public function testAnOutcomeNeedsALabel(): void
     {
         $this->expectException(InvalidMarket::class);
 
-        OutcomeDraft::joueur('   ', Uuid::v7());
+        OutcomeDraft::player('   ', Uuid::v7());
     }
 
-    public function testUnLibelleTropLongNeTiendraitPasDansLaColonne(): void
+    #[TestDox('Un libellé trop long ne tiendrait pas dans la colonne')]
+    public function testATooLongLabelWouldNotFitInTheColumn(): void
     {
         $this->expectException(InvalidMarket::class);
 
-        OutcomeDraft::joueur(\str_repeat('a', 41), Uuid::v7());
+        OutcomeDraft::player(\str_repeat('a', 41), Uuid::v7());
     }
 }

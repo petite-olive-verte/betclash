@@ -25,17 +25,17 @@ final readonly class LobbyPublisher
     ) {
     }
 
-    public function __invoke(ParticipantJoined $arrivee): void
+    public function __invoke(ParticipantJoined $arrival): void
     {
-        $participant = $this->participants->find($arrivee->participantId);
+        $participant = $this->participants->find($arrival->participantId);
 
         if (null === $participant) {
             return;
         }
 
         $this->publish->stream(
-            Topic::lobby($arrivee->eventId),
-            'temps-reel/_lobby-arrivee.html.twig',
+            Topic::lobby($arrival->eventId),
+            'realtime/_lobby-arrival.html.twig',
             [
                 'participant' => $participant,
                 'total' => \count($this->participants->lobby($participant->getEvent())),

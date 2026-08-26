@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Module\Betting\Domain;
 
 use App\Module\Betting\Domain\LedgerKind;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -18,7 +19,7 @@ final class LedgerKindTest extends TestCase
     /**
      * @return iterable<string, array{LedgerKind, int}>
      */
-    public static function mouvements(): iterable
+    public static function movements(): iterable
     {
         yield 'cagnotte de départ' => [LedgerKind::StartingTokens, 1];
         yield 'duel gagné' => [LedgerKind::DuelWon, 1];
@@ -31,26 +32,29 @@ final class LedgerKindTest extends TestCase
         yield 'ajustement manuel' => [LedgerKind::ManualAdjustment, 0];
     }
 
-    #[DataProvider('mouvements')]
-    public function testChaqueNatureImposeSonSigne(LedgerKind $kind, int $signe): void
+    #[DataProvider('movements')]
+    #[TestDox('Chaque nature impose son signe')]
+    public function testEveryKindImposesItsSign(LedgerKind $kind, int $sign): void
     {
-        self::assertSame($signe, $kind->sign());
+        self::assertSame($sign, $kind->sign());
     }
 
-    public function testSeulsLesMouvementsDeLaMaisonSontSansParticipant(): void
+    #[TestDox('Seuls les mouvements de la maison sont sans participant')]
+    public function testOnlyHouseMovementsHaveNoParticipant(): void
     {
-        $maison = \array_values(\array_filter(
+        $house = \array_values(\array_filter(
             LedgerKind::cases(),
             static fn (LedgerKind $kind): bool => $kind->isHouse(),
         ));
 
         self::assertSame(
             [LedgerKind::HouseSeed, LedgerKind::HouseBoost, LedgerKind::HouseRounding],
-            $maison,
+            $house,
         );
     }
 
-    public function testLaMaisonNeCrediteJamais(): void
+    #[TestDox('La maison ne crédite jamais')]
+    public function testTheHouseNeverCredits(): void
     {
         foreach (LedgerKind::cases() as $kind) {
             if ($kind->isHouse()) {

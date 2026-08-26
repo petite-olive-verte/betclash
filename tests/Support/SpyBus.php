@@ -37,21 +37,21 @@ final class SpyBus implements MiddlewareInterface
      *
      * @template T of object
      *
-     * @param class-string<T> $classe
+     * @param class-string<T> $class
      *
      * @return list<T>
      *
      * @phpstan-impure le registre bouge entre deux appels : c'est tout l'objet
      */
-    public static function de(string $classe): array
+    public static function of(string $class): array
     {
         return \array_values(\array_filter(
             self::$passes,
-            static fn (object $message): bool => $message instanceof $classe,
+            static fn (object $message): bool => $message instanceof $class,
         ));
     }
 
-    public static function oublie(): void
+    public static function forget(): void
     {
         self::$passes = [];
     }

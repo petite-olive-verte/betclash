@@ -156,11 +156,11 @@ class Market
      */
     public function getOutcomes(): array
     {
-        $camps = $this->outcomes->toArray();
+        $outcomes = $this->outcomes->toArray();
 
-        \usort($camps, static fn (Outcome $a, Outcome $b): int => $a->getPosition() <=> $b->getPosition());
+        \usort($outcomes, static fn (Outcome $a, Outcome $b): int => $a->getPosition() <=> $b->getPosition());
 
-        return $camps;
+        return $outcomes;
     }
 
     /** @internal appelé par `Outcome::__construct` */
@@ -171,7 +171,7 @@ class Market
         }
     }
 
-    public function contient(Outcome $outcome): bool
+    public function contains(Outcome $outcome): bool
     {
         return $outcome->getMarket()->getId()->equals($this->id);
     }
@@ -206,47 +206,47 @@ class Market
         return $this->voidedAt;
     }
 
-    public function accepteLesMises(): bool
+    public function acceptsBets(): bool
     {
-        return $this->status->accepteLesMises();
+        return $this->status->acceptsBets();
     }
 
     /** Le coup d'envoi : la première manche fige les cotes. */
     public function close(): void
     {
-        $this->closedAt = $this->transitionne(MarketStatus::Closed);
+        $this->closedAt = $this->transitionTo(MarketStatus::Closed);
     }
 
-    public function settle(Outcome $gagnant): void
+    public function settle(Outcome $winner): void
     {
-        if (!$this->contient($gagnant)) {
-            throw new InvalidMarket(\sprintf('Le camp « %s » n\'appartient pas à ce marché.', $gagnant->getLabel()));
+        if (!$this->contains($winner)) {
+            throw new InvalidMarket(\sprintf('Le camp « %s » n\'appartient pas à ce marché.', $winner->getLabel()));
         }
 
-        $this->settledAt = $this->transitionne(MarketStatus::Settled);
-        $this->winningOutcome = $gagnant;
+        $this->settledAt = $this->transitionTo(MarketStatus::Settled);
+        $this->winningOutcome = $winner;
     }
 
     public function void(string $reason): void
     {
-        $motif = \trim($reason);
+        $reason = \trim($reason);
 
-        if ('' === $motif) {
+        if ('' === $reason) {
             throw new InvalidMarket('Une annulation dit pourquoi : c\'est ce que lira le joueur remboursé.');
         }
 
-        $this->voidedAt = $this->transitionne(MarketStatus::Voided);
-        $this->voidReason = $motif;
+        $this->voidedAt = $this->transitionTo(MarketStatus::Voided);
+        $this->voidReason = $reason;
     }
 
     /** Refuse le saut d'état et rend l'heure du passage. */
-    private function transitionne(MarketStatus $cible): \DateTimeImmutable
+    private function transitionTo(MarketStatus $target): \DateTimeImmutable
     {
-        if (!$this->status->peutAllerVers($cible)) {
-            throw new InvalidMarketTransition(\sprintf('Un marché « %s » ne passe pas « %s ».', $this->status->value, $cible->value));
+        if (!$this->status->canGoTo($target)) {
+            throw new InvalidMarketTransition(\sprintf('Un marché « %s » ne passe pas « %s ».', $this->status->value, $target->value));
         }
 
-        $this->status = $cible;
+        $this->status = $target;
 
         return new \DateTimeImmutable();
     }

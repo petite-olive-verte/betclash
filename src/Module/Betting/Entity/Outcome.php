@@ -48,14 +48,14 @@ class Outcome
     #[ORM\Column(type: 'smallint')]
     private int $position;
 
-    public function __construct(Market $market, OutcomeDraft $camp, int $position)
+    public function __construct(Market $market, OutcomeDraft $outcome, int $position)
     {
         $this->id = Uuid::v7();
         $this->market = $market;
-        $this->label = $camp->label;
-        $this->refParticipantId = $camp->refParticipantId;
-        $this->refTeamId = $camp->refTeamId;
-        $this->refValue = $camp->refValue;
+        $this->label = $outcome->label;
+        $this->refParticipantId = $outcome->refParticipantId;
+        $this->refTeamId = $outcome->refTeamId;
+        $this->refValue = $outcome->refValue;
         $this->position = $position;
         $market->addOutcome($this);
     }
