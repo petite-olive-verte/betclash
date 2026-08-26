@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <meta name="design_doc_mode" content="canvas">
+  <link rel="stylesheet" href="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/tokens/colors.css">
+  <link rel="stylesheet" href="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/tokens/typography.css">
+  <link rel="stylesheet" href="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/tokens/spacing.css">
+  <link rel="stylesheet" href="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/tokens/effects.css">
+  <link rel="stylesheet" href="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/styles.css">
+  <script src="_ds/olympiade-de-l-adresse-design-system-c81a8956-51a0-4c0c-921b-9d5a1e31643b/_ds_bundle.js"></script>
+  <style>
+    :root{
+      --ink-jeton:#5fe0a2; --ink-terrain:#8ab8f0; --ink-loss:#f08b8b;
+      --ink-brand:var(--gold); --ink-info:var(--info); --ink-meta:var(--text-faint);
+    }
+    [data-theme="light"]{ --ink-jeton:#17855a; --ink-terrain:#2f6fb8; --ink-loss:#c04848; }
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+    @media (prefers-reduced-motion:reduce){*{animation:none !important}}
+    body{background:#07080c}
+    a{color:var(--info)} a:hover{color:var(--gold-strong)}
+  </style>
+</helmet>
+
+<section id="desk" style="padding:48px;display:flex;flex-direction:column;gap:56px;min-width:max-content;font-family:var(--font-body);color:#e9ecf3">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div style="font-family:var(--font-display);font-size:34px;letter-spacing:.04em;text-transform:uppercase;color:#e9ecf3">Desk — greffier &amp; commissaire · 390×844</div>
+    <div style="font-size:13px;color:#8d95a9">Registre « marché » dense · gros boutons, peu de texte. Autres surfaces : <a href="Écran Maître.dc.html">Écran Maître</a> · <a href="Écran Joueur.dc.html">Écran Joueur</a></div>
+  </div>
+
+  <!-- ============ GREFFIER ============ -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5b6478">Greffier — liste · saisie · confirmation · conflit · match d'équipe</div>
+    <div style="display:flex;gap:32px;align-items:flex-start">
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Duels du tour — filtre « à saisir »</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Liste greffier" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:14px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <div style="font-family:var(--font-display);font-size:26px;text-transform:uppercase">Saisie</div>
+            <div style="font-size:12px;color:var(--text-muted)">Tour 3 / 5 · greffier : Karim</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <span style="border-radius:var(--radius-pill);padding:8px 16px;font-size:13px;font-weight:700;background:var(--gold);color:#181205;min-height:44px;display:inline-flex;align-items:center">À saisir · 3</span>
+            <span style="border-radius:var(--radius-pill);padding:8px 16px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--line);color:var(--text-muted);min-height:44px;display:inline-flex;align-items:center">En cours</span>
+            <span style="border-radius:var(--radius-pill);padding:8px 16px;font-size:13px;font-weight:600;background:var(--surface);border:1px solid var(--line);color:var(--text-muted);min-height:44px;display:inline-flex;align-items:center">Terminés</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1;overflow:hidden">
+            <sc-for list="{{ greffierDuels }}" as="d" hint-placeholder-count="6">
+              <div style="display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid {{ d.border }};border-radius:var(--radius-md);padding:14px;min-height:64px">
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ d.pair }}</div>
+                  <div style="font-size:12px;color:var(--text-muted)">{{ d.meta }}</div>
+                </div>
+                <span class="tnum" style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:{{ d.stateColor }}">{{ d.state }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Saisie d'un duel — deux boutons géants</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Saisie duel" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:16px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Duels à saisir</div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px">
+            <span style="font-size:19px;font-weight:800;text-align:right">Alice</span>
+            <span class="tnum" style="font-family:var(--font-display);font-size:56px;line-height:1;color:var(--gold)">1 – 1</span>
+            <span style="font-size:19px;font-weight:800">Bob</span>
+          </div>
+          <div style="text-align:center;font-size:12px;color:var(--text-muted)">manches · Fléchettes molles · Terrain 2</div>
+          <div style="display:flex;gap:12px;flex:1;min-height:0">
+            <button style="flex:1;border:none;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--line-strong);color:var(--text);font-family:var(--font-body);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px" style-active="transform:scale(.97)">
+              <span style="font-size:13px;color:var(--text-muted)">Manche pour</span>
+              <span style="font-family:var(--font-display);font-size:34px;text-transform:uppercase">Alice</span>
+            </button>
+            <button style="flex:1;border:none;border-radius:var(--radius-lg);background:var(--surface);border:1px solid var(--line-strong);color:var(--text);font-family:var(--font-body);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px" style-active="transform:scale(.97)">
+              <span style="font-size:13px;color:var(--text-muted)">Manche pour</span>
+              <span style="font-family:var(--font-display);font-size:34px;text-transform:uppercase">Bob</span>
+            </button>
+          </div>
+          <button style="min-height:44px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:13px;font-weight:600;font-family:var(--font-body);cursor:pointer">Annuler la dernière manche</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Dernier point — confirmation</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Confirmation" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:16px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Duels à saisir</div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;text-align:center">
+            <div style="font-family:var(--font-display);font-size:34px;text-transform:uppercase">Alice gagne</div>
+            <div class="tnum" style="font-family:var(--font-display);font-size:80px;line-height:1;color:var(--gold)">2 – 1</div>
+            <div style="font-size:14px;color:var(--text-muted)">Fléchettes molles · Terrain 2<br><span class="tnum">Alice +3 pts · Bob +1 pt · le marché se règle</span></div>
+          </div>
+          <button style="min-height:56px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:17px;font-weight:800;font-family:var(--font-body);cursor:pointer">Confirmer le résultat</button>
+          <button style="min-height:48px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:14px;font-weight:600;font-family:var(--font-body);cursor:pointer">Revenir à la saisie</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Conflit de saisie</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Conflit" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:16px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Duels à saisir</div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;opacity:.5">
+            <span style="font-size:19px;font-weight:800;text-align:right">Alice</span>
+            <span class="tnum" style="font-family:var(--font-display);font-size:56px;line-height:1">2 – 1</span>
+            <span style="font-size:19px;font-weight:800">Bob</span>
+          </div>
+          <div style="background:var(--info-wash);border:1px solid rgba(90,169,255,.4);border-radius:var(--radius-md);padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:15px;font-weight:700;color:var(--info)">Déjà saisi par Karim il y a 10 s</div>
+            <div class="tnum" style="font-size:14px;color:var(--text-muted)">Son résultat : Alice gagne 2 – 1 — identique au tien.</div>
+          </div>
+          <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:15px;font-weight:800;font-family:var(--font-body);cursor:pointer">OK, rien à faire</button>
+          <button style="min-height:48px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:14px;font-weight:600;font-family:var(--font-body);cursor:pointer">Signaler un désaccord au commissaire</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Match d'équipe — meilleur joueur avant confirmation</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Match d'équipe" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:16px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Matchs à saisir</div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px">
+            <span style="font-size:17px;font-weight:800;text-align:right">Équipe Alice</span>
+            <span class="tnum" style="font-family:var(--font-display);font-size:48px;line-height:1;color:var(--gold)">2 – 0</span>
+            <span style="font-size:17px;font-weight:800">Équipe Zoé</span>
+          </div>
+          <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin-top:8px">Meilleur joueur du match</div>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1;overflow:hidden">
+            <sc-for list="{{ mvpChoices }}" as="p" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:12px;background:{{ p.bg }};border:1px solid {{ p.border }};border-radius:var(--radius-md);padding:12px 14px;min-height:56px">
+                <span style="font-size:20px">{{ p.glyph }}</span>
+                <span style="font-size:15px;font-weight:700">{{ p.name }}</span>
+                <span style="margin-left:auto;font-size:12px;color:var(--text-muted)">{{ p.team }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <button style="min-height:56px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer">Confirmer · Équipe Alice 2 – 0</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ COMMISSAIRE ============ -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5b6478">Commissaire — direction · générer le tour · litiges</div>
+    <div style="display:flex;gap:32px;align-items:flex-start">
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Direction — phase, écran, reprises</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Direction" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:14px">
+          <div style="font-family:var(--font-display);font-size:26px;text-transform:uppercase">Direction</div>
+          <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)">Phase active</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--info)"><span style="width:6px;height:6px;border-radius:50%;background:var(--info);animation:pulse 1.6s infinite"></span>en cours</span>
+            </div>
+            <div style="font-size:17px;font-weight:800">Tour 3 — duels · paris ouverts</div>
+            <div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px">
+              <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)">Phase suivante : fin du tour 3</div>
+              <div style="font-size:13px;color:var(--text-muted)">→ ferme les 2 marchés encore ouverts<br>→ les mises non réglées seront remboursées<br>→ fige le classement du tour</div>
+            </div>
+            <button style="min-height:48px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:14px;font-weight:800;font-family:var(--font-body);cursor:pointer">Passer à la phase suivante</button>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)">Écran maître</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span style="border-radius:var(--radius-pill);padding:7px 12px;font-size:12px;font-weight:700;background:var(--gold);color:#181205">Duel en cours</span>
+              <span style="border-radius:var(--radius-pill);padding:7px 12px;font-size:12px;font-weight:600;background:var(--surface-2);border:1px solid var(--line);color:var(--text-muted)">Grille</span>
+              <span style="border-radius:var(--radius-pill);padding:7px 12px;font-size:12px;font-weight:600;background:var(--surface-2);border:1px solid var(--line);color:var(--text-muted)">Classement</span>
+              <span style="border-radius:var(--radius-pill);padding:7px 12px;font-size:12px;font-weight:600;background:var(--surface-2);border:1px solid var(--line);color:var(--text-muted)">Auto</span>
+            </div>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)">Reprise de session · 1 demande</div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span style="font-size:18px">🐢</span>
+              <span style="font-size:14px;font-weight:700">« Tom »</span>
+              <span style="font-size:12px;color:var(--text-muted)">code oublié</span>
+              <div style="margin-left:auto;display:flex;gap:6px">
+                <button style="min-height:40px;padding:0 14px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:12px;font-weight:800;font-family:var(--font-body);cursor:pointer">Valider</button>
+                <button style="min-height:40px;padding:0 14px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:12px;font-weight:600;font-family:var(--font-body);cursor:pointer">Refuser</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Générer le tour — aperçu avant publication</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Générer le tour" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:14px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Direction</div>
+          <div style="font-family:var(--font-display);font-size:24px;text-transform:uppercase">Tour 4 — aperçu</div>
+          <div style="background:var(--gold-wash);border:1px solid var(--gold-line);border-radius:var(--radius-sm);padding:10px 12px;font-size:12.5px;color:var(--text-muted)">⚠️ Appariement relâché : Alice et Karim se sont déjà affrontés (T1). Échange possible ci-dessous.</div>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1;overflow:hidden">
+            <sc-for list="{{ apercu }}" as="d" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;min-height:56px">
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:14.5px;font-weight:700">{{ d.pair }}</div>
+                  <div style="font-size:12px;color:var(--text-muted)">{{ d.meta }}</div>
+                </div>
+                <button style="min-height:40px;min-width:40px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:15px;cursor:pointer;font-family:var(--font-body)">⇄</button>
+              </div>
+            </sc-for>
+          </div>
+          <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer">Publier le tour 4</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Litiges — motif obligatoire, visible de tous</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Desk · Litiges" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:14px">
+          <div style="font-size:14px;color:var(--text-muted)">‹ Direction</div>
+          <div style="font-family:var(--font-display);font-size:24px;text-transform:uppercase">Litiges &amp; décisions</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <button style="min-height:56px;border-radius:var(--radius-md);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px;font-weight:700;font-family:var(--font-body);cursor:pointer">Annuler un duel</button>
+            <button style="min-height:56px;border-radius:var(--radius-md);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px;font-weight:700;font-family:var(--font-body);cursor:pointer">Corriger un score</button>
+            <button style="min-height:56px;border-radius:var(--radius-md);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px;font-weight:700;font-family:var(--font-body);cursor:pointer">Pénalité</button>
+            <button style="min-height:56px;border-radius:var(--radius-md);background:var(--surface);border:1px solid var(--line);color:var(--text);font-size:13.5px;font-weight:700;font-family:var(--font-body);cursor:pointer">⚡ Booster un marché</button>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:12px">
+            <div style="font-size:14px;font-weight:800">Annuler le duel Karim — Lina</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label style="font-size:12px;font-weight:600;color:var(--text-muted)">Motif <span style="color:var(--error)">*</span> — visible de tous</label>
+              <div style="background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--radius-sm);padding:12px;font-size:14px">Match arrangé — pacte de partage constaté.</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <span style="flex:1;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-pill);background:var(--surface-2);border:1px solid var(--gold);font-size:13px;font-weight:700">Ne pas rejouer</span>
+              <span style="flex:1;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-pill);background:var(--surface-2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--text-muted)">Rejouer</span>
+            </div>
+            <div class="tnum" style="font-size:12.5px;color:var(--text-muted)">Effets : −3 pts chacun · mises remboursées · annonce sur l'écran maître.</div>
+            <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--error);color:#fff;font-size:15px;font-weight:800;font-family:var(--font-body);cursor:pointer">Annuler le duel</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Draft — écran maître (N colonnes)</div>
+        <div data-screen-label="Maître · Draft" style="width:1200px;height:675px;flex:none;overflow:hidden;border-radius:10px;outline:1px solid #272e3c;background:radial-gradient(900px 500px at 50% -10%, var(--moment-bg), var(--moment-bg-2) 72%);color:#e9ecf3;display:flex;flex-direction:column;padding:32px 48px;gap:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-family:var(--font-display);font-size:32px;text-transform:uppercase">Draft des équipes</div>
+            <div style="font-size:15px;font-weight:700;color:var(--moment-gold)">Au tour de : Alice</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;flex:1">
+            <sc-for list="{{ draftCols }}" as="t" hint-placeholder-count="4">
+              <div style="background:rgba(255,255,255,.06);border:1px solid {{ t.border }};border-radius:var(--radius-md);padding:14px;display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:{{ t.titleColor }}">{{ t.name }}</div>
+                <sc-for list="{{ t.members }}" as="m" hint-placeholder-count="3">
+                  <div style="display:flex;align-items:center;gap:8px;font-size:14px"><span>{{ m.glyph }}</span><span style="font-weight:600">{{ m.name }}</span></div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center;border-top:1px solid rgba(255,255,255,.12);padding-top:14px">
+            <span style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8d95a9">Restants</span>
+            <sc-for list="{{ draftRest }}" as="m" hint-placeholder-count="5">
+              <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border-radius:var(--radius-pill);padding:6px 12px;font-size:13px">{{ m.glyph }} {{ m.name }}</span>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;clair&quot;,&quot;options&quot;:[&quot;clair&quot;,&quot;sombre&quot;],&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Thème&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const theme = this.props.theme ?? 'clair';
+    const themeAttr = theme === 'sombre' ? 'dark' : 'light';
+    const greffierDuels = [
+      { pair: 'Alice — Bob', meta: 'Fléchettes molles · Terrain 2', state: 'À saisir', stateColor: 'var(--gold)', border: 'var(--gold-line)' },
+      { pair: 'Zoé — Karim', meta: 'Mölkky · Terrain 1', state: 'À saisir', stateColor: 'var(--gold)', border: 'var(--gold-line)' },
+      { pair: 'Lina — Malo', meta: 'Palet breton · Terrain 3', state: 'À saisir', stateColor: 'var(--gold)', border: 'var(--gold-line)' },
+      { pair: 'Inès — Sacha', meta: 'Curling de table · Terrain 4', state: 'En cours', stateColor: 'var(--info)', border: 'var(--line)' },
+      { pair: 'Noé — Léa', meta: 'Lancer d\'anneaux · Terrain 1', state: 'Terminé', stateColor: 'var(--text-faint)', border: 'var(--line)' },
+      { pair: 'Tom — Yanis', meta: 'Chamboule-tout · Terrain 3', state: 'Terminé', stateColor: 'var(--text-faint)', border: 'var(--line)' },
+    ];
+    const mvpChoices = [
+      { name: 'Alice', glyph: '🦊', team: 'Équipe Alice', bg: 'var(--gold-wash)', border: 'var(--gold-line)' },
+      { name: 'Malo', glyph: '🐝', team: 'Équipe Alice', bg: 'var(--surface)', border: 'var(--line)' },
+      { name: 'Zoé', glyph: '🐸', team: 'Équipe Zoé', bg: 'var(--surface)', border: 'var(--line)' },
+      { name: 'Noé', glyph: '🐨', team: 'Équipe Zoé', bg: 'var(--surface)', border: 'var(--line)' },
+    ];
+    const apercu = [
+      { pair: 'Alice — Karim', meta: 'déjà joué au T1 · relâché' },
+      { pair: 'Bob — Zoé', meta: '7 pts vs 12 pts' },
+      { pair: 'Lina — Inès', meta: '11 pts vs 9 pts' },
+      { pair: 'Malo — Sacha', meta: '10 pts vs 8 pts' },
+      { pair: 'Noé — Tom', meta: '8 pts vs 7 pts' },
+    ];
+    const draftCols = [
+      { name: 'Équipe Alice', border: 'var(--gold-line)', titleColor: 'var(--moment-gold)', members: [{ glyph: '🦊', name: 'Alice · cap.' }, { glyph: '🐝', name: 'Malo' }, { glyph: '🐨', name: 'Noé' }] },
+      { name: 'Équipe Zoé', border: 'rgba(255,255,255,.14)', titleColor: '#e9ecf3', members: [{ glyph: '🐸', name: 'Zoé · cap.' }, { glyph: '🐙', name: 'Lina' }] },
+      { name: 'Équipe Karim', border: 'rgba(255,255,255,.14)', titleColor: '#e9ecf3', members: [{ glyph: '🦉', name: 'Karim · cap.' }, { glyph: '🐯', name: 'Sacha' }] },
+      { name: 'Équipe Bob', border: 'rgba(255,255,255,.14)', titleColor: '#e9ecf3', members: [{ glyph: '🐻', name: 'Bob · cap.' }, { glyph: '🦁', name: 'Inès' }] },
+    ];
+    const draftRest = [
+      { glyph: '🐼', name: 'Léa' }, { glyph: '🦄', name: 'Tom' }, { glyph: '🐺', name: 'Yanis' },
+      { glyph: '🐢', name: 'Emma' }, { glyph: '🦅', name: 'Hugo' },
+    ];
+    return { themeAttr, greffierDuels, mvpChoices, apercu, draftCols, draftRest };
+  }
+}
+</script>
+</body>
+</html>

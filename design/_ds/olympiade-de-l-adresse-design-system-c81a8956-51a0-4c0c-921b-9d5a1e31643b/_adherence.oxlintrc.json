@@ -1,0 +1,347 @@
+{
+  "plugins": [
+    "react",
+    "import"
+  ],
+  "rules": {
+    "react/forbid-elements": [
+      "warn",
+      {
+        "forbid": []
+      }
+    ],
+    "no-restricted-imports": [
+      "warn",
+      {
+        "patterns": [
+          {
+            "group": [
+              "components/betting/**",
+              "components/core/**",
+              "components/feedback/**",
+              "components/forms/**",
+              "components/leaderboard/**",
+              "components/moment/**",
+              "ui_kits/olympiade/**"
+            ],
+            "message": "Import design-system components from 'index.js', not component internals."
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "warn",
+      {
+        "selector": "Literal[value=/#[0-9a-fA-F]{3,8}\\b/]",
+        "message": "Raw hex color — use a design-system color token via var()."
+      },
+      {
+        "selector": "Literal[value=/\\b\\d+px\\b/]",
+        "message": "Raw px value — use a design-system spacing token via var()."
+      },
+      {
+        "selector": "Literal[value=/font-family\\s*:\\s*(?!['\\\"]?(?:Anton|Inter))/i]",
+        "message": "Font not provided by the design system. Available: Anton, Inter."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute > JSXIdentifier[name!=/^(?:children|kind|key|ref|className|style|children)$/]",
+        "message": "<Badge> doesn't accept that prop. Declared props: children, kind."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Badge'] > JSXAttribute[name.name='kind'] > Literal[value!=/^(?:live|upcoming|closed|gold|success)$/]",
+        "message": "<Badge> kind must be one of 'live' | 'upcoming' | 'closed' | 'gold' | 'success'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='BalancePill'] > JSXAttribute > JSXIdentifier[name!=/^(?:amount|cap|size|key|ref|className|style|children)$/]",
+        "message": "<BalancePill> doesn't accept that prop. Declared props: amount, cap, size."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='BalancePill'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:md|lg)$/]",
+        "message": "<BalancePill> size must be one of 'md' | 'lg'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='BetSlip'] > JSXAttribute > JSXIdentifier[name!=/^(?:pick|odds|balance|capPercent|stake|onStakeChange|onConfirm|key|ref|className|style|children)$/]",
+        "message": "<BetSlip> doesn't accept that prop. Declared props: pick, odds, balance, capPercent, stake, onStakeChange, onConfirm."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute > JSXIdentifier[name!=/^(?:children|variant|size|disabled|fullWidth|onClick|key|ref|className|style|children)$/]",
+        "message": "<Button> doesn't accept that prop. Declared props: children, variant, size, disabled, fullWidth, onClick."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:primary|secondary|ghost|danger|success)$/]",
+        "message": "<Button> variant must be one of 'primary' | 'secondary' | 'ghost' | 'danger' | 'success'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:sm|md|lg)$/]",
+        "message": "<Button> size must be one of 'sm' | 'md' | 'lg'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Countdown'] > JSXAttribute > JSXIdentifier[name!=/^(?:target|variant|label|startedLabel|key|ref|className|style|children)$/]",
+        "message": "<Countdown> doesn't accept that prop. Declared props: target, variant, label, startedLabel."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='Countdown'] > JSXAttribute[name.name='variant'] > Literal[value!=/^(?:hero|compact)$/]",
+        "message": "<Countdown> variant must be one of 'hero' | 'compact'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='DuelSide'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|odds|trend|bettors|selected|key|ref|className|style|children)$/]",
+        "message": "<DuelSide> doesn't accept that prop. Declared props: label, odds, trend, bettors, selected."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='DuelSide'] > JSXAttribute[name.name='trend'] > Literal[value!=/^(?:up|down|flat)$/]",
+        "message": "<DuelSide> trend must be one of 'up' | 'down' | 'flat'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='EmptyState'] > JSXAttribute > JSXIdentifier[name!=/^(?:icon|title|subtitle|key|ref|className|style|children)$/]",
+        "message": "<EmptyState> doesn't accept that prop. Declared props: icon, title, subtitle."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='EventHeader'] > JSXAttribute > JSXIdentifier[name!=/^(?:eventName|eventTagline|size|onSwitchEvent|key|ref|className|style|children)$/]",
+        "message": "<EventHeader> doesn't accept that prop. Declared props: eventName, eventTagline, size, onSwitchEvent."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='EventHeader'] > JSXAttribute[name.name='size'] > Literal[value!=/^(?:md|lg)$/]",
+        "message": "<EventHeader> size must be one of 'md' | 'lg'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='LeaderboardRow'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|value|key|ref|className|style|children)$/]",
+        "message": "<LeaderboardRow> doesn't accept that prop. Declared props: name, value."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='LeaderboardTabs'] > JSXAttribute > JSXIdentifier[name!=/^(?:tabs|active|onChange|key|ref|className|style|children)$/]",
+        "message": "<LeaderboardTabs> doesn't accept that prop. Declared props: tabs, active, onChange."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='OddsButton'] > JSXAttribute > JSXIdentifier[name!=/^(?:label|odds|trend|bettors|selected|disabled|onClick|key|ref|className|style|children)$/]",
+        "message": "<OddsButton> doesn't accept that prop. Declared props: label, odds, trend, bettors, selected, disabled, onClick."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='OddsButton'] > JSXAttribute[name.name='trend'] > Literal[value!=/^(?:up|down|flat)$/]",
+        "message": "<OddsButton> trend must be one of 'up' | 'down' | 'flat'."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='PodiumEntry'] > JSXAttribute > JSXIdentifier[name!=/^(?:name|value|key|ref|className|style|children)$/]",
+        "message": "<PodiumEntry> doesn't accept that prop. Declared props: name, value."
+      },
+      {
+        "selector": "JSXOpeningElement[name.name='SetScore'] > JSXAttribute > JSXIdentifier[name!=/^(?:a|b|key|ref|className|style|children)$/]",
+        "message": "<SetScore> doesn't accept that prop. Declared props: a, b."
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/index.js"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+  "x-omelette": {
+    "components": {
+      "Badge": {
+        "replaces": []
+      },
+      "BalancePill": {
+        "replaces": []
+      },
+      "BetSlip": {
+        "replaces": []
+      },
+      "Button": {
+        "replaces": []
+      },
+      "Countdown": {
+        "replaces": []
+      },
+      "DuelSide": {
+        "replaces": []
+      },
+      "EmptyState": {
+        "replaces": []
+      },
+      "EventHeader": {
+        "replaces": []
+      },
+      "LeaderboardRow": {
+        "replaces": []
+      },
+      "LeaderboardTabs": {
+        "replaces": []
+      },
+      "OddsButton": {
+        "replaces": []
+      },
+      "PodiumEntry": {
+        "replaces": []
+      },
+      "SetScore": {
+        "replaces": []
+      }
+    },
+    "tokens": [
+      "--backdrop-blur",
+      "--bg",
+      "--container-mobile",
+      "--container-web",
+      "--display-lg",
+      "--display-md",
+      "--display-sm",
+      "--display-xl",
+      "--dur-base",
+      "--dur-fast",
+      "--dur-slow",
+      "--ease-out",
+      "--error",
+      "--error-wash",
+      "--focus-ring",
+      "--font-body",
+      "--font-display",
+      "--font-mono",
+      "--gold",
+      "--gold-line",
+      "--gold-strong",
+      "--gold-wash",
+      "--gutter-mobile",
+      "--gutter-web",
+      "--info",
+      "--info-wash",
+      "--jeton",
+      "--jeton-wash",
+      "--lh-loose",
+      "--lh-normal",
+      "--lh-snug",
+      "--lh-tight",
+      "--line",
+      "--line-strong",
+      "--market-down",
+      "--market-up",
+      "--moment-bg",
+      "--moment-bg-2",
+      "--moment-gold",
+      "--radius-lg",
+      "--radius-md",
+      "--radius-pill",
+      "--radius-sm",
+      "--rank-1",
+      "--rank-2",
+      "--rank-3",
+      "--shadow-card",
+      "--shadow-float",
+      "--shadow-gold-glow",
+      "--sp-1",
+      "--sp-10",
+      "--sp-11",
+      "--sp-2",
+      "--sp-3",
+      "--sp-4",
+      "--sp-5",
+      "--sp-6",
+      "--sp-7",
+      "--sp-8",
+      "--sp-9",
+      "--success",
+      "--success-wash",
+      "--surface",
+      "--surface-2",
+      "--surface-3",
+      "--text",
+      "--text-base",
+      "--text-faint",
+      "--text-lg",
+      "--text-md",
+      "--text-micro",
+      "--text-muted",
+      "--text-sm",
+      "--text-xl",
+      "--text-xs",
+      "--tracking-wide",
+      "--tracking-widest"
+    ],
+    "tokenKinds": {
+      "--bg": "color",
+      "--surface": "color",
+      "--surface-2": "color",
+      "--surface-3": "color",
+      "--line": "color",
+      "--line-strong": "color",
+      "--text": "font",
+      "--text-muted": "font",
+      "--text-faint": "font",
+      "--gold": "color",
+      "--gold-strong": "color",
+      "--gold-wash": "color",
+      "--gold-line": "color",
+      "--jeton": "color",
+      "--jeton-wash": "color",
+      "--market-up": "color",
+      "--success": "color",
+      "--success-wash": "color",
+      "--market-down": "color",
+      "--error": "color",
+      "--error-wash": "color",
+      "--info": "color",
+      "--info-wash": "color",
+      "--moment-bg": "color",
+      "--moment-bg-2": "color",
+      "--moment-gold": "color",
+      "--rank-1": "color",
+      "--rank-2": "color",
+      "--rank-3": "color",
+      "--font-display": "font",
+      "--font-body": "font",
+      "--font-mono": "font",
+      "--text-micro": "font",
+      "--text-xs": "font",
+      "--text-sm": "font",
+      "--text-base": "font",
+      "--text-md": "font",
+      "--text-lg": "font",
+      "--text-xl": "font",
+      "--display-sm": "spacing",
+      "--display-md": "spacing",
+      "--display-lg": "font",
+      "--display-xl": "font",
+      "--lh-tight": "other",
+      "--lh-snug": "other",
+      "--lh-normal": "other",
+      "--lh-loose": "other",
+      "--tracking-wide": "other",
+      "--tracking-widest": "other",
+      "--sp-1": "spacing",
+      "--sp-2": "spacing",
+      "--sp-3": "spacing",
+      "--sp-4": "spacing",
+      "--sp-5": "spacing",
+      "--sp-6": "spacing",
+      "--sp-7": "spacing",
+      "--sp-8": "spacing",
+      "--sp-9": "spacing",
+      "--sp-10": "spacing",
+      "--sp-11": "spacing",
+      "--radius-sm": "radius",
+      "--radius-md": "radius",
+      "--radius-lg": "radius",
+      "--radius-pill": "radius",
+      "--container-mobile": "spacing",
+      "--container-web": "spacing",
+      "--gutter-mobile": "spacing",
+      "--gutter-web": "spacing",
+      "--shadow-card": "shadow",
+      "--shadow-float": "shadow",
+      "--shadow-gold-glow": "shadow",
+      "--backdrop-blur": "other",
+      "--ease-out": "other",
+      "--dur-fast": "other",
+      "--dur-base": "other",
+      "--dur-slow": "other",
+      "--focus-ring": "shadow"
+    },
+    "fontFamilies": [
+      "Anton",
+      "Inter"
+    ]
+  }
+}

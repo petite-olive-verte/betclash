@@ -15,6 +15,7 @@
 8. [CI/CD](09-ci-cd.md), [Sécurité](10-securite.md).
 9. [Plan MVP](13-tickets.md) — **à lire avant de coder** : ce qu'on construit en 5–6 jours, ce qui attend.
 10. [Brief de design](14-design-brief.md) — autonome, à copier tel quel dans Claude Design.
+11. [Maquettes](15-maquettes.md) — où sont les canvas dessinés, et ce que le design system interdit.
 
 ## Conventions dans ces documents
 

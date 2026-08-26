@@ -28,6 +28,25 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 | [Glossaire](doc/12-glossaire.md) | Vocabulaire partagé |
 | [Plan MVP](doc/13-tickets.md) | **Ce qu'on construit maintenant** : l'Olympiade en 5–6 jours, ce qui est coupé et pourquoi |
 | [Brief de design](doc/14-design-brief.md) | Document autonome à donner à Claude Design |
+| [Maquettes](doc/15-maquettes.md) | Où vivent les canvas Claude Design, et les règles du design system |
+
+## Développement
+
+Les tickets du [plan MVP](doc/13-tickets.md) sont ouverts en
+[issues](https://github.com/petite-olive-verte/betclash/issues?q=is%3Aissue+is%3Aopen+label%3Amvp),
+jalonnées « MVP — Olympiade de l'adresse ».
+
+Des agents [sandcastle](https://github.com/mattpocock/sandcastle) peuvent les prendre en
+charge un par un, dans un conteneur isolé (PHP 8.3 · Composer · Postgres 16 · gh) :
+
+```bash
+npm install
+npm run sandcastle
+```
+
+La configuration vit dans `.sandcastle/` — voir [`.sandcastle/README.md`](.sandcastle/README.md).
+Le `package.json` à la racine ne sert **qu'à cet outillage** : l'app est en Symfony +
+AssetMapper, il n'y a pas de build front.
 
 ## Statut
 
