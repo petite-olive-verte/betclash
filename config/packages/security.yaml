@@ -1,0 +1,27 @@
+# La sécurité du MVP : pas de compte, pas de mot de passe. Une session anonyme
+# posée à l'entrée par code identifie un participant, et un mot de passe unique
+# venu de `.env` promeut un téléphone au rang de staff
+# (doc/04-flow-utilisateurs.md §2 et §4.1, doc/13-tickets.md §1).
+security:
+    # Une identité de participant ne porte aucun secret : il n'y a rien à effacer,
+    # et l'appel déprécié à `eraseCredentials()` n'a pas lieu d'être.
+    erase_credentials: false
+
+    providers:
+        participants:
+            id: App\Module\Core\Security\ParticipantProvider
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler|_wdt|assets|build)/
+            security: false
+        main:
+            lazy: true
+            stateless: true
+            provider: participants
+            custom_authenticators:
+                - App\Module\Core\Security\SessionCookieAuthenticator
+
+    access_control:
+        # Les droits se jugent par évènement, dans `EventVoter` : une règle de
+        # chemin ne saurait pas distinguer deux parties.

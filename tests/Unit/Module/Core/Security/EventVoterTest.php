@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Unit\Module\Core\Security;
+
+use App\Module\Core\Domain\JoinCode;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Security\EventVoter;
+use App\Module\Core\Security\ParticipantIdentity;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Security\Core\Authentication\Token\NullToken;
+use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Symfony\Component\Security\Http\Authenticator\Token\PostAuthenticationToken;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Les droits se jugent toujours par évènement : une session d'une autre partie
+ * ne vaut rien ici, et seul le téléphone du desk est staff
+ * (doc/04-flow-utilisateurs.md §2).
+ */
+final class EventVoterTest extends TestCase
+{
+    public function testUnParticipantDeLaPartieEstParticipantMaisPasStaff(): void
+    {
+        $event = self::event();
+        $token = self::token(self::identite($event, staff: false));
+
+        self::assertSame(VoterInterface::ACCESS_GRANTED, (new EventVoter())->vote($token, $event, [EventVoter::PARTICIPANT]));
+        self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, $event, [EventVoter::STAFF]));
+    }
+
+    public function testUneSessionPromueTientLeDesk(): void
+    {
+        $event = self::event();
+        $token = self::token(self::identite($event, staff: true));
+
+        self::assertSame(VoterInterface::ACCESS_GRANTED, (new EventVoter())->vote($token, $event, [EventVoter::STAFF]));
+    }
+
+    public function testUneSessionDUneAutrePartieNAAucunDroit(): void
+    {
+        $token = self::token(self::identite(self::event(), staff: true));
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, self::event(), [EventVoter::PARTICIPANT]));
+        self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, self::event(), [EventVoter::STAFF]));
+    }
+
+    public function testSansIdentiteDeParticipantOnNEntrePas(): void
+    {
+        self::assertSame(
+            VoterInterface::ACCESS_DENIED,
+            (new EventVoter())->vote(new NullToken(), self::event(), [EventVoter::PARTICIPANT]),
+        );
+    }
+
+    public function testLeVoterNeSePrononcePasSurUnAutreSujet(): void
+    {
+        $event = self::event();
+
+        self::assertSame(
+            VoterInterface::ACCESS_ABSTAIN,
+            (new EventVoter())->vote(self::token(self::identite($event, staff: true)), 'olympiade', [EventVoter::PARTICIPANT]),
+        );
+    }
+
+    private static function event(): Event
+    {
+        return new Event(
+            "Olympiade de l'adresse",
+            'Édition 2',
+            'olympiade-'.\bin2hex(\random_bytes(4)),
+            'Europe/Paris',
+            new \DateTimeImmutable('2026-10-10 10:00:00'),
+            null,
+            JoinCode::random(),
+        );
+    }
+
+    private static function identite(Event $event, bool $staff): ParticipantIdentity
+    {
+        return new ParticipantIdentity(Uuid::v7(), $event->getId(), 'Bob', 'renard', $staff);
+    }
+
+    private static function token(ParticipantIdentity $identite): TokenInterface
+    {
+        return new PostAuthenticationToken($identite, 'main', $identite->getRoles());
+    }
+}

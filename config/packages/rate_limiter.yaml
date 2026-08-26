@@ -1,0 +1,18 @@
+# Anti-bruteforce du code de partie (doc/05-flow-invitation.md §2). Seuls les
+# codes qui ne mènent nulle part consomment un jeton : sinon, vingt téléphones
+# derrière le même wifi s'épuiseraient mutuellement.
+framework:
+    rate_limiter:
+        rejoindre_ip:
+            policy: 'sliding_window'
+            limit: 10
+            interval: '5 minutes'
+        rejoindre_appareil:
+            policy: 'sliding_window'
+            limit: 3
+            interval: '1 minute'
+        # Le mot de passe du desk, lui, se compte à chaque essai.
+        mot_de_passe_staff:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '15 minutes'

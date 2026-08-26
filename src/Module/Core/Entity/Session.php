@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Entity;
 
+use App\Module\Core\Repository\SessionRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -13,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
  * La session anonyme : le cookie qui relie un téléphone à un participant, sans
  * compte. Seule l'empreinte du jeton est stockée, jamais le jeton lui-même.
  */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: SessionRepository::class)]
 #[ORM\Table(name: 'core_session')]
 #[ORM\UniqueConstraint(name: 'uniq_core_session_token', columns: ['token_hash'])]
 class Session
@@ -31,6 +32,14 @@ class Session
 
     #[ORM\Column(name: 'user_agent_hint', length: 120, nullable: true)]
     private ?string $userAgentHint;
+
+    /**
+     * Le MVP n'a pas de délégation en base : le commissaire prouve son rôle
+     * avec le mot de passe de `.env`, et c'est sa session qui devient staff
+     * (doc/13-tickets.md §1).
+     */
+    #[ORM\Column]
+    private bool $staff = false;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -82,6 +91,19 @@ class Session
     public function getLastUsedAt(): \DateTimeImmutable
     {
         return $this->lastUsedAt;
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->staff;
+    }
+
+    /**
+     * Promeut cette session — donc ce téléphone — au rang de staff.
+     */
+    public function promoteToStaff(): void
+    {
+        $this->staff = true;
     }
 
     public function isRevoked(): bool

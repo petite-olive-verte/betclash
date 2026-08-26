@@ -1,0 +1,155 @@
+/*
+ * L'écran du téléphone, registre « marché » : dense, lisible à bout de bras.
+ * Traduction des artboards « Joueur · Entrée » et « Joueur · Entrée, pseudo
+ * pris » (design/Écran Joueur.dc.html). Aucune couleur, aucune taille n'est
+ * inventée ici : tout vient de assets/styles/tokens/.
+ */
+
+.ecran{
+  max-width:var(--container-mobile);
+  margin:0 auto;
+  min-height:100dvh;
+  padding:var(--sp-7) var(--sp-5) var(--sp-6);
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-5);
+}
+
+.entete{display:flex; flex-direction:column; gap:var(--sp-1)}
+.entete__marque{
+  font-size:var(--text-micro);
+  font-weight:700;
+  letter-spacing:var(--tracking-widest);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.entete__titre{
+  font-family:var(--font-display);
+  font-size:var(--display-sm);
+  line-height:var(--lh-tight);
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  margin:0;
+}
+.entete__meta{font-size:var(--text-sm); color:var(--text-muted)}
+
+.champ{display:flex; flex-direction:column; gap:var(--sp-2)}
+.champ__label{font-size:var(--text-xs); font-weight:600; color:var(--text-muted)}
+.champ__saisie{
+  font-family:var(--font-body);
+  font-size:var(--text-md);
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  padding:var(--sp-3) var(--sp-4);
+  width:100%;
+}
+.champ__saisie:focus{outline:none; border-color:var(--gold); box-shadow:var(--focus-ring)}
+.champ__saisie--code{
+  font-family:var(--font-mono);
+  font-size:var(--text-lg);
+  font-weight:700;
+  letter-spacing:var(--tracking-widest);
+  text-align:center;
+}
+.champ--refuse .champ__saisie{border-color:var(--error)}
+.champ__erreur{font-size:var(--text-sm); color:var(--error)}
+
+.avatars{display:grid; grid-template-columns:repeat(6, 1fr); gap:var(--sp-2)}
+.avatars__radio{position:absolute; opacity:0; pointer-events:none}
+.avatars__choix{
+  aspect-ratio:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:var(--text-lg);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+  cursor:pointer;
+  transition:border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.avatars__radio:checked + .avatars__choix{border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}
+.avatars__radio:focus-visible + .avatars__choix{box-shadow:var(--focus-ring)}
+.avatars__choix:active{transform:scale(.97)}
+
+.segment{display:flex; gap:var(--sp-2)}
+.segment__radio{position:absolute; opacity:0; pointer-events:none}
+.segment__choix{
+  flex:1;
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--sp-2);
+  border-radius:var(--radius-pill);
+  background:var(--surface);
+  border:1px solid var(--line);
+  font-size:var(--text-sm);
+  font-weight:600;
+  color:var(--text-muted);
+  cursor:pointer;
+}
+.segment__radio:checked + .segment__choix{
+  background:var(--gold-wash);
+  border-color:var(--gold-line);
+  color:var(--text);
+  font-weight:700;
+}
+
+.bouton{
+  min-height:52px;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-decoration:none;
+  border:none;
+  border-radius:var(--radius-pill);
+  background:var(--gold);
+  color:#181205;
+  font-family:var(--font-body);
+  font-size:var(--text-base);
+  font-weight:800;
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.bouton:active{transform:scale(.97)}
+.bouton--discret{
+  background:var(--surface);
+  border:1px solid var(--line);
+  color:var(--text-muted);
+  font-weight:600;
+  min-height:44px;
+}
+
+.carte{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-card);
+  padding:var(--sp-5);
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+}
+.carte__titre{font-size:var(--text-md); font-weight:700; margin:0}
+.carte__texte{font-size:var(--text-sm); color:var(--text-muted); line-height:var(--lh-normal); margin:0}
+
+.identite{display:flex; align-items:center; gap:var(--sp-4)}
+.identite__avatar{
+  width:56px;
+  height:56px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:var(--text-xl);
+  background:var(--surface);
+  border:1px solid var(--gold-line);
+  border-radius:var(--radius-pill);
+}
+.identite__pseudo{font-size:var(--text-md); font-weight:700}
+.identite__role{font-size:var(--text-xs); color:var(--text-muted)}
+
+.pousse{margin-top:auto}
