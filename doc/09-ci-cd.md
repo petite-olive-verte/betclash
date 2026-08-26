@@ -17,12 +17,8 @@ flowchart LR
         FUNC[phpunit functional<br/>Postgres service]
         BUILD[vite build]
     end
-    subgraph e2e["E2E (~8 min)"]
-        PW[playwright<br/>Postgres + Mercure]
-    end
     CS & ST & LINT & ARCH --> UNIT & FUNC & BUILD
-    UNIT & FUNC & BUILD --> PW
-    PW --> DEPLOY{main ?}
+    UNIT & FUNC & BUILD --> DEPLOY{main ?}
     DEPLOY -- oui --> STAGING[Déploiement staging]
     STAGING -- tag v* --> PROD[Déploiement production]
 ```
@@ -38,8 +34,16 @@ flowchart LR
 | `unit` | `vendor/bin/phpunit --testsuite unit` | ✔ |
 | `functional` | `vendor/bin/phpunit --testsuite functional` avec service Postgres 16, `dama/doctrine-test-bundle` (chaque test dans une transaction annulée) | ✔ |
 | `build` | `npm run build` → artefact `public/build` | ✔ |
-| `e2e` | `npx playwright test` — services Postgres + Mercure, serveur Symfony (`symfony server:start` ou `php -S`), Chromium seul | ✔ sur `main`, **facultatif** sur PR (label `e2e`) tant que la suite est jeune |
 | `security` | `composer audit` + `npm audit --audit-level=high` | avertissement |
+
+**Playwright n'est pas un job.** La suite de bout en bout tourne là où on code —
+sur la machine du développeur et dans le conteneur de l'agent, avant le push
+(`make e2e`). `ci.yml` ne la lance pas et n'aura pas de job `e2e`, ni obligatoire,
+ni facultatif, ni derrière un label : un test de bout en bout qui casse doit
+arrêter celui qui écrit le code, pas une pull request déjà ouverte. Ce qu'elle
+laisse hors filet — le temps réel, qui demande un hub Mercure — reste couvert par
+les tests fonctionnels et `SpyHub`, et se vérifie à la main à la répétition
+générale (§4).
 
 ### 1.2 Conventions
 
@@ -110,9 +114,29 @@ includes:
 `@Symfony`, `@Symfony:risky`, `declare_strict_types`, `final_class` (sauf entités Doctrine), `native_function_invocation`.
 
 ### Playwright (`playwright.config.ts`)
-- `projects: [{ name: 'chromium' }]`, `workers: 1` en CI (un seul hub Mercure, les tests partagent l'évènement de fixtures), `retries: 1`.
-- Fixtures maison : `masterPage`, `playerPage(nickname)` qui créent un contexte, rejoignent par code, retournent la page.
-- Traces et vidéos conservées sur échec, uploadées en artefact.
+
+La suite vit dans `tests/e2e/` et se lance par `make e2e` — jamais en CI (§1.1).
+
+- `projects: [{ name: 'chromium' }]` : c'est le seul navigateur de l'image.
+- `workers: 1`, `fullyParallel: false`, `retries: 1` : un seul serveur, une seule
+  base, des limiteurs de débit partagés.
+- Traces, vidéos et captures conservées sur échec, dans `test-results/`.
+- `webServer` : `symfony server:start --no-tls`, en environnement **`test`**. C'est
+  là que `SpyHub` remplace le hub Mercure (`config/services_test.yaml`) ; sans lui,
+  la moindre entrée dans la partie publierait vers un hub absent. `MERCURE_PUBLIC_URL`
+  est ramenée sur l'origine de l'application, faute de quoi le bundle Mercure refuse
+  de poser son cookie d'abonnement. L'URL ne mène à rien : les écrans se rendent,
+  l'`EventSource` ne reçoit jamais rien.
+- `globalSetup` refait le schéma de la base de test puis lance `betclash:seed`, et
+  écrit le code de partie tiré au sort dans `var/e2e/partie.json`. Les cas le
+  relisent par la fixture `joinCode` : le code reste aléatoire, personne ne le devine.
+- Fixtures maison : `joinCode`, `nickname` (qui change à la reprise d'un cas, les
+  pseudos étant uniques par partie) et `join(pseudo, rôle)`.
+
+**Ce qui reste hors filet** : tout ce qui n'a de sens qu'à plusieurs écrans — le
+lobby qui se remplit sous les yeux, la cote qui bouge sur un autre téléphone. Il n'y
+a pas de hub dans le conteneur de l'agent, et on n'en simule pas un pour faire
+verdir un test. Cette couverture-là est celle des tests fonctionnels et de `SpyHub`.
 
 ### Deptrac (`deptrac.yaml`)
 Couches par regex sur les namespaces : `Shared`, `Core`, `Duels`, `Teams`, `Betting`, `Games`, `Titles`, `Admin`, plus `*Event` et `*Contract` par module. Règle : `X` → `Shared`, `Core`, `Y\Event`, `Y\Contract` seulement.
@@ -128,10 +152,13 @@ Couches par regex sur les namespaces : `Shared`, `Core`, `Duels`, `Teams`, `Bett
   "stan": "phpstan analyse",
   "deptrac": "deptrac analyse",
   "test": "phpunit",
-  "test:unit": "phpunit --testsuite unit",
-  "e2e": "npx playwright test"
+  "test:unit": "phpunit --testsuite unit"
 }
 ```
+
+`package.json` porte la seule commande front du dépôt : `"e2e": "playwright test"`,
+avec `@playwright/test` épinglé à la version **exacte** du Chromium de l'image (un
+écart, et Playwright refuse de démarrer).
 
 Un `Makefile` à la racine rassemble ces scripts et les gestes de la pile ; `make` seul en
 affiche la liste, groupée. Il ne redéfinit aucune option : chaque cible appelle le
