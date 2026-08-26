@@ -7,7 +7,9 @@ namespace App\Module\Core\Controller;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -18,12 +20,14 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class PlayerController extends AbstractController
 {
-    public function __construct(private readonly EventFinder $events)
-    {
+    public function __construct(
+        private readonly EventFinder $events,
+        private readonly Subscription $subscription,
+    ) {
     }
 
     #[Route('/e/{code}', name: 'partie', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
-    public function __invoke(string $code): Response
+    public function __invoke(string $code, Request $request): Response
     {
         $event = $this->events->joinable($code);
 
@@ -42,6 +46,7 @@ final class PlayerController extends AbstractController
             'event' => $event,
             'identite' => $identite,
             'staff' => $this->isGranted(EventVoter::STAFF, $event),
+            'topics' => $this->subscription->forPlayer($request, $event->getId(), $identite->participantId),
         ]);
     }
 }

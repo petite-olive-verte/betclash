@@ -1,0 +1,8 @@
+{# La prise SSE de l'écran : elle branche Turbo sur le hub, qui pousse les
+   fragments. `withCredentials` envoie le cookie d'abonnement au hub, qui vit
+   sur un autre port en développement (doc/07-temps-reel.md §4). #}
+<div {{ stimulus_controller('symfony/ux-turbo/mercure-turbo-stream', {
+    hub: mercure(),
+    topics: topics,
+    withCredentials: true,
+}) }}></div>

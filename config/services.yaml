@@ -30,6 +30,9 @@ services:
             - '../src/Module/*/Domain/'
             - '../src/Shared/Config/'
             - '../src/Shared/DependencyInjection/'
+            # Un catalogue de canaux Mercure : rien à injecter, que des méthodes
+            # statiques.
+            - '../src/Shared/Realtime/Topic.php'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
