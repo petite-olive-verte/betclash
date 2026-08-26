@@ -1,0 +1,59 @@
+# Pile de développement : FrankenPHP, PostgreSQL 16, hub Mercure.
+#   docker compose up -d      → http://localhost:8000
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '8000:80'
+    volumes:
+      - .:/app
+      - caddy_data:/data
+    environment:
+      DATABASE_URL: 'postgresql://betclash:betclash@database:5432/betclash?serverVersion=16&charset=utf8'
+      MERCURE_URL: 'http://mercure/.well-known/mercure'
+      MERCURE_PUBLIC_URL: 'http://localhost:3000/.well-known/mercure'
+      MERCURE_JWT_SECRET: '!ChangeThisMercureHubJWTSecretKey!'
+      DEFAULT_URI: 'http://localhost:8000'
+    depends_on:
+      database:
+        condition: service_healthy
+      mercure:
+        condition: service_started
+
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: betclash
+      POSTGRES_USER: betclash
+      POSTGRES_PASSWORD: betclash
+    ports:
+      - '5432:5432'
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U betclash -d betclash']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Hub séparé en dev : on voit ses logs, on le redémarre sans toucher à l'app.
+  # En production, c'est le hub embarqué dans FrankenPHP (cf. MVP-25).
+  mercure:
+    image: dunglas/mercure:v0.16
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ':80'
+      MERCURE_PUBLISHER_JWT_KEY: '!ChangeThisMercureHubJWTSecretKey!'
+      MERCURE_SUBSCRIBER_JWT_KEY: '!ChangeThisMercureHubJWTSecretKey!'
+      MERCURE_EXTRA_DIRECTIVES: |
+        cors_origins http://localhost:8000
+    ports:
+      - '3000:80'
+
+volumes:
+  database_data:
+  caddy_data:
