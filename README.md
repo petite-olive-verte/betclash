@@ -47,6 +47,20 @@ Les valeurs par défaut de `.env` visent cette pile. Pour développer hors Docke
 Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et
 Stimulus sont servis depuis `assets/`.
 
+## Qualité
+
+Trois outils, dans cet ordre — c'est aussi celui de la CI (`.github/workflows/ci.yml`) :
+
+```bash
+composer cs        # php-cs-fixer, en lecture seule (composer cs:fix pour corriger)
+composer stan      # phpstan niveau max — demande un bin/console cache:warmup au préalable
+composer test      # phpunit (composer test:unit pour le domaine pur, sans base)
+composer check     # les trois à la suite
+```
+
+La suite `unit` ne touche ni au noyau ni à la base ; la suite `functional` a besoin de
+Postgres, sur la base `betclash_test` déclarée dans `.env.test`.
+
 ## Développement
 
 Les tickets du [plan MVP](doc/13-tickets.md) sont ouverts en
