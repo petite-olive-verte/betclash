@@ -14,6 +14,7 @@ use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Entity\Outcome;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Entity\Event;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -24,121 +25,132 @@ use Symfony\Component\Uid\Uuid;
  */
 final class MarketTest extends TestCase
 {
-    public function testUnMarcheNaitOuvert(): void
+    #[TestDox('Un marché naît ouvert')]
+    public function testAMarketIsBornOpen(): void
     {
-        $marche = $this->marche();
+        $market = $this->market();
 
-        self::assertSame(MarketStatus::Open, $marche->getStatus());
-        self::assertTrue($marche->accepteLesMises());
-        self::assertNull($marche->getClosedAt());
+        self::assertSame(MarketStatus::Open, $market->getStatus());
+        self::assertTrue($market->acceptsBets());
+        self::assertNull($market->getClosedAt());
     }
 
-    public function testLaPremiereMancheFermeLeMarche(): void
+    #[TestDox('La première manche ferme le marché')]
+    public function testTheFirstLegClosesTheMarket(): void
     {
-        $marche = $this->marche();
-        $marche->close();
+        $market = $this->market();
+        $market->close();
 
-        self::assertSame(MarketStatus::Closed, $marche->getStatus());
-        self::assertNotNull($marche->getClosedAt());
-        self::assertFalse($marche->accepteLesMises());
+        self::assertSame(MarketStatus::Closed, $market->getStatus());
+        self::assertNotNull($market->getClosedAt());
+        self::assertFalse($market->acceptsBets());
     }
 
-    public function testUnMarcheDejaFermeNeSeRefermePas(): void
+    #[TestDox('Un marché déjà fermé ne se referme pas')]
+    public function testAnAlreadyClosedMarketDoesNotCloseAgain(): void
     {
-        $marche = $this->marche();
-        $marche->close();
+        $market = $this->market();
+        $market->close();
 
         $this->expectException(InvalidMarketTransition::class);
 
-        $marche->close();
+        $market->close();
     }
 
-    public function testUnMarcheOuvertNeSeRegleQuUneFoisFerme(): void
+    #[TestDox("Un marché ouvert ne se règle qu'une fois fermé")]
+    public function testAnOpenMarketOnlySettlesOnceClosed(): void
     {
-        $marche = $this->marche();
-        $alice = new Outcome($marche, OutcomeDraft::joueur('Alice', Uuid::v7()), 0);
+        $market = $this->market();
+        $alice = new Outcome($market, OutcomeDraft::player('Alice', Uuid::v7()), 0);
 
         $this->expectException(InvalidMarketTransition::class);
 
-        $marche->settle($alice);
+        $market->settle($alice);
     }
 
-    public function testLeReglementFigeLeCampGagnant(): void
+    #[TestDox('Le règlement fige le camp gagnant')]
+    public function testSettlementFreezesTheWinningOutcome(): void
     {
-        $marche = $this->marche();
-        $alice = new Outcome($marche, OutcomeDraft::joueur('Alice', Uuid::v7()), 0);
-        $marche->close();
-        $marche->settle($alice);
+        $market = $this->market();
+        $alice = new Outcome($market, OutcomeDraft::player('Alice', Uuid::v7()), 0);
+        $market->close();
+        $market->settle($alice);
 
-        self::assertSame(MarketStatus::Settled, $marche->getStatus());
-        self::assertSame($alice, $marche->getWinningOutcome());
-        self::assertNotNull($marche->getSettledAt());
+        self::assertSame(MarketStatus::Settled, $market->getStatus());
+        self::assertSame($alice, $market->getWinningOutcome());
+        self::assertNotNull($market->getSettledAt());
     }
 
-    public function testUnMarcheNeSeReglePasSurLeCampDUnAutreMarche(): void
+    #[TestDox("Un marché ne se règle pas sur le camp d'un autre marché")]
+    public function testAMarketDoesNotSettleOnAnotherMarketsOutcome(): void
     {
-        $marche = $this->marche();
-        $marche->close();
-        $ailleurs = new Outcome($this->marche(), OutcomeDraft::joueur('Bob', Uuid::v7()), 0);
+        $market = $this->market();
+        $market->close();
+        $elsewhere = new Outcome($this->market(), OutcomeDraft::player('Bob', Uuid::v7()), 0);
 
         $this->expectException(InvalidMarket::class);
 
-        $marche->settle($ailleurs);
+        $market->settle($elsewhere);
     }
 
-    public function testUneAnnulationDitPourquoi(): void
+    #[TestDox('Une annulation dit pourquoi')]
+    public function testAVoidSaysWhy(): void
     {
-        $marche = $this->marche();
-        $marche->void('Forfait de Bob');
+        $market = $this->market();
+        $market->void('Forfait de Bob');
 
-        self::assertSame(MarketStatus::Voided, $marche->getStatus());
-        self::assertSame('Forfait de Bob', $marche->getVoidReason());
-        self::assertNotNull($marche->getVoidedAt());
+        self::assertSame(MarketStatus::Voided, $market->getStatus());
+        self::assertSame('Forfait de Bob', $market->getVoidReason());
+        self::assertNotNull($market->getVoidedAt());
     }
 
-    public function testUneAnnulationSansMotifEstRefusee(): void
+    #[TestDox('Une annulation sans motif est refusée')]
+    public function testAVoidWithoutAReasonIsRejected(): void
     {
         $this->expectException(InvalidMarket::class);
 
-        $this->marche()->void('  ');
+        $this->market()->void('  ');
     }
 
-    public function testUnMarcheAnnuleNeSeReglePlus(): void
+    #[TestDox('Un marché annulé ne se règle plus')]
+    public function testAVoidedMarketNoLongerSettles(): void
     {
-        $marche = $this->marche();
-        $alice = new Outcome($marche, OutcomeDraft::joueur('Alice', Uuid::v7()), 0);
-        $marche->void('Duel rejoué');
+        $market = $this->market();
+        $alice = new Outcome($market, OutcomeDraft::player('Alice', Uuid::v7()), 0);
+        $market->void('Duel rejoué');
 
         $this->expectException(InvalidMarketTransition::class);
 
-        $marche->settle($alice);
+        $market->settle($alice);
     }
 
-    public function testLePlafondEstUnePartDeLaCagnotte(): void
+    #[TestDox('Le plafond est une part de la cagnotte')]
+    public function testTheCapIsAShareOfThePool(): void
     {
         $this->expectException(InvalidMarket::class);
 
-        $this->marche(1.5);
+        $this->market(1.5);
     }
 
-    public function testLesCampsSortentDansLOrdreDeLeurPosition(): void
+    #[TestDox("Les camps sortent dans l'ordre de leur position")]
+    public function testOutcomesComeOutInPositionOrder(): void
     {
-        $marche = $this->marche();
-        $bob = new Outcome($marche, OutcomeDraft::joueur('Bob', Uuid::v7()), 1);
-        $alice = new Outcome($marche, OutcomeDraft::joueur('Alice', Uuid::v7()), 0);
+        $market = $this->market();
+        $bob = new Outcome($market, OutcomeDraft::player('Bob', Uuid::v7()), 1);
+        $alice = new Outcome($market, OutcomeDraft::player('Alice', Uuid::v7()), 0);
 
-        self::assertSame([$alice, $bob], $marche->getOutcomes());
-        self::assertTrue($marche->contient($alice));
+        self::assertSame([$alice, $bob], $market->getOutcomes());
+        self::assertTrue($market->contains($alice));
     }
 
-    private function marche(float $plafond = 0.20): Market
+    private function market(float $cap = 0.20): Market
     {
         return new Market(
             new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234')),
             SubjectType::Duel,
             Uuid::v7(),
             MarketKind::Winner,
-            $plafond,
+            $cap,
         );
     }
 }

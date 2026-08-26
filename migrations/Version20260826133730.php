@@ -36,14 +36,14 @@ final class Version20260826133730 extends AbstractMigration
         $this->addSql('ALTER TABLE bet_ledger_entry ADD CONSTRAINT FK_E1282AC571F7E88B FOREIGN KEY (event_id) REFERENCES core_event (id) ON DELETE CASCADE NOT DEFERRABLE');
         $this->addSql('ALTER TABLE bet_ledger_entry ADD CONSTRAINT FK_E1282AC59D1C3019 FOREIGN KEY (participant_id) REFERENCES core_participant (id) ON DELETE CASCADE NOT DEFERRABLE');
 
-        foreach (LedgerGuard::pose() as $sql) {
+        foreach (LedgerGuard::install() as $sql) {
             $this->addSql($sql);
         }
     }
 
     public function down(Schema $schema): void
     {
-        foreach (LedgerGuard::depose() as $sql) {
+        foreach (LedgerGuard::uninstall() as $sql) {
             $this->addSql($sql);
         }
 

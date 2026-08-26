@@ -83,7 +83,7 @@ class Bet
     ) {
         $market = $outcome->getMarket();
 
-        if (!$market->accepteLesMises()) {
+        if (!$market->acceptsBets()) {
             throw new InvalidBet(\sprintf('Le marché est « %s » : il n\'accepte plus de mise.', $market->getStatus()->value));
         }
 
@@ -174,7 +174,7 @@ class Bet
     /** Le joueur reprend ses jetons tant que le marché est ouvert. */
     public function withdraw(): void
     {
-        $this->quitteLaCagnotte(BetStatus::Withdrawn);
+        $this->leavesPool(BetStatus::Withdrawn);
         $this->withdrawnAt = new \DateTimeImmutable();
     }
 
@@ -184,14 +184,14 @@ class Bet
             throw new InvalidBet(\sprintf('Un gain couvre au moins sa mise : %d pour %d jetons misés.', $payout, $this->amount));
         }
 
-        $this->quitteLaCagnotte(BetStatus::Won);
+        $this->leavesPool(BetStatus::Won);
         $this->payout = $payout;
         $this->settledAt = new \DateTimeImmutable();
     }
 
     public function lose(): void
     {
-        $this->quitteLaCagnotte(BetStatus::Lost);
+        $this->leavesPool(BetStatus::Lost);
         $this->payout = 0;
         $this->settledAt = new \DateTimeImmutable();
     }
@@ -199,7 +199,7 @@ class Bet
     /** Le marché est annulé : la mise est rendue, entière. */
     public function refund(): void
     {
-        $this->quitteLaCagnotte(BetStatus::Refunded);
+        $this->leavesPool(BetStatus::Refunded);
         $this->settledAt = new \DateTimeImmutable();
     }
 
@@ -207,12 +207,12 @@ class Bet
      * Une mise ne sort de la cagnotte qu'une fois : c'est ce qui empêche un
      * règlement rejoué de recréditer un gain déjà versé.
      */
-    private function quitteLaCagnotte(BetStatus $cible): void
+    private function leavesPool(BetStatus $target): void
     {
         if (BetStatus::Active !== $this->status) {
-            throw new InvalidBet(\sprintf('Une mise « %s » ne devient pas « %s ».', $this->status->value, $cible->value));
+            throw new InvalidBet(\sprintf('Une mise « %s » ne devient pas « %s ».', $this->status->value, $target->value));
         }
 
-        $this->status = $cible;
+        $this->status = $target;
     }
 }

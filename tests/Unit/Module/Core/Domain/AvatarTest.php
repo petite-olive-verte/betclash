@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Core\Domain;
 
 use App\Module\Core\Domain\Avatar;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -13,20 +14,23 @@ use PHPUnit\Framework\TestCase;
  */
 final class AvatarTest extends TestCase
 {
-    public function testLeCatalogueCompteVingtQuatreAvatarsDistincts(): void
+    #[TestDox('Le catalogue compte vingt-quatre avatars distincts')]
+    public function testTheCatalogueHoldsTwentyFourDistinctAvatars(): void
     {
         self::assertCount(24, Avatar::keys());
         self::assertSame(Avatar::keys(), \array_unique(Avatar::keys()));
         self::assertCount(24, \array_unique(\array_values(Avatar::GLYPHS)));
     }
 
-    public function testUneCleDuCatalogueDonneSonGlyphe(): void
+    #[TestDox('Une clé du catalogue donne son glyphe')]
+    public function testACatalogueKeyGivesItsGlyph(): void
     {
         self::assertTrue(Avatar::exists('renard'));
         self::assertSame('🦊', Avatar::glyph('renard'));
     }
 
-    public function testUneCleInconnueNeCassePasLEcran(): void
+    #[TestDox("Une clé inconnue ne casse pas l'écran")]
+    public function testAnUnknownKeyDoesNotBreakTheScreen(): void
     {
         self::assertFalse(Avatar::exists('licorne-rose'));
         self::assertSame('🎲', Avatar::glyph('licorne-rose'));

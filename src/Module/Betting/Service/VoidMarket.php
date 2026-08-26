@@ -47,19 +47,19 @@ final readonly class VoidMarket
             throw new InvalidMarket('Un marché déjà réglé s\'annule par la commande console : il faut d\'abord reprendre les gains versés.');
         }
 
-        $rendu = $this->entityManager->wrapInTransaction(
+        $rendered = $this->entityManager->wrapInTransaction(
             function () use ($market, $reason): int {
                 $market->void($reason);
-                $rendu = 0;
+                $rendered = 0;
 
-                foreach ($this->bets->actives($market) as $mise) {
-                    $this->rembourse($mise, $market->getVoidReason() ?? $reason);
-                    $rendu += $mise->getAmount();
+                foreach ($this->bets->actives($market) as $bet) {
+                    $this->refund($bet, $market->getVoidReason() ?? $reason);
+                    $rendered += $bet->getAmount();
                 }
 
                 $this->entityManager->flush();
 
-                return $rendu;
+                return $rendered;
             },
         );
 
@@ -67,23 +67,23 @@ final readonly class VoidMarket
             $market->getId(),
             $market->getEvent()->getId(),
             $market->getVoidReason() ?? $reason,
-            $rendu,
+            $rendered,
         ));
     }
 
-    private function rembourse(Bet $mise, string $motif): void
+    private function refund(Bet $bet, string $reason): void
     {
-        $mise->refund();
+        $bet->refund();
 
         $this->ledger->append(new LedgerEntry(
-            $mise->getEvent(),
-            $mise->getParticipant(),
-            $mise->getAmount(),
+            $bet->getEvent(),
+            $bet->getParticipant(),
+            $bet->getAmount(),
             LedgerKind::BetRefund,
-            IdempotencyKey::refund($mise->getId()),
-            \mb_substr(\sprintf('+%d · remboursé : %s', $mise->getAmount(), $motif), 0, 120),
+            IdempotencyKey::refund($bet->getId()),
+            \mb_substr(\sprintf('+%d · remboursé : %s', $bet->getAmount(), $reason), 0, 120),
             ReferenceType::Bet,
-            $mise->getId(),
+            $bet->getId(),
         ));
     }
 }

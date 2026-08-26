@@ -1,0 +1,51 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ identity.nickname }} — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Artboard « Joueur · Lobby » : ma cagnotte d'abord, le programme ensuite,
+       la salle en dernier. #}
+    <main class="screen">
+        <header class="identity">
+            <span class="identity__avatar">{{ avatar_glyph(identity.avatar) }}</span>
+            <span>
+                <span class="identity__nickname">{{ identity.nickname }}</span><br>
+                <span class="identity__role">{{ staff ? 'Staff' : 'Tu es dans la partie' }}</span>
+            </span>
+            <span class="wallet tnum">{{ wallet }}<span class="wallet__unit">jetons</span></span>
+        </header>
+
+        <section class="card schedule">
+            <h2 class="card__eyebrow">Programme</h2>
+            {% for phase in event.phases %}
+                <p class="schedule__row">
+                    <span>{{ phase.kind.glyph }} {{ phase.label }}</span>
+                    {% if phase.startsAt %}
+                        <span class="schedule__time tnum">{{ phase.startsAt|format_datetime(pattern: "HH'h'mm", locale: 'fr', timezone: event.timezone) }}</span>
+                    {% endif %}
+                </p>
+            {% endfor %}
+        </section>
+
+        <div class="lobby__header">
+            <h2 class="card__eyebrow">Dans la partie</h2>
+            <span class="lobby-count tnum">{{ total }}</span>
+        </div>
+
+        <div class="list" id="lobby-list">
+            {% for participant in others %}
+                {{ include('player/_participant.html.twig') }}
+            {% endfor %}
+        </div>
+
+        {% if others is empty %}
+            <p class="list__empty" id="lobby-empty">Tu es le premier. Fais scanner le code autour de toi.</p>
+        {% endif %}
+
+        {% if not staff %}
+            <a class="button button--quiet push" href="{{ path('staff', {code: event.joinCode}) }}">Je tiens le desk</a>
+        {% endif %}
+    </main>
+{% endblock %}

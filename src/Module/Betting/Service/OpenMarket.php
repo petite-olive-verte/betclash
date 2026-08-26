@@ -46,60 +46,60 @@ final readonly class OpenMarket
     }
 
     /**
-     * @param list<OutcomeDraft> $camps
+     * @param list<OutcomeDraft> $outcomes
      */
     public function __invoke(
         Event $event,
         SubjectType $subjectType,
         Uuid $subjectId,
         MarketKind $kind,
-        array $camps,
+        array $outcomes,
     ): Market {
-        if (\count($camps) < 2) {
-            throw new InvalidMarket(\sprintf('Un marché a besoin d\'au moins deux camps, pas %d.', \count($camps)));
+        if (\count($outcomes) < 2) {
+            throw new InvalidMarket(\sprintf('Un marché a besoin d\'au moins deux camps, pas %d.', \count($outcomes)));
         }
 
         // Un `DuelAnnounced` redistribué ne rouvre rien : le marché du sujet
         // existe déjà, avec son amorce et, peut-être, ses premières mises.
-        $deja = $this->markets->findOneBySubject($subjectType, $subjectId, $kind);
+        $already = $this->markets->findOneBySubject($subjectType, $subjectId, $kind);
 
-        if (null !== $deja) {
-            return $deja;
+        if (null !== $already) {
+            return $already;
         }
 
-        $amorce = $this->config->betting->houseSeed;
+        $seed = $this->config->betting->houseSeed;
 
-        $marche = $this->entityManager->wrapInTransaction(
-            function (EntityManagerInterface $entityManager) use ($event, $subjectType, $subjectId, $kind, $camps, $amorce): Market {
-                $marche = new Market($event, $subjectType, $subjectId, $kind, $this->config->betting->maxStakeRatio);
-                $entityManager->persist($marche);
+        $market = $this->entityManager->wrapInTransaction(
+            function (EntityManagerInterface $entityManager) use ($event, $subjectType, $subjectId, $kind, $outcomes, $seed): Market {
+                $market = new Market($event, $subjectType, $subjectId, $kind, $this->config->betting->maxStakeRatio);
+                $entityManager->persist($market);
 
-                foreach ($camps as $position => $brouillon) {
-                    $camp = new Outcome($marche, $brouillon, $position);
-                    $entityManager->persist($camp);
+                foreach ($outcomes as $position => $draft) {
+                    $outcome = new Outcome($market, $draft, $position);
+                    $entityManager->persist($outcome);
 
-                    if ($amorce > 0) {
+                    if ($seed > 0) {
                         $this->ledger->append(new LedgerEntry(
                             $event,
                             null,
-                            -$amorce,
+                            -$seed,
                             LedgerKind::HouseSeed,
-                            IdempotencyKey::houseSeed($camp->getId()),
-                            \sprintf('Amorce de %d jetons sur %s', $amorce, $camp->getLabel()),
+                            IdempotencyKey::houseSeed($outcome->getId()),
+                            \sprintf('Amorce de %d jetons sur %s', $seed, $outcome->getLabel()),
                             ReferenceType::Outcome,
-                            $camp->getId(),
+                            $outcome->getId(),
                         ));
                     }
                 }
 
                 $entityManager->flush();
 
-                return $marche;
+                return $market;
             },
         );
 
-        $this->bus->dispatch(new MarketOpened($marche->getId(), $event->getId()));
+        $this->bus->dispatch(new MarketOpened($market->getId(), $event->getId()));
 
-        return $marche;
+        return $market;
     }
 }

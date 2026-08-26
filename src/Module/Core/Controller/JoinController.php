@@ -35,30 +35,30 @@ final class JoinController extends AbstractController
         private readonly EventFinder $events,
         private readonly JoinEvent $join,
         #[Autowire(service: 'limiter.rejoindre_ip')]
-        private readonly RateLimiterFactoryInterface $limiteurIp,
+        private readonly RateLimiterFactoryInterface $ipLimiter,
         #[Autowire(service: 'limiter.rejoindre_appareil')]
-        private readonly RateLimiterFactoryInterface $limiteurAppareil,
+        private readonly RateLimiterFactoryInterface $deviceLimiter,
     ) {
     }
 
-    #[Route('/j/{code}', name: 'rejoindre', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET', 'POST'])]
+    #[Route('/j/{code}', name: 'join', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET', 'POST'])]
     public function __invoke(string $code, Request $request): Response
     {
-        $appareil = DeviceCookie::identify($request);
-        $reponse = $this->porte($code, $request, $appareil);
-        $reponse->headers->setCookie(DeviceCookie::create($appareil, $request->isSecure()));
+        $device = DeviceCookie::identify($request);
+        $response = $this->gate($code, $request, $device);
+        $response->headers->setCookie(DeviceCookie::create($device, $request->isSecure()));
 
-        return $reponse;
+        return $response;
     }
 
-    private function porte(string $code, Request $request, string $appareil): Response
+    private function gate(string $code, Request $request, string $device): Response
     {
-        $limiteurs = $this->limiteurs($request, $appareil);
+        $limiters = $this->limiters($request, $device);
 
-        foreach ($limiteurs as $limiteur) {
+        foreach ($limiters as $limiter) {
             // On regarde sans consommer : c'est l'essai raté qui coûte, plus bas.
-            if ($limiteur->consume(0)->getRemainingTokens() < 1) {
-                return $this->render('joueur/trop-d-essais.html.twig', [], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
+            if ($limiter->consume(0)->getRemainingTokens() < 1) {
+                return $this->render('player/too-many-attempts.html.twig', [], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
             }
         }
 
@@ -67,28 +67,28 @@ final class JoinController extends AbstractController
         if (null === $event) {
             // Seuls les codes qui ne mènent nulle part coûtent un essai :
             // vingt téléphones derrière le même wifi ne se gênent pas.
-            foreach ($limiteurs as $limiteur) {
-                $limiteur->consume();
+            foreach ($limiters as $limiter) {
+                $limiter->consume();
             }
 
-            return $this->render('joueur/code-inconnu.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
         }
 
         if ($this->isGranted(EventVoter::PARTICIPANT, $event)) {
-            return $this->redirectToRoute('partie', ['code' => $event->getJoinCode()->value]);
+            return $this->redirectToRoute('player', ['code' => $event->getJoinCode()->value]);
         }
 
         if (!$request->isMethod('POST')) {
-            return $this->formulaire($event);
+            return $this->form($event);
         }
 
-        return $this->entre($event, $request);
+        return $this->enter($event, $request);
     }
 
-    private function entre(Event $event, Request $request): Response
+    private function enter(Event $event, Request $request): Response
     {
         $payload = $request->getPayload();
-        $pseudo = $payload->getString('pseudo');
+        $rawNickname = $payload->getString('nickname');
         $avatar = $payload->getString('avatar');
         $role = ParticipantRole::tryFrom($payload->getString('role')) ?? ParticipantRole::Player;
 
@@ -98,42 +98,42 @@ final class JoinController extends AbstractController
             $role = ParticipantRole::Spectator;
         }
 
-        if (!$this->isCsrfTokenValid('rejoindre', $payload->getString('_csrf_token'))) {
-            return $this->formulaire($event, $pseudo, $avatar, $role, 'Le formulaire a expiré. Recommence.');
+        if (!$this->isCsrfTokenValid('join', $payload->getString('_csrf_token'))) {
+            return $this->form($event, $rawNickname, $avatar, $role, 'Le formulaire a expiré. Recommence.');
         }
 
         if (!Avatar::exists($avatar)) {
-            return $this->formulaire($event, $pseudo, $avatar, $role, 'Choisis un avatar.');
+            return $this->form($event, $rawNickname, $avatar, $role, 'Choisis un avatar.');
         }
 
         try {
-            $nickname = Nickname::fromString($pseudo);
-            $entree = ($this->join)($event, $nickname, $avatar, $role, $request->headers->get('User-Agent'));
-        } catch (InvalidNickname|NicknameAlreadyTaken $refus) {
-            return $this->formulaire($event, $pseudo, $avatar, $role, $refus->getMessage());
+            $nickname = Nickname::fromString($rawNickname);
+            $joined = ($this->join)($event, $nickname, $avatar, $role, $request->headers->get('User-Agent'));
+        } catch (InvalidNickname|NicknameAlreadyTaken $rejection) {
+            return $this->form($event, $rawNickname, $avatar, $role, $rejection->getMessage());
         }
 
-        $reponse = $this->redirectToRoute('partie', ['code' => $event->getJoinCode()->value]);
-        $reponse->headers->setCookie(SessionCookie::create($entree->token, $request->isSecure()));
+        $response = $this->redirectToRoute('player', ['code' => $event->getJoinCode()->value]);
+        $response->headers->setCookie(SessionCookie::create($joined->token, $request->isSecure()));
 
-        return $reponse;
+        return $response;
     }
 
-    private function formulaire(
+    private function form(
         Event $event,
-        string $pseudo = '',
+        string $nickname = '',
         string $avatar = '',
         ?ParticipantRole $role = null,
-        ?string $erreur = null,
+        ?string $error = null,
     ): Response {
-        return $this->render('joueur/entrer.html.twig', [
+        return $this->render('player/join.html.twig', [
             'event' => $event,
             'avatars' => Avatar::GLYPHS,
-            'pseudo' => $pseudo,
+            'nickname' => $nickname,
             'avatar' => '' === $avatar ? Avatar::keys()[0] : $avatar,
             'role' => $role ?? ParticipantRole::Player,
-            'erreur' => $erreur,
-        ], new Response(status: null === $erreur ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+            'error' => $error,
+        ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
     /**
@@ -142,11 +142,11 @@ final class JoinController extends AbstractController
      *
      * @return list<LimiterInterface>
      */
-    private function limiteurs(Request $request, string $appareil): array
+    private function limiters(Request $request, string $device): array
     {
         return [
-            $this->limiteurIp->create($request->getClientIp() ?? 'inconnue'),
-            $this->limiteurAppareil->create($appareil),
+            $this->ipLimiter->create($request->getClientIp() ?? 'inconnue'),
+            $this->deviceLimiter->create($device),
         ];
     }
 }

@@ -9,6 +9,7 @@ use App\Module\Core\Entity\Participant;
 use App\Shared\Realtime\Topic;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -18,7 +19,7 @@ use Symfony\Component\Uid\Uuid;
  * L'abonnement temps réel d'un écran : le jeton que Symfony lui délivre, et ce
  * qu'il l'autorise à écouter (doc/07-temps-reel.md §4, doc/10-securite.md §1).
  */
-final class TempsReelTest extends WebTestCase
+final class RealtimeTest extends WebTestCase
 {
     /**
      * Le hub parle le protocole 0.x : le jeton d'abonnement voyage dans ce
@@ -30,7 +31,7 @@ final class TempsReelTest extends WebTestCase
 
     private string $code;
 
-    private Uuid $evenement;
+    private Uuid $event;
 
     protected function setUp(): void
     {
@@ -44,83 +45,88 @@ final class TempsReelTest extends WebTestCase
 
         $event = self::getContainer()->get(OlympiadeFixtures::class)->load();
         $this->code = $event->getJoinCode()->value;
-        $this->evenement = $event->getId();
+        $this->event = $event->getId();
 
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
     }
 
-    public function testLEcranJoueurRepartAvecSonJetonDAbonnement(): void
+    #[TestDox("L'écran joueur repart avec son jeton d'abonnement")]
+    public function testThePlayerScreenLeavesWithItsSubscriptionToken(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
-        $cookie = $this->cookieDAbonnement();
+        $cookie = $this->subscriptionCookie();
         self::assertTrue($cookie->isHttpOnly());
         self::assertSame(Cookie::SAMESITE_STRICT, $cookie->getSameSite());
         self::assertSame('/.well-known/mercure', $cookie->getPath());
     }
 
-    public function testLeJetonOuvreLesCanauxDeLaPartieEtCeluiDuJoueur(): void
+    #[TestDox('Le jeton ouvre les canaux de la partie et celui du joueur')]
+    public function testTheTokenOpensTheGameChannelsAndThePlayersOwn(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
-        $autorises = $this->canauxAutorises();
+        $allowed = $this->allowedChannels();
 
-        foreach (Topic::publicSelectors($this->evenement) as $canal) {
-            self::assertContains($canal, $autorises);
+        foreach (Topic::publicSelectors($this->event) as $channel) {
+            self::assertContains($channel, $allowed);
         }
 
-        self::assertContains(Topic::participant($this->evenement, $this->participant('Bob')->getId()), $autorises);
+        self::assertContains(Topic::participant($this->event, $this->participant('Bob')->getId()), $allowed);
     }
 
-    public function testLeJetonDUnJoueurNOuvrePasLeCanalDUnAutre(): void
+    #[TestDox("Le jeton d'un joueur n'ouvre pas le canal d'un autre")]
+    public function testAPlayersTokenDoesNotOpenAnotherPlayersChannel(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $this->client->getCookieJar()->clear();
-        $this->rejoint('Alice');
+        $this->joins('Alice');
 
         self::assertNotContains(
-            Topic::participant($this->evenement, $this->participant('Bob')->getId()),
-            $this->canauxAutorises(),
+            Topic::participant($this->event, $this->participant('Bob')->getId()),
+            $this->allowedChannels(),
         );
     }
 
-    public function testAucunJetonSansSessionDansLaPartie(): void
+    #[TestDox('Aucun jeton sans session dans la partie')]
+    public function testNoTokenWithoutASessionInTheGame(): void
     {
         $this->client->request('GET', '/e/'.$this->code);
 
         $response = $this->client->getResponse();
-        $noms = \array_map(static fn (Cookie $cookie): string => $cookie->getName(), $response->headers->getCookies());
+        $names = \array_map(static fn (Cookie $cookie): string => $cookie->getName(), $response->headers->getCookies());
 
-        self::assertNotContains(self::COOKIE, $noms);
+        self::assertNotContains(self::COOKIE, $names);
     }
 
-    public function testLEcranJoueurSAbonneDesQuIlSAffiche(): void
+    #[TestDox("L'écran joueur s'abonne dès qu'il s'affiche")]
+    public function testThePlayerScreenSubscribesAsSoonAsItRenders(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $source = $this->client->getCrawler()->filter('[data-controller~="symfony--ux-turbo--mercure-turbo-stream"]');
         self::assertCount(1, $source);
 
-        $ecoutes = \json_decode(
+        $listened = \json_decode(
             (string) $source->attr('data-symfony--ux-turbo--mercure-turbo-stream-topics-value'),
             true,
             512,
             \JSON_THROW_ON_ERROR,
         );
 
-        self::assertIsArray($ecoutes);
-        self::assertSame($this->canauxAutorises(), \array_values($ecoutes));
+        self::assertIsArray($listened);
+        self::assertSame($this->allowedChannels(), \array_values($listened));
     }
 
     /**
      * Entre dans la partie et suit la redirection : c'est l'écran joueur qui
      * délivre le jeton, pas le formulaire.
      */
-    private function rejoint(string $pseudo): void
+    private function joins(string $nickname): void
     {
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
-            'pseudo' => $pseudo,
+            'nickname' => $nickname,
             'avatar' => 'renard',
             'role' => 'player',
         ]);
@@ -129,7 +135,7 @@ final class TempsReelTest extends WebTestCase
         self::assertResponseIsSuccessful();
     }
 
-    private function cookieDAbonnement(): Cookie
+    private function subscriptionCookie(): Cookie
     {
         foreach ($this->client->getResponse()->headers->getCookies() as $cookie) {
             if (self::COOKIE === $cookie->getName()) {
@@ -143,33 +149,33 @@ final class TempsReelTest extends WebTestCase
     /**
      * @return list<string>
      */
-    private function canauxAutorises(): array
+    private function allowedChannels(): array
     {
-        $parties = \explode('.', (string) $this->cookieDAbonnement()->getValue());
-        self::assertCount(3, $parties);
+        $games = \explode('.', (string) $this->subscriptionCookie()->getValue());
+        self::assertCount(3, $games);
 
-        $charge = \json_decode((string) \base64_decode(\strtr($parties[1], '-_', '+/'), true), true, 512, \JSON_THROW_ON_ERROR);
-        self::assertIsArray($charge);
-        self::assertArrayHasKey('mercure', $charge);
-        self::assertIsArray($charge['mercure']);
-        self::assertArrayHasKey('subscribe', $charge['mercure']);
-        self::assertIsArray($charge['mercure']['subscribe']);
+        $loaded = \json_decode((string) \base64_decode(\strtr($games[1], '-_', '+/'), true), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($loaded);
+        self::assertArrayHasKey('mercure', $loaded);
+        self::assertIsArray($loaded['mercure']);
+        self::assertArrayHasKey('subscribe', $loaded['mercure']);
+        self::assertIsArray($loaded['mercure']['subscribe']);
 
-        $canaux = [];
+        $channels = [];
 
-        foreach ($charge['mercure']['subscribe'] as $canal) {
-            self::assertIsString($canal);
-            $canaux[] = $canal;
+        foreach ($loaded['mercure']['subscribe'] as $channel) {
+            self::assertIsString($channel);
+            $channels[] = $channel;
         }
 
-        return $canaux;
+        return $channels;
     }
 
-    private function participant(string $pseudo): Participant
+    private function participant(string $nickname): Participant
     {
         $participant = self::getContainer()->get(EntityManagerInterface::class)
             ->getRepository(Participant::class)
-            ->findOneBy(['nickname' => $pseudo]);
+            ->findOneBy(['nickname' => $nickname]);
 
         self::assertInstanceOf(Participant::class, $participant);
 

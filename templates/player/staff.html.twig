@@ -1,0 +1,21 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Desk — mot de passe{% endblock %}
+
+{% block body %}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">BetClash</p>
+            <h1 class="header__title">Le desk</h1>
+            <p class="header__meta">Réservé au greffier et au commissaire.</p>
+        </header>
+
+        <form method="post" class="card">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('staff') }}">
+            <label class="field__label" for="password">Mot de passe du desk</label>
+            <input class="field__input" type="password" id="password" name="password" autocomplete="off" required>
+            {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+            <button class="button" type="submit">Prendre le desk</button>
+        </form>
+    </main>
+{% endblock %}

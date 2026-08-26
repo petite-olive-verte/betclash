@@ -16,6 +16,7 @@ use App\Module\Games\Entity\Game;
 use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -27,13 +28,13 @@ use Symfony\Component\HttpKernel\KernelInterface;
  */
 final class SeedCommandTest extends KernelTestCase
 {
-    private KernelInterface $noyau;
+    private KernelInterface $testKernel;
 
     private EntityManagerInterface $entityManager;
 
     protected function setUp(): void
     {
-        $this->noyau = self::bootKernel();
+        $this->testKernel = self::bootKernel();
         $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
         $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
@@ -42,9 +43,10 @@ final class SeedCommandTest extends KernelTestCase
         $schemaTool->createSchema($metadata);
     }
 
-    public function testLaCommandePoseLEditionDeReference(): void
+    #[TestDox("La commande pose l'édition de référence")]
+    public function testTheCommandInstallsTheReferenceEdition(): void
     {
-        $tester = $this->lance('betclash:seed');
+        $tester = $this->runCommand('betclash:seed');
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString("Olympiade de l'adresse", $tester->getDisplay());
@@ -66,7 +68,8 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(\strlen($code), \strspn($code, JoinCode::ALPHABET));
     }
 
-    public function testLaConfigurationDeLEditionEstUnObjetType(): void
+    #[TestDox("La configuration de l'édition est un objet typé")]
+    public function testTheEditionConfigIsATypedObject(): void
     {
         $config = self::getContainer()->get(BetclashConfig::class);
 
@@ -81,9 +84,10 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'], $config->titles);
     }
 
-    public function testLeProgrammeSuitLesSixPhasesDeLEdition(): void
+    #[TestDox("Le programme suit les six phases de l'édition")]
+    public function testTheScheduleFollowsTheSixPhasesOfTheEdition(): void
     {
-        $this->lance('betclash:seed');
+        $this->runCommand('betclash:seed');
 
         $phases = $this->entityManager->getRepository(Phase::class)->findBy([], ['position' => 'ASC']);
 
@@ -95,9 +99,10 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(['scope' => 'duel_games'], $phases[1]->getSettings());
     }
 
-    public function testLeCatalogueCompteHuitJeuxRetenus(): void
+    #[TestDox('Le catalogue compte huit jeux retenus')]
+    public function testTheCatalogueHoldsEightSelectedGames(): void
     {
-        $this->lance('betclash:seed');
+        $this->runCommand('betclash:seed');
 
         $games = $this->entityManager->getRepository(Game::class)->findAll();
 
@@ -113,15 +118,16 @@ final class SeedCommandTest extends KernelTestCase
         }
     }
 
-    public function testLaCommandeRejoueeNeDoublePasLEdition(): void
+    #[TestDox("La commande rejouée ne double pas l'édition")]
+    public function testAReplayedCommandDoesNotDuplicateTheEdition(): void
     {
-        $this->lance('betclash:seed');
-        $premier = $this->events()->findOneBySlug('olympiade-2026');
-        self::assertInstanceOf(Event::class, $premier);
-        $code = $premier->getJoinCode()->value;
+        $this->runCommand('betclash:seed');
+        $first = $this->events()->findOneBySlug('olympiade-2026');
+        self::assertInstanceOf(Event::class, $first);
+        $code = $first->getJoinCode()->value;
 
         $this->entityManager->clear();
-        $tester = $this->lance('betclash:seed');
+        $tester = $this->runCommand('betclash:seed');
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('déjà en base', $tester->getDisplay());
@@ -129,14 +135,14 @@ final class SeedCommandTest extends KernelTestCase
         self::assertCount(6, $this->entityManager->getRepository(Phase::class)->findAll());
         self::assertCount(8, $this->entityManager->getRepository(Game::class)->findAll());
 
-        $rejoue = $this->events()->findOneBySlug('olympiade-2026');
-        self::assertInstanceOf(Event::class, $rejoue);
-        self::assertSame($code, $rejoue->getJoinCode()->value);
+        $replayed = $this->events()->findOneBySlug('olympiade-2026');
+        self::assertInstanceOf(Event::class, $replayed);
+        self::assertSame($code, $replayed->getJoinCode()->value);
     }
 
-    private function lance(string $command): CommandTester
+    private function runCommand(string $command): CommandTester
     {
-        $tester = new CommandTester((new Application($this->noyau))->find($command));
+        $tester = new CommandTester((new Application($this->testKernel))->find($command));
         $tester->execute([]);
 
         return $tester;

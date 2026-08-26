@@ -8,6 +8,7 @@ use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -22,32 +23,36 @@ use Symfony\Component\Uid\Uuid;
  */
 final class EventVoterTest extends TestCase
 {
-    public function testUnParticipantDeLaPartieEstParticipantMaisPasStaff(): void
+    #[TestDox('Un participant de la partie est participant mais pas staff')]
+    public function testAGameParticipantIsParticipantButNotStaff(): void
     {
         $event = self::event();
-        $token = self::token(self::identite($event, staff: false));
+        $token = self::token(self::identity($event, staff: false));
 
         self::assertSame(VoterInterface::ACCESS_GRANTED, (new EventVoter())->vote($token, $event, [EventVoter::PARTICIPANT]));
         self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, $event, [EventVoter::STAFF]));
     }
 
-    public function testUneSessionPromueTientLeDesk(): void
+    #[TestDox('Une session promue tient le desk')]
+    public function testAPromotedSessionHoldsTheDesk(): void
     {
         $event = self::event();
-        $token = self::token(self::identite($event, staff: true));
+        $token = self::token(self::identity($event, staff: true));
 
         self::assertSame(VoterInterface::ACCESS_GRANTED, (new EventVoter())->vote($token, $event, [EventVoter::STAFF]));
     }
 
-    public function testUneSessionDUneAutrePartieNAAucunDroit(): void
+    #[TestDox("Une session d'une autre partie n'a aucun droit")]
+    public function testASessionFromAnotherGameHasNoRight(): void
     {
-        $token = self::token(self::identite(self::event(), staff: true));
+        $token = self::token(self::identity(self::event(), staff: true));
 
         self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, self::event(), [EventVoter::PARTICIPANT]));
         self::assertSame(VoterInterface::ACCESS_DENIED, (new EventVoter())->vote($token, self::event(), [EventVoter::STAFF]));
     }
 
-    public function testSansIdentiteDeParticipantOnNEntrePas(): void
+    #[TestDox("Sans identité de participant, on n'entre pas")]
+    public function testWithoutAParticipantIdentityThereIsNoEntry(): void
     {
         self::assertSame(
             VoterInterface::ACCESS_DENIED,
@@ -55,13 +60,14 @@ final class EventVoterTest extends TestCase
         );
     }
 
-    public function testLeVoterNeSePrononcePasSurUnAutreSujet(): void
+    #[TestDox('Le voter ne se prononce pas sur un autre sujet')]
+    public function testTheVoterAbstainsOnAnotherSubject(): void
     {
         $event = self::event();
 
         self::assertSame(
             VoterInterface::ACCESS_ABSTAIN,
-            (new EventVoter())->vote(self::token(self::identite($event, staff: true)), 'olympiade', [EventVoter::PARTICIPANT]),
+            (new EventVoter())->vote(self::token(self::identity($event, staff: true)), 'olympiade', [EventVoter::PARTICIPANT]),
         );
     }
 
@@ -78,13 +84,13 @@ final class EventVoterTest extends TestCase
         );
     }
 
-    private static function identite(Event $event, bool $staff): ParticipantIdentity
+    private static function identity(Event $event, bool $staff): ParticipantIdentity
     {
         return new ParticipantIdentity(Uuid::v7(), $event->getId(), 'Bob', 'renard', $staff);
     }
 
-    private static function token(ParticipantIdentity $identite): TokenInterface
+    private static function token(ParticipantIdentity $identity): TokenInterface
     {
-        return new PostAuthenticationToken($identite, 'main', $identite->getRoles());
+        return new PostAuthenticationToken($identity, 'main', $identity->getRoles());
     }
 }

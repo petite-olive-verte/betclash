@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
@@ -12,7 +13,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class HomeControllerTest extends WebTestCase
 {
-    public function testLaPageDAccueilRepondEtSertLImportmap(): void
+    #[TestDox("La page d'accueil répond et sert l'importmap")]
+    public function testHomePageRespondsAndServesTheImportmap(): void
     {
         $client = self::createClient();
         $client->request('GET', '/');

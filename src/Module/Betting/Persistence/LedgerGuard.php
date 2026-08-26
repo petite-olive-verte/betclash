@@ -18,7 +18,7 @@ namespace App\Module\Betting\Persistence;
  */
 final class LedgerGuard
 {
-    public const string FONCTION = 'bet_ledger_entry_append_only';
+    public const string FUNCTION_NAME = 'bet_ledger_entry_append_only';
 
     private function __construct()
     {
@@ -27,7 +27,7 @@ final class LedgerGuard
     /**
      * @return list<string>
      */
-    public static function pose(): array
+    public static function install(): array
     {
         return [
             <<<'SQL'
@@ -54,7 +54,7 @@ final class LedgerGuard
     /**
      * @return list<string>
      */
-    public static function depose(): array
+    public static function uninstall(): array
     {
         return [
             'DROP TRIGGER IF EXISTS bet_ledger_entry_no_truncate ON bet_ledger_entry',

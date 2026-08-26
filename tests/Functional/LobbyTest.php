@@ -9,6 +9,7 @@ use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,12 +30,12 @@ final class LobbyTest extends WebTestCase
 
     private string $code;
 
-    private Uuid $evenement;
+    private Uuid $event;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
-        SpyHub::oublie();
+        SpyHub::forget();
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
@@ -44,28 +45,31 @@ final class LobbyTest extends WebTestCase
 
         $event = self::getContainer()->get(OlympiadeFixtures::class)->load();
         $this->code = $event->getJoinCode()->value;
-        $this->evenement = $event->getId();
+        $this->event = $event->getId();
 
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
     }
 
-    public function testLEcranMaitreNOuvrePasSansJeton(): void
+    #[TestDox("L'écran maître n'ouvre pas sans jeton")]
+    public function testTheMasterScreenDoesNotOpenWithoutAToken(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/master');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    public function testUnMauvaisJetonNOuvreRien(): void
+    #[TestDox("Un mauvais jeton n'ouvre rien")]
+    public function testAWrongTokenOpensNothing(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/master?t=au-hasard');
 
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    public function testLEcranMaitreAfficheLeCodeEtSonQr(): void
+    #[TestDox("L'écran maître affiche le code et son QR")]
+    public function testTheMasterScreenShowsTheCodeAndItsQr(): void
     {
-        $crawler = $this->client->request('GET', $this->maitre());
+        $crawler = $this->client->request('GET', $this->master());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.invitation__code', $this->code);
@@ -73,95 +77,101 @@ final class LobbyTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.invitation__qr svg'));
     }
 
-    public function testUnLobbyVideLeDitEtNAfficheAucuneTuile(): void
+    #[TestDox("Un lobby vide le dit et n'affiche aucune tuile")]
+    public function testAnEmptyLobbySaysSoAndShowsNoTile(): void
     {
-        $crawler = $this->client->request('GET', $this->maitre());
+        $crawler = $this->client->request('GET', $this->master());
 
-        self::assertSelectorExists('#lobby-vide');
-        self::assertCount(0, $crawler->filter('#lobby-grille .tuile'));
-        self::assertSelectorTextContains('.lobby-compte', '0');
+        self::assertSelectorExists('#lobby-empty');
+        self::assertCount(0, $crawler->filter('#lobby-grid .tile'));
+        self::assertSelectorTextContains('.lobby-count', '0');
     }
 
-    public function testLaGrilleDuMaitrePorteLesParticipantsDejaEntres(): void
+    #[TestDox('La grille du maître porte les participants déjà entrés')]
+    public function testTheMasterGridCarriesParticipantsAlreadyIn(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $this->client->getCookieJar()->clear();
-        $this->rejoint('Alice');
+        $this->joins('Alice');
 
-        $crawler = $this->client->request('GET', $this->maitre());
+        $crawler = $this->client->request('GET', $this->master());
 
-        self::assertCount(2, $crawler->filter('#lobby-grille .tuile'));
-        self::assertSelectorTextContains('#lobby-grille', 'Bob');
-        self::assertSelectorTextContains('#lobby-grille', 'Alice');
-        self::assertSelectorTextContains('.lobby-compte', '2');
-        self::assertSelectorNotExists('#lobby-vide');
+        self::assertCount(2, $crawler->filter('#lobby-grid .tile'));
+        self::assertSelectorTextContains('#lobby-grid', 'Bob');
+        self::assertSelectorTextContains('#lobby-grid', 'Alice');
+        self::assertSelectorTextContains('.lobby-count', '2');
+        self::assertSelectorNotExists('#lobby-empty');
     }
 
-    public function testLEcranMaitreNEcouteQueLesCanauxPublics(): void
+    #[TestDox("L'écran maître n'écoute que les canaux publics")]
+    public function testTheMasterScreenOnlyListensToPublicChannels(): void
     {
-        $crawler = $this->client->request('GET', $this->maitre());
+        $crawler = $this->client->request('GET', $this->master());
 
         $source = $crawler->filter('[data-controller~="symfony--ux-turbo--mercure-turbo-stream"]');
         self::assertCount(1, $source);
 
-        $ecoutes = \json_decode(
+        $listened = \json_decode(
             (string) $source->attr('data-symfony--ux-turbo--mercure-turbo-stream-topics-value'),
             true,
             512,
             \JSON_THROW_ON_ERROR,
         );
 
-        self::assertSame(Topic::publicSelectors($this->evenement), $ecoutes);
+        self::assertSame(Topic::publicSelectors($this->event), $listened);
     }
 
-    public function testUneArriveePousseSaTuileSaLigneEtLeCompteur(): void
+    #[TestDox('Une arrivée pousse sa tuile, sa ligne et le compteur')]
+    public function testAnArrivalPushesItsTileItsRowAndTheCounter(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
-        $publiees = SpyHub::sur(Topic::lobby($this->evenement));
-        self::assertCount(1, $publiees);
+        $published = SpyHub::on(Topic::lobby($this->event));
+        self::assertCount(1, $published);
 
-        $stream = $publiees[0]->getData();
-        self::assertFalse($publiees[0]->isPrivate());
-        self::assertStringContainsString('<turbo-stream action="append" target="lobby-grille">', $stream);
-        self::assertStringContainsString('<turbo-stream action="append" target="lobby-liste">', $stream);
-        self::assertStringContainsString('<turbo-stream action="update" targets=".lobby-compte">', $stream);
-        self::assertStringContainsString('<turbo-stream action="remove" target="lobby-vide">', $stream);
+        $stream = $published[0]->getData();
+        self::assertFalse($published[0]->isPrivate());
+        self::assertStringContainsString('<turbo-stream action="append" target="lobby-grid">', $stream);
+        self::assertStringContainsString('<turbo-stream action="append" target="lobby-list">', $stream);
+        self::assertStringContainsString('<turbo-stream action="update" targets=".lobby-count">', $stream);
+        self::assertStringContainsString('<turbo-stream action="remove" target="lobby-empty">', $stream);
         self::assertStringContainsString('Bob', $stream);
     }
 
-    public function testLEcranJoueurAnnonceLEntreeEtLaCagnotteDeDepart(): void
+    #[TestDox("L'écran joueur annonce l'entrée et la cagnotte de départ")]
+    public function testThePlayerScreenAnnouncesTheEntryAndTheStartingWallet(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
-        self::assertSelectorTextContains('.identite__pseudo', 'Bob');
-        self::assertSelectorTextContains('.cagnotte', '100');
-        self::assertSelectorTextContains('.programme', 'Samedi — duels');
+        self::assertSelectorTextContains('.identity__nickname', 'Bob');
+        self::assertSelectorTextContains('.wallet', '100');
+        self::assertSelectorTextContains('.schedule', 'Samedi — duels');
     }
 
-    public function testLEcranJoueurListeLesAutresSansSeCompterDeuxFois(): void
+    #[TestDox("L'écran joueur liste les autres sans se compter deux fois")]
+    public function testThePlayerScreenListsTheOthersWithoutCountingItselfTwice(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
         $this->client->getCookieJar()->clear();
-        $this->rejoint('Alice');
+        $this->joins('Alice');
 
         $crawler = $this->client->getCrawler();
 
-        self::assertCount(1, $crawler->filter('#lobby-liste .ligne'));
-        self::assertSelectorTextContains('#lobby-liste', 'Bob');
-        self::assertSelectorTextContains('.lobby-compte', '2');
+        self::assertCount(1, $crawler->filter('#lobby-list .row'));
+        self::assertSelectorTextContains('#lobby-list', 'Bob');
+        self::assertSelectorTextContains('.lobby-count', '2');
     }
 
-    private function maitre(): string
+    private function master(): string
     {
         return '/e/'.$this->code.'/master?t='.self::JETON;
     }
 
-    private function rejoint(string $pseudo): void
+    private function joins(string $nickname): void
     {
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
-            'pseudo' => $pseudo,
+            'nickname' => $nickname,
             'avatar' => 'renard',
             'role' => 'player',
         ]);

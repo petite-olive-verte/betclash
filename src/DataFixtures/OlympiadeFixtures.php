@@ -137,7 +137,7 @@ final readonly class OlympiadeFixtures
         $event->open();
         $this->entityManager->persist($event);
 
-        foreach ($this->programme($event) as $phase) {
+        foreach ($this->schedule($event) as $phase) {
             $this->entityManager->persist($phase);
         }
 
@@ -168,18 +168,18 @@ final readonly class OlympiadeFixtures
      *
      * @return list<Phase>
      */
-    private function programme(Event $event): array
+    private function schedule(Event $event): array
     {
-        $samedi = $this->config->event->startsAt;
-        $dimanche = $samedi->modify('+1 day');
+        $saturday = $this->config->event->startsAt;
+        $sunday = $saturday->modify('+1 day');
 
         return [
-            new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels', $samedi),
-            new Phase($event, 2, PhaseKind::Vote, 'Samedi soir — meilleur jeu de duel', $samedi->setTime(18, 30), ['scope' => 'duel_games']),
-            new Phase($event, 3, PhaseKind::Draft, 'Samedi soir — draft', $samedi->setTime(19, 30)),
-            new Phase($event, 4, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $dimanche->setTime(10, 0)),
-            new Phase($event, 5, PhaseKind::Vote, "Dimanche — meilleur jeu d'équipe", $dimanche->setTime(17, 0)),
-            new Phase($event, 6, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $dimanche->setTime(18, 0)),
+            new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels', $saturday),
+            new Phase($event, 2, PhaseKind::Vote, 'Samedi soir — meilleur jeu de duel', $saturday->setTime(18, 30), ['scope' => 'duel_games']),
+            new Phase($event, 3, PhaseKind::Draft, 'Samedi soir — draft', $saturday->setTime(19, 30)),
+            new Phase($event, 4, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $sunday->setTime(10, 0)),
+            new Phase($event, 5, PhaseKind::Vote, "Dimanche — meilleur jeu d'équipe", $sunday->setTime(17, 0)),
+            new Phase($event, 6, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
         ];
     }
 }

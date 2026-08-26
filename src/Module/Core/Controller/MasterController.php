@@ -33,32 +33,32 @@ final class MasterController extends AbstractController
         private readonly ParticipantRepository $participants,
         private readonly Subscription $subscription,
         #[Autowire('%env(BETCLASH_MASTER_TOKEN)%')]
-        private readonly string $jeton,
+        private readonly string $token,
     ) {
     }
 
-    #[Route('/e/{code}/master', name: 'maitre', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
+    #[Route('/e/{code}/master', name: 'master', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
     public function __invoke(string $code, Request $request): Response
     {
         $event = $this->events->joinable($code);
 
         // Un jeton absent ou faux répond comme un code inconnu : qui essaie au
         // hasard n'apprend pas qu'il a trouvé la bonne partie.
-        if (null === $event || '' === $this->jeton || !\hash_equals($this->jeton, $request->query->getString('t'))) {
-            return $this->render('joueur/code-inconnu.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+        if (null === $event || '' === $this->token || !\hash_equals($this->token, $request->query->getString('t'))) {
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
         }
 
         $lobby = $this->participants->lobby($event);
-        $lien = $this->generateUrl('rejoindre', ['code' => $event->getJoinCode()->value], UrlGeneratorInterface::ABSOLUTE_URL);
+        $link = $this->generateUrl('join', ['code' => $event->getJoinCode()->value], UrlGeneratorInterface::ABSOLUTE_URL);
 
-        return $this->render('maitre/lobby.html.twig', [
+        return $this->render('master/lobby.html.twig', [
             'event' => $event,
             'lobby' => $lobby,
             'total' => \count($lobby),
             // Le QR encode l'URL complète ; l'écran, lui, l'affiche sans son
             // schéma — c'est ce qu'on tape à la main quand on n'a pas scanné.
-            'lien' => $lien,
-            'lienLisible' => \preg_replace('#^https?://#', '', $lien) ?? $lien,
+            'link' => $link,
+            'readableLink' => \preg_replace('#^https?://#', '', $link) ?? $link,
             'topics' => $this->subscription->forMaster($request, $event->getId()),
         ]);
     }

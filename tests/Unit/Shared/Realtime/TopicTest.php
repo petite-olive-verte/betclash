@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Shared\Realtime;
 
 use App\Shared\Realtime\Topic;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -16,52 +17,56 @@ use Symfony\Component\Uid\Uuid;
 #[CoversClass(Topic::class)]
 final class TopicTest extends TestCase
 {
-    private Uuid $evenement;
+    private Uuid $event;
 
     protected function setUp(): void
     {
-        $this->evenement = Uuid::v7();
+        $this->event = Uuid::v7();
     }
 
-    public function testChaqueCanalEstPrefixeParLEvenement(): void
+    #[TestDox("Chaque canal est préfixé par l'évènement")]
+    public function testEveryChannelIsPrefixedByTheEvent(): void
     {
-        $prefixe = '/event/'.$this->evenement->toRfc4122();
+        $prefix = '/event/'.$this->event->toRfc4122();
         $duel = Uuid::v7();
 
-        self::assertSame($prefixe.'/lobby', Topic::lobby($this->evenement));
-        self::assertSame($prefixe.'/state', Topic::state($this->evenement));
-        self::assertSame($prefixe.'/ranking', Topic::ranking($this->evenement));
-        self::assertSame($prefixe.'/duel/'.$duel->toRfc4122(), Topic::duel($this->evenement, $duel));
-        self::assertSame($prefixe.'/market/'.$duel->toRfc4122(), Topic::market($this->evenement, $duel));
-        self::assertSame($prefixe.'/participant/'.$duel->toRfc4122(), Topic::participant($this->evenement, $duel));
+        self::assertSame($prefix.'/lobby', Topic::lobby($this->event));
+        self::assertSame($prefix.'/state', Topic::state($this->event));
+        self::assertSame($prefix.'/ranking', Topic::ranking($this->event));
+        self::assertSame($prefix.'/duel/'.$duel->toRfc4122(), Topic::duel($this->event, $duel));
+        self::assertSame($prefix.'/market/'.$duel->toRfc4122(), Topic::market($this->event, $duel));
+        self::assertSame($prefix.'/participant/'.$duel->toRfc4122(), Topic::participant($this->event, $duel));
     }
 
-    public function testSeulLeCanalDUnParticipantEstPrive(): void
+    #[TestDox("Seul le canal d'un participant est privé")]
+    public function testOnlyAParticipantsChannelIsPrivate(): void
     {
         $participant = Uuid::v7();
 
-        self::assertTrue(Topic::isPrivate(Topic::participant($this->evenement, $participant)));
-        self::assertFalse(Topic::isPrivate(Topic::lobby($this->evenement)));
-        self::assertFalse(Topic::isPrivate(Topic::duel($this->evenement, $participant)));
+        self::assertTrue(Topic::isPrivate(Topic::participant($this->event, $participant)));
+        self::assertFalse(Topic::isPrivate(Topic::lobby($this->event)));
+        self::assertFalse(Topic::isPrivate(Topic::duel($this->event, $participant)));
     }
 
-    public function testLesSelecteursPublicsCouvrentToutDuelEtToutMarche(): void
+    #[TestDox('Les sélecteurs publics couvrent tout duel et tout marché')]
+    public function testPublicSelectorsCoverEveryDuelAndEveryMarket(): void
     {
-        $prefixe = '/event/'.$this->evenement->toRfc4122();
+        $prefix = '/event/'.$this->event->toRfc4122();
 
         self::assertSame([
-            $prefixe.'/lobby',
-            $prefixe.'/state',
-            $prefixe.'/ranking',
-            $prefixe.'/duel/{duelId}',
-            $prefixe.'/market/{marketId}',
-        ], Topic::publicSelectors($this->evenement));
+            $prefix.'/lobby',
+            $prefix.'/state',
+            $prefix.'/ranking',
+            $prefix.'/duel/{duelId}',
+            $prefix.'/market/{marketId}',
+        ], Topic::publicSelectors($this->event));
     }
 
-    public function testAucunSelecteurPublicNOuvreUnCanalPrive(): void
+    #[TestDox("Aucun sélecteur public n'ouvre un canal privé")]
+    public function testNoPublicSelectorOpensAPrivateChannel(): void
     {
-        foreach (Topic::publicSelectors($this->evenement) as $selecteur) {
-            self::assertFalse(Topic::isPrivate($selecteur));
+        foreach (Topic::publicSelectors($this->event) as $selector) {
+            self::assertFalse(Topic::isPrivate($selector));
         }
     }
 }

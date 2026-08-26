@@ -39,37 +39,37 @@ final readonly class SettleMarket
     ) {
     }
 
-    public function __invoke(Market $market, Outcome $gagnant): void
+    public function __invoke(Market $market, Outcome $winner): void
     {
-        $verse = $this->entityManager->wrapInTransaction(
-            function () use ($market, $gagnant): int {
+        $paid = $this->entityManager->wrapInTransaction(
+            function () use ($market, $winner): int {
                 // Les cotes se lisent **avant** que les mises quittent la
                 // cagnotte : c'est la photo de la fermeture qui paie.
-                $cotes = $this->pools->odds($market);
-                $mises = $this->bets->actives($market);
+                $odds = $this->pools->odds($market);
+                $bets = $this->bets->actives($market);
 
-                $reglement = Settlement::compute(
-                    $cotes,
-                    $gagnant->getId()->toRfc4122(),
-                    \array_map(static fn (Bet $mise) => $mise->toPlacedBet(), $mises),
+                $settlement = Settlement::compute(
+                    $odds,
+                    $winner->getId()->toRfc4122(),
+                    \array_map(static fn (Bet $bet) => $bet->toPlacedBet(), $bets),
                 );
 
-                $market->settle($gagnant);
+                $market->settle($winner);
 
-                foreach ($mises as $mise) {
-                    $this->regle($mise, $reglement);
+                foreach ($bets as $bet) {
+                    $this->settle($bet, $settlement);
                 }
 
-                $arrondi = $reglement->houseRounding();
+                $rounding = $settlement->houseRounding();
 
-                if ($arrondi > 0) {
+                if ($rounding > 0) {
                     $this->ledger->append(new LedgerEntry(
                         $market->getEvent(),
                         null,
-                        -$arrondi,
+                        -$rounding,
                         LedgerKind::HouseRounding,
                         IdempotencyKey::houseRounding($market->getId()),
-                        \sprintf('Arrondi de %d jeton%s à la charge de la maison', $arrondi, $arrondi > 1 ? 's' : ''),
+                        \sprintf('Arrondi de %d jeton%s à la charge de la maison', $rounding, $rounding > 1 ? 's' : ''),
                         ReferenceType::Market,
                         $market->getId(),
                     ));
@@ -77,39 +77,39 @@ final readonly class SettleMarket
 
                 $this->entityManager->flush();
 
-                return $reglement->totalPaid();
+                return $settlement->totalPaid();
             },
         );
 
         $this->bus->dispatch(new MarketSettled(
             $market->getId(),
             $market->getEvent()->getId(),
-            $gagnant->getId(),
-            $verse,
+            $winner->getId(),
+            $paid,
         ));
     }
 
-    private function regle(Bet $mise, Settlement $reglement): void
+    private function settle(Bet $bet, Settlement $settlement): void
     {
-        $gain = $reglement->payoutFor($mise->getId()->toRfc4122());
+        $gain = $settlement->payoutFor($bet->getId()->toRfc4122());
 
         if (0 === $gain) {
-            $mise->lose();
+            $bet->lose();
 
             return;
         }
 
-        $mise->win($gain);
+        $bet->win($gain);
 
         $this->ledger->append(new LedgerEntry(
-            $mise->getEvent(),
-            $mise->getParticipant(),
+            $bet->getEvent(),
+            $bet->getParticipant(),
             $gain,
             LedgerKind::BetPayout,
-            IdempotencyKey::settlement($mise->getId()),
-            \sprintf('+%d · pari sur %s', $gain, $mise->getOutcome()->getLabel()),
+            IdempotencyKey::settlement($bet->getId()),
+            \sprintf('+%d · pari sur %s', $gain, $bet->getOutcome()->getLabel()),
             ReferenceType::Bet,
-            $mise->getId(),
+            $bet->getId(),
         ));
     }
 }

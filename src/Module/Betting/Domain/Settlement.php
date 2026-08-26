@@ -42,7 +42,7 @@ final readonly class Settlement
 
         $payouts = [];
         $losingBetIds = [];
-        $misePar = [];
+        $betBy = [];
 
         foreach ($bets as $bet) {
             if (!\in_array($bet->outcomeId, $final->outcomes(), true)) {
@@ -53,7 +53,7 @@ final readonly class Settlement
                 throw new InvalidSettlement(\sprintf('Deux mises portent le même identifiant : « %s ».', $bet->id));
             }
 
-            $misePar[$bet->outcomeId] = ($misePar[$bet->outcomeId] ?? 0) + $bet->amount;
+            $betBy[$bet->outcomeId] = ($betBy[$bet->outcomeId] ?? 0) + $bet->amount;
 
             if ($bet->outcomeId === $winningOutcome) {
                 $payouts[$bet->id] = $final->payout($winningOutcome, $bet->amount);
@@ -65,9 +65,9 @@ final readonly class Settlement
         // Les cotes et les mises doivent parler du même marché : une cagnotte
         // plus petite que les mises qu'elle contient trahirait une lecture
         // incohérente, et gonflerait tous les gains.
-        foreach ($misePar as $outcomeId => $mise) {
-            if ($mise > $final->pool($outcomeId)) {
-                throw new InvalidSettlement(\sprintf('Les mises sur « %s » (%d) dépassent sa cagnotte (%d).', $outcomeId, $mise, $final->pool($outcomeId)));
+        foreach ($betBy as $outcomeId => $staked) {
+            if ($staked > $final->pool($outcomeId)) {
+                throw new InvalidSettlement(\sprintf('Les mises sur « %s » (%d) dépassent sa cagnotte (%d).', $outcomeId, $staked, $final->pool($outcomeId)));
             }
         }
 

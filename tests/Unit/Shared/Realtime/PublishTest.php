@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Shared\Realtime;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Mercure\Jwt\StaticTokenProvider;
 use Symfony\Component\Mercure\MockHub;
@@ -25,24 +26,24 @@ final class PublishTest extends TestCase
     /**
      * @var list<Update>
      */
-    private array $publiees = [];
+    private array $published = [];
 
     private Publish $publish;
 
-    private Uuid $evenement;
+    private Uuid $event;
 
     protected function setUp(): void
     {
-        $this->publiees = [];
-        $this->evenement = Uuid::v7();
+        $this->published = [];
+        $this->event = Uuid::v7();
 
         $hub = new MockHub(
             'http://localhost/.well-known/mercure',
             new StaticTokenProvider('jeton-de-publication'),
             function (Update $update): string {
-                $this->publiees[] = $update;
+                $this->published[] = $update;
 
-                return 'id-'.\count($this->publiees);
+                return 'id-'.\count($this->published);
             },
         );
 
@@ -51,36 +52,39 @@ final class PublishTest extends TestCase
         ])));
     }
 
-    public function testLeFragmentEstRenduPuisPousseSurLeTopic(): void
+    #[TestDox('Le fragment est rendu puis poussé sur le topic')]
+    public function testTheFragmentIsRenderedThenPushedOnTheTopic(): void
     {
-        $this->publish->stream(Topic::lobby($this->evenement), 'cagnottes.html.twig', [
+        $this->publish->stream(Topic::lobby($this->event), 'cagnottes.html.twig', [
             'cible' => 'lobby',
             'montant' => 100,
         ]);
 
-        self::assertCount(1, $this->publiees);
-        self::assertSame([Topic::lobby($this->evenement)], $this->publiees[0]->getTopics());
+        self::assertCount(1, $this->published);
+        self::assertSame([Topic::lobby($this->event)], $this->published[0]->getTopics());
         self::assertSame(
             '<turbo-stream action="replace" target="lobby"><template>100</template></turbo-stream>',
-            $this->publiees[0]->getData(),
+            $this->published[0]->getData(),
         );
     }
 
-    public function testUnCanalPublicEstPousseEnClair(): void
+    #[TestDox('Un canal public est poussé en clair')]
+    public function testAPublicChannelIsPushedInTheClear(): void
     {
-        $this->publish->stream(Topic::lobby($this->evenement), 'cagnottes.html.twig', ['cible' => 'lobby', 'montant' => 0]);
+        $this->publish->stream(Topic::lobby($this->event), 'cagnottes.html.twig', ['cible' => 'lobby', 'montant' => 0]);
 
-        self::assertFalse($this->publiees[0]->isPrivate());
+        self::assertFalse($this->published[0]->isPrivate());
     }
 
-    public function testLeCanalDUnParticipantEstPousseEnPrive(): void
+    #[TestDox("Le canal d'un participant est poussé en privé")]
+    public function testAParticipantsChannelIsPushedPrivately(): void
     {
         $this->publish->stream(
-            Topic::participant($this->evenement, Uuid::v7()),
+            Topic::participant($this->event, Uuid::v7()),
             'cagnottes.html.twig',
             ['cible' => 'solde', 'montant' => 95],
         );
 
-        self::assertTrue($this->publiees[0]->isPrivate());
+        self::assertTrue($this->published[0]->isPrivate());
     }
 }

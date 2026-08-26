@@ -36,22 +36,22 @@ final readonly class MarketPools
      */
     public function pools(Market $market): array
     {
-        $camps = $market->getOutcomes();
+        $outcomes = $market->getOutcomes();
         $pools = [];
 
-        foreach ($camps as $camp) {
-            $pools[$camp->getId()->toRfc4122()] = 0;
+        foreach ($outcomes as $outcome) {
+            $pools[$outcome->getId()->toRfc4122()] = 0;
         }
 
-        foreach ($this->bets->actives($market) as $mise) {
-            $camp = $mise->getOutcome()->getId()->toRfc4122();
-            $pools[$camp] = ($pools[$camp] ?? 0) + $mise->getAmount();
+        foreach ($this->bets->actives($market) as $bet) {
+            $outcome = $bet->getOutcome()->getId()->toRfc4122();
+            $pools[$outcome] = ($pools[$outcome] ?? 0) + $bet->getAmount();
         }
 
-        $identifiants = \array_map(static fn ($camp): Uuid => $camp->getId(), $camps);
+        $identifiers = \array_map(static fn ($outcome): Uuid => $outcome->getId(), $outcomes);
 
-        foreach ($this->entries->apportsMaisonParCamp($identifiants) as $camp => $apport) {
-            $pools[$camp] = ($pools[$camp] ?? 0) + $apport;
+        foreach ($this->entries->houseSeedsByOutcome($identifiers) as $outcome => $seed) {
+            $pools[$outcome] = ($pools[$outcome] ?? 0) + $seed;
         }
 
         return $pools;

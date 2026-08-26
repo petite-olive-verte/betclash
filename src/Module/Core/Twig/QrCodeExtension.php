@@ -28,9 +28,9 @@ final class QrCodeExtension extends AbstractExtension
         ];
     }
 
-    public function svg(string $url, int $taille = 260): string
+    public function svg(string $url, int $size = 260): string
     {
-        $svg = (new Writer(new ImageRenderer(new RendererStyle($taille, 1), new SvgImageBackEnd())))
+        $svg = (new Writer(new ImageRenderer(new RendererStyle($size, 1), new SvgImageBackEnd())))
             ->writeString($url);
 
         // La déclaration XML n'a rien à faire au milieu d'un document HTML.

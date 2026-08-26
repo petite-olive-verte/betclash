@@ -2,6 +2,19 @@
 
 Le vocabulaire partagé du projet. Terme français (produit) → identifiant technique (code) → définition.
 
+**La règle que ce tableau applique** — et que le code suit sans exception :
+
+| Ce qui est écrit | Langue |
+|---|---|
+| Tout identifiant : classe, méthode, propriété, variable, nom de route, chemin de template, classe CSS, nom de test, table, colonne | **anglais** |
+| Tout commentaire et toute PHPDoc | **français** |
+| Tout texte affiché : libellés, messages d'erreur, `config/betclash.yaml`, noms des jeux et des phases | **français** |
+| Les messages de commit (`doc/09-ci-cd.md` §4) | **français** |
+
+Un nom de test en anglais ne perd pas sa phrase : elle passe en `#[TestDox("…")]`, et
+c'est elle que `phpunit --testdox` affiche. La colonne `Code` ci-dessous est l'autorité —
+un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
+
 | Terme | Code | Définition |
 |---|---|---|
 | **Évènement** | `Event` | Une édition d'une rencontre (« Olympiade de l'adresse, édition 2 »). Racine de tout ; porte la configuration des modules et le code de partie. |
@@ -34,8 +47,13 @@ Le vocabulaire partagé du projet. Terme français (produit) → identifiant tec
 | **Barème** | `config.duels.points` | Points par résultat : 2–0 → 4, 2–1 → 3, 1–2 → 1, 0–2 → 0. |
 | **Points** | `points` | La monnaie **sportive** : classement individuel et par équipe. Ne s'achète pas avec des jetons. |
 | **Jetons** | `LedgerEntry.amount` | La monnaie de **pari**, virtuelle. Se gagne sur le terrain, se mise sur les autres. |
-| **Cagnotte (d'un joueur)** | solde = `SUM(ledger)` | Ses jetons disponibles. |
+| **Cagnotte (d'un joueur)** | `balance` = `SUM(ledger)`, `wallet` à l'écran | Ses jetons disponibles. À ne pas confondre avec la cagnotte d'un marché : `pool`. |
 | **Cagnotte (d'un marché)** | `pool` | Total misé sur un marché, par camp et en tout. |
+| **Pseudo** | `Nickname`, `nickname` | Le nom que le participant se donne en entrant. Normalisé pour la comparaison ; deux écritures voisines sont le même pseudo. |
+| **Rejoindre / Entrer** | route `join`, `/j/{code}` | Le formulaire d'entrée : pseudo, avatar, « je joue » ou « je regarde ». |
+| **Écran joueur** | route `player` | (voir plus haut) le téléphone. |
+| **Écran maître** | route `master` | (voir plus haut) l'écran projeté. |
+| **Arrondi** | `houseRounding` | Les centimes de jeton que le prorata laisse manquer ; la maison les comble. |
 | **Ledger / Livre de comptes** | `bet_ledger_entry` | Journal append-only de tous les mouvements de jetons. |
 | **La maison** | `participant_id = NULL` | Source des amorces, boosts et centimes d'arrondi. N'a pas de solde, ne gagne jamais. |
 | **Passerelle à sens unique / Règle d'or** | `GoldenRuleTest` | Le terrain remplit la cagnotte ; la cagnotte ne remplit jamais le terrain. |

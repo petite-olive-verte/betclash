@@ -32,15 +32,15 @@ final readonly class OnParticipantJoined
     ) {
     }
 
-    public function __invoke(ParticipantJoined $arrivee): void
+    public function __invoke(ParticipantJoined $arrival): void
     {
-        $montant = $this->config->betting->startingTokens;
+        $amount = $this->config->betting->startingTokens;
 
-        if ($montant <= 0) {
+        if ($amount <= 0) {
             return;
         }
 
-        $participant = $this->entityManager->find(Participant::class, $arrivee->participantId);
+        $participant = $this->entityManager->find(Participant::class, $arrival->participantId);
 
         if (null === $participant) {
             return;
@@ -49,10 +49,10 @@ final readonly class OnParticipantJoined
         $this->ledger->append(new LedgerEntry(
             $participant->getEvent(),
             $participant,
-            $montant,
+            $amount,
             LedgerKind::StartingTokens,
             IdempotencyKey::startingTokens($participant->getId()),
-            \sprintf('+%d · cagnotte de départ', $montant),
+            \sprintf('+%d · cagnotte de départ', $amount),
         ));
     }
 }

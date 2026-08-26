@@ -23,15 +23,15 @@ enum MarketStatus: string
     case Settled = 'settled';
     case Voided = 'voided';
 
-    public function peutAllerVers(self $cible): bool
+    public function canGoTo(self $target): bool
     {
-        return \in_array($cible, $this->suites(), true);
+        return \in_array($target, $this->nextStatuses(), true);
     }
 
     /**
      * @return list<self>
      */
-    public function suites(): array
+    public function nextStatuses(): array
     {
         return match ($this) {
             self::Open => [self::Closed, self::Voided],
@@ -42,7 +42,7 @@ enum MarketStatus: string
     }
 
     /** Les mises ne vivent que tant que le marché est ouvert. */
-    public function accepteLesMises(): bool
+    public function acceptsBets(): bool
     {
         return self::Open === $this;
     }

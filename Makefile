@@ -8,7 +8,7 @@
 # Où tournent les commandes PHP : la détection est automatique.
 #   - un `php` >= 8.3 sur le PATH  → sur la machine, comme dans le README
 #   - sinon                        → dans le conteneur `app` de compose.yaml
-# Forçable par `RUNNER=hote` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
+# Forçable par `RUNNER=host` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
 # un binaire précis : `make check PHP=$(brew --prefix php@8.4)/bin/php`.
 #
 # Compatible GNU Make 3.81 — celui des Mac. Rien qui demande 4.x.
@@ -18,10 +18,10 @@
 PHP ?= php
 
 # Le `php` désigné tient-il la contrainte de composer.json (>= 8.3) ?
-PHP_UTILISABLE := $(shell $(PHP) -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' >/dev/null 2>&1 && echo oui)
+PHP_OK := $(shell $(PHP) -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' >/dev/null 2>&1 && echo yes)
 
-ifeq ($(PHP_UTILISABLE),oui)
-RUNNER ?= hote
+ifeq ($(PHP_OK),yes)
+RUNNER ?= host
 else
 RUNNER ?= docker
 endif
@@ -30,17 +30,17 @@ ifeq ($(RUNNER),docker)
 COMPOSER := docker compose exec -T app composer
 CONSOLE  := docker compose exec -T app php bin/console
 # En mode docker, toute cible PHP exige que la pile tourne.
-PILE     := _pile
+STACK     := _stack
 else
 # `composer` est un script `#!/usr/bin/env php` : le lancer par $(PHP) garantit
 # qu'il s'exécute sous la bonne version, même si le PATH en expose une autre.
 COMPOSER := $(PHP) $(shell command -v composer 2>/dev/null)
 CONSOLE  := $(PHP) bin/console
-PILE     :=
+STACK     :=
 endif
 
 # Garde-fou des cibles destructrices. `FORCE=1` la court-circuite.
-confirme = @if [ "$(FORCE)" != "1" ]; then printf '%s\n' "$(1)"; printf 'Taper « oui » pour continuer : '; read reponse; [ "$$reponse" = "oui" ] || { echo "Annulé."; exit 1; }; fi
+confirm = @if [ "$(FORCE)" != "1" ]; then printf '%s\n' "$(1)"; printf 'Taper « oui » pour continuer : '; read answer; [ "$$answer" = "oui" ] || { echo "Annulé."; exit 1; }; fi
 
 ##@ Démarrage
 
@@ -63,7 +63,7 @@ dev: ## Machine neuve : pile, dépendances, schéma, données — puis les URL
 	@$(MAKE) --no-print-directory _urls
 
 .PHONY: install
-install: $(PILE) ## Installe les dépendances PHP (composer install)
+install: $(STACK) ## Installe les dépendances PHP (composer install)
 	$(COMPOSER) install
 
 ##@ Pile de développement
@@ -90,26 +90,26 @@ shell: ## Ouvre un shell dans le conteneur applicatif
 
 .PHONY: nuke
 nuke: ## Arrête la pile ET DÉTRUIT ses volumes — la base de développement avec
-	$(call confirme,« make nuke » supprime les volumes Docker : la base de développement sera perdue.)
+	$(call confirm,« make nuke » supprime les volumes Docker : la base de développement sera perdue.)
 	docker compose down -v
 
 ##@ Base de données
 
 .PHONY: migrate
-migrate: $(PILE) ## Applique les migrations Doctrine en attente
+migrate: $(STACK) ## Applique les migrations Doctrine en attente
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction
 
 .PHONY: seed
-seed: $(PILE) ## Crée l'évènement, son programme et ses jeux — rejouable, affiche le code de partie
+seed: $(STACK) ## Crée l'évènement, son programme et ses jeux — rejouable, affiche le code de partie
 	$(CONSOLE) betclash:seed
 
 .PHONY: db-test
-db-test: $(PILE) ## Crée la base de la suite fonctionnelle si elle manque (betclash_test)
+db-test: $(STACK) ## Crée la base de la suite fonctionnelle si elle manque (betclash_test)
 	$(CONSOLE) doctrine:database:create --env=test --if-not-exists
 
 .PHONY: db-reset
-db-reset: $(PILE) ## Repart d'une base de développement vide : drop, create, migrate, seed
-	$(call confirme,« make db-reset » supprime la base de développement et ses données.)
+db-reset: $(STACK) ## Repart d'une base de développement vide : drop, create, migrate, seed
+	$(call confirm,« make db-reset » supprime la base de développement et ses données.)
 	$(CONSOLE) doctrine:database:drop --force --if-exists
 	$(CONSOLE) doctrine:database:create
 	@$(MAKE) --no-print-directory migrate
@@ -118,15 +118,15 @@ db-reset: $(PILE) ## Repart d'une base de développement vide : drop, create, mi
 ##@ Qualité — les quatre jobs de .github/workflows/ci.yml
 
 .PHONY: cs
-cs: $(PILE) ## Style : php-cs-fixer en lecture seule
+cs: $(STACK) ## Style : php-cs-fixer en lecture seule
 	$(COMPOSER) cs
 
 .PHONY: cs-fix
-cs-fix: $(PILE) ## Style : corrige ce que « make cs » signale
+cs-fix: $(STACK) ## Style : corrige ce que « make cs » signale
 	$(COMPOSER) cs:fix
 
 .PHONY: stan
-stan: $(PILE) ## Analyse statique : phpstan niveau max
+stan: $(STACK) ## Analyse statique : phpstan niveau max
 	$(CONSOLE) cache:warmup --env=dev
 	$(COMPOSER) stan
 
@@ -135,7 +135,7 @@ test: db-test ## Toute la suite de tests — les deux suites
 	$(COMPOSER) test
 
 .PHONY: test-unit
-test-unit: $(PILE) ## Tests du domaine pur — ni noyau, ni base
+test-unit: $(STACK) ## Tests du domaine pur — ni noyau, ni base
 	$(COMPOSER) test:unit
 
 .PHONY: test-functional
@@ -148,11 +148,11 @@ check: cs stan test ## Ce que la CI dira, avant de pousser : style, types, tests
 ##@ Divers
 
 .PHONY: console
-console: $(PILE) ## Passe-plat vers bin/console : make console c="debug:router"
+console: $(STACK) ## Passe-plat vers bin/console : make console c="debug:router"
 	$(CONSOLE) $(c)
 
 .PHONY: cache
-cache: $(PILE) ## Vide le cache Symfony
+cache: $(STACK) ## Vide le cache Symfony
 	$(CONSOLE) cache:clear
 
 .PHONY: sandcastle
@@ -161,8 +161,8 @@ sandcastle: ## Lance un agent sandcastle sur le prochain ticket (.sandcastle/REA
 
 # Cibles internes : le préfixe « _ » les tient hors de l'aide.
 
-.PHONY: _pile
-_pile:
+.PHONY: _stack
+_stack:
 	@docker compose ps --services --filter status=running 2>/dev/null | grep -qx app || { \
 		echo "Les commandes PHP passent par le conteneur, et la pile n'est pas démarrée."; \
 		echo "Lance d'abord : make up"; \

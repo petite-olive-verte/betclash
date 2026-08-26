@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Module\Core\Domain;
 use App\Module\Core\Domain\Exception\InvalidNickname;
 use App\Module\Core\Domain\Nickname;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -15,75 +16,84 @@ use PHPUnit\Framework\TestCase;
  */
 final class NicknameTest extends TestCase
 {
-    public function testLePseudoEstNettoyeSansEtreDeforme(): void
+    #[TestDox('Le pseudo est nettoyé sans être déformé')]
+    public function testTheNicknameIsCleanedWithoutBeingDeformed(): void
     {
-        $pseudo = Nickname::fromString("  Bob   l'Éponge \n");
+        $nickname = Nickname::fromString("  Bob   l'Éponge \n");
 
-        self::assertSame("Bob l'Éponge", $pseudo->value);
-        self::assertSame("bob l'eponge", $pseudo->key);
-        self::assertSame("Bob l'Éponge", (string) $pseudo);
+        self::assertSame("Bob l'Éponge", $nickname->value);
+        self::assertSame("bob l'eponge", $nickname->key);
+        self::assertSame("Bob l'Éponge", (string) $nickname);
     }
 
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function memesPersonnes(): iterable
+    public static function samePeople(): iterable
     {
         yield 'la casse' => ['Bob', 'BOB'];
         yield 'les accents' => ['Bébé', 'bebe'];
         yield 'les espaces en trop' => ['Jean  Mi', 'jean mi'];
     }
 
-    #[DataProvider('memesPersonnes')]
-    public function testDeuxEcrituresDuMemePseudoDonnentLaMemeCle(string $premier, string $second): void
+    #[DataProvider('samePeople')]
+    #[TestDox('Deux écritures du même pseudo donnent la même clé')]
+    public function testTwoSpellingsOfTheSameNicknameGiveTheSameKey(string $first, string $second): void
     {
-        self::assertSame(Nickname::fromString($premier)->key, Nickname::fromString($second)->key);
+        self::assertSame(Nickname::fromString($first)->key, Nickname::fromString($second)->key);
     }
 
-    public function testDeuxPseudosDifferentsGardentDesClesDifferentes(): void
+    #[TestDox('Deux pseudos différents gardent des clés différentes')]
+    public function testTwoDifferentNicknamesKeepDifferentKeys(): void
     {
         self::assertNotSame(Nickname::fromString('Bob')->key, Nickname::fromString('Bobby')->key);
     }
 
-    public function testUnPseudoTropCourtEstRefuse(): void
+    #[TestDox('Un pseudo trop court est refusé')]
+    public function testATooShortNicknameIsRejected(): void
     {
         $this->expectException(InvalidNickname::class);
 
         Nickname::fromString('B');
     }
 
-    public function testUnPseudoTropLongEstRefuse(): void
+    #[TestDox('Un pseudo trop long est refusé')]
+    public function testATooLongNicknameIsRejected(): void
     {
         $this->expectException(InvalidNickname::class);
 
         Nickname::fromString(\str_repeat('a', Nickname::MAX_LENGTH + 1));
     }
 
-    public function testUnPseudoDeVingtQuatreCaracteresPasse(): void
+    #[TestDox('Un pseudo de vingt-quatre caractères passe')]
+    public function testATwentyFourCharacterNicknamePasses(): void
     {
-        $pseudo = Nickname::fromString(\str_repeat('a', Nickname::MAX_LENGTH));
+        $nickname = Nickname::fromString(\str_repeat('a', Nickname::MAX_LENGTH));
 
-        self::assertSame(Nickname::MAX_LENGTH, \mb_strlen($pseudo->value));
+        self::assertSame(Nickname::MAX_LENGTH, \mb_strlen($nickname->value));
     }
 
-    public function testUnPseudoAvecDesCaracteresDeControleEstRefuse(): void
+    #[TestDox('Un pseudo avec des caractères de contrôle est refusé')]
+    public function testANicknameWithControlCharactersIsRejected(): void
     {
         $this->expectException(InvalidNickname::class);
 
         Nickname::fromString("Bo\x07b");
     }
 
-    public function testLesMotsDeLaMaisonSontReserves(): void
+    #[TestDox('Les mots de la maison sont réservés')]
+    public function testTheHouseWordsAreReserved(): void
     {
         $this->expectException(InvalidNickname::class);
 
         Nickname::fromString('Commissaire');
     }
 
-    public function testUnEmojiResteUnPseudoValable(): void
+    #[TestDox('Un emoji reste un pseudo valable')]
+    public function testAnEmojiIsStillAValidNickname(): void
     {
-        $pseudo = Nickname::fromString('Bob 🎯');
+        $nickname = Nickname::fromString('Bob 🎯');
 
-        self::assertSame('Bob 🎯', $pseudo->value);
+        self::assertSame('Bob 🎯', $nickname->value);
     }
 }

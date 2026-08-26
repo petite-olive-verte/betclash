@@ -30,9 +30,9 @@ final class StaffController extends AbstractController
         private readonly SessionRepository $sessions,
         private readonly EntityManagerInterface $entityManager,
         #[Autowire('%env(BETCLASH_STAFF_PASSWORD)%')]
-        private readonly string $motDePasse,
+        private readonly string $password,
         #[Autowire(service: 'limiter.mot_de_passe_staff')]
-        private readonly RateLimiterFactoryInterface $limiteur,
+        private readonly RateLimiterFactoryInterface $limiter,
     ) {
     }
 
@@ -42,33 +42,33 @@ final class StaffController extends AbstractController
         $event = $this->events->joinable($code);
 
         if (null === $event) {
-            return $this->render('joueur/code-inconnu.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
         }
 
         if (!$this->isGranted(EventVoter::PARTICIPANT, $event)) {
-            return $this->redirectToRoute('rejoindre', ['code' => $event->getJoinCode()->value]);
+            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
         }
 
         if (!$request->isMethod('POST')) {
-            return $this->formulaire();
+            return $this->form();
         }
 
-        $identite = $this->getUser();
-        \assert($identite instanceof ParticipantIdentity);
-        $limiteur = $this->limiteur->create($identite->getUserIdentifier());
+        $identity = $this->getUser();
+        \assert($identity instanceof ParticipantIdentity);
+        $limiter = $this->limiter->create($identity->getUserIdentifier());
 
-        if (!$limiteur->consume()->isAccepted()) {
-            return $this->render('joueur/trop-d-essais.html.twig', [], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
+        if (!$limiter->consume()->isAccepted()) {
+            return $this->render('player/too-many-attempts.html.twig', [], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
         }
 
         $payload = $request->getPayload();
 
         if (!$this->isCsrfTokenValid('staff', $payload->getString('_csrf_token'))) {
-            return $this->formulaire('Le formulaire a expiré. Recommence.');
+            return $this->form('Le formulaire a expiré. Recommence.');
         }
 
-        if ('' === $this->motDePasse || !\hash_equals($this->motDePasse, $payload->getString('mot_de_passe'))) {
-            return $this->formulaire('Ce n\'est pas le bon mot de passe.');
+        if ('' === $this->password || !\hash_equals($this->password, $payload->getString('password'))) {
+            return $this->form('Ce n\'est pas le bon mot de passe.');
         }
 
         $session = $this->sessions->findActiveByTokenHash(
@@ -76,21 +76,21 @@ final class StaffController extends AbstractController
         );
 
         if (null === $session) {
-            return $this->redirectToRoute('rejoindre', ['code' => $event->getJoinCode()->value]);
+            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
         }
 
         $session->promoteToStaff();
         $this->entityManager->flush();
 
-        return $this->redirectToRoute('partie', ['code' => $event->getJoinCode()->value]);
+        return $this->redirectToRoute('player', ['code' => $event->getJoinCode()->value]);
     }
 
-    private function formulaire(?string $erreur = null): Response
+    private function form(?string $error = null): Response
     {
         return $this->render(
-            'joueur/staff.html.twig',
-            ['erreur' => $erreur],
-            new Response(status: null === $erreur ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY),
+            'player/staff.html.twig',
+            ['error' => $error],
+            new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY),
         );
     }
 }

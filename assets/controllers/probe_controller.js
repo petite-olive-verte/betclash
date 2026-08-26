@@ -5,9 +5,9 @@ import { Controller } from '@hotwired/stimulus';
  * par AssetMapper. Il disparaîtra dès que les vrais écrans arriveront.
  */
 export default class extends Controller {
-    static targets = ['etat'];
+    static targets = ['state'];
 
     connect() {
-        this.etatTarget.textContent = 'Le socle répond, Stimulus est branché.';
+        this.stateTarget.textContent = 'Le socle répond, Stimulus est branché.';
     }
 }

@@ -68,7 +68,7 @@ Les valeurs par défaut de `.env` visent cette pile. Pour développer hors Docke
 
 **Où tournent les commandes PHP.** Le Makefile le décide seul : sur la machine si son `php`
 est en 8.3 ou plus, dans le conteneur `app` sinon. `make` l'affiche en bas de son aide.
-Pour forcer : `make check RUNNER=hote` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
+Pour forcer : `make check RUNNER=host` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
 un binaire précis.
 
 Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et

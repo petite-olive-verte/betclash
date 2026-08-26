@@ -12,6 +12,7 @@ use App\Module\Core\Entity\Session;
 use App\Module\Core\Security\SessionCookie;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Entrer dans la partie de bout en bout : le QR, le formulaire, le cookie, et
  * les portes qu'il ouvre (doc/05-flow-invitation.md §3).
  */
-final class RejoindreTest extends WebTestCase
+final class JoinTest extends WebTestCase
 {
     private KernelBrowser $client;
 
@@ -44,24 +45,27 @@ final class RejoindreTest extends WebTestCase
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
     }
 
-    public function testLeCodeMeneAuFormulaireDEntree(): void
+    #[TestDox("Le code mène au formulaire d'entrée")]
+    public function testTheCodeLeadsToTheJoinForm(): void
     {
         $this->client->request('GET', '/j/'.$this->code);
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('input[name="pseudo"]');
+        self::assertSelectorExists('input[name="nickname"]');
         self::assertSelectorTextContains('h1', "Olympiade de l'adresse");
         self::assertCount(\count(Avatar::keys()), $this->client->getCrawler()->filter('input[name="avatar"]'));
     }
 
-    public function testLeCodeSeLitEnMinusculesEtAvecDesTirets(): void
+    #[TestDox('Le code se lit en minuscules et avec des tirets')]
+    public function testTheCodeIsReadLowercaseAndWithDashes(): void
     {
         $this->client->request('GET', '/j/'.\strtolower(\substr($this->code, 0, 3)).'-'.\strtolower(\substr($this->code, 3)));
 
         self::assertResponseIsSuccessful();
     }
 
-    public function testUnCodeInconnuNApprendRien(): void
+    #[TestDox("Un code inconnu n'apprend rien")]
+    public function testAnUnknownCodeTeachesNothing(): void
     {
         $this->client->request('GET', '/j/ZZZZZZ');
 
@@ -69,7 +73,8 @@ final class RejoindreTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Code inconnu');
     }
 
-    public function testUnCodeMalFormeDitLaMemeChose(): void
+    #[TestDox('Un code mal formé dit la même chose')]
+    public function testAMalformedCodeSaysTheSameThing(): void
     {
         $this->client->request('GET', '/j/abc');
 
@@ -77,9 +82,10 @@ final class RejoindreTest extends WebTestCase
         self::assertSelectorTextContains('h1', 'Code inconnu');
     }
 
-    public function testEntrerCreeLeParticipantSaSessionEtSonCookie(): void
+    #[TestDox('Entrer crée le participant, sa session et son cookie')]
+    public function testJoiningCreatesTheParticipantItsSessionAndItsCookie(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         self::assertResponseRedirects('/e/'.$this->code);
 
@@ -101,46 +107,51 @@ final class RejoindreTest extends WebTestCase
 
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.identite__pseudo', 'Bob');
+        self::assertSelectorTextContains('.identity__nickname', 'Bob');
     }
 
-    public function testJeRegardeEstUnChoixCommeUnAutre(): void
+    #[TestDox('« Je regarde » est un choix comme un autre')]
+    public function testWatchingIsAChoiceLikeAnyOther(): void
     {
-        $this->rejoint('Alice', role: 'spectator');
+        $this->joins('Alice', role: 'spectator');
 
         self::assertSame(ParticipantRole::Spectator, $this->participant('Alice')->getRole());
     }
 
-    public function testUnPseudoDejaPrisEstRefuseMemeEcritAutrement(): void
+    #[TestDox('Un pseudo déjà pris est refusé, même écrit autrement')]
+    public function testATakenNicknameIsRejectedEvenSpelledDifferently(): void
     {
-        $this->rejoint('Bébé');
+        $this->joins('Bébé');
         $this->client->getCookieJar()->clear();
 
-        $this->rejoint('BEBE');
+        $this->joins('BEBE');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.champ__erreur', 'déjà dans la partie');
+        self::assertSelectorTextContains('.field__error', 'déjà dans la partie');
         self::assertCount(1, self::getContainer()->get(EntityManagerInterface::class)->getRepository(Participant::class)->findAll());
     }
 
-    public function testUnPseudoTropCourtEstRefuse(): void
+    #[TestDox('Un pseudo trop court est refusé')]
+    public function testATooShortNicknameIsRejected(): void
     {
-        $this->rejoint('B');
+        $this->joins('B');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorExists('.champ__erreur');
+        self::assertSelectorExists('.field__error');
     }
 
-    public function testSansCookieLEcranJoueurRenvoieALEntree(): void
+    #[TestDox("Sans cookie, l'écran joueur renvoie à l'entrée")]
+    public function testWithoutACookieThePlayerScreenSendsBackToTheJoinForm(): void
     {
         $this->client->request('GET', '/e/'.$this->code);
 
         self::assertResponseRedirects('/j/'.$this->code);
     }
 
-    public function testUneSessionRevoqueeNAuthentifiePlus(): void
+    #[TestDox("Une session révoquée n'authentifie plus")]
+    public function testARevokedSessionNoLongerAuthenticates(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $session = $entityManager->getRepository(Session::class)->findAll()[0];
@@ -152,10 +163,11 @@ final class RejoindreTest extends WebTestCase
         self::assertResponseRedirects('/j/'.$this->code);
     }
 
-    public function testQuatreCodesFauxDAffileeFermentLaPorte(): void
+    #[TestDox("Quatre codes faux d'affilée ferment la porte")]
+    public function testFourWrongCodesInARowCloseTheDoor(): void
     {
-        foreach (['ZZZZZZ', 'YYYYYY', 'XXXXXX'] as $faux) {
-            $this->client->request('GET', '/j/'.$faux);
+        foreach (['ZZZZZZ', 'YYYYYY', 'XXXXXX'] as $wrong) {
+            $this->client->request('GET', '/j/'.$wrong);
             self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
         }
 
@@ -164,10 +176,11 @@ final class RejoindreTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
     }
 
-    public function testUneEntreeReussieNeCoutePasDEssai(): void
+    #[TestDox("Une entrée réussie ne coûte pas d'essai")]
+    public function testASuccessfulJoinCostsNoAttempt(): void
     {
-        foreach (['Bob', 'Alice', 'Charlie', 'Denise'] as $pseudo) {
-            $this->rejoint($pseudo);
+        foreach (['Bob', 'Alice', 'Charlie', 'Denise'] as $nickname) {
+            $this->joins($nickname);
             self::assertResponseRedirects('/e/'.$this->code);
             $this->client->getCookieJar()->clear();
         }
@@ -175,55 +188,58 @@ final class RejoindreTest extends WebTestCase
         self::assertCount(4, self::getContainer()->get(EntityManagerInterface::class)->getRepository(Participant::class)->findAll());
     }
 
-    public function testLeMotDePasseDuDeskPromeutLaSession(): void
+    #[TestDox('Le mot de passe du desk promeut la session')]
+    public function testTheDeskPasswordPromotesTheSession(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $this->client->request('GET', '/e/'.$this->code.'/staff');
         self::assertResponseIsSuccessful();
 
-        $this->client->submitForm('Prendre le desk', ['mot_de_passe' => 'change-moi']);
+        $this->client->submitForm('Prendre le desk', ['password' => 'change-moi']);
 
         self::assertResponseRedirects('/e/'.$this->code);
         self::assertTrue(self::getContainer()->get(EntityManagerInterface::class)->getRepository(Session::class)->findAll()[0]->isStaff());
 
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.identite__role', 'Staff');
+        self::assertSelectorTextContains('.identity__role', 'Staff');
     }
 
-    public function testUnMauvaisMotDePasseNeDonnePasLeDesk(): void
+    #[TestDox('Un mauvais mot de passe ne donne pas le desk')]
+    public function testAWrongPasswordDoesNotGiveTheDesk(): void
     {
-        $this->rejoint('Bob');
+        $this->joins('Bob');
 
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['mot_de_passe' => 'au hasard']);
+        $this->client->submitForm('Prendre le desk', ['password' => 'au hasard']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertFalse(self::getContainer()->get(EntityManagerInterface::class)->getRepository(Session::class)->findAll()[0]->isStaff());
     }
 
-    public function testLeDeskNEstPasAccessibleSansSession(): void
+    #[TestDox("Le desk n'est pas accessible sans session")]
+    public function testTheDeskIsNotReachableWithoutASession(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/staff');
 
         self::assertResponseRedirects('/j/'.$this->code);
     }
 
-    private function rejoint(string $pseudo, string $avatar = 'renard', string $role = 'player'): void
+    private function joins(string $nickname, string $avatar = 'renard', string $role = 'player'): void
     {
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
-            'pseudo' => $pseudo,
+            'nickname' => $nickname,
             'avatar' => $avatar,
             'role' => $role,
         ]);
     }
 
-    private function participant(string $pseudo): Participant
+    private function participant(string $nickname): Participant
     {
         $participant = self::getContainer()->get(EntityManagerInterface::class)
             ->getRepository(Participant::class)
-            ->findOneBy(['nickname' => $pseudo]);
+            ->findOneBy(['nickname' => $nickname]);
 
         self::assertInstanceOf(Participant::class, $participant);
 
