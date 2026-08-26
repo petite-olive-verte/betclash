@@ -41,6 +41,20 @@ enum MarketStatus: string
         };
     }
 
+    /**
+     * Ce que le badge annonce en haut de la page marché (MVP-11, artboards
+     * « Joueur · Marché ouvert », « ...fermé », « ...réglé »).
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Open => 'Paris ouverts',
+            self::Closed => 'En cours',
+            self::Settled => 'Terminé',
+            self::Voided => 'Remboursé',
+        };
+    }
+
     /** Les mises ne vivent que tant que le marché est ouvert. */
     public function acceptsBets(): bool
     {

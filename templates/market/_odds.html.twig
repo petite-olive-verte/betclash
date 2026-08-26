@@ -1,0 +1,37 @@
+{# Les deux tuiles de camp et la cagnotte totale (artboard « Joueur · Marché
+   ouvert »). C'est le seul fragment que Mercure repousse : il ne dépend de
+   personne en particulier, donc il part tel quel à toute la salle. #}
+<div class="board{{ market.acceptsBets or market.winningOutcome is not null ? '' : ' board--dimmed' }}" id="market-odds">
+    <div class="board__camps">
+        {% for row in board.rows %}
+            {% set winner = market.winningOutcome is not null and market.winningOutcome.id.toRfc4122 == row.outcomeId %}
+            <div class="camp{{ winner ? ' camp--winner' }}{{ market.winningOutcome is not null and not winner ? ' camp--beaten' }}"
+                 {{ stimulus_controller('odds', {key: row.outcomeId, decimal: row.decimal}) }}>
+                <div class="camp__head">
+                    <span class="camp__label">{{ row.label }}</span>
+                    {% if winner %}<span class="camp__crown">🏅 gagnant</span>{% endif %}
+                </div>
+                <div class="camp__odds tnum">
+                    {% if row.hasOdds %}
+                        {{ row.decimal|number_format(2, ',', ' ') }}<span class="camp__arrow" {{ stimulus_target('odds', 'arrow') }}></span>
+                    {% else %}
+                        —
+                    {% endif %}
+                </div>
+                <div class="camp__foot">
+                    <div class="bar"><div class="bar__fill" style="width:{{ row.percent }}%"></div></div>
+                    <span class="camp__share tnum">{{ row.percent }} % des jetons</span>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if market.acceptsBets %}
+        <p class="board__caveat">Cote actuelle — la cote finale est celle de la fermeture du marché.</p>
+    {% endif %}
+
+    <p class="board__pool">
+        <span>Cagnotte totale</span>
+        <span class="board__pool-value tnum">{{ board.total }} jetons</span>
+    </p>
+</div>

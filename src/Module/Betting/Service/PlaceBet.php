@@ -129,7 +129,7 @@ final readonly class PlaceBet
             throw BetRefused::invalidStake($amount);
         }
 
-        if ($this->isASide($market, $participant)) {
+        if ($market->involves($participant->getId())) {
             throw BetRefused::ownDuel();
         }
 
@@ -143,24 +143,5 @@ final readonly class PlaceBet
         if (!$allowance->allows($amount)) {
             throw BetRefused::stakeCapExceeded($allowance->remaining());
         }
-    }
-
-    /**
-     * Le parieur est-il un des camps ? La question se règle sans sortir de
-     * Betting : le camp d'un duel porte l'identifiant de son joueur, et c'est
-     * tout ce dont on a besoin (doc/01-architecture.md §3.4).
-     *
-     * L'interdiction sur le match de son équipe demande, elle, de connaître
-     * les équipes : elle arrivera avec elles (MVP-21).
-     */
-    private function isASide(Market $market, Participant $participant): bool
-    {
-        foreach ($market->getOutcomes() as $outcome) {
-            if ($outcome->getRefParticipantId()?->equals($participant->getId()) ?? false) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

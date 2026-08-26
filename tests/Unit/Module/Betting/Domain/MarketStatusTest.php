@@ -63,4 +63,13 @@ final class MarketStatusTest extends TestCase
             self::assertFalse($status->acceptsBets());
         }
     }
+
+    #[TestDox("Chaque état s'annonce sur le badge de la page marché")]
+    public function testEveryStateAnnouncesItselfOnTheMarketPageBadge(): void
+    {
+        self::assertSame('Paris ouverts', MarketStatus::Open->label());
+        self::assertSame('En cours', MarketStatus::Closed->label());
+        self::assertSame('Terminé', MarketStatus::Settled->label());
+        self::assertSame('Remboursé', MarketStatus::Voided->label());
+    }
 }

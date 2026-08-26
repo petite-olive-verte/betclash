@@ -23,4 +23,17 @@ final class BetStatusTest extends TestCase
             self::assertFalse($status->countsInPool());
         }
     }
+
+    #[TestDox("Une mise en jeu ne s'annonce pas ; les autres disent ce qu'elles sont devenues")]
+    public function testABetInPlaySaysNothingWhileTheOthersSayWhatBecameOfThem(): void
+    {
+        self::assertSame('', BetStatus::Active->label());
+
+        foreach ([BetStatus::Withdrawn, BetStatus::Won, BetStatus::Lost, BetStatus::Refunded] as $status) {
+            self::assertNotSame('', $status->label());
+        }
+
+        self::assertSame('retirée', BetStatus::Withdrawn->label());
+        self::assertSame('gagnée', BetStatus::Won->label());
+    }
 }
