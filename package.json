@@ -1,0 +1,13 @@
+{
+  "name": "betclash-tooling",
+  "private": true,
+  "description": "Outillage de dev uniquement (sandcastle). L'app est en Symfony + AssetMapper : aucun build front ici.",
+  "packageManager": "npm@10.9.3",
+  "devDependencies": {
+    "@ai-hero/sandcastle": "^0.12.0",
+    "tsx": "^4.23.12"
+  },
+  "scripts": {
+    "sandcastle": "tsx .sandcastle/main.mts"
+  }
+}
