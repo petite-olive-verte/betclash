@@ -62,9 +62,31 @@ Les issues sont la projection de [`doc/13-tickets.md`](../doc/13-tickets.md) —
 Elles sont ordonnées par dépendances : `MVP-01` avant `MVP-02`, etc. Le tableau de projet
 en est le miroir : **c'est là qu'on lit où en est la semaine**, pas dans les logs.
 
-Le prompt filtre sur `-linked:pr` : une issue qui a déjà sa PR n'est plus proposée, même
-si elle est encore ouverte. C'est ce qui évite qu'une PR en attente de relecture soit
-refaite à l'itération suivante.
+### Ce qui empêche l'agent de refaire un ticket
+
+`-linked:pr` seul **ne suffit pas**, et c'est contre-intuitif : une issue dont la PR a
+été fusionnée dans `develop` reste ouverte **et redevient « sans PR liée »** aux yeux de
+GitHub. Deux raisons cumulées — le lien « closed by » n'est créé que pour une PR visant
+la branche par défaut (les nôtres visent `develop`), et le `--delete-branch` de la fusion
+efface le lien « Development » qui restait. Vérifiable :
+
+```bash
+gh issue view 2 --json closedByPullRequestsReferences   # {"...": []} alors que #58 est fusionnée
+```
+
+Le 26 août 2026, la file proposait de nouveau MVP-01 et MVP-02 alors que les deux étaient
+dans `develop` — l'agent aurait réécrit un squelette Symfony par-dessus l'existant.
+
+Le prompt écarte donc trois ensembles, et c'est le troisième qui tient :
+
+| Écarté | Comment |
+|---|---|
+| PR liée au sens GitHub | `-linked:pr` dans la recherche |
+| cité par un `Closes #n` d'une PR **ouverte** | corps des PR ouvertes |
+| cité par un `Closes #n` d'un commit de **`origin/develop`** | `git log origin/develop` |
+
+Le troisième est le seul signal fiable de « c'est déjà fait ». Si aucun `Closes` n'est
+trouvé (dépôt neuf), la liste d'exclusion vaut `[]` et rien n'est filtré à tort.
 
 `prompt.md` est ce que l'agent reçoit. Il y trouve la table des documents `doc/` à lire
 selon le ticket, le déroulé attendu (RGR : rouge → vert → refactor) et les règles du dépôt.
@@ -148,11 +170,15 @@ git log --oneline origin/main..origin/develop           # ce qu'il a produit
 gh pr create --base main --head develop --title "…" --body "…"
 ```
 
-La file de ce qui attend ta relecture, ce sont les issues **fermées côté agent mais
-encore ouvertes** — celles dont la carte est en **Done** :
+La file de ce qui attend ta relecture, ce sont les tickets fusionnés dans `develop` mais
+pas encore sur `main` — ceux dont la carte est en **Done**. Ne la cherche pas avec
+`linked:pr`, qui ne rend plus rien une fois la PR fusionnée (voir plus haut) : lis-la
+dans les commits.
 
 ```bash
-gh issue list --state open --search "label:Sandcastle linked:pr"
+git fetch origin
+git log origin/main..origin/develop --pretty=%B \
+  | grep -oiE 'close[sd]? #[0-9]+' | sort -u        # les issues concernées
 ```
 
 Tu relis, tu passes les cartes en **Review** si tu veux marquer que tu t'y es mis, puis
@@ -174,22 +200,46 @@ Le `Dockerfile` étend `node:22-bookworm` avec la stack applicative :
 | Symfony CLI | dernière | `symfony console`, serveur local |
 | PostgreSQL | 16 (dépôt PGDG) | tests fonctionnels, triggers du ledger |
 | gh | dernière | issues, branches liées, PR, tableau de projet |
+| Playwright + Chromium | figée par `PLAYWRIGHT_VERSION` | tests de bout en bout, lancés avant le push — pas en CI |
 
 **Postgres tourne dans le conteneur**, pas à côté. Le cluster est initialisé au build sous
 l'utilisateur `agent` (pas de root au runtime) et démarré par le hook `onSandboxReady`.
 Deux bases sont créées : `betclash` et `betclash_test`.
 
+Le cluster n'a que le rôle `agent`, quand `.env` et `.env.test` visent le rôle `betclash`
+de `compose.yaml`. `onSandboxReady` pose donc un `.env.test.local` — ignoré par git, donc
+invisible pour les commits de l'agent :
+
 ```
-DATABASE_URL="postgresql://agent@127.0.0.1:5432/betclash_test?serverVersion=16&charset=utf8"
+DATABASE_URL="postgresql://agent@127.0.0.1:5432/betclash?serverVersion=16&charset=utf8"
 ```
+
+**`betclash`, et non `betclash_test`**, alors que c'est bien `betclash_test` que la suite
+ouvre : `config/packages/doctrine.yaml` ajoute `dbname_suffix: '_test'` en environnement
+de test. Nommer la base `betclash_test` dans l'URL la ferait chercher
+`betclash_test_test`, et les 72 tests fonctionnels tomberaient d'un coup. Même mécanique
+que le service Postgres de `ci.yml`, et même piège.
 
 Le même hook repasse `origin` en HTTPS et branche `gh` comme credential helper : le
 conteneur n'a pas les clés SSH de l'hôte, sans quoi l'agent lirait les issues sans jamais
 pouvoir pousser.
 
-Il n'y a **pas** de hub Mercure dans le conteneur : les tickets temps réel (MVP-05, 06, 11,
-13, 15 → 24) se vérifient en fonctionnel avec un hub espion, pas de bout en bout. La chaîne
-complète se teste à la main avec `compose.yaml` (MVP-01).
+**Chromium est dans le conteneur**, et il n'y a toujours **pas** de hub Mercure. Les deux
+vont ensemble et dessinent ce que les tests de bout en bout peuvent atteindre : un seul
+écran à la fois — rejoindre, le lobby tel qu'il se charge, un code inconnu, le rate limit.
+Les tickets temps réel (MVP-05, 06, 11, 13, 15 → 24) se vérifient en fonctionnel avec un
+hub espion, et la chaîne complète à la main avec `compose.yaml` (MVP-01).
+
+Playwright ne tourne **que là et en local, jamais en CI** : `ci.yml` garde ses quatre jobs
+(cs, stan, unit, functional). Un test de bout en bout qui casse doit arrêter l'agent avant
+qu'il pousse, pas rougir une PR déjà ouverte — d'où la ligne `[ -f playwright.config.ts ]
+&& npx playwright test` à l'étape 5 de `prompt.md`, sur le même modèle conditionnel que
+php-cs-fixer et phpstan.
+
+La version compte : `@playwright/test` du `package.json` doit être *exactement* celle que
+l'image porte, sinon « Executable doesn't exist ». Le `npm ci` d'`onSandboxReady` ne se
+déclenche que si le `package.json` déclare déjà `@playwright/test` — l'itération qui l'y
+ajoute installe elle-même, les suivantes trouvent le terrain prêt.
 
 Après toute modification du `Dockerfile` :
 
@@ -209,6 +259,17 @@ npx @ai-hero/sandcastle docker build-image
 La portée `project` n'est pas optionnelle : sans elle l'agent code et ouvre ses PR, mais
 le tableau reste figé. `.env.example` détaille les permissions d'un jeton fine-grained.
 
+**`workflow` manque, et ça se voit sur MVP-02.** Le jeton issu de `gh auth token` ne
+porte pas la portée `workflow` : GitHub refuse alors tout push qui touche à
+`.github/workflows/`. L'agent a livré MVP-02 sans son `ci.yml` et a posé le fichier en
+commentaire de l'issue #3 plutôt que de contourner le refus — **aucune CI ne tourne donc
+sur les PR du dépôt.** Pour la débloquer :
+
+```bash
+gh auth refresh -s workflow          # puis regénérer la ligne GH_TOKEN du .env
+gh auth token > /dev/null && echo ok
+```
+
 ## Régler le tir
 
 | Envie | Où |
@@ -224,6 +285,30 @@ le tableau reste figé. `.env.example` détaille les permissions d'un jeton fine
 | Viser un autre tableau | `PROJET_NUMERO` / `PROJET_PROPRIETAIRE` |
 | Voir les logs d'un run | `.sandcastle/logs/` |
 | « Branch 'develop' is already checked out » | l'hôte est sur `develop` — `git switch main` |
+| « could not lock config file .git/config » | voir ci-dessous |
+
+### Le `.git/config` est partagé avec l'hôte
+
+Le worktree du run n'a pas son propre `.git` : c'est un fichier qui pointe vers celui
+du dépôt. **Toute écriture de `git config` depuis le conteneur atterrit dans
+`/Users/…/betclash/.git/config`**, celui de la machine.
+
+Deux conséquences, toutes deux rencontrées pour de vrai :
+
+- `onSandboxReady` **rejoue à chaque itération**. Une écriture inconditionnelle y
+  reprend le verrou `.git/config.lock` à chaque tour, en concurrence avec les
+  opérations git que sandcastle mène côté hôte au même moment. C'est ce qui a tué
+  l'itération 3 d'un run le 26 août 2026, après deux itérations réussies. D'où les
+  `[ "$(git config --get …)" = … ] ||` dans `main.mts` : en régime établi, le hook
+  n'écrit rien.
+- Un `git config core.hooksPath` ordinaire y pose un chemin conteneur
+  (`/home/agent/.git-hooks-betclash`) qui n'existe pas sur le Mac, et **désactive
+  silencieusement les hooks côté hôte**. D'où `git config --worktree`, précédé de
+  `extensions.worktreeConfig true` : le réglage va dans
+  `.git/worktrees/develop/config.worktree`.
+
+Si tu ajoutes une commande `git config` à `onSandboxReady`, rends-la conditionnelle ou
+donne-lui la portée `--worktree`. Sinon le run repartira en « could not lock ».
 
 ## Ce qu'un agent ne fera pas tout seul
 

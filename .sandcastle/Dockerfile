@@ -54,6 +54,20 @@ RUN printf '%s\n' \
     'export PGUSER=agent' \
     > /etc/profile.d/10-betclash-postgres.sh
 
+# --- Playwright : les libs système de Chromium (root) -----------------------
+# Le navigateur lui-même est posé plus bas, sous l'utilisateur agent : ce sont
+# deux moitiés séparées par le `USER`, et elles doivent le rester.
+# `install-deps` passe par apt, donc par root ; le navigateur, lui, doit
+# appartenir à celui qui le lancera, sinon Playwright ne le trouve pas.
+#
+# La version est figée ici et **doit être celle du `package.json` du dépôt** :
+# Playwright refuse un Chromium qui n'est pas celui de sa version (« Executable
+# doesn't exist »). C'est `PLAYWRIGHT_VERSION` qui fait foi, et `prompt.md` la
+# rappelle à l'agent.
+ENV PLAYWRIGHT_VERSION=1.62.1
+RUN npx --yes playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
+  && rm -rf /var/lib/apt/lists/* /root/.npm
+
 # Build-args pour aligner UID/GID : `sandcastle docker build-image` les passe
 # depuis l'hôte pour que les fichiers du bind-mount partagent un propriétaire.
 ARG AGENT_UID=1000
@@ -72,6 +86,20 @@ RUN initdb -D "$PGDATA" -U agent --auth-local=trust --auth-host=trust --encoding
   && echo "unix_socket_directories = '/tmp'" >> "$PGDATA/postgresql.conf" \
   && echo "fsync = off" >> "$PGDATA/postgresql.conf" \
   && echo "full_page_writes = off" >> "$PGDATA/postgresql.conf"
+
+# --- Playwright : Chromium (agent) -----------------------------------------
+# Hors du worktree bind-monté, dans le cache de l'utilisateur : le navigateur
+# vit dans l'image et survit aux runs, là où un `node_modules` du dépôt serait
+# réinstallé à chaque fois. Chromium seul — c'est le seul projet que la config
+# du dépôt déclare (doc/09-ci-cd.md §5).
+#
+# Il n'y a toujours pas de hub Mercure à côté : les tests de bout en bout du
+# conteneur couvrent ce qui se joue sur un seul écran (rejoindre, lobby au
+# chargement, erreurs). Le direct multi-écrans se vérifie à la main avec
+# `compose.yaml`.
+ENV PLAYWRIGHT_BROWSERS_PATH=/home/agent/.cache/ms-playwright
+RUN npx --yes playwright@${PLAYWRIGHT_VERSION} install chromium \
+  && rm -rf /home/agent/.npm/_npx
 
 # --- CLI Claude Code -------------------------------------------------------
 RUN curl -fsSL https://claude.ai/install.sh | bash

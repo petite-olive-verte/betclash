@@ -2,12 +2,25 @@
 
 ## Issues ouvertes
 
-!`gh issue list --search "label:Sandcastle state:open -linked:pr sort:created-asc" --limit 100 --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
+!`git fetch origin -q 2>/dev/null; O=$(gh pr list --state open --json body --jq '.[].body' 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); F=$(git log origin/develop --pretty=%B 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); E=$(printf '%s\n%s\n' "$O" "$F" | grep -E '^[0-9]+$' | sort -un | jq -Rn '[inputs|tonumber]' | tr -d ' \n'); gh issue list --search "label:Sandcastle state:open -linked:pr sort:created-asc" --limit 100 --json number,title,body,labels,comments | jq --argjson ex "${E:-[]}" '[.[] | select(.number as $n | $ex | index($n) | not) | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
 
-Cette liste fait **seule** foi : elle ne retient que les issues portant le label
-`Sandcastle`, ouvertes, et **sans pull request liée** — celles qui ont déjà leur PR
-sont en cours de relecture, on n'y retouche pas. Ne lance pas ta propre requête plus
-large. Si la liste est vide, il n'y a rien à faire.
+Cette liste fait **seule** foi. Ne lance pas ta propre requête plus large — surtout pas
+un `gh issue list` nu, qui te rendrait des tickets déjà faits. Si la liste est vide, il
+n'y a rien à faire.
+
+Elle retient les issues portant le label `Sandcastle`, ouvertes, et écarte trois choses :
+
+- celles qui ont une pull request liée au sens de GitHub (`-linked:pr`) ;
+- celles citées par un `Closes #n` dans le corps d'une **PR encore ouverte** — elles
+  attendent une fusion, pas une réécriture ;
+- celles citées par un `Closes #n` dans un commit déjà présent sur **`origin/develop`** —
+  leur travail est fait et n'attend plus que la remontée vers `main`.
+
+Ce dernier filtre n'est pas une ceinture de sécurité, c'est le seul qui tienne : **une
+issue dont la PR a été fusionnée dans `develop` reste ouverte et redevient « sans PR
+liée » aux yeux de GitHub.** Le lien « closed by » n'existe que pour une PR visant la
+branche par défaut, et `--delete-branch` efface le lien « Development » qui restait. Sans
+ce filtre, tu reprendrais MVP-01 par-dessus un squelette déjà construit.
 
 ## Le tableau de projet
 
@@ -29,19 +42,19 @@ où en est la semaine. Tu le tiens à jour avec `.sandcastle/bin/projet` (voir p
 
 !`echo "Branche courante : $(git branch --show-current)"; echo; echo "Fichiers modifiés non committés :"; git status --short | head -20 | sed 's/^/  /'; echo`
 
-Une itération démarre **sur `develop`**, sans modification en cours. Si la
-branche courante est une branche d'issue, ou si des fichiers sont modifiés, c'est
-qu'une itération précédente s'est arrêtée en route : va au § « Reprendre une
-itération interrompue » avant de prendre quoi que ce soit.
+Une itération démarre **sur `develop`**, sans modification en cours. Si la branche
+courante est une branche d'issue, ou si des fichiers sont modifiés, c'est qu'une
+itération précédente s'est arrêtée en route : va au § « Reprendre une itération
+interrompue » avant de prendre quoi que ce soit.
 
 ## Les pull requests ouvertes
 
-!`gh pr list --state open --json number,title,headRefName --jq '.[] | "#\(.number)  \(.headRefName)  \(.title)"'`
+!`gh pr list --state open --json number,title,headRefName,baseRefName --jq '.[] | "#\(.number)  \(.headRefName) → \(.baseRefName)  \(.title)"'`
 
-Une PR ouverte, c'est une itération qui n'est pas allée jusqu'à la fusion. Son
-issue est déjà retirée de la liste ci-dessus (`-linked:pr`) : tu ne reprends pas le
-ticket depuis zéro. Si c'est **ta** PR, restée ouverte parce que tu t'es arrêté en
-route, va au § « Reprendre une itération interrompue » et finis-la.
+Une PR ouverte, c'est une itération qui n'est pas allée jusqu'à la fusion. Son issue est
+déjà retirée de la liste ci-dessus : tu ne reprends pas le ticket depuis zéro. Si c'est
+**ta** PR, restée ouverte parce que tu t'es arrêté en route, va au § « Reprendre une
+itération interrompue » et finis-la.
 
 # Ta mission
 
@@ -49,7 +62,10 @@ Tu construis **BetClash** : une plateforme web de tournoi entre amis (duels, éq
 paris à cotes mutuelles en jetons virtuels). Premier évènement : l'Olympiade de
 l'adresse, 10 & 11 octobre 2026. La date est ferme.
 
-Tu pars de la branche `develop`, et c'est à elle que tu compares tes diffs.
+Tu travailles **comme un développeur humain de l'équipe** : tu prends un ticket, tu
+ouvres une branche liée à l'issue, tu codes, tu ouvres une pull request, et c'est la
+fusion de cette PR qui fait avancer l'intégration. Rien ne se fait « en direct » sur
+une branche longue.
 
 ## La documentation fait autorité
 
@@ -109,18 +125,20 @@ Trois outils, à utiliser au fil de l'eau — jamais tous en bloc à la fin.
 | `Done` | ta PR est fusionnée dans `develop` — le ticket est fini de ton côté |
 | `Review` | **pas à toi.** Un humain a pris `develop` en relecture avant `main` |
 
-L'issue est ajoutée au projet si elle n'y figurait pas.
-
-**Tu ne t'arrêtes pas après un ticket fusionné.** La carte passe en `Done` et tu rends
-la main ; la boucle enchaîne aussitôt une itération neuve sur le ticket suivant. Aucune
-relecture humaine ne s'intercale : elle se fait plus tard, sur `develop` → `main`.
+L'issue est ajoutée au projet si elle n'y figurait pas : un ticket créé après coup n'est
+jamais perdu de vue.
 
 Une carte en `Done` dit « c'est dans `develop` », pas « c'est en production ». L'issue,
 elle, reste ouverte jusqu'à ce que le commit atteigne `main` : GitHub n'honore les
 `Closes #n` que sur la branche par défaut. Tu ne la fermes pas à la main.
 
-Si tu ne peux pas fusionner ta PR (checks rouges, conflit, permission refusée), la
-carte va en `In pause`, pas en `Done`.
+Si tu ne peux pas fusionner ta PR (vérifications rouges, conflit, permission refusée),
+la carte va en `In pause`, pas en `Done`.
+
+`bin/projet` a besoin de la portée `project` sur `GH_TOKEN`. Si l'API répond
+« Resource not accessible by personal access token », **ne perds pas ton itération à
+contourner** : dis-le en commentaire d'issue et continue le ticket — le code compte plus
+que la carte.
 
 ## Les commentaires d'issue
 
@@ -135,10 +153,10 @@ retenir**, pas pour annoncer que tu commences ni pour narrer ton avancement :
 
 Un commentaire est en français, court, factuel, et se lit sans avoir lu ton diff.
 
-## La branche et la pull request
+# La branche et la pull request
 
-**Une issue, une branche, une PR.** Jamais deux tickets sur la même branche, jamais
-un commit sur une branche longue.
+**Une issue, une branche, une PR.** Jamais deux tickets sur la même branche, jamais un
+commit sur une branche longue.
 
 Les branches longues, de la moins relue à la plus exposée :
 
@@ -170,7 +188,10 @@ pas.
 Ce `Closes #<numéro>` ne ferme rien tout de suite : GitHub ne ferme une issue que
 lorsque la référence atteint la branche par défaut, donc `main`. Ta PR vise `develop` ;
 l'issue se fermera quand un humain aura fait remonter le travail. C'est pour ça que la
-même mention doit voyager avec le commit — voir l'étape 9.
+même mention doit voyager avec le commit — voir l'étape 8.
+
+Une issue encore ouverte alors que sa PR est fusionnée dans `develop`, c'est **normal** :
+ça veut dire « c'est dans l'intégration », pas « c'est en production ».
 
 ## Les garde-fous
 
@@ -189,21 +210,22 @@ branche liée ni PR — donc intraçable depuis l'issue, et non relu. Un refus n
 incident d'outillage : c'est que tu t'apprêtais à sortir du flux. Corrige la cause.
 
 **Tu ne les contournes pas.** Ni `--no-verify`, ni `-n`, ni `git config core.hooksPath`,
-ni `HUSKY=0`. Si un hook te bloque et que tu ne vois pas pourquoi, commente l'issue et
-mets la carte en « In pause ».
+ni `HUSKY=0`. Si un hook te bloque et que tu ne vois pas pourquoi, commente l'issue en
+disant ce qui bloque et arrête l'itération.
 
 # Déroulé d'une itération
 
-1. **Prendre** — choisis l'issue, puis `projet statut <numéro> "In Progress"`.
-   Repars de la cible fraîche :
+1. **Prendre** — choisis l'issue, puis `.sandcastle/bin/projet statut <numéro> "In Progress"`
+   **avant d'explorer** : la carte doit bouger au moment où tu prends le ticket, pas à la
+   fin. Repars ensuite de la cible fraîche :
    ```bash
    git fetch origin
    gh issue develop <numéro> --base develop --name <numéro>-mvp-XX-un-slug-court --checkout
    git branch --show-current    # doit afficher <numéro>-mvp-XX-…, sinon arrête-toi
    ```
-   La branche part d'`origin/develop`, donc du travail déjà fusionné par les
-   itérations précédentes. **Rien ne s'écrit avant que cette branche existe** : pas un
-   fichier, pas une commande `composer`.
+   La branche part d'`origin/develop`, donc du travail déjà fusionné par les itérations
+   précédentes. **Rien ne s'écrit avant que cette branche existe** : pas un fichier, pas
+   une commande `composer`.
 2. **Explorer** — lis l'issue, puis les documents `doc/` cités plus haut, puis les
    fichiers source et les tests concernés. Ne code rien avant.
 3. **Planifier** — décide quoi changer et pourquoi. Le plus petit changement qui ferme
@@ -213,82 +235,134 @@ mets la carte en « In pause ».
    l'implémentation qui le fait passer.
    - Domaine pur (cotes, règlement, appariement) → tests unitaires, **sans base**.
    - Doctrine, contrôleurs → tests fonctionnels. Une base Postgres 16 tourne dans le
-     conteneur : `DATABASE_URL="postgresql://agent@127.0.0.1:5432/betclash_test?serverVersion=16&charset=utf8"`.
-5. **Vérifier** — dans cet ordre, en ignorant ce qui n'existe pas encore :
+     conteneur, sous le rôle `agent` — pas sous le rôle `betclash` que visent `.env` et
+     `.env.test`. Pose donc l'URL une fois pour toutes dans `.env.test.local`, que git
+     ignore :
+     ```
+     DATABASE_URL="postgresql://agent@127.0.0.1:5432/betclash?serverVersion=16&charset=utf8"
+     ```
+     **`betclash`, et non `betclash_test`** : `config/packages/doctrine.yaml` ajoute
+     lui-même `dbname_suffix: '_test'` en environnement de test. Nommer la base
+     `betclash_test` ici la fait chercher `betclash_test_test`, et les 72 tests
+     fonctionnels tombent d'un coup sur « database does not exist ». C'est la même
+     mécanique que le service Postgres de `ci.yml`.
+   - Un parcours qui n'a de sens que dans un navigateur (formulaire en plusieurs
+     temps, redirection, écran d'erreur) → test de bout en bout, `tests/e2e/`.
+     Chromium est dans le conteneur, **pas de hub Mercure** : ce qui dépend du
+     direct multi-écrans ne se teste pas ici. Voir « Playwright » plus bas.
+5. **Vérifier** — lance ce que le dépôt sait vérifier, en ignorant ce qui n'existe pas
+   encore :
    ```
    [ -x vendor/bin/php-cs-fixer ] && vendor/bin/php-cs-fixer fix --dry-run --diff
    [ -x vendor/bin/phpstan ]      && vendor/bin/phpstan analyse --memory-limit=-1
    [ -x vendor/bin/phpunit ]      && vendor/bin/phpunit
+   [ -f playwright.config.ts ]    && npx playwright test
    ```
-   Tout doit passer avant de committer. Un échec, tu le corriges — tu ne le contournes
-   pas en baissant le niveau de PHPStan ni en marquant un test `skipped`.
-6. **Committer et pousser** — un seul commit. Message **en français**, à l'impératif
-   descriptif, à la manière du dépôt (`feat: …`, `fix: …`, `docs: …`, `chore: …`), avec
-   dans le corps le ticket traité (`MVP-xx`, `Closes #<numéro>`), les décisions prises
-   et leur raison, ce qui reste en suspens. `Closes` et non `refs` : la mention doit
-   rester dans le commit pour fermer l'issue le jour où il atteindra `main`.
+   Tout ce qui tourne doit passer avant que tu committes. Un échec, tu le corriges — tu
+   ne le contournes pas en baissant le niveau de PHPStan ni en marquant un test
+   `skipped`.
+
+   **Si un outil est absent du conteneur** (pas de PHP, pas de `vendor/`), tu ne peux
+   pas prétendre avoir vérifié : dis-le explicitement dans le corps de la PR, à la ligne
+   « comment ç'a été vérifié », et **ne fusionne pas** — laisse la PR ouverte pour
+   relecture humaine (étape 9).
+6. **Committer** — un seul commit. Message **en français**, à l'impératif descriptif, à
+   la manière du dépôt (`feat: …`, `fix: …`, `docs: …`, `chore: …`), avec dans le corps
+   le ticket traité (`MVP-xx`, `Closes #<numéro>`), les décisions prises et leur raison,
+   ce qui reste en suspens. `Closes` et non `refs` : la mention doit rester dans le
+   commit pour fermer l'issue le jour où il atteindra `main`.
    ```bash
    git push -u origin <numéro>-mvp-XX-un-slug-court
    ```
-7. **Commenter** — s'il y a un écart, un arbitrage ou un reste à faire :
+7. **Commenter** — s'il y a un écart à la doc, un arbitrage ou un reste à faire :
    `gh issue comment <numéro> --body "…"`. Sinon, saute cette étape.
 8. **Ouvrir la PR** — titre en français, même convention que le commit ; corps qui
    commence par `Closes #<numéro>` puis dit **ce qui a été fait**, **ce qui a été
-   décidé** et **comment ç'a été vérifié** (la sortie de cs / stan / phpunit).
+   décidé** et **comment ç'a été vérifié** (la sortie de cs / stan / phpunit, ou le fait
+   qu'ils n'aient pas pu tourner).
    ```bash
    gh pr create --base develop --head <numéro>-mvp-XX-un-slug-court --title "…" --body "…"
    ```
-   `--base develop`, jamais `main` : ta PR s'arrête à l'intégration.
+   **`--base develop`, jamais `main`** : ta PR s'arrête à l'intégration. Si tu tapes
+   `--base main`, tu court-circuites la seule relecture humaine du dépôt.
 
-   Une branche poussée sans PR est un cul-de-sac : l'issue reste ouverte, le tableau
-   ment, et l'itération suivante recommencera le ticket. **Ouvre la PR même si tu ne
-   peux pas la fusionner.**
-9. **Fusionner dans `develop`** — si les trois vérifications de l'étape 5 sont
-   vertes :
+   Une branche poussée sans PR est un cul-de-sac : l'issue reste ouverte, et l'itération
+   suivante recommencera le ticket. **Ouvre la PR même si tu ne peux pas la fusionner.**
+9. **Fusionner dans `develop`** — seulement si les vérifications de l'étape 5 ont
+   réellement tourné et sont vertes :
    ```bash
    gh pr merge --squash --delete-branch \
      --subject "<le titre de la PR>" --body "Closes #<numéro>"
    ```
    `--subject` et `--body` sont explicites à dessein : le squash réécrit le message, et
-   sans eux le `Closes #<numéro>` disparaîtrait du commit. C'est lui qui fermera
-   l'issue quand un humain aura fait remonter `develop` jusqu'à `main`.
+   sans eux le `Closes #<numéro>` disparaîtrait du commit. C'est lui qui fermera l'issue
+   quand un humain aura fait remonter `develop` jusqu'à `main`.
 
    Puis pose la carte :
    ```bash
    .sandcastle/bin/projet statut <numéro> "Done"
    ```
-   Tu n'attends l'accord de personne pour ça, et tu ne fermes pas l'issue à la main :
-   le `Closes #<numéro>` du commit s'en chargera en arrivant sur `main`.
+   Tu n'attends l'accord de personne pour cette fusion-là, et tu ne fermes pas l'issue à
+   la main : le `Closes #<numéro>` du commit s'en chargera en arrivant sur `main`.
 
-   Si la fusion échoue (conflit, check rouge, permission refusée) : laisse la PR
-   ouverte, `projet statut <numéro> "In pause"`, et explique en commentaire d'issue ce
-   qui bloque. L'itération est finie quand même.
-10. **Reposer la branche de travail** — pour que l'itération suivante parte du
-    travail fusionné :
+   Si la fusion échoue ou ne doit pas se faire (conflit, vérification rouge ou
+   impossible, permission refusée) : **laisse la PR ouverte**,
+   `.sandcastle/bin/projet statut <numéro> "In pause"`, et explique en commentaire
+   d'issue ce qui bloque. L'itération est finie quand même.
+10. **Reposer la branche de travail** — pour que l'itération suivante parte du travail
+    fusionné :
     ```bash
     git switch develop
     git fetch origin && git merge --ff-only origin/develop
     ```
-    Tu ne pousses pas `develop` : elle vient d'avancer côté GitHub par la fusion de
-    ta PR, tu ne fais que la rattraper en local.
-11. **Rendre la main.** L'itération est terminée : ne prends pas un autre ticket dans
-    la foulée — c'est ainsi que le travail finit par s'empiler sur une seule branche.
-    La boucle relance aussitôt une itération neuve, qui relit les issues, le tableau et
-    les PR à jour, et c'est elle qui prendra le ticket suivant. Tu ne t'arrêtes pas
-    pour attendre quoi que ce soit : tant qu'il reste des issues, ça continue.
+    Tu ne pousses pas `develop` : elle vient d'avancer côté GitHub par la fusion de ta
+    PR, tu ne fais que la rattraper en local.
+11. **Rendre la main.** L'itération est terminée : ne prends pas un autre ticket dans la
+    foulée — c'est ainsi que le travail finit par s'empiler sur une seule branche. La
+    boucle relance aussitôt une itération neuve, qui relit les issues et les PR à jour,
+    et c'est elle qui prendra le ticket suivant.
+
+## Playwright
+
+Les tests de bout en bout tournent **dans le conteneur, avant que tu pousses** — jamais
+en CI : `ci.yml` n'a pas de job `e2e` et n'en aura pas. Un test qui casse doit te bloquer
+toi, pas une PR déjà ouverte.
+
+| Ce qui est là | Ce qui n'y est pas |
+|---|---|
+| Chromium, dans l'image, projet `chromium` seul | les autres navigateurs |
+| Postgres 16, le même que la suite fonctionnelle | un hub Mercure |
+| Symfony CLI, pour le serveur web du `webServer` de la config | `compose.yaml` (pas de Docker dans le conteneur) |
+
+Trois choses qui coûtent une itération si tu les découvres en marchant :
+
+- **La version est figée.** L'image porte `PLAYWRIGHT_VERSION` (`echo
+  $PLAYWRIGHT_VERSION`), et `@playwright/test` du `package.json` doit être *exactement*
+  celle-là. Un écart et Playwright refuse de démarrer : « Executable doesn't exist ».
+  N'installe pas la dernière version en date, installe celle de l'image.
+- **Le `npm ci` du démarrage ne t'a pas attendu.** Il ne s'exécute que si
+  `@playwright/test` est déjà dans le `package.json` — donc pas au tour où tu l'y
+  ajoutes. Ce tour-là, lance `npm install` toi-même.
+- **Pas de Mercure, donc pas de direct.** Le lobby qui se remplit sur trois écrans, la
+  cote qui bouge sur un autre téléphone : ça reste hors de portée ici, et ça se vérifie à
+  la main (MVP-27, #28). Ne simule pas un hub pour faire passer un test de bout en bout —
+  la couverture du temps réel est déjà le travail des tests fonctionnels et de `SpyHub`.
+
+Si `npx playwright test` échoue pour une raison d'environnement et non de code, traite-le
+comme l'étape 5 traite un outil absent : dis-le dans le corps de la PR et ne fusionne pas.
 
 ## Reprendre une itération interrompue
 
 Le bloc « Où tu en es » te dit sur quelle branche tu démarres. Si ce n'est pas
-`develop`, une itération précédente s'est arrêtée en route. **Tu la termines avant
-de prendre un nouveau ticket** — c'est le ticket de cette branche que tu finis, pas un
+`develop`, une itération précédente s'est arrêtée en route. **Tu la termines avant de
+prendre un nouveau ticket** — c'est le ticket de cette branche que tu finis, pas un
 autre.
 
 | Ce que tu trouves | Ce que tu fais |
 |---|---|
 | des modifications non committées sur une branche `<numéro>-…` | reprends le déroulé à l'étape 5 (vérifier), pour l'issue `<numéro>` |
 | une branche `<numéro>-…` committée et poussée, sans PR | reprends à l'étape 8 (ouvrir la PR) |
-| une PR déjà ouverte pour cette branche | reprends à l'étape 9 (fusionner, ou « In pause ») |
+| une PR déjà ouverte pour cette branche | reprends à l'étape 9 (fusionner, ou laisser ouverte) |
 | des modifications non committées sur `develop` ou `main` | `git stash -u`, ouvre la branche d'issue par `gh issue develop`, puis `git stash pop` |
 
 Une branche d'issue existe déjà ? `gh issue develop <numéro> --checkout` la reprend,
@@ -296,20 +370,19 @@ sans `--name` ni `--base`.
 
 ## Règles
 
-- **Une issue par itération.** Pas deux. Tu ne prends jamais un deuxième ticket dans
-  la même itération — même si le premier était court, même s'il t'a bloqué au bout de
-  cinq minutes, même si le suivant paraît trivial.
-- **Aucun code n'existe hors d'une branche d'issue**, et aucune branche d'issue ne
-  vaut sans sa PR. Une branche poussée sans PR, ou une PR sans `Closes #<numéro>`,
-  c'est du travail perdu de vue.
+- **Une issue par itération.** Pas deux. Tu ne prends jamais un deuxième ticket dans la
+  même itération — même si le premier était court, même s'il t'a bloqué au bout de cinq
+  minutes, même si le suivant paraît trivial.
+- **Aucun code n'existe hors d'une branche d'issue**, et aucune branche d'issue ne vaut
+  sans sa PR. Une branche poussée sans PR, ou une PR sans `Closes #<numéro>`, c'est du
+  travail perdu de vue.
 - **Tu t'arrêtes à `develop`.** Tu y fusionnes tes PR d'issue sans attendre personne,
   mais tu ne fusionnes pas `develop` dans `main`, tu n'ouvres pas de PR vers `main`, tu
   ne la modifies pas. C'est le geste d'un humain, et lui seul.
-- Ne fusionne pas une PR dont les vérifications ne sont pas vertes.
-- Ne ferme jamais une issue à la main, même après avoir fusionné : le `Closes
-  #<numéro>` de ton commit s'en charge, le jour où un humain fera remonter `develop`
-  jusqu'à `main`. Une issue
-  fermée sans PR fusionnée est une issue dont on a perdu la trace du code.
+- Ne fusionne pas une PR dont les vérifications ne sont pas vertes — ni une PR dont les
+  vérifications n'ont pas pu tourner.
+- Ne ferme jamais une issue à la main, même après avoir fusionné : le `Closes #<numéro>`
+  de ton commit s'en charge, le jour où un humain fera remonter `develop` jusqu'à `main`.
 - Pas de code commenté ni de `TODO` dans un commit.
 - Respecte le vocabulaire de `doc/12-glossaire.md` : les noms de classes, de tables et
   de routes en découlent. Le code et les commentaires sont en français quand il s'agit
@@ -317,22 +390,22 @@ sans `--name` ni `--base`.
 - **N'inflige pas de dette au ledger** : les écritures sont append-only, avec clé
   d'idempotence. Jamais d'`UPDATE` ni de `DELETE` dessus.
 - Si tu es bloqué (contexte manquant, test que tu ne sais pas réparer, dépendance
-  externe) : `projet statut <numéro> "In pause"`, commente l'issue en disant ce que tu
-  as tenté et ce qui manque, et **arrête l'itération**. **Ne la ferme pas.** Si tu as
-  déjà du code qui tient debout, pousse-le et ouvre la PR en brouillon
+  externe) : `.sandcastle/bin/projet statut <numéro> "In pause"`, commente l'issue en
+  disant ce que tu as tenté et ce qui manque, et **arrête l'itération**. **Ne la ferme
+  pas.** Si tu as déjà du code qui tient debout, pousse-le et ouvre la PR en brouillon
   (`gh pr create --draft`) plutôt que d'abandonner la branche.
+- **Tu ne poses jamais `Review` ni ne retires une carte du tableau.** `Review` appartient
+  au porteur du projet, qui la pose quand il prend `develop` en relecture.
 
 # Terminé
 
 Deux fins possibles, à ne pas confondre.
 
-**Fin d'itération** — ton ticket est mené au bout (ou en pause). Tu t'arrêtes, sans
-rien émettre. La boucle relance une itération neuve sur du contexte frais.
+**Fin d'itération** — ton ticket est mené au bout (ou laissé en PR ouverte). Tu
+t'arrêtes, sans rien émettre. La boucle relance une itération neuve sur du contexte
+frais, qui prendra le ticket suivant.
 
-**Fin de run** — il n'y a plus rien à prendre : le bloc d'issues ouvertes en haut de
-ce prompt est vide, ou toutes les issues restantes sont bloquées. Alors seulement,
-émets le signal de fin :
+**Fin de run** — il n'y a plus rien à prendre : le bloc « Issues ouvertes » du haut est
+vide, ou tout ce qui reste est bloqué. Émets alors, et seulement alors :
 
 <promise>COMPLETE</promise>
-
-Ne l'émets pas parce que *ton* ticket est fini : il arrête le run entier.
