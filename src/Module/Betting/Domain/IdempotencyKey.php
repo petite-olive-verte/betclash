@@ -50,6 +50,18 @@ final readonly class IdempotencyKey
         return self::fromString('house_seed:outcome:'.$outcomeId->toRfc4122());
     }
 
+    /** Le débit d'une mise, à la pose. */
+    public static function stake(Uuid $betId): self
+    {
+        return self::fromString('stake:bet:'.$betId->toRfc4122());
+    }
+
+    /** Le crédit d'une mise reprise avant le coup d'envoi. */
+    public static function withdrawal(Uuid $betId): self
+    {
+        return self::fromString('withdraw:bet:'.$betId->toRfc4122());
+    }
+
     /** Le gain d'une mise : une seule écriture, quel que soit le nombre de rejeux. */
     public static function settlement(Uuid $betId): self
     {
