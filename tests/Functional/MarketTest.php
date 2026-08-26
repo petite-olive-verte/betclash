@@ -48,9 +48,11 @@ use Symfony\Component\Uid\Uuid;
  * Le marché d'un duel, de l'ouverture au règlement
  * (doc/06-paris-et-cotes.md §2, §4, §7, §8).
  *
- * Les mises sont posées ici à la main — `PlaceBet` et ses gardes arrivent au
- * ticket suivant (MVP-10) — mais chacune écrit son débit au livre de comptes,
- * pour que les soldes lus après règlement soient les vrais.
+ * Les mises sont posées ici à la main, sans passer par `PlaceBet` : ce test
+ * regarde des cagnottes chargées, bien au-delà du plafond de 20 % qu'on
+ * n'atteindrait pas avec quatre parieurs. Les gardes de la pose ont leur
+ * propre test (`PlaceBetTest`). Chaque mise écrit tout de même son débit au
+ * livre de comptes, pour que les soldes lus après règlement soient les vrais.
  */
 final class MarketTest extends KernelTestCase
 {
@@ -351,8 +353,8 @@ final class MarketTest extends KernelTestCase
     }
 
     /**
-     * Pose une mise comme le fera `PlaceBet` (MVP-10) : la ligne du pari et le
-     * débit du livre de comptes, ensemble.
+     * Pose une mise comme le fait `PlaceBet`, sans ses gardes : la ligne du
+     * pari et le débit du livre de comptes, ensemble.
      */
     private function bet(string $nickname, Outcome $outcome, int $amount): Bet
     {
@@ -367,7 +369,7 @@ final class MarketTest extends KernelTestCase
             $bettor,
             -$amount,
             LedgerKind::BetStake,
-            IdempotencyKey::fromString('stake:bet:'.$bet->getId()->toRfc4122()),
+            IdempotencyKey::stake($bet->getId()),
             \sprintf('−%d · mise sur %s', $amount, $outcome->getLabel()),
             ReferenceType::Bet,
             $bet->getId(),

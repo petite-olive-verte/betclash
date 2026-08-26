@@ -124,4 +124,14 @@ class Participant
     {
         $this->lastSeenAt = new \DateTimeImmutable();
     }
+
+    /**
+     * Forfait : le participant garde ses points, ses jetons et son historique,
+     * mais il ne joue plus et ne mise plus. Ses duels à venir deviennent des
+     * byes (doc/03-flow-partie.md).
+     */
+    public function withdraw(): void
+    {
+        $this->status = ParticipantStatus::Withdrawn;
+    }
 }
