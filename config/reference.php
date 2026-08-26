@@ -1071,6 +1071,38 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     enable_profiler?: bool|Param, // Whether or not to enable the profiler collector to calculate and visualize migration status. This adds some queries overhead. // Default: false
  *     transactional?: bool|Param, // Whether or not to wrap migrations in a single transaction. // Default: true
  * }
+ * @psalm-type BetclashConfig = array{
+ *     event?: array{
+ *         name?: scalar|Param|null,
+ *         edition?: scalar|Param|null,
+ *         slug?: scalar|Param|null,
+ *         timezone?: scalar|Param|null, // Default: "Europe/Paris"
+ *         starts_at?: scalar|Param|null,
+ *         ends_at?: scalar|Param|null, // Default: null
+ *     },
+ *     duels?: array{
+ *         rounds?: int|Param, // Default: 5
+ *         legs_to_win?: int|Param, // Default: 2
+ *         points?: array<string, int|Param>,
+ *         fixed_match_penalty?: int|Param, // Default: -3
+ *     },
+ *     teams?: array{
+ *         count?: int|Param, // Default: 4
+ *         legs_to_win?: int|Param, // Default: 2
+ *     },
+ *     betting?: array{
+ *         starting_tokens?: int|Param, // Default: 100
+ *         max_stake_ratio?: float|Param, // Default: 0.2
+ *         house_seed?: int|Param, // Default: 5
+ *         rewards?: array{
+ *             duel_won?: int|Param, // Default: 10
+ *             team_match_won?: int|Param, // Default: 10
+ *             game_approved?: int|Param, // Default: 10
+ *             best_game?: int|Param, // Default: 50
+ *         },
+ *     },
+ *     titles?: list<scalar|Param|null>,
+ * }
  * @psalm-type ConfigType = array{
  *     imports?: ImportsConfig,
  *     parameters?: ParametersConfig,
@@ -1083,6 +1115,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     mercure?: MercureConfig,
  *     doctrine?: DoctrineConfig,
  *     doctrine_migrations?: DoctrineMigrationsConfig,
+ *     betclash?: BetclashConfig,
  *     "when@prod"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,

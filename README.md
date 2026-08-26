@@ -33,9 +33,15 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 ## Lancer l'application
 
 ```bash
-docker compose up -d          # FrankenPHP, PostgreSQL 16, hub Mercure
+docker compose up -d                              # FrankenPHP, PostgreSQL 16, hub Mercure
 composer install
+bin/console doctrine:migrations:migrate           # le schéma
+bin/console betclash:seed                         # l'évènement, son programme, ses 8 jeux
 ```
+
+`betclash:seed` lit `config/betclash.yaml` — les paramètres de l'édition — et affiche le
+code de partie à mettre sur l'écran maître. Elle est rejouable : si l'évènement est déjà
+là, elle n'y touche pas.
 
 - l'application : <http://localhost:8000>
 - le hub Mercure : <http://localhost:3000/.well-known/mercure>

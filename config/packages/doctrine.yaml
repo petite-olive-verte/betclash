@@ -18,12 +18,16 @@ doctrine:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: true
         mappings:
-            App:
+            # Un seul mapping pour tous les modules : le chemin porte le
+            # namespace (src/Module/Core/Entity/Event.php →
+            # App\Module\Core\Entity\Event), donc ajouter un module ne
+            # demande rien ici.
+            Module:
                 type: attribute
                 is_bundle: false
-                dir: '%kernel.project_dir%/src/Entity'
-                prefix: 'App\Entity'
-                alias: App
+                dir: '%kernel.project_dir%/src/Module'
+                prefix: 'App\Module'
+                alias: Module
         controller_resolver:
             auto_mapping: false
 

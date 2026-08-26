@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\Entity;
+
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Une tranche du programme, typée par ce qu'elle déclenche. Les phases sont
+ * strictement séquentielles (doc/03-flow-partie.md §2).
+ */
+#[ORM\Entity]
+#[ORM\Table(name: 'core_phase')]
+#[ORM\UniqueConstraint(name: 'uniq_core_phase_position', columns: ['event_id', 'position'])]
+class Phase
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Event::class, inversedBy: 'phases')]
+    #[ORM\JoinColumn(name: 'event_id', nullable: false, onDelete: 'CASCADE')]
+    private Event $event;
+
+    #[ORM\Column(type: Types::SMALLINT)]
+    private int $position;
+
+    #[ORM\Column(length: 16, enumType: PhaseKind::class)]
+    private PhaseKind $kind;
+
+    #[ORM\Column(length: 60)]
+    private string $label;
+
+    #[ORM\Column(length: 16, enumType: PhaseStatus::class)]
+    private PhaseStatus $status = PhaseStatus::Pending;
+
+    #[ORM\Column(name: 'starts_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $startsAt;
+
+    /**
+     * Réglages libres de la phase, par exemple la portée d'un scrutin.
+     *
+     * @var array<string, string>
+     */
+    #[ORM\Column(type: Types::JSON)]
+    private array $settings;
+
+    /**
+     * @param array<string, string> $settings
+     */
+    public function __construct(
+        Event $event,
+        int $position,
+        PhaseKind $kind,
+        string $label,
+        ?\DateTimeImmutable $startsAt = null,
+        array $settings = [],
+    ) {
+        $this->id = Uuid::v7();
+        $this->event = $event;
+        $this->position = $position;
+        $this->kind = $kind;
+        $this->label = $label;
+        $this->startsAt = $startsAt;
+        $this->settings = $settings;
+        $event->addPhase($this);
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getEvent(): Event
+    {
+        return $this->event;
+    }
+
+    public function getPosition(): int
+    {
+        return $this->position;
+    }
+
+    public function getKind(): PhaseKind
+    {
+        return $this->kind;
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label;
+    }
+
+    public function getStatus(): PhaseStatus
+    {
+        return $this->status;
+    }
+
+    public function getStartsAt(): ?\DateTimeImmutable
+    {
+        return $this->startsAt;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getSettings(): array
+    {
+        return $this->settings;
+    }
+}
