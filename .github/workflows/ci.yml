@@ -1,0 +1,113 @@
+# CI minimale du MVP (doc/13-tickets.md) : style, analyse statique et les deux
+# suites de tests. Le reste du pipeline décrit par doc/09-ci-cd.md §1 (deptrac,
+# tsc + oxlint, `vite build`, Playwright) est coupé jusqu'après l'Olympiade, et
+# le déploiement est le sujet de MVP-25.
+#
+# Les quatre jobs sont indépendants et tournent en parallèle : aucun n'a besoin
+# du résultat d'un autre, et une PR d'agent doit être jugée vite.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.3'
+
+jobs:
+  cs:
+    name: Style (php-cs-fixer)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          # `composer install` déclenche `cache:clear`, qui monte le noyau :
+          # le pilote Postgres est présent partout, même sans base.
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist
+      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+  stan:
+    name: Analyse statique (phpstan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist
+      - name: Cache PHPStan
+        uses: actions/cache@v4
+        with:
+          path: .phpstan-cache
+          key: phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}
+          restore-keys: phpstan-
+      # L'extension Symfony lit le conteneur compilé de l'env dev (doc/09 §5).
+      - run: php bin/console cache:warmup --env=dev
+      - run: vendor/bin/phpstan analyse --memory-limit=-1 --no-progress
+
+  unit:
+    name: Tests unitaires (domaine pur)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist
+      # Pas de service Postgres : la suite `unit` ne touche ni au noyau ni à la base.
+      - run: vendor/bin/phpunit --testsuite unit
+
+  functional:
+    name: Tests fonctionnels (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: betclash
+          POSTGRES_PASSWORD: betclash
+          # `.env.test` vise la base `betclash`, et `doctrine.yaml` lui ajoute le
+          # suffixe `_test` en environnement de test : la base réellement
+          # ouverte est donc `betclash_test`. C'est elle que le service expose.
+          POSTGRES_DB: betclash_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U betclash -d betclash_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist
+      # Les cas de test posent eux-mêmes le schéma (SchemaTool) : la CI n'a que
+      # la base vide à fournir.
+      - run: vendor/bin/phpunit --testsuite functional
