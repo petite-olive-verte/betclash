@@ -145,6 +145,12 @@ test-functional: db-test ## Tests fonctionnels — Postgres requis, base de test
 .PHONY: check
 check: cs stan test ## Ce que la CI dira, avant de pousser : style, types, tests
 
+##@ Bout en bout
+
+.PHONY: e2e
+e2e: ## Playwright sur Chromium — ici et jamais en CI (doc/09-ci-cd.md §5)
+	npm run e2e
+
 ##@ Divers
 
 .PHONY: console
