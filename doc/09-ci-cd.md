@@ -133,4 +133,18 @@ Couches par regex sur les namespaces : `Shared`, `Core`, `Duels`, `Teams`, `Bett
 }
 ```
 
-`make dev` (ou `just dev`) : `docker compose up -d && composer install && npm install && bin/console doctrine:migrations:migrate -n && bin/console betclash:event:seed olympiade-2026 && npm run dev`.
+Un `Makefile` à la racine rassemble ces scripts et les gestes de la pile ; `make` seul en
+affiche la liste, groupée. Il ne redéfinit aucune option : chaque cible appelle le
+`composer`, le `bin/console` ou le `docker compose` correspondant.
+
+`make dev` est la commande d'une machine neuve : `docker compose up -d --wait`,
+`composer install`, `bin/console doctrine:migrations:migrate -n`,
+`bin/console doctrine:database:create --env=test --if-not-exists`, puis
+`bin/console betclash:seed`. Ni `npm install` ni `npm run dev` : le front passe par
+AssetMapper, il n'y a pas de build, et le `package.json` de la racine ne sert qu'à
+l'outillage sandcastle.
+
+Les cibles PHP tournent sur la machine si son `php` tient le `>= 8.3` de `composer.json`,
+dans le conteneur `app` sinon — `RUNNER=hote|docker` force le choix. La CI, elle, appelle
+les outils directement : ce qui a échoué doit se lire dans le log du job, pas derrière une
+cible `make`.
