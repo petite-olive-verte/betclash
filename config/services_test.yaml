@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+# Rien ne sort vers le hub Mercure pendant les tests : un espion se met à sa
+# place et retient les publications, que les cas de test relisent
+# (doc/07-temps-reel.md §8).
+services:
+    App\Tests\Support\SpyHub:
+        decorates: mercure.hub.default
+        # Le bundle Mercure enveloppe déjà le hub pour le profileur : l'espion
+        # se place en dehors, sinon rien ne l'atteint.
+        decoration_priority: -100
+        arguments: ['@.inner']

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Repository;
 
 use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Domain\ParticipantStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -23,5 +24,27 @@ final class ParticipantRepository extends ServiceEntityRepository
     public function findOneByNickname(Event $event, Nickname $nickname): ?Participant
     {
         return $this->findOneBy(['event' => $event, 'nicknameKey' => $nickname->key]);
+    }
+
+    /**
+     * Qui est dans le lobby, dans l'ordre d'arrivée : le dernier entré ferme
+     * la grille, là où son avatar vient d'apparaître.
+     *
+     * @return list<Participant>
+     */
+    public function lobby(Event $event): array
+    {
+        /** @var list<Participant> $participants */
+        $participants = $this->createQueryBuilder('p')
+            ->andWhere('p.event = :event')
+            ->andWhere('p.status = :actif')
+            ->setParameter('event', $event)
+            ->setParameter('actif', ParticipantStatus::Active)
+            ->orderBy('p.joinedAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $participants;
     }
 }

@@ -15,4 +15,19 @@ enum PhaseKind: string
     case Vote = 'vote';
     case Ceremony = 'ceremony';
     case Free = 'free';
+
+    /**
+     * L'emoji qui précède le libellé de la phase au programme. Le système de
+     * design impose l'emoji natif comme seule icône (doc/15-maquettes.md §3).
+     */
+    public function glyph(): string
+    {
+        return match ($this) {
+            self::Duels => '🎯',
+            self::Draft, self::TeamMatches => '👥',
+            self::Vote => '🗳️',
+            self::Ceremony => '🏆',
+            self::Free => '🎲',
+        };
+    }
 }
