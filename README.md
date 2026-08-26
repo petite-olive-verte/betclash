@@ -30,6 +30,23 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 | [Brief de design](doc/14-design-brief.md) | Document autonome à donner à Claude Design |
 | [Maquettes](doc/15-maquettes.md) | Où vivent les canvas Claude Design, et les règles du design system |
 
+## Lancer l'application
+
+```bash
+docker compose up -d          # FrankenPHP, PostgreSQL 16, hub Mercure
+composer install
+```
+
+- l'application : <http://localhost:8000>
+- le hub Mercure : <http://localhost:3000/.well-known/mercure>
+- PostgreSQL : `postgresql://betclash:betclash@127.0.0.1:5432/betclash`
+
+Les valeurs par défaut de `.env` visent cette pile. Pour développer hors Docker, surchargez
+`DATABASE_URL` et `MERCURE_URL` dans un `.env.local`.
+
+Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et
+Stimulus sont servis depuis `assets/`.
+
 ## Développement
 
 Les tickets du [plan MVP](doc/13-tickets.md) sont ouverts en
@@ -50,6 +67,7 @@ AssetMapper, il n'y a pas de build front.
 
 ## Statut
 
-Phase de design — aucun code applicatif pour l'instant. Les documents 01 → 12 décrivent la
-cible ; le [plan MVP](doc/13-tickets.md) décrit ce qu'on construit d'abord, en quelques jours,
-pour faire tourner l'Olympiade. En cas de divergence, le MVP gagne jusqu'au 11 octobre 2026.
+Socle en place (Symfony 7.4, Postgres, Mercure, AssetMapper) ; les écrans arrivent ticket par
+ticket. Les documents 01 → 12 décrivent la cible ; le [plan MVP](doc/13-tickets.md) décrit ce
+qu'on construit d'abord, en quelques jours, pour faire tourner l'Olympiade. En cas de
+divergence, le MVP gagne jusqu'au 11 octobre 2026.
