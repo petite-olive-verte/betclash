@@ -33,9 +33,25 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 ## Lancer l'application
 
 ```bash
-docker compose up -d                              # FrankenPHP, PostgreSQL 16, hub Mercure
+make dev
+```
+
+Une seule commande sur une machine neuve : elle démarre la pile Docker (FrankenPHP,
+PostgreSQL 16, hub Mercure), installe les dépendances, applique les migrations, crée la
+base de test et pose les données de l'édition — puis affiche les URL et le code de partie.
+
+`make` seul liste toutes les cibles, groupées : la pile (`up`, `down`, `logs`, `shell`),
+la base (`migrate`, `seed`, `db-reset`) et la qualité (voir plus bas).
+
+Le Makefile n'est qu'une **façade** : chaque cible appelle le `composer`, le `bin/console`
+ou le `docker compose` correspondant, et ces commandes restent parfaitement valables à la
+main. `make dev` équivaut à :
+
+```bash
+docker compose up -d --wait                       # FrankenPHP, PostgreSQL 16, hub Mercure
 composer install
 bin/console doctrine:migrations:migrate           # le schéma
+bin/console doctrine:database:create --env=test --if-not-exists
 bin/console betclash:seed                         # l'évènement, son programme, ses 8 jeux
 ```
 
@@ -50,6 +66,11 @@ là, elle n'y touche pas.
 Les valeurs par défaut de `.env` visent cette pile. Pour développer hors Docker, surchargez
 `DATABASE_URL` et `MERCURE_URL` dans un `.env.local`.
 
+**Où tournent les commandes PHP.** Le Makefile le décide seul : sur la machine si son `php`
+est en 8.3 ou plus, dans le conteneur `app` sinon. `make` l'affiche en bas de son aide.
+Pour forcer : `make check RUNNER=hote` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
+un binaire précis.
+
 Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et
 Stimulus sont servis depuis `assets/`.
 
@@ -58,14 +79,19 @@ Stimulus sont servis depuis `assets/`.
 Trois outils, dans cet ordre — c'est aussi celui de la CI (`.github/workflows/ci.yml`) :
 
 ```bash
-composer cs        # php-cs-fixer, en lecture seule (composer cs:fix pour corriger)
-composer stan      # phpstan niveau max — demande un bin/console cache:warmup au préalable
-composer test      # phpunit (composer test:unit pour le domaine pur, sans base)
-composer check     # les trois à la suite
+make cs        # php-cs-fixer, en lecture seule (make cs-fix pour corriger)
+make stan      # phpstan niveau max — le cache:warmup préalable est fait pour vous
+make test      # phpunit (make test-unit pour le domaine pur, sans base)
+make check     # les trois à la suite : ce que la CI dira, avant de pousser
 ```
 
+Les scripts `composer cs|stan|test|check` sous-jacents restent la source de vérité de ces
+commandes ; les cibles `make` ne font que les appeler dans le bon ordre, avec ce qu'ils
+supposent en place.
+
 La suite `unit` ne touche ni au noyau ni à la base ; la suite `functional` a besoin de
-Postgres, sur la base `betclash_test` déclarée dans `.env.test`.
+Postgres, sur la base `betclash_test` — `compose.yaml` ne crée que `betclash`, d'où le
+`make db-test` que `make dev` et `make test` déclenchent pour vous.
 
 ## Développement
 
