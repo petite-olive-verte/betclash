@@ -21,6 +21,15 @@ framework:
             # Route your messages to the transports
             # 'App\Message\YourMessage': async
 
+when@test:
+    framework:
+        messenger:
+            buses:
+                messenger.bus.default:
+                    middleware:
+                        # Retient les évènements de domaine pour les tests.
+                        - 'App\Tests\Support\SpyBus'
+
 # when@test:
 #    framework:
 #        messenger:
