@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Controller;
 
+use App\Module\Betting\Contract\BalanceReaderInterface;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
-use App\Shared\Config\BetclashConfig;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,7 +27,7 @@ final class PlayerController extends AbstractController
         private readonly EventFinder $events,
         private readonly ParticipantRepository $participants,
         private readonly Subscription $subscription,
-        private readonly BetclashConfig $config,
+        private readonly BalanceReaderInterface $soldes,
     ) {
     }
 
@@ -47,6 +47,9 @@ final class PlayerController extends AbstractController
         $identite = $this->getUser();
         \assert($identite instanceof ParticipantIdentity);
 
+        $moi = $this->participants->find($identite->participantId);
+        \assert($moi instanceof Participant);
+
         $lobby = $this->participants->lobby($event);
 
         return $this->render('joueur/partie.html.twig', [
@@ -60,9 +63,9 @@ final class PlayerController extends AbstractController
                 $lobby,
                 static fn (Participant $participant): bool => !$participant->getId()->equals($identite->participantId),
             )),
-            // La cagnotte de départ vient de la configuration tant que le
-            // ledger n'existe pas : c'est MVP-07 qui la lira au solde réel.
-            'cagnotte' => $this->config->betting->startingTokens,
+            // La cagnotte n'est pas une colonne : c'est la somme du livre de
+            // comptes (doc/02-base-de-donnees.md §1).
+            'cagnotte' => $this->soldes->balance($moi),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identite->participantId),
         ]);
     }
