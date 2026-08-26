@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ identite.nickname }} — {{ event.name }}{% endblock %}
+
+{% block body %}
+    <main class="ecran">
+        <header class="entete">
+            <p class="entete__marque">BetClash</p>
+            <h1 class="entete__titre">{{ event.name }}</h1>
+        </header>
+
+        <div class="identite">
+            <span class="identite__avatar">{{ avatar_glyph(identite.avatar) }}</span>
+            <span>
+                <span class="identite__pseudo">{{ identite.nickname }}</span><br>
+                <span class="identite__role">{{ staff ? 'Staff' : 'Tu es dans la partie' }}</span>
+            </span>
+        </div>
+
+        <div class="carte">
+            <h2 class="carte__titre">Tu es dans la partie</h2>
+            <p class="carte__texte">
+                Garde cet onglet ouvert. Ta cagnotte, le lobby et les duels arrivent ici même.
+            </p>
+        </div>
+
+        {% if not staff %}
+            <a class="bouton bouton--discret pousse" href="{{ path('staff', {code: event.joinCode}) }}">Je tiens le desk</a>
+        {% endif %}
+    </main>
+{% endblock %}

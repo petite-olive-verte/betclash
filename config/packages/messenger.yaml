@@ -1,5 +1,13 @@
 framework:
     messenger:
+        # Un évènement de domaine peut n'intéresser personne : le module qui
+        # l'écoutera n'est pas encore écrit (doc/01-architecture.md §3).
+        buses:
+            messenger.bus.default:
+                default_middleware:
+                    enabled: true
+                    allow_no_handlers: true
+
         # Uncomment this (and the failed transport below) to send failed messages to this transport for later handling.
         # failure_transport: failed
 

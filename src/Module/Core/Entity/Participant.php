@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Entity;
 
+use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Domain\ParticipantStatus;
+use App\Module\Core\Repository\ParticipantRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -15,9 +17,10 @@ use Symfony\Component\Uid\Uuid;
  * Une personne dans un évènement : pseudo, avatar, rôle. Elle porte les points
  * et les jetons. Pas de compte en MVP — la session anonyme suffit.
  */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: ParticipantRepository::class)]
 #[ORM\Table(name: 'core_participant')]
 #[ORM\UniqueConstraint(name: 'uniq_core_participant_nickname', columns: ['event_id', 'nickname'])]
+#[ORM\UniqueConstraint(name: 'uniq_core_participant_nickname_key', columns: ['event_id', 'nickname_key'])]
 class Participant
 {
     #[ORM\Id]
@@ -30,6 +33,10 @@ class Participant
 
     #[ORM\Column(length: 24)]
     private string $nickname;
+
+    /** Le pseudo sans casse ni accents : c'est lui qui porte l'unicité. */
+    #[ORM\Column(name: 'nickname_key', length: 32)]
+    private string $nicknameKey;
 
     #[ORM\Column(length: 32)]
     private string $avatar;
@@ -48,13 +55,14 @@ class Participant
 
     public function __construct(
         Event $event,
-        string $nickname,
+        Nickname $nickname,
         string $avatar,
         ParticipantRole $role,
     ) {
         $this->id = Uuid::v7();
         $this->event = $event;
-        $this->nickname = $nickname;
+        $this->nickname = $nickname->value;
+        $this->nicknameKey = $nickname->key;
         $this->avatar = $avatar;
         $this->role = $role;
         $this->joinedAt = new \DateTimeImmutable();
@@ -75,6 +83,11 @@ class Participant
     public function getNickname(): string
     {
         return $this->nickname;
+    }
+
+    public function getNicknameKey(): string
+    {
+        return $this->nicknameKey;
     }
 
     public function getAvatar(): string
