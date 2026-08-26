@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Betting\Domain;
+
+use App\Module\Betting\Domain\Exception\InvalidIdempotencyKey;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Le nom d'un mouvement, unique dans tout le livre de comptes : c'est lui qui
+ * fait qu'un handler rejoué — un message repassé, un bouton tapé deux fois —
+ * n'écrit pas deux fois (doc/02-base-de-donnees.md §7).
+ *
+ * La forme est « quoi:sur_quoi:identifiant », lisible dans un `psql` le
+ * dimanche matin.
+ */
+final readonly class IdempotencyKey
+{
+    /** La largeur de la colonne : une clé qui déborde serait tronquée, donc fausse. */
+    public const int LONGUEUR_MAX = 80;
+
+    private function __construct(public string $value)
+    {
+    }
+
+    public static function fromString(string $raw): self
+    {
+        $value = \trim($raw);
+
+        if ('' === $value) {
+            throw new InvalidIdempotencyKey('Une écriture du ledger a besoin d\'une clé d\'idempotence.');
+        }
+
+        if (\strlen($value) > self::LONGUEUR_MAX) {
+            throw new InvalidIdempotencyKey(\sprintf('La clé d\'idempotence dépasse %d caractères : « %s ».', self::LONGUEUR_MAX, $value));
+        }
+
+        return new self($value);
+    }
+
+    public static function startingTokens(Uuid $participantId): self
+    {
+        return self::fromString('starting_tokens:participant:'.$participantId->toRfc4122());
+    }
+}
