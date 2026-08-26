@@ -43,4 +43,28 @@ final readonly class IdempotencyKey
     {
         return self::fromString('starting_tokens:participant:'.$participantId->toRfc4122());
     }
+
+    /** L'amorce de la maison, posée une fois par camp à l'ouverture du marché. */
+    public static function houseSeed(Uuid $outcomeId): self
+    {
+        return self::fromString('house_seed:outcome:'.$outcomeId->toRfc4122());
+    }
+
+    /** Le gain d'une mise : une seule écriture, quel que soit le nombre de rejeux. */
+    public static function settlement(Uuid $betId): self
+    {
+        return self::fromString('settle:bet:'.$betId->toRfc4122());
+    }
+
+    /** Le remboursement d'une mise, à l'annulation du marché. */
+    public static function refund(Uuid $betId): self
+    {
+        return self::fromString('refund:bet:'.$betId->toRfc4122());
+    }
+
+    /** Les jetons que la maison ajoute pour couvrir les arrondis d'un règlement. */
+    public static function houseRounding(Uuid $marketId): self
+    {
+        return self::fromString('house_rounding:market:'.$marketId->toRfc4122());
+    }
 }
