@@ -1,0 +1,360 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Duels\Domain\DuelStatus;
+use App\Module\Duels\Entity\Duel;
+use App\Module\Duels\Repository\DuelRepository;
+use App\Tests\Support\SpyHub;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Le desk du greffier, côté écran (MVP-14, artboards « Desk · Liste greffier »,
+ * « Desk · Saisie duel », « Desk · Confirmation », « Desk · Conflit »).
+ *
+ * Ce que les règles du duel refusent a ses tests ailleurs (`DuelTest`), et la
+ * chaîne jetons/marché aussi (`RecordLegTest`) : ici, ce sont les gestes du
+ * pouce qu'on regarde — taper, confirmer, se tromper, reprendre.
+ */
+final class DeskScoringTest extends WebTestCase
+{
+    private const string PASSWORD = 'change-moi';
+
+    private KernelBrowser $client;
+
+    private string $code;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        SpyHub::forget();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+
+        foreach (['Alice', 'Bob', 'Chloé'] as $nickname) {
+            $this->joins($nickname);
+            $this->client->getCookieJar()->clear();
+        }
+
+        // Le téléphone qui reste en main est celui du greffier.
+        $this->joins('David');
+        $this->takesTheDesk();
+        $this->publishes();
+    }
+
+    #[TestDox('Un joueur sans le mot de passe est renvoyé au mot de passe')]
+    public function testAPlayerWithoutThePasswordIsSentBackToThePassword(): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Émile');
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk/scoring');
+
+        self::assertResponseRedirects('/e/'.$this->code.'/staff');
+    }
+
+    #[TestDox('La liste range les duels par terrain, à saisir en premier')]
+    public function testTheListSortsDuelsByTableToDoFirst(): void
+    {
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/scoring');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', '2 à saisir · 0 en cours');
+        self::assertCount(2, $crawler->filter('.row--tap'));
+
+        // Le terrain est numéroté par jeu (doc/08-appariement-suisse.md) : deux
+        // duels sur deux jeux différents sont tous deux « Terrain 1 ». C'est le
+        // nom du jeu, à côté, qui dit lequel — et c'est ce que le greffier lit.
+        foreach ($crawler->filter('.row__role--under') as $meta) {
+            self::assertMatchesRegularExpression('/Terrain \d+ · tour 1 · .+/u', \trim($meta->textContent));
+        }
+    }
+
+    #[TestDox("L'onglet « en cours » est vide tant que rien n'a démarré")]
+    public function testTheRunningTabIsEmptyUntilSomethingHasStarted(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/desk/scoring?tab=running');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.list__empty', 'Rien dans cet onglet');
+    }
+
+    #[TestDox('Une manche pour un joueur avance le score, sans confirmation')]
+    public function testALegForAPlayerMovesTheScoreWithoutConfirmation(): void
+    {
+        $duel = $this->firstDuel();
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->submitForm('Manche pour '.$duel->getParticipantA()->getNickname());
+
+        self::assertResponseRedirects($this->sheet($duel));
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.tally__score', '1 – 0');
+        self::assertSelectorExists('button:contains("Annuler la dernière manche")');
+        self::assertSame(DuelStatus::Running, $this->reload($duel)->getStatus());
+    }
+
+    #[TestDox('La manche décisive passe par un écran de confirmation')]
+    public function testTheDecidingLegGoesThroughAConfirmationScreen(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA()->getNickname();
+
+        $this->taps($duel, $alice);
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->clickLink('Manche pour '.$alice);
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.verdict__who', $alice.' gagne');
+        self::assertSelectorTextContains('.verdict__score', '2 – 0');
+        // Le barème de l'édition : 2–0 vaut 4 points, et le terrain 10 jetons.
+        self::assertSelectorTextContains('.verdict__meta', '+4 pts');
+        self::assertSelectorTextContains('.verdict__meta', '+10 jetons');
+
+        // Rien n'est encore écrit : la confirmation n'a pas été donnée.
+        self::assertSame(1, $this->reload($duel)->getScoreA());
+    }
+
+    #[TestDox('Confirmer règle le duel et affiche le verdict')]
+    public function testConfirmingSettlesTheDuelAndShowsTheVerdict(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA()->getNickname();
+
+        $this->taps($duel, $alice);
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->clickLink('Manche pour '.$alice);
+        $this->client->submitForm('Confirmer le résultat');
+
+        self::assertResponseRedirects($this->sheet($duel));
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.card__title', $alice.' gagne');
+        self::assertSelectorTextContains('.card__text', 'Le marché est réglé');
+
+        $settled = $this->reload($duel);
+
+        self::assertSame(DuelStatus::Settled, $settled->getStatus());
+        self::assertSame(4, $settled->getPointsA());
+        self::assertSame(0, $settled->getPointsB());
+    }
+
+    #[TestDox('Annuler la dernière manche la retire du score')]
+    public function testUndoingTheLastLegTakesItOffTheScore(): void
+    {
+        $duel = $this->firstDuel();
+
+        $this->taps($duel, $duel->getParticipantA()->getNickname());
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->submitForm('Annuler la dernière manche');
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.tally__score', '0 – 0');
+        self::assertSelectorNotExists('button:contains("Annuler la dernière manche")');
+        self::assertSame(0, $this->reload($duel)->getScoreA());
+    }
+
+    #[TestDox('Un duel réglé ne se reprend pas manche par manche')]
+    public function testASettledDuelIsNotUndoneLegByLeg(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA()->getNickname();
+
+        $this->taps($duel, $alice);
+
+        // Le jeton se prend tant que l'écran porte encore un formulaire : une
+        // fois le duel réglé, il n'en a plus un seul — c'est déjà la première
+        // barrière, celle qu'on voit.
+        $this->client->request('GET', $this->sheet($duel));
+        $token = $this->token();
+
+        $this->taps($duel, $alice, deciding: true);
+
+        self::assertSelectorNotExists('button:contains("Annuler la dernière manche")');
+
+        $this->client->request('POST', $this->sheet($duel).'/undo', ['_csrf_token' => $token]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'pas de manche à reprendre');
+    }
+
+    #[TestDox("Un second greffier arrive sur l'écran de conflit, sans rien écrire")]
+    public function testASecondScorerLandsOnTheConflictScreenWithoutWritingAnything(): void
+    {
+        $duel = $this->firstDuel();
+
+        // Le premier greffier a ouvert l'écran, donc lu la version 1.
+        $this->client->request('GET', $this->sheet($duel));
+        $stale = $this->token();
+
+        // Le second saisit pendant ce temps.
+        $this->taps($duel, $duel->getParticipantA()->getNickname());
+
+        $bob = $duel->getParticipantB();
+        self::assertNotNull($bob);
+
+        // Le premier appuie sur son écran resté ouvert.
+        $this->client->request('POST', $this->sheet($duel).'/leg', [
+            '_csrf_token' => $stale,
+            'winner' => $bob->getId()->toRfc4122(),
+            'version' => 1,
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSelectorTextContains('.card__title', 'a bougé pendant que tu regardais');
+        self::assertSelectorTextContains('.card__text', "Ton appui n'a rien écrit");
+
+        $unchanged = $this->reload($duel);
+
+        self::assertSame(1, $unchanged->getScoreA());
+        self::assertSame(0, $unchanged->getScoreB());
+    }
+
+    #[TestDox("Une manche pour quelqu'un qui ne joue pas ce duel est refusée")]
+    public function testALegForSomeoneWhoIsNotPlayingThisDuelIsRefused(): void
+    {
+        $duel = $this->firstDuel();
+        $other = $this->duels()[1];
+
+        $this->client->request('GET', $this->sheet($duel));
+
+        $this->client->request('POST', $this->sheet($duel).'/leg', [
+            '_csrf_token' => $this->token(),
+            'winner' => $other->getParticipantA()->getId()->toRfc4122(),
+            'version' => $duel->getVersion(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'ne joue pas ce duel');
+        self::assertSame(0, $this->reload($duel)->getScoreA());
+    }
+
+    #[TestDox("Une confirmation qui n'a plus lieu d'être ramène à la saisie")]
+    public function testAConfirmationThatNoLongerAppliesLeadsBackToTheSheet(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA();
+
+        // Personne n'a encore la moindre manche : rien n'est décisif.
+        $this->client->request('GET', $this->sheet($duel).'/confirm/'.$alice->getId()->toRfc4122());
+
+        self::assertResponseRedirects($this->sheet($duel));
+    }
+
+    #[TestDox("Un duel d'une autre partie ramène à la liste")]
+    public function testADuelFromAnotherGameLeadsBackToTheList(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/desk/scoring/'.\Symfony\Component\Uid\Uuid::v7()->toRfc4122());
+
+        self::assertResponseRedirects('/e/'.$this->code.'/desk/scoring');
+    }
+
+    /**
+     * Une manche saisie de bout en bout. La décisive n'est pas un bouton mais
+     * un lien vers l'écran de confirmation : c'est là que se prend le risque.
+     */
+    private function taps(Duel $duel, string $nickname, bool $deciding = false): void
+    {
+        $this->client->request('GET', $this->sheet($duel));
+
+        if ($deciding) {
+            $this->client->clickLink('Manche pour '.$nickname);
+            $this->client->submitForm('Confirmer le résultat');
+
+            return;
+        }
+
+        $this->client->submitForm('Manche pour '.$nickname);
+    }
+
+    private function sheet(Duel $duel): string
+    {
+        return '/e/'.$this->code.'/desk/scoring/'.$duel->getId()->toRfc4122();
+    }
+
+    /** Le jeton CSRF de la page affichée : le desk n'en a qu'un, « desk ». */
+    private function token(): string
+    {
+        $field = $this->client->getCrawler()->filter('input[name="_csrf_token"]');
+
+        return 0 === $field->count() ? '' : (string) $field->first()->attr('value');
+    }
+
+    private function firstDuel(): Duel
+    {
+        return $this->duels()[0];
+    }
+
+    /**
+     * @return list<Duel>
+     */
+    private function duels(): array
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        return self::getContainer()->get(DuelRepository::class)->findBy([], ['tableLabel' => 'ASC']);
+    }
+
+    private function reload(Duel $duel): Duel
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $fresh = self::getContainer()->get(DuelRepository::class)->find($duel->getId());
+        self::assertInstanceOf(Duel::class, $fresh);
+
+        return $fresh;
+    }
+
+    private function publishes(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $this->client->submitForm('Générer le tour 1');
+        $this->client->followRedirect();
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+    }
+
+    private function takesTheDesk(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/staff');
+        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
+    }
+
+    private function joins(string $nickname): void
+    {
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => 'player',
+        ]);
+        $this->client->followRedirect();
+    }
+}

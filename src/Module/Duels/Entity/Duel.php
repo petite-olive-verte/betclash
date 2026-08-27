@@ -72,7 +72,7 @@ class Duel
     private int $legsToWin;
 
     /** @var Collection<int, Leg> */
-    #[ORM\OneToMany(targetEntity: Leg::class, mappedBy: 'duel', cascade: ['persist'])]
+    #[ORM\OneToMany(targetEntity: Leg::class, mappedBy: 'duel', cascade: ['persist'], orphanRemoval: true)]
     private Collection $legs;
 
     #[ORM\ManyToOne(targetEntity: Participant::class)]
@@ -296,9 +296,146 @@ class Duel
         return $this->cancelReason;
     }
 
+    public function getVersion(): int
+    {
+        return $this->version;
+    }
+
     public function isBye(): bool
     {
         return DuelStatus::Bye === $this->status;
+    }
+
+    /**
+     * Le coup d'envoi. C'est la première manche qui l'appelle en pratique —
+     * le greffier n'a pas de bouton « démarrer » dans le MVP — et c'est lui
+     * qui fait fermer le marché (doc/03-flow-partie.md §3.1).
+     */
+    public function start(): void
+    {
+        $this->startedAt = $this->transitionTo(DuelStatus::Running);
+    }
+
+    /**
+     * Une manche de plus au compteur du joueur qui vient de la gagner.
+     *
+     * Le duel doit tourner : ni un duel qu'on n'a pas démarré, ni un duel
+     * réglé n'accepte de saisie. Une manche de trop — au-delà de ce que le
+     * format permet — est refusée aussi : le desk a raté un règlement.
+     */
+    public function recordLeg(Participant $winner, ?Participant $recordedBy = null): Leg
+    {
+        if (DuelStatus::Running !== $this->status) {
+            throw new InvalidDuel(\sprintf('Un duel « %s » ne prend pas de manche.', $this->status->value));
+        }
+
+        if ($this->isDecided()) {
+            throw new InvalidDuel('Ce duel est joué : il reste à confirmer le résultat, pas à saisir une manche.');
+        }
+
+        $leg = new Leg($this, \count($this->legs) + 1, $winner, $recordedBy);
+        $this->tally();
+
+        return $leg;
+    }
+
+    /**
+     * Le geste de rattrapage du greffier : la dernière manche saisie n'a
+     * jamais eu lieu (artboard « Desk · Saisie duel »).
+     *
+     * Il s'arrête au règlement. Défaire un duel réglé, ce serait reprendre des
+     * jetons déjà payés : c'est une annulation, elle appartient au commissaire
+     * (doc/03-flow-partie.md §3.1).
+     */
+    public function undoLastLeg(): Leg
+    {
+        if (DuelStatus::Running !== $this->status) {
+            throw new InvalidDuel(\sprintf('Un duel « %s » n\'a pas de manche à reprendre.', $this->status->value));
+        }
+
+        $legs = $this->getLegs();
+        $last = \end($legs);
+
+        if (!$last instanceof Leg) {
+            throw new InvalidDuel('Aucune manche n\'a encore été saisie sur ce duel.');
+        }
+
+        $this->legs->removeElement($last);
+        $this->tally();
+
+        return $last;
+    }
+
+    /** Un joueur a-t-il atteint le nombre de manches gagnantes du format ? */
+    public function isDecided(): bool
+    {
+        return \max($this->scoreA, $this->scoreB) >= $this->legsToWin;
+    }
+
+    /**
+     * Cette manche-là serait-elle la dernière ? C'est ce qui distingue un
+     * appui de plus d'un verdict, donc ce qui déclenche l'écran de
+     * confirmation (artboard « Desk · Confirmation »).
+     */
+    public function wouldDecide(Participant $winner): bool
+    {
+        $score = $winner->getId()->equals($this->participantA->getId()) ? $this->scoreA : $this->scoreB;
+
+        return $score + 1 >= $this->legsToWin;
+    }
+
+    /** Celui qui mène, ou personne quand les deux sont à égalité. */
+    public function getLeader(): ?Participant
+    {
+        if ($this->scoreA === $this->scoreB) {
+            return null;
+        }
+
+        return $this->scoreA > $this->scoreB ? $this->participantA : $this->participantB;
+    }
+
+    /**
+     * Le verdict. Les points viennent du barème de l'édition, calculé au
+     * dehors : le duel les fige, il ne les invente pas
+     * (doc/03-flow-partie.md §3.2).
+     */
+    public function settle(int $pointsA, int $pointsB): void
+    {
+        if (!$this->isDecided()) {
+            throw new InvalidDuel(\sprintf('Ce duel en est à %d–%d : il se joue en %d manches gagnantes.', $this->scoreA, $this->scoreB, $this->legsToWin));
+        }
+
+        $this->settledAt = $this->transitionTo(DuelStatus::Settled);
+        $this->winner = $this->getLeader();
+        $this->pointsA = $pointsA;
+        $this->pointsB = $pointsB;
+    }
+
+    /** Le score se relit des manches : il n'est jamais incrémenté à l'aveugle. */
+    private function tally(): void
+    {
+        $this->scoreA = 0;
+        $this->scoreB = 0;
+
+        foreach ($this->legs as $leg) {
+            if ($leg->getWinner()->getId()->equals($this->participantA->getId())) {
+                ++$this->scoreA;
+            } else {
+                ++$this->scoreB;
+            }
+        }
+    }
+
+    /** Refuse le saut d'état et rend l'heure du passage. */
+    private function transitionTo(DuelStatus $target): \DateTimeImmutable
+    {
+        if (!$this->status->canGoTo($target)) {
+            throw new InvalidDuel(\sprintf('Un duel « %s » ne passe pas « %s ».', $this->status->value, $target->value));
+        }
+
+        $this->status = $target;
+
+        return new \DateTimeImmutable();
     }
 
     public function opposes(Participant $participant): bool

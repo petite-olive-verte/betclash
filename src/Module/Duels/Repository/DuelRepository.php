@@ -21,6 +21,36 @@ final class DuelRepository extends ServiceEntityRepository
     }
 
     /**
+     * Ce que le greffier a devant lui, rangé par terrain (MVP-14, artboard
+     * « Desk · Liste greffier »).
+     *
+     * Par terrain, parce que c'est ainsi qu'on circule dans la salle — on va
+     * d'une table à la suivante, pas d'un numéro de tour au suivant. Les tours
+     * peuvent se chevaucher (doc/03-flow-partie.md §4) : deux vagues à la fois
+     * sous les mêmes terrains est le cas normal, pas l'exception.
+     *
+     * Rien n'en sort, pas même un tour clos : l'onglet « terminés » est ce que
+     * le greffier rouvre quand un joueur conteste un score une heure plus
+     * tard. Un week-end tient en une vingtaine de lignes.
+     *
+     * @return list<Duel>
+     */
+    public function onTables(Event $event): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->innerJoin('d.round', 'r')
+            ->andWhere('d.event = :event')
+            ->setParameter('event', $event)
+            ->orderBy('d.tableLabel', 'ASC')
+            ->addOrderBy('r.number', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
      * Tous les duels de l'édition, byes compris, du premier tour au dernier :
      * c'est l'histoire dont l'appariement a besoin — « jamais deux fois le
      * même adversaire », « jamais deux fois le même jeu » valent pour le

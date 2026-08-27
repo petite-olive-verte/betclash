@@ -1,0 +1,68 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Saisie duel » : le score en géant, deux boutons pleine
+       hauteur, et la reprise de la dernière manche tout en bas. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_scoring', {code: event.joinCode}) }}">‹ Duels à saisir</a>
+
+        <div class="tally">
+            <span class="tally__name tally__name--a">{{ duel.participantA.nickname }}</span>
+            <span class="tally__score">{{ duel.scoreA }} – {{ duel.scoreB }}</span>
+            <span class="tally__name">{{ duel.participantB.nickname }}</span>
+        </div>
+        <p class="tally__meta">
+            manches · {{ game ?? 'jeu à confirmer' }} · {{ duel.tableLabel }}
+        </p>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        {% if duel.status.value == 'settled' %}
+            <div class="card">
+                <p class="card__title">{{ duel.winner.nickname }} gagne</p>
+                <p class="card__text">
+                    {{ duel.participantA.nickname }} {{ duel.pointsA }} pt{{ duel.pointsA > 1 ? 's' }} ·
+                    {{ duel.participantB.nickname }} {{ duel.pointsB }} pt{{ duel.pointsB > 1 ? 's' }}.
+                    Le marché est réglé.
+                </p>
+            </div>
+            <a class="button push" href="{{ path('desk_scoring', {code: event.joinCode}) }}">Duel suivant</a>
+        {% elseif duel.status.value in ['announced', 'running'] %}
+            <div class="taps">
+                {% for player in [duel.participantA, duel.participantB] %}
+                    {% if duel.wouldDecide(player) %}
+                        {# La manche décisive ne s'écrit pas d'un pouce : elle
+                           mène d'abord à l'écran qui dit ce qu'elle engage. #}
+                        <a class="tap" href="{{ path('desk_scoring_confirm', {code: event.joinCode, duelId: duel.id, winnerId: player.id}) }}">
+                            <span class="tap__lead">Manche pour</span>
+                            <span class="tap__name">{{ player.nickname }}</span>
+                        </a>
+                    {% else %}
+                        <form class="taps__form" method="post"
+                              action="{{ path('desk_scoring_leg', {code: event.joinCode, duelId: duel.id}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <input type="hidden" name="winner" value="{{ player.id }}">
+                            <input type="hidden" name="version" value="{{ duel.version }}">
+                            <button class="tap" type="submit">
+                                <span class="tap__lead">Manche pour</span>
+                                <span class="tap__name">{{ player.nickname }}</span>
+                            </button>
+                        </form>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            {% if duel.legs|length > 0 %}
+                <form class="push" method="post"
+                      action="{{ path('desk_scoring_undo', {code: event.joinCode, duelId: duel.id}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <button class="button button--quiet" type="submit">Annuler la dernière manche</button>
+                </form>
+            {% endif %}
+        {% else %}
+            <p class="card__text push">Ce duel ne se saisit pas : il est {{ duel.status.label|lower }}.</p>
+        {% endif %}
+    </main>
+{% endblock %}
