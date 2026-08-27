@@ -34,3 +34,6 @@
 /phpstan.neon
 /.phpstan-cache/
 ###< phpstan/phpstan ###
+
+# Verrou local de Claude Code, propre à chaque machine.
+/.claude/scheduled_tasks.lock
