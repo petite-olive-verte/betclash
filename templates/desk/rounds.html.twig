@@ -1,0 +1,41 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Les tours — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Direction », réduit au bloc des tours : le reste de la
+       direction arrive avec MVP-19. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Les tours</h1>
+            <p class="header__meta">{{ rounds|length }} sur {{ total }} publiés.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        <div class="list">
+            {% for round in rounds %}
+                <p class="row">
+                    <span class="row__nickname">Tour {{ round.number }}</span>
+                    <span class="row__role">{{ round.duels|length }} duels · {{ round.status.label }}</span>
+                </p>
+            {% else %}
+                <p class="list__empty">Aucun tour publié. Le premier t'attend.</p>
+            {% endfor %}
+        </div>
+
+        {% if preview %}
+            <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
+                Reprendre l'aperçu du tour {{ preview.number }}
+            </a>
+        {% elseif rounds|length < total %}
+            <form class="push" method="post" action="{{ path('desk_round_generate', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <button class="button" type="submit">Générer le tour {{ rounds|length + 1 }}</button>
+            </form>
+        {% else %}
+            <p class="card__note push">Les {{ total }} tours sont publiés. Place au dimanche.</p>
+        {% endif %}
+    </main>
+{% endblock %}

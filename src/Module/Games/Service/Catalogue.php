@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Games\Service;
+
+use App\Module\Core\Entity\Event;
+use App\Module\Games\Contract\CatalogueEntry;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
+
+/**
+ * La lecture du catalogue, réduite à ce dont l'appariement a besoin.
+ */
+final readonly class Catalogue implements CatalogueReaderInterface
+{
+    public function __construct(private GameRepository $games)
+    {
+    }
+
+    public function forDuels(Event $event): array
+    {
+        return \array_map(
+            static fn (Game $game): CatalogueEntry => new CatalogueEntry($game->getId(), $game->getName(), $game->getTables()),
+            $this->games->approved($event, GameFormat::Duel),
+        );
+    }
+}

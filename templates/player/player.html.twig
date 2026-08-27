@@ -44,7 +44,9 @@
             <p class="list__empty" id="lobby-empty">Tu es le premier. Fais scanner le code autour de toi.</p>
         {% endif %}
 
-        {% if not staff %}
+        {% if staff %}
+            <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Ouvrir le desk</a>
+        {% else %}
             <a class="button button--quiet push" href="{{ path('staff', {code: event.joinCode}) }}">Je tiens le desk</a>
         {% endif %}
     </main>
