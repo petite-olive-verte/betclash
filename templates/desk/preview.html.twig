@@ -1,0 +1,43 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tour {{ preview.number }} — aperçu{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Générer le tour » : les avertissements en haut, les
+       duels au milieu, le bouton qui engage tout en bas. #}
+    <main class="screen">
+        <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
+        <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
+
+        {% for warning in preview.pairing.warnings %}
+            <p class="notice">⚠️ {{ warning }}</p>
+        {% endfor %}
+
+        <div class="list">
+            {% for duel in preview.pairing.duels %}
+                <p class="row row--duel">
+                    <span class="row__what">
+                        <span class="row__nickname">{{ preview.nicknameOf(duel.a) }} — {{ preview.nicknameOf(duel.b) }}</span><br>
+                        <span class="row__role row__role--under">
+                            {{ preview.gameNameOf(duel.gameId) }} · Terrain {{ duel.table }}
+                        </span>
+                    </span>
+                </p>
+            {% endfor %}
+
+            {% if preview.pairing.bye %}
+                <p class="row row--duel">
+                    <span class="row__what">
+                        <span class="row__nickname">{{ preview.nicknameOf(preview.pairing.bye) }}</span><br>
+                        <span class="row__role row__role--under">Exempt de ce tour</span>
+                    </span>
+                </p>
+            {% endif %}
+        </div>
+
+        <form class="push" method="post" action="{{ path('desk_round_publish', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <button class="button" type="submit">Publier le tour {{ preview.number }}</button>
+        </form>
+    </main>
+{% endblock %}

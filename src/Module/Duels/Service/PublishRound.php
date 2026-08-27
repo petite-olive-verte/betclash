@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Duels\Service;
+
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Duels\Domain\Exception\InvalidRound;
+use App\Module\Duels\Domain\Relaxation;
+use App\Module\Duels\Domain\RoundPreview;
+use App\Module\Duels\Entity\Duel;
+use App\Module\Duels\Entity\Round;
+use App\Module\Duels\Event\DuelAnnounced;
+use App\Module\Duels\Event\RoundPublished;
+use App\Module\Duels\Repository\RoundRepository;
+use App\Shared\Config\BetclashConfig;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Publier l'aperçu : le tour et ses duels entrent en base, et la salle
+ * l'apprend (doc/03-flow-partie.md §4).
+ *
+ * C'est ici, et nulle part ailleurs, qu'un duel naît. Chacun part `announced`
+ * et emporte son `DuelAnnounced` : Betting l'écoute et ouvre le marché, avec
+ * l'amorce de la maison. Un bye n'annonce rien — sans adversaire, il n'y a
+ * pas de camp adverse, donc pas de cote.
+ *
+ * Tout est écrit dans une transaction : un tour à moitié publié laisserait des
+ * joueurs sans duel et des marchés sans sujet.
+ */
+final readonly class PublishRound
+{
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private RoundRepository $rounds,
+        private ParticipantRepository $participants,
+        private BetclashConfig $config,
+        private MessageBusInterface $bus,
+    ) {
+    }
+
+    public function __invoke(Event $event, RoundPreview $preview): Round
+    {
+        if ($this->rounds->lastNumber($event) >= $preview->number) {
+            throw new InvalidRound(\sprintf('Le tour %d est déjà publié. Régénère l\'aperçu.', $preview->number));
+        }
+
+        $phase = $this->duelsPhase($event);
+        $legsToWin = $this->config->duels->legsToWin;
+        $players = $this->playersById($event);
+
+        $round = $this->entityManager->wrapInTransaction(
+            function (EntityManagerInterface $entityManager) use ($event, $phase, $preview, $legsToWin, $players): Round {
+                $round = Round::published($event, $phase, $preview->number);
+                $entityManager->persist($round);
+
+                foreach ($preview->pairing->duels as $paired) {
+                    $entityManager->persist(Duel::announce(
+                        $round,
+                        $this->playerOf($players, $paired->a),
+                        $this->playerOf($players, $paired->b),
+                        Uuid::fromString($paired->gameId),
+                        RoundPreview::tableLabel($paired->table),
+                        $legsToWin,
+                        \array_map(static fn (Relaxation $relaxation): string => $relaxation->value, $paired->relaxations),
+                    ));
+                }
+
+                if (null !== $preview->pairing->bye) {
+                    $entityManager->persist(Duel::bye($round, $this->playerOf($players, $preview->pairing->bye), $legsToWin));
+                }
+
+                $entityManager->flush();
+
+                return $round;
+            },
+        );
+
+        $this->bus->dispatch(new RoundPublished($round->getId(), $event->getId(), $round->getNumber()));
+
+        foreach ($round->getDuels() as $duel) {
+            $opponent = $duel->getParticipantB();
+
+            if (!$opponent instanceof Participant) {
+                continue;
+            }
+
+            $this->bus->dispatch(new DuelAnnounced(
+                $duel->getId(),
+                $event->getId(),
+                $duel->getParticipantA()->getId(),
+                $duel->getParticipantA()->getNickname(),
+                $opponent->getId(),
+                $opponent->getNickname(),
+            ));
+        }
+
+        return $round;
+    }
+
+    /**
+     * La phase qui porte les duels. Le MVP ne gère pas encore le passage de
+     * phase (MVP-19) : on prend celle du programme, qui existe depuis les
+     * fixtures.
+     */
+    private function duelsPhase(Event $event): Phase
+    {
+        foreach ($event->getPhases() as $phase) {
+            if (PhaseKind::Duels === $phase->getKind()) {
+                return $phase;
+            }
+        }
+
+        throw new InvalidRound('Le programme de cette partie ne compte aucune phase de duels.');
+    }
+
+    /**
+     * @return array<string, Participant>
+     */
+    private function playersById(Event $event): array
+    {
+        $players = [];
+
+        foreach ($this->participants->players($event) as $player) {
+            $players[$player->getId()->toRfc4122()] = $player;
+        }
+
+        return $players;
+    }
+
+    /**
+     * Un joueur de l'aperçu qui n'est plus au départ — forfait, exclusion —
+     * arrête la publication : mieux vaut régénérer que publier un tour dont
+     * un duel ne se jouera pas.
+     *
+     * @param array<string, Participant> $players
+     */
+    private function playerOf(array $players, string $participantId): Participant
+    {
+        if (!isset($players[$participantId])) {
+            throw new InvalidRound('Un joueur de l\'aperçu n\'est plus au départ. Régénère le tour.');
+        }
+
+        return $players[$participantId];
+    }
+}

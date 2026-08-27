@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Repository;
 
 use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Domain\ParticipantStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
@@ -46,5 +47,30 @@ final class ParticipantRepository extends ServiceEntityRepository
             ->getResult();
 
         return $participants;
+    }
+
+    /**
+     * Qui entre dans l'appariement : les joueurs actifs, dans l'ordre
+     * d'arrivée. Un spectateur parie et vote, mais ne joue pas ; un forfait
+     * sort du tour suivant.
+     *
+     * @return list<Participant>
+     */
+    public function players(Event $event): array
+    {
+        /** @var list<Participant> $players */
+        $players = $this->createQueryBuilder('p')
+            ->andWhere('p.event = :event')
+            ->andWhere('p.status = :active')
+            ->andWhere('p.role = :player')
+            ->setParameter('event', $event)
+            ->setParameter('active', ParticipantStatus::Active)
+            ->setParameter('player', ParticipantRole::Player)
+            ->orderBy('p.joinedAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $players;
     }
 }

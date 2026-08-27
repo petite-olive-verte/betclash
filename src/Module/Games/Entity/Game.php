@@ -8,6 +8,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
+use App\Module\Games\Repository\GameRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -17,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
  * Une épreuve du catalogue. `tables` est sa capacité : le nombre de duels qui
  * peuvent s'y dérouler en même temps (doc/08-appariement-suisse.md §1).
  */
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\Table(name: 'game_game')]
 #[ORM\UniqueConstraint(name: 'uniq_game_game_name', columns: ['event_id', 'name'])]
 class Game

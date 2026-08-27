@@ -1,0 +1,23 @@
+/* ---- Desk (artboards « Desk · Direction », « Desk · Générer le tour ») ----
+
+   Le desk est un téléphone, comme l'écran joueur : il reprend `screen`,
+   `card`, `list`, `row` et `button` de `player.css` plutôt que de s'en
+   redessiner des jumeaux. Ne vit ici que ce qui lui est propre : le bandeau
+   d'avertissement de l'appariement, et la ligne de duel à deux étages. */
+
+.notice{
+  margin:0;
+  padding:var(--sp-2) var(--sp-3);
+  background:var(--gold-wash);
+  border:1px solid var(--gold-line);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-xs);
+  color:var(--text-muted);
+  line-height:var(--lh-normal);
+}
+
+/* Une ligne de duel porte deux informations superposées — les deux joueurs,
+   puis le jeu et le terrain — là où une ligne de lobby n'en porte qu'une. */
+.row--duel{align-items:flex-start; min-height:56px}
+.row__what{min-width:0}
+.row__role--under{margin-left:0}
