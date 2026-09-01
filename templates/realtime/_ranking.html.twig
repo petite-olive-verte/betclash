@@ -1,0 +1,7 @@
+{# Le classement individuel vient d'être recalculé (doc/07-temps-reel.md §2,
+   canal `ranking`). Il part entier : les rangs et le Buchholz bougent
+   au-delà des deux joueurs du duel qui se règle. Turbo n'applique l'action
+   que sur les écrans qui portent la cible. #}
+<turbo-stream action="replace" target="ranking-individual">
+    <template>{{ include('ranking/_individual.html.twig') }}</template>
+</turbo-stream>

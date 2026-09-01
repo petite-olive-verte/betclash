@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Duels\Repository;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Duels\Domain\DuelOutcome;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -74,5 +76,56 @@ final class DuelRepository extends ServiceEntityRepository
             ->getResult();
 
         return $duels;
+    }
+
+    /**
+     * Les duels réglés, tels que le classement les lit
+     * (`Duels\Domain\IndividualRanking`).
+     *
+     * C'est ici que les entités deviennent des faits : le calcul est pur, il
+     * ne connaît que des identifiants et des nombres
+     * (doc/01-architecture.md §3.3).
+     *
+     * Un bye n'en est pas — sans adversaire, il n'a ni manches ni points à
+     * donner — et un duel dont le vainqueur manque non plus : ce serait une
+     * ligne à moitié écrite, pas un résultat.
+     *
+     * @return list<DuelOutcome>
+     */
+    public function outcomes(Event $event): array
+    {
+        /** @var list<Duel> $settled */
+        $settled = $this->createQueryBuilder('d')
+            ->andWhere('d.event = :event')
+            ->andWhere('d.status = :settled')
+            ->andWhere('d.participantB IS NOT NULL')
+            ->andWhere('d.winner IS NOT NULL')
+            ->setParameter('event', $event)
+            ->setParameter('settled', DuelStatus::Settled)
+            ->orderBy('d.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        $outcomes = [];
+
+        foreach ($settled as $duel) {
+            $winner = $duel->getWinner();
+            $opponent = $duel->getParticipantB();
+
+            \assert($winner instanceof Participant && $opponent instanceof Participant);
+
+            $winnerIsA = $winner->getId()->equals($duel->getParticipantA()->getId());
+
+            $outcomes[] = new DuelOutcome(
+                $winner->getId()->toRfc4122(),
+                ($winnerIsA ? $opponent : $duel->getParticipantA())->getId()->toRfc4122(),
+                $winnerIsA ? $duel->getScoreA() : $duel->getScoreB(),
+                $winnerIsA ? $duel->getScoreB() : $duel->getScoreA(),
+                $winnerIsA ? $duel->getPointsA() : $duel->getPointsB(),
+                $winnerIsA ? $duel->getPointsB() : $duel->getPointsA(),
+            );
+        }
+
+        return $outcomes;
     }
 }

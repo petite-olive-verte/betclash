@@ -1,0 +1,31 @@
+{# Rang, pseudo, points et départage (doc/14-design-brief.md §6.4). Le même
+   fragment sert l'écran maître et le téléphone : il ne dépend d'aucun
+   lecteur, c'est ce qui lui permet de voyager par Mercure. #}
+<table class="ranking" id="ranking-individual">
+    <thead>
+        <tr>
+            <th scope="col">Rang</th>
+            <th scope="col">Joueur</th>
+            <th scope="col">Points</th>
+            <th scope="col">V–D</th>
+            <th scope="col">Manches</th>
+            <th scope="col">Buchholz</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+            <tr class="ranking__row{{ row.rank <= 3 ? ' ranking__row--podium' }}">
+                <td class="tnum">{{ row.rank }}</td>
+                <th scope="row">{{ row.participant.nickname }}</th>
+                <td class="tnum">{{ row.points }}</td>
+                <td class="tnum">{{ row.wins }}–{{ row.losses }}</td>
+                <td class="tnum">{{ row.legsDiff > 0 ? '+' }}{{ row.legsDiff }}</td>
+                <td class="tnum">{{ row.buchholz }}</td>
+            </tr>
+        {% else %}
+            <tr class="ranking__empty">
+                <td colspan="6">Aucun duel réglé : le classement s'ouvrira au premier verdict.</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

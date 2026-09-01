@@ -8,7 +8,9 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Domain\Exception\InvalidRound;
+use App\Module\Duels\Domain\IndividualRanking;
 use App\Module\Duels\Domain\PairingInput;
+use App\Module\Duels\Domain\RankingRow;
 use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Domain\Standing;
 use App\Module\Duels\Domain\SwissPairing;
@@ -65,7 +67,7 @@ final readonly class GenerateRound
         $history = $this->duels->history($event);
 
         $pairing = SwissPairing::pair(new PairingInput(
-            standings: $this->standings($players, $history),
+            standings: $this->standings($event, $players),
             gameCapacity: $this->capacity($catalogue),
             pastOpponents: $this->pastOpponents($history),
             pastGames: $this->pastGames($history),
@@ -77,50 +79,28 @@ final readonly class GenerateRound
     }
 
     /**
-     * Le classement provisoire, lu des seuls duels réglés
-     * (doc/08-appariement-suisse.md §6). Le classement du MVP-15 s'appuiera
-     * sur les mêmes faits : ici on ne fait que les additionner à la volée,
-     * parce qu'il n'y a rien de plus à en tirer avant l'appariement.
+     * Le classement provisoire, celui-là même que l'écran maître affiche
+     * (doc/08-appariement-suisse.md §6).
+     *
+     * Il passe par `IndividualRanking`, comme le cache du MVP-15 : une seule
+     * règle de départage pour apparier et pour montrer. Deux implémentations
+     * finiraient par diverger, et l'écart se verrait le jour J — un tour
+     * apparié sur un classement que personne ne lit.
      *
      * @param list<Participant> $players
-     * @param list<Duel>        $history
      *
      * @return list<Standing>
      */
-    private function standings(array $players, array $history): array
+    private function standings(Event $event, array $players): array
     {
-        $points = [];
-        $legsDiff = [];
-
-        foreach ($history as $duel) {
-            if (null === $duel->getSettledAt() || !$duel->getParticipantB() instanceof Participant) {
-                continue;
-            }
-
-            $a = $duel->getParticipantA()->getId()->toRfc4122();
-            $b = $duel->getParticipantB()->getId()->toRfc4122();
-
-            $points[$a] = ($points[$a] ?? 0) + $duel->getPointsA();
-            $points[$b] = ($points[$b] ?? 0) + $duel->getPointsB();
-            $legsDiff[$a] = ($legsDiff[$a] ?? 0) + $duel->getScoreA() - $duel->getScoreB();
-            $legsDiff[$b] = ($legsDiff[$b] ?? 0) + $duel->getScoreB() - $duel->getScoreA();
-        }
-
-        $opponents = $this->pastOpponents($history);
+        $ranking = IndividualRanking::of(
+            \array_map(static fn (Participant $player): string => $player->getId()->toRfc4122(), $players),
+            $this->duels->outcomes($event),
+        );
 
         return \array_map(
-            static function (Participant $player) use ($points, $legsDiff, $opponents): Standing {
-                $id = $player->getId()->toRfc4122();
-                // Buchholz : la somme des points de ceux qu'on a déjà croisés.
-                // Un adversaire fort vaut un départage favorable.
-                $buchholz = \array_sum(\array_map(
-                    static fn (string $opponent): int => $points[$opponent] ?? 0,
-                    $opponents[$id] ?? [],
-                ));
-
-                return new Standing($id, $points[$id] ?? 0, $buchholz, $legsDiff[$id] ?? 0);
-            },
-            $players,
+            static fn (RankingRow $row): Standing => new Standing($row->participantId, $row->points, $row->buchholz, $row->legsDiff()),
+            $ranking,
         );
     }
 
