@@ -74,6 +74,12 @@ final readonly class IdempotencyKey
         return self::fromString('refund:bet:'.$betId->toRfc4122());
     }
 
+    /** Le gain de terrain du vainqueur d'un duel : une fois par duel, pas par manche. */
+    public static function duelWon(Uuid $duelId): self
+    {
+        return self::fromString('duel_won:duel:'.$duelId->toRfc4122());
+    }
+
     /** Les jetons que la maison ajoute pour couvrir les arrondis d'un règlement. */
     public static function houseRounding(Uuid $marketId): self
     {

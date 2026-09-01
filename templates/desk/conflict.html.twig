@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Déjà saisi — {{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Conflit » : quelqu'un d'autre a saisi entre-temps. On
+       montre l'état réel, on n'écrit rien, et on laisse repartir de là.
+       Le signalement au commissaire arrive avec les litiges (MVP-19). #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_scoring', {code: event.joinCode}) }}">‹ Duels à saisir</a>
+
+        <div class="tally tally--stale">
+            <span class="tally__name tally__name--a">{{ duel.participantA.nickname }}</span>
+            <span class="tally__score">{{ duel.scoreA }} – {{ duel.scoreB }}</span>
+            <span class="tally__name">{{ duel.participantB.nickname }}</span>
+        </div>
+
+        <div class="notice notice--info">
+            <p class="card__title">Ce duel a bougé pendant que tu regardais</p>
+            <p class="card__text">
+                Un autre greffier l'a saisi de son côté. Voilà où il en est
+                vraiment : {{ duel.scoreA }} – {{ duel.scoreB }}{% if duel.status.value == 'settled' %},
+                {{ duel.winner.nickname }} l'emporte{% endif %}. Ton appui n'a rien écrit.
+            </p>
+        </div>
+
+        <a class="button push" href="{{ path('desk_scoring_duel', {code: event.joinCode, duelId: duel.id}) }}">
+            Reprendre la saisie
+        </a>
+    </main>
+{% endblock %}

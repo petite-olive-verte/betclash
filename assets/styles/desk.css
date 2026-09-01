@@ -21,3 +21,102 @@
 .row--duel{align-items:flex-start; min-height:56px}
 .row__what{min-width:0}
 .row__role--under{margin-left:0}
+
+/* ---- Saisie du greffier (artboards « Desk · Liste greffier », « Desk ·
+       Saisie duel », « Desk · Confirmation », « Desk · Conflit ») ----
+
+   Ce desk-là se tient debout, à côté d'une table, avec une seule main libre :
+   les deux boutons de manche prennent toute la hauteur qui reste, et rien
+   d'autre n'a le droit de leur passer devant. */
+
+.tabs{display:flex; gap:var(--sp-2)}
+.tab{
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  padding:var(--sp-2) var(--sp-4);
+  border-radius:var(--radius-pill);
+  background:var(--surface);
+  border:1px solid var(--line);
+  color:var(--text-muted);
+  font-size:var(--text-xs);
+  font-weight:600;
+  text-decoration:none;
+}
+.tab--on{background:var(--gold); border-color:var(--gold); color:#181205; font-weight:700}
+
+.row--tap{text-decoration:none; color:inherit}
+.row__state{
+  margin-left:auto;
+  font-size:var(--text-xs);
+  font-weight:800;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text-faint);
+}
+.row__state--running{color:var(--info)}
+.row__state--settled{color:var(--jeton)}
+
+/* L'écran d'un duel : le score respire en haut, les boutons mangent le bas. */
+.screen--scoring{gap:var(--sp-4)}
+
+.tally{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:var(--sp-3)}
+.tally--stale{opacity:.5}
+.tally__name{font-size:var(--text-md); font-weight:800}
+.tally__name--a{text-align:right}
+.tally__score{
+  font-family:var(--font-display);
+  font-size:var(--display-md);
+  line-height:var(--lh-tight);
+  color:var(--gold);
+  font-variant-numeric:tabular-nums;
+}
+.tally__meta{margin:0; text-align:center; font-size:var(--text-xs); color:var(--text-muted)}
+
+.taps{display:flex; gap:var(--sp-3); flex:1; min-height:220px}
+.taps__form{display:flex; flex:1}
+.tap{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:var(--sp-3);
+  border-radius:var(--radius-lg);
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  color:var(--text);
+  font-family:var(--font-body);
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.tap:active{transform:scale(.97)}
+.tap__lead{font-size:var(--text-xs); color:var(--text-muted)}
+.tap__name{font-family:var(--font-display); font-size:var(--display-sm); text-transform:uppercase}
+
+.verdict{flex:1; display:flex; flex-direction:column; justify-content:center; gap:var(--sp-5); text-align:center}
+.verdict__who{margin:0; font-family:var(--font-display); font-size:var(--display-sm); text-transform:uppercase}
+.verdict__score{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--display-lg);
+  line-height:var(--lh-tight);
+  color:var(--gold);
+  font-variant-numeric:tabular-nums;
+}
+.verdict__meta{margin:0; font-size:var(--text-sm); color:var(--text-muted); line-height:var(--lh-normal)}
+
+.notice--info{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  background:var(--info-wash);
+  border-color:rgba(90,169,255,.4);
+  border-radius:var(--radius-md);
+  padding:var(--sp-4);
+}
+.notice--info .card__title{color:var(--info)}
+
+/* La manche décisive est un lien, pas un bouton : elle mène à l'écran qui dit
+   ce qu'elle engage. Sous le doigt, elle doit rester la jumelle de l'autre. */
+a.tap{flex:1; text-decoration:none}

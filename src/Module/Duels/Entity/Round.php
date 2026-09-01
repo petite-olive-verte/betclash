@@ -6,6 +6,7 @@ namespace App\Module\Duels\Entity;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
+use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidRound;
 use App\Module\Duels\Domain\RoundStatus;
 use App\Module\Duels\Repository\RoundRepository;
@@ -147,6 +148,38 @@ class Round
     public function publish(): void
     {
         $this->publishedAt = $this->transitionTo(RoundStatus::Published);
+    }
+
+    /**
+     * Le tour suit ses duels : la première manche saisie sur l'un d'eux le met
+     * en route, et le dernier verdict le clôt (doc/03-flow-partie.md §4).
+     *
+     * Les deux gestes sont tolérants au rejeu — un tour déjà en cours reste en
+     * cours — parce qu'ils sont appelés à chaque saisie, pas une seule fois.
+     */
+    public function follow(): void
+    {
+        if (RoundStatus::Published === $this->status) {
+            $this->transitionTo(RoundStatus::Running);
+        }
+
+        if (RoundStatus::Closed === $this->status || !$this->isOver()) {
+            return;
+        }
+
+        $this->closedAt = $this->transitionTo(RoundStatus::Closed);
+    }
+
+    /** Plus rien à jouer : chaque duel est réglé, annulé, ou était un exempt. */
+    public function isOver(): bool
+    {
+        foreach ($this->duels as $duel) {
+            if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled, DuelStatus::Bye], true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Refuse le saut d'état et rend l'heure du passage. */

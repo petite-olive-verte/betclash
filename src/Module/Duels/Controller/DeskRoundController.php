@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Module\Duels\Controller;
 
 use App\Module\Core\Entity\Event;
-use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Domain\Exception\InvalidRound;
 use App\Module\Duels\Domain\Exception\PairingImpossible;
@@ -14,7 +13,6 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Shared\Config\BetclashConfig;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -31,17 +29,16 @@ use Symfony\Component\Routing\Attribute\Route;
  * Le reste de la direction — changer de phase, annuler un duel, un forfait —
  * arrive avec MVP-19.
  */
-final class DeskRoundController extends AbstractController
+final class DeskRoundController extends DeskController
 {
-    private const string CODE = '[A-Za-z0-9_-]{1,16}';
-
     public function __construct(
-        private readonly EventFinder $events,
+        EventFinder $events,
         private readonly RoundRepository $rounds,
         private readonly GenerateRound $generateRound,
         private readonly PublishRound $publishRound,
         private readonly BetclashConfig $config,
     ) {
+        parent::__construct($events);
     }
 
     #[Route('/e/{code}/desk', name: 'desk', requirements: ['code' => self::CODE], methods: ['GET'])]
@@ -131,33 +128,6 @@ final class DeskRoundController extends AbstractController
             'preview' => $this->stored($request, $event),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
-    }
-
-    /**
-     * Le tronc commun des quatre routes : la partie existe, et ce téléphone
-     * tient le desk.
-     *
-     * @param callable(Event): Response $then
-     */
-    private function onDesk(string $code, callable $then): Response
-    {
-        $event = $this->events->joinable($code);
-
-        if (null === $event) {
-            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
-        }
-
-        if (!$this->isGranted(EventVoter::PARTICIPANT, $event)) {
-            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
-        }
-
-        if (!$this->isGranted(EventVoter::STAFF, $event)) {
-            // Le desk n'existe pas pour qui n'y est pas : le mot de passe est
-            // le seul chemin (doc/10-securite.md).
-            return $this->redirectToRoute('staff', ['code' => $event->getJoinCode()->value]);
-        }
-
-        return $then($event);
     }
 
     private function stored(Request $request, Event $event): ?RoundPreview

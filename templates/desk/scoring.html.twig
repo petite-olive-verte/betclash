@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Saisie — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Liste greffier » : le titre et le tour à gauche, les
+       trois onglets, puis les duels rangés par terrain. #}
+    <main class="screen">
+        <header class="lobby__header">
+            <h1 class="header__title">Saisie</h1>
+            <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
+        </header>
+
+        <nav class="tabs">
+            {% for key, label in {'todo': 'À saisir', 'running': 'En cours', 'done': 'Terminés'} %}
+                <a class="tab{{ tab == key ? ' tab--on' }}"
+                   href="{{ path('desk_scoring', {code: event.joinCode, tab: key}) }}">
+                    {{ label }}{% if counts[key] > 0 %} · {{ counts[key] }}{% endif %}
+                </a>
+            {% endfor %}
+        </nav>
+
+        <div class="list">
+            {% set shown = 0 %}
+            {% for duel in duels %}
+                {% set bucket = duel.status.value == 'announced' ? 'todo' : (duel.status.value == 'running' ? 'running' : 'done') %}
+                {% if bucket == tab %}
+                    {% set shown = shown + 1 %}
+                    {% if duel.status.value == 'bye' %}
+                        <p class="row row--duel">
+                            <span class="row__what">
+                                <span class="row__nickname">{{ duel.participantA.nickname }}</span><br>
+                                <span class="row__role row__role--under">Tour {{ duel.round.number }} · exempt</span>
+                            </span>
+                            <span class="row__state">Exempt</span>
+                        </p>
+                    {% else %}
+                        <a class="row row--duel row--tap"
+                           href="{{ path('desk_scoring_duel', {code: event.joinCode, duelId: duel.id}) }}">
+                            <span class="row__what">
+                                <span class="row__nickname">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</span><br>
+                                <span class="row__role row__role--under">
+                                    {{ duel.tableLabel }} · tour {{ duel.round.number }}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
+                                </span>
+                            </span>
+                            <span class="row__state row__state--{{ duel.status.value }}">
+                                {% if duel.status.value == 'running' %}{{ duel.scoreA }}–{{ duel.scoreB }}{% else %}{{ duel.status.label }}{% endif %}
+                            </span>
+                        </a>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+
+            {% if shown == 0 %}
+                <p class="list__empty">Rien dans cet onglet. Le tour suivant t'attend ailleurs.</p>
+            {% endif %}
+        </div>
+
+        <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

@@ -37,5 +37,7 @@
         {% else %}
             <p class="card__note push">Les {{ total }} tours sont publiés. Place au dimanche.</p>
         {% endif %}
+
+        <a class="button button--quiet" href="{{ path('desk_scoring', {code: event.joinCode}) }}">Saisir les manches</a>
     </main>
 {% endblock %}

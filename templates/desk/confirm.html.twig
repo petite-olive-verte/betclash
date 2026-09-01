@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer — {{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Confirmation » : le verdict au centre, ce qu'il
+       déclenche en dessous, et un seul bouton qui engage. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_scoring', {code: event.joinCode}) }}">‹ Duels à saisir</a>
+
+        <div class="verdict">
+            <p class="verdict__who">{{ winner.nickname }} gagne</p>
+            <p class="verdict__score">{{ verdict.legsA }} – {{ verdict.legsB }}</p>
+            <p class="verdict__meta">
+                {{ game ?? 'jeu à confirmer' }} · {{ duel.tableLabel }}<br>
+                {{ duel.participantA.nickname }} +{{ verdict.pointsA }} pt{{ verdict.pointsA > 1 ? 's' }} ·
+                {{ duel.participantB.nickname }} +{{ verdict.pointsB }} pt{{ verdict.pointsB > 1 ? 's' }} ·
+                {{ winner.nickname }} +{{ reward }} jetons · le marché se règle
+            </p>
+        </div>
+
+        <form class="push" method="post"
+              action="{{ path('desk_scoring_leg', {code: event.joinCode, duelId: duel.id}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <input type="hidden" name="winner" value="{{ winner.id }}">
+            <input type="hidden" name="version" value="{{ duel.version }}">
+            <button class="button" type="submit">Confirmer le résultat</button>
+        </form>
+
+        <a class="button button--quiet" href="{{ path('desk_scoring_duel', {code: event.joinCode, duelId: duel.id}) }}">
+            Revenir à la saisie
+        </a>
+    </main>
+{% endblock %}
