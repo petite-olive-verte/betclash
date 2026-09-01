@@ -1,0 +1,60 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Classements — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Artboard « Joueur · Classements ». Deux pastilles seulement : les
+       équipes (#21) et les créateurs (#24) n'ont encore rien à montrer, et une
+       pastille morte est un mensonge. #}
+    <main class="screen screen--tabbed">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">Classements</h1>
+        </header>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Individuel</h2>
+
+            {# Ma ligne épinglée en haut (doc/14-design-brief.md §6.11) : se
+               trouver sans faire défiler vingt lignes. #}
+            <p class="pinned" id="pinned-individual">
+                {%- if mine -%}
+                    <span class="pinned__rank tnum">{{ mine.rank }}</span>
+                    <span class="pinned__who">{{ identity.nickname }} · toi</span>
+                    <span class="pinned__value tnum">{{ mine.points }} pt{{ mine.points > 1 ? 's' }}</span>
+                {%- else -%}
+                    <span class="pinned__empty">Tu entres au classement à ton premier duel réglé.</span>
+                {%- endif -%}
+            </p>
+
+            {{ include('ranking/_individual.html.twig') }}
+        </section>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Parieurs</h2>
+
+            {# Qui n'a pas parié n'est pas au classement : la phrase le dit
+               plutôt que de le laisser se chercher (récit 10). #}
+            <p class="pinned" id="pinned-bettor">
+                {%- if myBet -%}
+                    <span class="pinned__rank tnum">{{ myBet.rank }}</span>
+                    <span class="pinned__who">{{ identity.nickname }} · toi</span>
+                    <span class="pinned__value tnum">{{ myBet.net > 0 ? '+' }}{{ myBet.net|replace({'-': '−'}) }}</span>
+                {%- else -%}
+                    <span class="pinned__empty">Tu n'as pas encore parié : le classement des parieurs t'attend au premier marché.</span>
+                {%- endif -%}
+            </p>
+
+            {{ include('ranking/_bettor.html.twig') }}
+
+            <p class="card__note">
+                Une mise encore en jeu est comptée comme une perte : les jetons sont
+                partis, le gain n'arrive qu'au règlement.
+            </p>
+        </section>
+
+        {{ include('player/_nav.html.twig', {tab: 'rankings'}) }}
+    </main>
+{% endblock %}

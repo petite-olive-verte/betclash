@@ -80,4 +80,25 @@ final class BetRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Tout ce qu'un joueur a misé dans sa partie, de la plus récente à la plus
+     * ancienne — la fiche « Moi » (MVP-17).
+     *
+     * L'UUID v7 porte l'heure de la pose : l'ordre est gratuit, et il est le
+     * bon même pour deux mises de la même seconde.
+     *
+     * @return list<Bet>
+     */
+    public function ofPlayer(Participant $participant): array
+    {
+        return $this->createQueryBuilder('b')
+            ->andWhere('b.event = :event')
+            ->andWhere('b.participant = :participant')
+            ->setParameter('event', $participant->getEvent())
+            ->setParameter('participant', $participant)
+            ->orderBy('b.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
 }

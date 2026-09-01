@@ -1,0 +1,260 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Domain\MarketKind;
+use App\Module\Betting\Domain\OutcomeDraft;
+use App\Module\Betting\Domain\SubjectType;
+use App\Module\Betting\Entity\Market;
+use App\Module\Betting\Entity\Outcome;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Service\OpenMarket;
+use App\Module\Betting\Service\PlaceBet;
+use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Entity\Participant;
+use App\Module\Duels\Service\GenerateRound;
+use App\Module\Duels\Service\PublishRound;
+use App\Module\Duels\Service\RecordLeg;
+use App\Tests\Support\SpyHub;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * La page « Classements » du téléphone (MVP-17, artboard « Joueur ·
+ * Classements »).
+ *
+ * Le rangement du classement des parieurs a son test sans base
+ * (`tests/Unit/Module/Betting/Domain/BettorRankingTest.php`) ; ce qu'on
+ * regarde ici est ce qui tient au livre de comptes — **qui** y figure, et qui
+ * n'y figure pas.
+ */
+final class PlayerRankingTest extends WebTestCase
+{
+    private KernelBrowser $client;
+
+    private string $code;
+
+    /** @var array<string, array<Cookie>> */
+    private array $phones = [];
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        SpyHub::forget();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+    }
+
+    #[TestDox("Sans session, la page renvoie vers l'entrée par code")]
+    public function testWithoutASessionThePageSendsBackToTheCodeEntry(): void
+    {
+        $this->client->request('GET', $this->url());
+
+        self::assertResponseRedirects('/j/'.$this->code);
+    }
+
+    #[TestDox('Le classement individuel porte les joueurs, du premier au dernier')]
+    public function testTheIndividualRankingCarriesThePlayers(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->settleADuel();
+
+        $this->opens('Alice');
+
+        self::assertSelectorExists('#ranking-individual');
+        self::assertSelectorTextContains('#ranking-individual', 'Alice');
+        self::assertSelectorTextContains('#ranking-individual', 'Bob');
+    }
+
+    #[TestDox('Un spectateur qui a parié figure au classement des parieurs')]
+    public function testASpectatorWhoHasBetAppearsInTheBettorRanking(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $this->bets('Chloé', 'Alice', 10);
+
+        $this->opens('Alice');
+
+        self::assertSelectorTextContains('#ranking-bettor', 'Chloé');
+    }
+
+    #[TestDox("Un joueur qui n'a pas parié ne figure pas au classement des parieurs")]
+    public function testAPlayerWhoHasNotBetDoesNotAppearInTheBettorRanking(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $this->bets('Chloé', 'Alice', 10);
+
+        $this->opens('Alice');
+
+        self::assertSelectorTextNotContains('#ranking-bettor', 'Bob');
+    }
+
+    #[TestDox('La mise encore en jeu est comptée comme une perte, pas comme un gain')]
+    public function testTheStakeStillInPlayCountsAsALoss(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $this->bets('Chloé', 'Alice', 10);
+
+        $this->opens('Chloé');
+
+        self::assertSelectorTextContains('#ranking-bettor', '−10');
+    }
+
+    #[TestDox('Ma ligne est épinglée en haut de chaque classement')]
+    public function testMyLineIsPinnedAtTheTopOfEachRanking(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $this->bets('Chloé', 'Alice', 10);
+
+        $this->opens('Chloé');
+
+        self::assertSelectorTextContains('#pinned-bettor', 'Chloé');
+    }
+
+    #[TestDox('Sans un seul pari, une phrase remplace ma ligne épinglée')]
+    public function testWithoutASingleBetASentenceReplacesMyPinnedLine(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+
+        $this->opens('Alice');
+
+        self::assertSelectorTextContains('#pinned-bettor', "Tu n'as pas encore parié");
+    }
+
+    #[TestDox("La maison n'entre pas au classement des parieurs")]
+    public function testTheHouseDoesNotEnterTheBettorRanking(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $this->bets('Chloé', 'Alice', 10);
+
+        $this->opens('Alice');
+
+        // L'amorce de la maison est une écriture sans participant : une somme
+        // groupée dessus serait une ligne fantôme en tête du classement.
+        self::assertSelectorTextNotContains('#ranking-bettor', 'maison');
+        self::assertSelectorCount(1, '#ranking-bettor .ranking__row');
+    }
+
+    private function settleADuel(): void
+    {
+        $event = $this->participant('Alice')->getEvent();
+        $round = self::getContainer()->get(PublishRound::class)(
+            $event,
+            self::getContainer()->get(GenerateRound::class)($event),
+        );
+        $duel = $round->getDuels()[0];
+        $recordLeg = self::getContainer()->get(RecordLeg::class);
+
+        for ($leg = 0; $leg < $duel->getLegsToWin(); ++$leg) {
+            $recordLeg($duel, $duel->getParticipantA(), null);
+        }
+    }
+
+    private function bets(string $bettor, string $on, int $amount): void
+    {
+        $market = self::getContainer()->get(OpenMarket::class)(
+            $this->participant($on)->getEvent(),
+            SubjectType::Duel,
+            Uuid::v7(),
+            MarketKind::Winner,
+            [
+                OutcomeDraft::player($on, $this->participant($on)->getId()),
+                OutcomeDraft::player('Bob', $this->participant('Bob')->getId()),
+            ],
+        );
+
+        self::getContainer()->get(PlaceBet::class)(
+            $this->participant($bettor),
+            $this->outcomeOf($market, $on),
+            $amount,
+        );
+    }
+
+    private function outcomeOf(Market $market, string $label): Outcome
+    {
+        foreach ($market->getOutcomes() as $outcome) {
+            if ($label === $outcome->getLabel()) {
+                return $outcome;
+            }
+        }
+
+        self::fail(\sprintf('Le marché n\'a pas de camp « %s ».', $label));
+    }
+
+    private function participant(string $nickname): Participant
+    {
+        $participant = self::getContainer()->get(EntityManagerInterface::class)
+            ->getRepository(Participant::class)
+            ->findOneBy(['nicknameKey' => Nickname::fromString($nickname)->key]);
+
+        self::assertInstanceOf(Participant::class, $participant);
+
+        return $participant;
+    }
+
+    private function url(): string
+    {
+        return '/e/'.$this->code.'/rankings';
+    }
+
+    private function opens(string $nickname): void
+    {
+        $jar = $this->client->getCookieJar();
+        $jar->clear();
+
+        foreach ($this->phones[$nickname] as $cookie) {
+            $jar->set($cookie);
+        }
+
+        $this->client->request('GET', $this->url());
+
+        self::assertResponseIsSuccessful();
+    }
+
+    private function joins(string $nickname, string $role = 'player'): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => $role,
+        ]);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        $this->phones[$nickname] = $this->client->getCookieJar()->all();
+    }
+}

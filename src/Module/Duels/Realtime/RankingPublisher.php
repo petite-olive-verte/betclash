@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Duels\Realtime;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Event\IndividualRankingUpdated;
-use App\Module\Duels\Repository\RankingSnapshotRepository;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
 use Doctrine\ORM\EntityManagerInterface;
@@ -22,12 +22,16 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * Ce qui est publié est ce qui vient d'être écrit — le publieur relit le cache
  * plutôt que de recalculer : l'écran maître ne peut donc pas afficher un
  * classement que la base ne connaît pas.
+ *
+ * Il passe par le **contrat**, comme la page « Classements » : le fragment
+ * poussé et le fragment rendu au chargement sont alors le même, nourri des
+ * mêmes lignes plates (doc/01-architecture.md §3.4).
  */
 final readonly class RankingPublisher
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private RankingSnapshotRepository $snapshots,
+        private RankingReaderInterface $rankings,
         private Publish $publish,
     ) {
     }
@@ -44,7 +48,7 @@ final readonly class RankingPublisher
         $this->publish->stream(
             Topic::ranking($event->getId()),
             'realtime/_ranking.html.twig',
-            ['rows' => $this->snapshots->individual($event)],
+            ['rows' => $this->rankings->individual($event)],
         );
     }
 }

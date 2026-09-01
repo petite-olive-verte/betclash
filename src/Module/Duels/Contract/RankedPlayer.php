@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Duels\Contract;
+
+/**
+ * Une ligne du classement individuel, telle que les autres modules la lisent
+ * (MVP-15, MVP-17).
+ *
+ * Elle est plate à dessein : l'instantané Doctrine reste chez Duels, et seul
+ * ce qui s'affiche en sort. Un module n'importe d'un autre que ses évènements
+ * et ses contrats (doc/01-architecture.md §3.4) — faire voyager l'entité
+ * serait cette frontière franchie.
+ */
+final readonly class RankedPlayer
+{
+    public function __construct(
+        public string $participantId,
+        public string $nickname,
+        public string $avatar,
+        public int $rank,
+        public int $points,
+        public int $wins,
+        public int $losses,
+        public int $legsDiff,
+        public int $buchholz,
+    ) {
+    }
+}
