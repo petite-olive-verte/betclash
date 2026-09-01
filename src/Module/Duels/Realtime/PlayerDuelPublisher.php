@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Duels\Realtime;
+
+use App\Module\Core\Entity\Participant;
+use App\Module\Duels\Contract\PlayerDuelReaderInterface;
+use App\Module\Duels\Entity\Duel;
+use App\Module\Duels\Entity\Round;
+use App\Module\Duels\Event\LegRecorded;
+use App\Module\Duels\Event\RoundPublished;
+use App\Shared\Realtime\Publish;
+use App\Shared\Realtime\Topic;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+
+/**
+ * « Ton duel » arrive tout seul sur le téléphone (MVP-16,
+ * doc/07-temps-reel.md §3).
+ *
+ * Deux moments le déclenchent : le **tour publié**, qui donne son adversaire
+ * et son terrain à chaque joueur, et la **manche saisie**, qui fait bouger le
+ * score puis rend le verdict.
+ *
+ * La carte part sur le **canal privé** de chaque joueur, jamais sur celui du
+ * duel : elle est tournée du côté de celui qui la lit — « toi 1, Alice 0 » sur
+ * un téléphone, l'inverse sur l'autre. Un fragment public ne saurait pas de
+ * quel côté se mettre.
+ *
+ * Ce qui est poussé n'est pas le duel qui vient de bouger : c'est le duel qui
+ * mérite l'écran de ce joueur à cet instant. Un verdict du tour 3 ne chasse
+ * donc pas le duel du tour 4 déjà annoncé.
+ */
+final readonly class PlayerDuelPublisher
+{
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private PlayerDuelReaderInterface $reader,
+        private Publish $publish,
+    ) {
+    }
+
+    #[AsMessageHandler]
+    public function onRoundPublished(RoundPublished $published): void
+    {
+        $round = $this->entityManager->find(Round::class, $published->roundId);
+
+        if (!$round instanceof Round) {
+            return;
+        }
+
+        foreach ($round->getDuels() as $duel) {
+            $this->push($duel);
+        }
+    }
+
+    #[AsMessageHandler]
+    public function onLegRecorded(LegRecorded $recorded): void
+    {
+        $duel = $this->entityManager->find(Duel::class, $recorded->duelId);
+
+        if ($duel instanceof Duel) {
+            $this->push($duel);
+        }
+    }
+
+    /** Aux deux joueurs du duel — ou au seul exempt, qui n'a pas d'adversaire. */
+    private function push(Duel $duel): void
+    {
+        foreach ([$duel->getParticipantA(), $duel->getParticipantB()] as $player) {
+            if ($player instanceof Participant) {
+                $this->publish->stream(
+                    Topic::participant($duel->getEvent()->getId(), $player->getId()),
+                    'realtime/_player-duel.html.twig',
+                    ['duel' => $this->reader->duelOf($player)],
+                );
+            }
+        }
+    }
+}

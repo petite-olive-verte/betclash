@@ -53,6 +53,37 @@ final class DuelRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les duels d'un joueur, du plus récent au plus ancien (MVP-16).
+     *
+     * Tous ses duels, pas seulement celui du tour en cours : c'est la règle
+     * de `Duels\Domain\DuelFocus` qui choisit lequel prend son écran, et elle
+     * a besoin de les voir ensemble — deux vagues peuvent se chevaucher
+     * (doc/03-flow-partie.md §4).
+     *
+     * Un duel annulé n'en est pas : il n'a pas eu lieu, et le joueur attend
+     * celui qu'on rejoue.
+     *
+     * @return list<Duel>
+     */
+    public function forPlayer(Participant $participant): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->innerJoin('d.round', 'r')
+            ->andWhere('d.event = :event')
+            ->andWhere('d.participantA = :player OR d.participantB = :player')
+            ->andWhere('d.status <> :cancelled')
+            ->setParameter('event', $participant->getEvent())
+            ->setParameter('player', $participant)
+            ->setParameter('cancelled', DuelStatus::Cancelled)
+            ->orderBy('r.number', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
      * Tous les duels de l'édition, byes compris, du premier tour au dernier :
      * c'est l'histoire dont l'appariement a besoin — « jamais deux fois le
      * même adversaire », « jamais deux fois le même jeu » valent pour le
