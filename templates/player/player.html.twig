@@ -7,7 +7,7 @@
 
     {# Artboard « Joueur · Lobby » : ma cagnotte d'abord, le programme ensuite,
        la salle en dernier. #}
-    <main class="screen">
+    <main class="screen screen--tabbed">
         <header class="identity">
             <span class="identity__avatar">{{ avatar_glyph(identity.avatar) }}</span>
             <span>
@@ -54,5 +54,7 @@
         {% else %}
             <a class="button button--quiet push" href="{{ path('staff', {code: event.joinCode}) }}">Je tiens le desk</a>
         {% endif %}
+
+        {{ include('player/_nav.html.twig', {tab: 'duel'}) }}
     </main>
 {% endblock %}

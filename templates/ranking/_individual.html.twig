@@ -1,6 +1,10 @@
 {# Rang, pseudo, points et départage (doc/14-design-brief.md §6.4). Le même
    fragment sert l'écran maître et le téléphone : il ne dépend d'aucun
-   lecteur, c'est ce qui lui permet de voyager par Mercure. #}
+   lecteur, c'est ce qui lui permet de voyager par Mercure.
+
+   Ses lignes sont plates (`Duels\Contract\RankedPlayer`), et non des
+   instantanés Doctrine : le classement se lit hors de Duels, l'entité n'en
+   sort pas (doc/01-architecture.md §3.4). #}
 <table class="ranking" id="ranking-individual">
     <thead>
         <tr>
@@ -16,7 +20,7 @@
         {% for row in rows %}
             <tr class="ranking__row{{ row.rank <= 3 ? ' ranking__row--podium' }}">
                 <td class="tnum">{{ row.rank }}</td>
-                <th scope="row">{{ row.participant.nickname }}</th>
+                <th scope="row">{{ row.nickname }}</th>
                 <td class="tnum">{{ row.points }}</td>
                 <td class="tnum">{{ row.wins }}–{{ row.losses }}</td>
                 <td class="tnum">{{ row.legsDiff > 0 ? '+' }}{{ row.legsDiff }}</td>

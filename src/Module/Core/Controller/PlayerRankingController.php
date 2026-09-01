@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\Controller;
+
+use App\Module\Betting\Contract\BettorRankingReaderInterface;
+use App\Module\Betting\Contract\RankedBettor;
+use App\Module\Core\Security\EventVoter;
+use App\Module\Core\Security\ParticipantIdentity;
+use App\Module\Core\Service\EventFinder;
+use App\Module\Duels\Contract\RankedPlayer;
+use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Shared\Realtime\Subscription;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * La page « Classements » du téléphone (MVP-17, artboard « Joueur ·
+ * Classements »).
+ *
+ * Deux classements, pas quatre : équipes (#21) et créateurs (#24) n'ont
+ * encore rien à montrer, et une pastille morte est un mensonge.
+ *
+ * Core compose, comme il le fait déjà pour « ton duel » : l'individuel vient
+ * d'un contrat de Duels, les parieurs d'un contrat de Betting, et aucun des
+ * deux modules n'apprend l'existence de l'autre (doc/01-architecture.md §3.4).
+ */
+final class PlayerRankingController extends AbstractController
+{
+    public function __construct(
+        private readonly EventFinder $events,
+        private readonly Subscription $subscription,
+        private readonly RankingReaderInterface $rankings,
+        private readonly BettorRankingReaderInterface $bettors,
+    ) {
+    }
+
+    #[Route('/e/{code}/rankings', name: 'player_rankings', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
+    public function __invoke(string $code, Request $request): Response
+    {
+        $event = $this->events->joinable($code);
+
+        if (null === $event) {
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+        }
+
+        if (!$this->isGranted(EventVoter::PARTICIPANT, $event)) {
+            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
+        }
+
+        $identity = $this->getUser();
+        \assert($identity instanceof ParticipantIdentity);
+
+        $me = $identity->participantId->toRfc4122();
+        $bettors = $this->bettors->bettors($event);
+        $rows = $this->rankings->individual($event);
+
+        return $this->render('player/rankings.html.twig', [
+            'event' => $event,
+            'identity' => $identity,
+            'rows' => $rows,
+            'bettors' => $bettors,
+            // Ma ligne, épinglée en haut (doc/14-design-brief.md §6.11).
+            // Elle manque tant que je n'ai pas parié : le classement des
+            // parieurs ne compte que ceux qui l'ont fait.
+            'mine' => $this->mineAmong($rows, $me),
+            'myBet' => $this->myBetAmong($bettors, $me),
+            'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
+        ]);
+    }
+
+    /**
+     * @param list<RankedPlayer> $rows
+     */
+    private function mineAmong(array $rows, string $me): ?RankedPlayer
+    {
+        foreach ($rows as $row) {
+            if ($row->participantId === $me) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<RankedBettor> $bettors
+     */
+    private function myBetAmong(array $bettors, string $me): ?RankedBettor
+    {
+        foreach ($bettors as $bettor) {
+            if ($bettor->participantId === $me) {
+                return $bettor;
+            }
+        }
+
+        return null;
+    }
+}

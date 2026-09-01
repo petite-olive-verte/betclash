@@ -1,0 +1,27 @@
+{# Le classement des parieurs : le net des paris, jamais la cagnotte
+   (doc/02-base-de-donnees.md §10). N'y figure que qui a parié — c'est la
+   requête de référence, qui groupe le livre de comptes sans jointure. #}
+<table class="ranking" id="ranking-bettor">
+    <thead>
+        <tr>
+            <th scope="col">Rang</th>
+            <th scope="col">Parieur</th>
+            <th scope="col">Net</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for bettor in bettors %}
+            <tr class="ranking__row{{ bettor.rank <= 3 ? ' ranking__row--podium' }}">
+                <td class="tnum">{{ bettor.rank }}</td>
+                <th scope="row">{{ avatar_glyph(bettor.avatar) }} {{ bettor.nickname }}</th>
+                <td class="tnum ranking__net{{ bettor.net < 0 ? ' ranking__net--loss' : (bettor.net > 0 ? ' ranking__net--gain') }}">
+                    {{- bettor.net > 0 ? '+' }}{{ bettor.net|replace({'-': '−'}) -}}
+                </td>
+            </tr>
+        {% else %}
+            <tr class="ranking__empty">
+                <td colspan="3">Personne n'a encore parié. Le premier marché ouvert lancera le classement.</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

@@ -8,6 +8,7 @@ use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
 use App\Module\Betting\Domain\ReferenceType;
 use App\Module\Betting\Entity\LedgerEntry;
+use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -84,5 +85,46 @@ final class LedgerEntryRepository extends ServiceEntityRepository
         }
 
         return $seeds;
+    }
+
+    /**
+     * Le net des paris de chaque parieur — la matière du classement des
+     * parieurs (doc/02-base-de-donnees.md §10).
+     *
+     * Quatre natures d'écriture seulement : la mise, le retrait, le gain et
+     * le remboursement. Ni les jetons de départ, ni la prime de duel gagné,
+     * sans quoi le champion des duels serait mécaniquement meilleur parieur.
+     *
+     * La maison n'y entre pas : ses écritures n'ont pas de participant, et un
+     * groupe sur `NULL` serait une ligne fantôme en tête du classement.
+     *
+     * @return array<string, int> identifiant du parieur => net de ses paris
+     */
+    public function bettingNets(Event $event): array
+    {
+        /** @var list<array{participant: string, net: string|int}> $rows */
+        $rows = $this->createQueryBuilder('l')
+            ->select('IDENTITY(l.participant) AS participant', 'SUM(l.amount) AS net')
+            ->andWhere('l.event = :event')
+            ->andWhere('l.participant IS NOT NULL')
+            ->andWhere('l.kind IN (:betKinds)')
+            ->setParameter('event', $event)
+            ->setParameter('betKinds', [
+                LedgerKind::BetStake,
+                LedgerKind::BetWithdrawn,
+                LedgerKind::BetPayout,
+                LedgerKind::BetRefund,
+            ])
+            ->groupBy('l.participant')
+            ->getQuery()
+            ->getResult();
+
+        $nets = [];
+
+        foreach ($rows as $row) {
+            $nets[$row['participant']] = (int) $row['net'];
+        }
+
+        return $nets;
     }
 }

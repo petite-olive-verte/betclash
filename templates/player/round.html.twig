@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}La grille — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# La grille du joueur n'a pas d'artboard : elle est transposée de
+       « Maître · Grille du tour » dans le registre « marché » du téléphone.
+       Un bloc par tour, du plus récent au plus ancien — deux tours qui se
+       chevauchent est le cas normal (doc/03-flow-partie.md §4). #}
+    <main class="screen screen--tabbed">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">La grille</h1>
+        </header>
+
+        {% for round in rounds %}
+            <section class="grid-round" id="round-{{ round.number }}">
+                <div class="grid-round__head">
+                    <h2 class="grid-round__title">Tour {{ round.number }}</h2>
+                    <span class="grid-round__status">{{ round.status.label }}</span>
+                </div>
+
+                {% for duel in round.duels %}
+                    {{ include('player/_grid-duel.html.twig') }}
+                {% endfor %}
+            </section>
+        {% else %}
+            <p class="list__empty">Aucun tour n'est publié. Le premier arrivera sur cet écran tout seul.</p>
+        {% endfor %}
+
+        {{ include('player/_nav.html.twig', {tab: 'round'}) }}
+    </main>
+{% endblock %}

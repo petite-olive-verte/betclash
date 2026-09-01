@@ -519,3 +519,124 @@
 .focus__line-jeton{font-weight:800; color:var(--jeton)}
 
 .focus__note{margin:0; text-align:center; font-size:var(--text-micro); color:var(--text-faint); line-height:var(--lh-normal)}
+
+/* ---- Les classements, la grille et « Moi » (MVP-17, artboards « Joueur ·
+       Classements » et « Joueur · Moi » ; la grille est transposée de
+       l'écran maître, faute d'artboard) ---- */
+
+/* La barre de navigation est collée en bas : elle survit au défilement de la
+   grille comme du classement (récit 17). Le `padding` du bas de `.screen`
+   laisse la place aux quatre onglets. */
+.screen--tabbed{padding-bottom:calc(var(--sp-6) + 64px)}
+
+.nav{
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  display:flex;
+  justify-content:space-around;
+  gap:var(--sp-1);
+  padding:var(--sp-2) var(--sp-3);
+  background:var(--surface-3);
+  backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+}
+.nav__tab{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  padding:var(--sp-2) 0;
+  border-radius:var(--radius-sm);
+  font-size:var(--text-micro);
+  font-weight:600;
+  color:var(--text-muted);
+  text-decoration:none;
+}
+.nav__tab--current{color:var(--gold); background:var(--gold-wash)}
+.nav__glyph{font-size:var(--text-md)}
+
+.board-section{display:flex; flex-direction:column; gap:var(--sp-3)}
+
+/* Ma ligne, épinglée au-dessus du tableau (doc/14-design-brief.md §6.11). */
+.pinned{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  margin:0;
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--gold-wash);
+  border:1px solid var(--gold-line);
+  border-radius:var(--radius-sm);
+  font-size:var(--text-sm);
+}
+.pinned__rank{font-family:var(--font-display); color:var(--text-muted)}
+.pinned__who{font-weight:700}
+.pinned__value{margin-left:auto; font-weight:800}
+.pinned__empty{color:var(--text-muted); line-height:var(--lh-normal)}
+
+.ranking{width:100%; border-collapse:collapse; font-size:var(--text-sm)}
+.ranking th, .ranking td{padding:var(--sp-2) var(--sp-2); text-align:left}
+.ranking thead th{
+  font-size:var(--text-micro);
+  font-weight:700;
+  letter-spacing:var(--tracking-widest);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.ranking__row{border-top:1px solid var(--line)}
+.ranking__row--podium td:first-child{color:var(--gold); font-weight:800}
+.ranking__empty td{padding-top:var(--sp-3); color:var(--text-faint)}
+.ranking__net--gain{color:var(--jeton); font-weight:700}
+.ranking__net--loss{color:var(--error); font-weight:700}
+
+/* La grille du tour : une colonne, dense, dans le registre « marché » du
+   téléphone. Un bloc par tour, du plus récent au plus ancien. */
+.grid-round{display:flex; flex-direction:column; gap:var(--sp-2)}
+.grid-round__head{display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-3)}
+.grid-round__title{margin:0; font-family:var(--font-display); font-size:var(--text-lg)}
+.grid-round__status{font-size:var(--text-xs); color:var(--text-muted)}
+
+.grid-duel{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  padding:var(--sp-3);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:inherit;
+  text-decoration:none;
+}
+.grid-duel--cancelled{opacity:.55}
+.grid-duel__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.grid-duel__where{font-size:var(--text-micro); color:var(--text-muted)}
+.grid-duel__tally{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:var(--sp-2);
+  font-size:var(--text-sm);
+}
+.grid-duel__side{min-width:0; font-weight:700}
+.grid-duel__side--right{text-align:right}
+.grid-duel__score{font-family:var(--font-display); font-size:var(--text-lg)}
+.grid-duel__cta{font-size:var(--text-micro); font-weight:700; color:var(--info)}
+
+/* « Moi » : deux blocs séparés, terrain et cagnotte, qui ne se mélangent
+   jamais (doc/14-design-brief.md §6.10). */
+.me__stats{display:flex; gap:var(--sp-5)}
+.me__stat{display:flex; flex-direction:column; gap:2px}
+.me__value{font-family:var(--font-display); font-size:var(--text-xl); line-height:var(--lh-tight)}
+.me__value--terrain{color:var(--text)}
+.me__value--jeton{color:var(--jeton)}
+.me__legend{font-size:var(--text-micro); color:var(--text-faint)}
+.me__lines{display:flex; flex-direction:column; gap:var(--sp-2); border-top:1px solid var(--line); padding-top:var(--sp-3)}
+.me__line{display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-3); margin:0; font-size:var(--text-sm)}
+.me__line-what{color:var(--text-muted)}
+.me__line-value{font-weight:700; white-space:nowrap}
+.me__line-value--won{color:var(--gold)}
+.me__line-value--gain{color:var(--jeton)}
+.me__line-value--loss{color:var(--error)}
