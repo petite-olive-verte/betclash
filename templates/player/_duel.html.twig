@@ -1,0 +1,79 @@
+{# « Ton duel » (MVP-16, artboards « Joueur · Ton duel annoncé », « ...en
+   cours », « ...terminé »). Le duel est déjà tourné du côté du lecteur : la
+   vue ne se demande jamais s'il est le camp A ou le camp B.
+
+   La balise porte son identifiant à elle : c'est la cible que Mercure
+   remplace, donc le fragment poussé doit la reposer telle quelle. #}
+<section class="focus" id="ton-duel">
+    {%- if duel -%}
+        {% if duel.status.value == 'settled' %}
+            <p class="focus__eyebrow">🎯 Ton duel — terminé</p>
+            <div class="focus__verdict">
+                <p class="focus__outcome">{{ duel.won ? 'Tu gagnes' : 'Tu perds' }}</p>
+                <p class="focus__score tnum">{{ duel.legs }} – {{ duel.opponentLegs }}</p>
+                <p class="focus__against">
+                    contre {{ duel.opponent }}{% if duel.game %} · {{ duel.game }}{% endif %}
+                </p>
+            </div>
+            {# Deux économies, deux lignes : elles ne se mélangent jamais
+               (doc/15-maquettes.md §3). #}
+            <div class="card focus__lines">
+                <p class="focus__line focus__points tnum">
+                    <span class="focus__line-label">Points de duel ({{ duel.legs }}–{{ duel.opponentLegs }})</span>
+                    <span class="focus__line-terrain">{{ duel.points > 0 ? '+' }}{{ duel.points }} pt{{ duel.points > 1 ? 's' }}</span>
+                </p>
+                {% if duel.tokens > 0 %}
+                    <p class="focus__line focus__tokens tnum">
+                        <span class="focus__line-label">Prime de duel gagné</span>
+                        <span class="focus__line-jeton">+{{ duel.tokens }} jeton{{ duel.tokens > 1 ? 's' }}</span>
+                    </p>
+                {% endif %}
+            </div>
+            <p class="focus__note">
+                Les points font ton classement. Les jetons font ta cagnotte.<br>
+                Jamais l'inverse.
+            </p>
+        {% elseif duel.status.value == 'bye' %}
+            <p class="focus__eyebrow">🎯 Ton duel — Tour {{ duel.round }}</p>
+            <div class="card">
+                <p class="card__title">Tu es exempt ce tour-ci.</p>
+                <p class="card__text">
+                    L'effectif est impair : personne à affronter. Va parier sur les autres.
+                </p>
+            </div>
+        {% elseif duel.status.value == 'running' %}
+            <p class="focus__eyebrow">
+                🎯 Ton duel
+                <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
+            </p>
+            <div class="focus__tally">
+                <span class="focus__side">
+                    <span class="focus__avatar">{{ avatar_glyph(duel.avatar) }}</span>
+                    <span class="focus__who">Toi</span>
+                </span>
+                <span class="focus__score tnum">{{ duel.legs }} – {{ duel.opponentLegs }}</span>
+                <span class="focus__side">
+                    <span class="focus__avatar">{{ avatar_glyph(duel.opponentAvatar) }}</span>
+                    <span class="focus__who focus__opponent">{{ duel.opponent }}</span>
+                </span>
+            </div>
+            <p class="focus__meta">
+                manches{% if duel.isDecisive %} · manche décisive en cours{% endif %}
+            </p>
+            <p class="card__note">Le greffier saisit les manches — ton score se met à jour tout seul.</p>
+        {% else %}
+            <p class="focus__eyebrow">🎯 Ton duel — Tour {{ duel.round }}</p>
+            <div class="card focus__facing">
+                <span class="focus__avatar focus__avatar--big">{{ avatar_glyph(duel.opponentAvatar) }}</span>
+                <span>
+                    <span class="focus__opponent">{{ duel.opponent }}</span><br>
+                    <span class="focus__legs">Premier à {{ duel.legsToWin }} manche{{ duel.legsToWin > 1 ? 's' }} gagnante{{ duel.legsToWin > 1 ? 's' }}</span>
+                </span>
+            </div>
+            <div class="card focus__where">
+                <span class="focus__game">🎲 {{ duel.game ?? 'Jeu à confirmer' }}</span>
+                <span class="focus__table">{{ duel.table ?? 'Terrain à confirmer' }}</span>
+            </div>
+        {% endif %}
+    {%- endif -%}
+</section>

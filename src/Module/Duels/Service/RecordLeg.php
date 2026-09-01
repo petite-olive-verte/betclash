@@ -10,6 +10,7 @@ use App\Module\Duels\Domain\Verdict;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
+use App\Module\Duels\Event\LegRecorded;
 use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -25,6 +26,9 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * 2. la manche s'écrit et le score se recompte ;
  * 3. si le format est atteint, le duel se **règle** : les points du barème se
  *    figent, et le verdict part vers les jetons et le classement.
+ *
+ * Dans tous les cas, la manche s'annonce : c'est ce qui tient le score en
+ * direct sur les deux téléphones du duel.
  *
  * L'écriture tient dans une transaction ; les évènements ne partent qu'après
  * le commit (doc/01-architecture.md §4.2). Un règlement de marché qui échoue
@@ -69,6 +73,11 @@ final readonly class RecordLeg
         if ($settled) {
             $this->bus->dispatch($this->verdict($duel));
         }
+
+        // En dernier, et quoi qu'il soit arrivé : le score a bougé, et les deux
+        // téléphones concernés le lisent en direct (MVP-16). Après le verdict,
+        // pour que la carte poussée porte déjà les points.
+        $this->bus->dispatch(new LegRecorded($duel->getId(), $duel->getEvent()->getId()));
 
         return $duel;
     }

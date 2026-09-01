@@ -10,6 +10,7 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Duels\Contract\PlayerDuelReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -17,9 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * L'écran joueur : le lobby du téléphone (artboard « Joueur · Lobby »). Ma
- * cagnotte d'abord, le programme, puis qui est déjà là — la liste se remplit
- * toute seule par le canal `lobby`.
+ * L'écran joueur : le téléphone de la partie (artboards « Joueur · Lobby » et
+ * « Joueur · Ton duel … »). Ma cagnotte d'abord, mon duel dès qu'il y en a un,
+ * le programme, puis qui est déjà là — la liste se remplit toute seule par le
+ * canal `lobby`, et le duel par le canal privé du joueur.
  */
 final class PlayerController extends AbstractController
 {
@@ -28,6 +30,7 @@ final class PlayerController extends AbstractController
         private readonly ParticipantRepository $participants,
         private readonly Subscription $subscription,
         private readonly BalanceReaderInterface $balances,
+        private readonly PlayerDuelReaderInterface $duels,
     ) {
     }
 
@@ -66,6 +69,10 @@ final class PlayerController extends AbstractController
             // La cagnotte n'est pas une colonne : c'est la somme du livre de
             // comptes (doc/02-base-de-donnees.md §1).
             'wallet' => $this->balances->balance($me),
+            // Le duel qui prend la tête de l'écran, s'il y en a un : Core ne
+            // sait rien des tours ni des manches, il lit un contrat de Duels
+            // (doc/01-architecture.md §3.4).
+            'duel' => $this->duels->duelOf($me),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
     }

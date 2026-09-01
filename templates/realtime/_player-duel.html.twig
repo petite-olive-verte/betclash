@@ -1,0 +1,6 @@
+{# Le tour vient d'être publié, ou une manche de tomber : la carte « ton duel »
+   arrive sur le canal privé du joueur, déjà tournée de son côté
+   (doc/07-temps-reel.md §3). #}
+<turbo-stream action="replace" target="ton-duel">
+    <template>{{ include('player/_duel.html.twig') }}</template>
+</turbo-stream>

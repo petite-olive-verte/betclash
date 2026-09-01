@@ -17,6 +17,11 @@
             <span class="wallet tnum">{{ wallet }}<span class="wallet__unit">jetons</span></span>
         </header>
 
+        {# « Ton duel » prend la tête de l'écran dès que le tour est publié, et
+           s'y met tout seul : la carte arrive sur le canal privé du joueur
+           (MVP-16). #}
+        {{ include('player/_duel.html.twig') }}
+
         <section class="card schedule">
             <h2 class="card__eyebrow">Programme</h2>
             {% for phase in event.phases %}

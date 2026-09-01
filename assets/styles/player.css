@@ -427,3 +427,95 @@
   color:var(--info);
   cursor:pointer;
 }
+
+/* ---- Ton duel (artboards « Joueur · Ton duel annoncé », « ...en cours »,
+       « ...terminé ») ---- */
+
+/* Sans duel, la balise reste posée pour que Mercure ait sa cible : elle ne
+   doit rien occuper à l'écran. */
+.focus{display:flex; flex-direction:column; gap:var(--sp-3)}
+.focus:empty{display:none}
+
+.focus__eyebrow{
+  margin:0;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  font-size:var(--text-micro);
+  font-weight:700;
+  letter-spacing:var(--tracking-widest);
+  text-transform:uppercase;
+  color:var(--gold);
+}
+
+.focus__facing{flex-direction:row; align-items:center; gap:var(--sp-4)}
+.focus__avatar{
+  width:44px;
+  height:44px;
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:var(--text-lg);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+}
+.focus__avatar--big{width:64px; height:64px; font-size:var(--text-xl)}
+.focus__opponent{font-size:var(--text-md); font-weight:800}
+.focus__legs{font-size:var(--text-xs); color:var(--text-muted)}
+
+.focus__where{flex-direction:row; align-items:baseline; justify-content:space-between; gap:var(--sp-3)}
+.focus__game{font-size:var(--text-sm); font-weight:700}
+.focus__table{font-size:var(--text-xs); color:var(--text-muted); white-space:nowrap}
+
+.focus__tally{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:var(--sp-3);
+  padding:var(--sp-4) 0;
+}
+.focus__side{display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
+/* Dans le face-à-face, les deux noms ont la même taille — « Toi » ne pèse pas
+   moins que celui d'en face. La règle est portée par le conteneur pour passer
+   devant `.focus__opponent`, qui est plus gros ailleurs. */
+.focus__tally .focus__who{font-size:var(--text-sm); font-weight:700}
+.focus__score{
+  font-family:var(--font-display);
+  font-size:var(--display-md);
+  line-height:var(--lh-tight);
+  text-align:center;
+}
+.focus__meta{margin:0; text-align:center; font-size:var(--text-sm); color:var(--text-muted)}
+
+.focus__verdict{display:flex; flex-direction:column; gap:var(--sp-2); text-align:center}
+.focus__outcome{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--display-sm);
+  line-height:var(--lh-tight);
+  text-transform:uppercase;
+}
+.focus__verdict .focus__score{color:var(--gold)}
+.focus__against{margin:0; font-size:var(--text-sm); color:var(--text-muted)}
+
+.focus__lines{gap:var(--sp-3)}
+.focus__line{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  margin:0;
+  font-size:var(--text-sm);
+}
+.focus__tokens{border-top:1px solid var(--line); padding-top:var(--sp-3)}
+.focus__line-label{color:var(--text-muted)}
+/* Le terrain et la cagnotte ne partagent pas leur encre : un point n'est pas
+   un jeton (doc/15-maquettes.md §3). Les artboards écrivent `--ink-terrain`,
+   qu'aucun fichier de tokens ne définit : on prend l'encre du texte plutôt que
+   d'inventer une couleur ici. */
+.focus__line-terrain{font-weight:800; color:var(--text)}
+.focus__line-jeton{font-weight:800; color:var(--jeton)}
+
+.focus__note{margin:0; text-align:center; font-size:var(--text-micro); color:var(--text-faint); line-height:var(--lh-normal)}
