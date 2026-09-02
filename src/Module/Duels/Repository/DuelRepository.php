@@ -6,6 +6,7 @@ namespace App\Module\Duels\Repository;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
 use App\Module\Duels\Domain\DuelOutcome;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
@@ -46,6 +47,57 @@ final class DuelRepository extends ServiceEntityRepository
             ->setParameter('event', $event)
             ->orderBy('d.tableLabel', 'ASC')
             ->addOrderBy('r.number', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
+     * Les duels que le commissaire peut encore arrêter (MVP-19).
+     *
+     * Un duel réglé n'en est pas : son annulation reprendrait des gains déjà
+     * versés, et passe par la commande console (doc/13-tickets.md §1).
+     *
+     * @return list<Duel>
+     */
+    public function cancellableOf(Event $event): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->innerJoin('d.round', 'r')
+            ->andWhere('d.event = :event')
+            ->andWhere('d.status IN (:pending)')
+            ->setParameter('event', $event)
+            ->setParameter('pending', DuelStatus::pending())
+            ->orderBy('d.tableLabel', 'ASC')
+            ->addOrderBy('r.number', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
+     * Les duels déjà arrêtés, du plus récent au plus ancien (MVP-19).
+     *
+     * Le desk les garde à l'écran : un motif « visible de tous » qui
+     * disparaîtrait avec le formulaire qui l'a porté ne serait visible de
+     * personne.
+     *
+     * @return list<Duel>
+     */
+    public function cancelledOf(Event $event): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->innerJoin('d.round', 'r')
+            ->andWhere('d.event = :event')
+            ->andWhere('d.status = :cancelled')
+            ->setParameter('event', $event)
+            ->setParameter('cancelled', DuelStatus::Cancelled)
+            ->orderBy('r.number', 'DESC')
+            ->addOrderBy('d.tableLabel', 'ASC')
             ->getQuery()
             ->getResult();
 
@@ -103,6 +155,49 @@ final class DuelRepository extends ServiceEntityRepository
             ->setParameter('event', $event)
             ->setParameter('cancelled', DuelStatus::Cancelled)
             ->orderBy('d.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
+     * Les duels d'une phase que plus personne ne jouera : ni réglés, ni
+     * annulés, ni exempts. Ce sont ceux que la clôture de la phase emporte
+     * (doc/03-flow-partie.md §2), et ceux que le desk compte avant de
+     * demander confirmation.
+     *
+     * @return list<Duel>
+     */
+    public function unplayedOfPhase(Phase $phase): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->join('d.round', 'r')
+            ->andWhere('r.phase = :phase')
+            ->andWhere('d.status IN (:pending)')
+            ->setParameter('phase', $phase)
+            ->setParameter('pending', DuelStatus::pending())
+            ->getQuery()
+            ->getResult();
+
+        return $duels;
+    }
+
+    /**
+     * Les duels d'un joueur qui restent à jouer, tous tours confondus : ceux
+     * que son forfait emporte (MVP-19).
+     *
+     * @return list<Duel>
+     */
+    public function unplayedOf(Participant $participant): array
+    {
+        /** @var list<Duel> $duels */
+        $duels = $this->createQueryBuilder('d')
+            ->andWhere('d.participantA = :participant OR d.participantB = :participant')
+            ->andWhere('d.status IN (:pending)')
+            ->setParameter('participant', $participant)
+            ->setParameter('pending', DuelStatus::pending())
             ->getQuery()
             ->getResult();
 

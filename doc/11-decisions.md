@@ -82,6 +82,12 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 **Décision.** Prose, commits, UI en français ; entités, évènements, topics, clés de config en anglais.
 **Conséquences.** Le [glossaire](12-glossaire.md) fait le pont.
 
+## ADR-014 — La reprise de session se fait par lien signé à usage unique, et remplace le code de reprise d'ADR-007
+
+**Contexte.** [ADR-007](#adr-007--sessions-anonymes-par-cookie-reconnexion-par-code-de-reprise-à-4-chiffres-ou-validation-du-commissaire) prévoyait un code de reprise à 4 chiffres. `doc/13-tickets.md` §1 le coupe du MVP : un code à saisir suppose un écran d'entrée, une limitation d'essais et une fiche joueur qui l'affiche, pour un cas qui arrive une fois par week-end.
+**Décision.** Le commissaire donne un lien : URL signée par `UriSigner`, valable 10 minutes, portant un **nonce à usage unique** écrit sur le participant et effacé à la consommation. Il est montré en QR sur le desk, sans lien cliquable. Le `GET` ne fait qu'annoncer de qui on reprend la place ; seul le `POST` révoque les sessions existantes et en ouvre une neuve. La session ainsi ouverte n'est pas staff.
+**Conséquences.** Remplace le code de reprise d'ADR-007 ; la validation humaine du commissaire disparaît avec la file de demandes, le bouton la rendant inutile. Une signature valide dont le nonce a changé ou disparu est refusée : une photo du QR prise par-dessus l'épaule ne vaut plus rien après le premier usage. Le drapeau staff vivant sur la session, un commissaire qui confirmerait la reprise sur son propre téléphone perdrait le desk jusqu'à ressaisir le mot de passe.
+
 ---
 
 ## À trancher (décisions ouvertes)

@@ -68,13 +68,21 @@ final readonly class RecomputeRanking
 
     /**
      * Qui figure au classement : les joueurs de l'appariement, plus tous ceux
-     * qui ont déjà joué un duel réglé.
+     * qui ont déjà joué un duel réglé, plus les porteurs d'une ligne de cache.
      *
-     * Le second groupe compte pour le forfait. Un participant `withdrawn`
-     * quitte l'appariement mais « garde ses points, ses jetons et son
-     * historique » (`Participant::withdraw()`, doc/10-securite.md §5) : le
-     * laisser tomber du classement effacerait des duels qui ont bien eu lieu,
-     * et sa ligne d'hier resterait figée au milieu des rangs recalculés.
+     * Les deux derniers groupes comptent pour le forfait. Un participant
+     * `withdrawn` quitte l'appariement mais « garde ses points, ses jetons et
+     * son historique » (`Participant::withdraw()`, doc/10-securite.md §5) : le
+     * laisser tomber du classement effacerait des duels qui ont bien eu lieu.
+     *
+     * Le troisième groupe est le moins évident, et c'est celui qui manquait.
+     * Un forfaitaire parti **sans un seul duel réglé** n'est ni dans
+     * l'appariement, ni dans les verdicts : sans lui, sa ligne de la veille
+     * n'est jamais réécrite. Elle reste figée pendant que les rangs des autres
+     * se recalculent — et vient s'asseoir sur le rang d'un joueur qui a
+     * continué à marquer, à égalité de façade avec lui. On reprend donc tous
+     * ceux qui ont déjà une ligne : rejouer le classement, c'est rejouer
+     * chacune d'elles (MVP-19).
      *
      * @param list<DuelOutcome> $outcomes
      *
@@ -86,6 +94,11 @@ final readonly class RecomputeRanking
 
         foreach ($this->participants->players($event) as $player) {
             $classified[$player->getId()->toRfc4122()] = $player;
+        }
+
+        foreach ($this->snapshots->individual($event) as $snapshot) {
+            $ranked = $snapshot->getParticipant();
+            $classified[$ranked->getId()->toRfc4122()] = $ranked;
         }
 
         foreach ($outcomes as $outcome) {

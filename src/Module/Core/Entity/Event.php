@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Entity;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Repository\EventRepository;
@@ -197,6 +198,65 @@ class Event
         }
 
         $this->status = EventStatus::Open;
+    }
+
+    /**
+     * Lancer la partie : la première phase du programme devient active, et
+     * tout ce qui touche aux points et aux jetons s'ouvre
+     * (doc/03-flow-partie.md §1).
+     *
+     * Les deux prérequis qu'on garde du §1 : deux participants au moins, et
+     * un programme. Le troisième — assez de jeux `approved` pour couvrir les
+     * tours sans répétition — est déjà porté par l'appariement, qui refuse
+     * avec un message lisible au moment où ça compte.
+     */
+    public function start(): void
+    {
+        if (EventStatus::Open !== $this->status) {
+            throw new InvalidPhase(\sprintf('Une partie « %s » ne se lance pas.', $this->status->value));
+        }
+
+        if ($this->participants->count() < 2) {
+            throw new InvalidPhase('Il faut au moins deux participants pour lancer la partie.');
+        }
+
+        $first = $this->phaseAt(1);
+
+        if (!$first instanceof Phase) {
+            throw new InvalidPhase('Le programme de cette partie ne compte aucune phase.');
+        }
+
+        $this->status = EventStatus::Running;
+        $first->activate();
+    }
+
+    /** La phase en cours, s'il y en a une. */
+    public function getActivePhase(): ?Phase
+    {
+        foreach ($this->phases as $phase) {
+            if ($phase->isActive()) {
+                return $phase;
+            }
+        }
+
+        return null;
+    }
+
+    /** La phase qui suit celle-ci dans le programme, s'il en reste une. */
+    public function getPhaseAfter(Phase $phase): ?Phase
+    {
+        return $this->phaseAt($phase->getPosition() + 1);
+    }
+
+    private function phaseAt(int $position): ?Phase
+    {
+        foreach ($this->phases as $phase) {
+            if ($position === $phase->getPosition()) {
+                return $phase;
+            }
+        }
+
+        return null;
     }
 
     /**

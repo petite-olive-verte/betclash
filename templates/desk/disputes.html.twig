@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Litiges — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Litiges » : motif obligatoire, visible de tous. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Litiges</h1>
+            <p class="header__meta">Arrêter un duel, et dire pourquoi.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        {% for duel in duels %}
+            <form class="card" method="post" action="{{ path('desk_dispute_cancel', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <input type="hidden" name="duel" value="{{ duel.id }}">
+
+                <p class="card__title">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</p>
+                <p class="card__eyebrow">{{ duel.tableLabel ?? 'sans terrain' }} · {{ duel.status.label }}</p>
+
+                <label class="field">
+                    <span class="field__label">Motif — visible de tous</span>
+                    <input class="field__input" type="text" name="reason" maxlength="500" required
+                           placeholder="Match arrangé, blessure, terrain inondé…">
+                </label>
+
+                {# Une intention annoncée à la salle, pas une mécanique : la
+                   paire redevient appariable de toute façon au tour suivant. #}
+                <label class="field field--inline">
+                    <input type="checkbox" name="replay" value="1">
+                    <span class="field__label">À rejouer</span>
+                </label>
+
+                <button class="button" type="submit">Annuler ce duel</button>
+            </form>
+        {% else %}
+            <p class="list__empty">Aucun duel en cours ou à venir. Un duel réglé s'annule par la commande console.</p>
+        {% endfor %}
+
+        {% if cancelled %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Duels arrêtés</h2>
+
+                {# Le motif est public : il reste lisible après coup, à côté de
+                   l'intention de rejeu, et pas seulement dans la tête du
+                   commissaire. #}
+                {% for duel in cancelled %}
+                    <div class="card cancelled">
+                        <p class="card__title">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</p>
+                        <p class="card__hint">{{ duel.cancelReason }}</p>
+                        <p class="card__eyebrow">{{ duel.replayed ? 'À rejouer' : 'Sans rejeu' }}</p>
+                    </div>
+                {% endfor %}
+            </section>
+        {% endif %}
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">‹ Le desk</a>
+    </main>
+{% endblock %}

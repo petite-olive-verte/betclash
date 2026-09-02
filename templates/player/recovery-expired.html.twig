@@ -1,0 +1,14 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Lien expiré{% endblock %}
+
+{% block body %}
+    {# Expiré, mal signé, déjà consommé : la même réponse pour les trois. À
+       quoi bon renseigner celui qui essaie (doc/10-securite.md §2). #}
+    <main class="screen">
+        <header class="header">
+            <h1 class="header__title">Ce lien n'est plus valable</h1>
+            <p class="header__meta">Il n'a servi qu'une fois, ou les dix minutes sont passées. Demande-en un autre au commissaire.</p>
+        </header>
+    </main>
+{% endblock %}

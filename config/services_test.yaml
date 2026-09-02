@@ -27,3 +27,13 @@ services:
     # compilation et les tests ne pourraient plus les atteindre.
     App\Module\Betting\Service\:
         resource: '../src/Module/Betting/Service/'
+
+    # Même raison pour la direction du commissaire : ses services sont appelés
+    # depuis les contrôleurs du desk, donc inlinés à la compilation (MVP-19).
+    App\Module\Duels\Service\:
+        resource: '../src/Module/Duels/Service/'
+
+    # Nommé un par un, et non par un `resource:` : `Core\Service` abrite aussi
+    # des objets de retour, qui ne sont pas des services (MVP-19).
+    App\Module\Core\Service\ChangePhase: ~
+    App\Module\Core\Service\WithdrawParticipant: ~

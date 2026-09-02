@@ -73,4 +73,27 @@ final class ParticipantRepository extends ServiceEntityRepository
 
         return $players;
     }
+
+    /**
+     * Tout le monde, forfaits compris, dans l'ordre d'arrivée : c'est la liste
+     * du desk (MVP-19).
+     *
+     * Elle ne filtre pas sur le statut, contrairement au lobby : le
+     * commissaire doit voir qui est parti, ne serait-ce que pour ne pas
+     * chercher son nom.
+     *
+     * @return list<Participant>
+     */
+    public function roster(Event $event): array
+    {
+        /** @var list<Participant> $participants */
+        $participants = $this->createQueryBuilder('p')
+            ->andWhere('p.event = :event')
+            ->setParameter('event', $event)
+            ->orderBy('p.joinedAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $participants;
+    }
 }

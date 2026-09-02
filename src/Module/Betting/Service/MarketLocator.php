@@ -6,6 +6,7 @@ namespace App\Module\Betting\Service;
 
 use App\Module\Betting\Contract\MarketLocatorInterface;
 use App\Module\Betting\Domain\MarketKind;
+use App\Module\Betting\Domain\MarketStatus;
 use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Repository\MarketRepository;
@@ -39,6 +40,20 @@ final readonly class MarketLocator implements MarketLocatorInterface
     public function snapshotsOfDuels(Event $event, array $duelIds): array
     {
         return $this->snapshots->ofAll($this->ofDuels($event, $duelIds));
+    }
+
+    public function countRefundableMarketsOfDuels(Event $event, array $duelIds): int
+    {
+        $refundable = \array_filter(
+            $this->ofDuels($event, $duelIds),
+            static fn (Market $market): bool => !\in_array(
+                $market->getStatus(),
+                [MarketStatus::Settled, MarketStatus::Voided],
+                true,
+            ),
+        );
+
+        return \count($refundable);
     }
 
     /**
