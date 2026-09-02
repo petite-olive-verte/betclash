@@ -1,0 +1,66 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}L'écran — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Direction », bloc « Écran ». Le mur n'a pas un bouton
+       (doc/14-design-brief.md §5.2) : ils sont tous ici. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">L'écran</h1>
+            <p class="header__meta">Ce que la salle voit au mur.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        <div class="list">
+            {% for view in views %}
+                <form class="screen-choice{{ view == current ? ' screen-choice--current' }}"
+                      method="post" action="{{ path('desk_screen_choose', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <input type="hidden" name="view" value="{{ view.value }}">
+                    <button class="button{{ view == current ? '' : ' button--quiet' }}" type="submit">{{ view.label }}</button>
+                    <span class="screen-choice__hint">{{ view.hint }}</span>
+                </form>
+            {% endfor %}
+        </div>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Le duel suivi</h2>
+
+            {# Sans épingle, la vue duel élit celui qui mérite le mur : en cours
+               d'abord, puis annoncé, puis le dernier verdict. C'est ce qu'on
+               laisse quand personne ne tient le desk. #}
+            <form class="screen-choice{{ pinned ? '' : ' screen-choice--current' }}"
+                  method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <input type="hidden" name="duel" value="">
+                <button class="button{{ pinned ? ' button--quiet' : '' }}" type="submit">Le duel du moment</button>
+                <span class="screen-choice__hint">
+                    {%- if pinned -%}
+                        Un duel est épinglé. Il laissera la place tout seul s'il n'est plus projetable.
+                    {%- else -%}
+                        Le mur suit ce qui se joue : en cours d'abord, puis annoncé, puis le dernier verdict.
+                    {%- endif -%}
+                </span>
+            </form>
+
+            {% for duel in duels %}
+                {% if not duel.isBye %}
+                    <form class="row" method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <input type="hidden" name="duel" value="{{ duel.duelId }}">
+                        <span class="row__nickname">{{ duel.playerA }} — {{ duel.playerB }}</span>
+                        <span class="row__role">{{ duel.table ?? 'sans terrain' }} · {{ duel.status.label }}</span>
+                        <button class="button{{ duel.duelId == pinned ? '' : ' button--quiet' }}" type="submit">Suivre ce duel</button>
+                    </form>
+                {% endif %}
+            {% else %}
+                <p class="list__empty">Aucun tour publié : rien à suivre pour l'instant.</p>
+            {% endfor %}
+        </section>
+
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

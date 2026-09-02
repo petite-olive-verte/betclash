@@ -1,0 +1,11 @@
+{# Le commissaire a changé la vue du mur, ou un tour vient d'être publié : le
+   vidéoprojecteur se remet à jour tout seul (doc/07-temps-reel.md §6).
+
+   `replace` et non `refresh` : les téléphones de la salle sont abonnés au même
+   canal, et un rechargement les emporterait tous. Aucun d'eux ne porte la
+   cible `master-view` — Turbo ignore donc l'action chez eux. #}
+<turbo-stream action="replace" target="master-view">
+    {# L'enveloppe repose `master-view` : un `replace` remplace l'élément
+       entier, et sans elle la publication suivante n'aurait plus de cible. #}
+    <template>{{ include('master/_view.html.twig') }}</template>
+</turbo-stream>

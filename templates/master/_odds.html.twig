@@ -1,0 +1,36 @@
+{# Les deux cotes et la barre de répartition (artboards « Maître · Grille du
+   tour » et « Maître · Duel en cours »). En pari mutuel, la part des jetons
+   **est** la cote : la barre n'illustre pas le chiffre, elle le redit
+   (doc/06-paris-et-cotes.md §3).
+
+   Le contrôleur `odds` est celui du téléphone : le serveur pousse un état,
+   jamais un mouvement, et c'est l'écran qui compare pour poser la flèche. #}
+<div class="master-odds{{ compact ?? false ? ' master-odds--compact' }}">
+    <p class="master-odds__row">
+        {% for camp in market.camps %}
+            <span class="master-odds__camp tnum" {{ stimulus_controller('odds', {key: camp.outcomeId, decimal: camp.decimal}) }}>
+                {%- if camp.hasOdds -%}
+                    {{ camp.decimal|number_format(2, ',', ' ') }}<span class="master-odds__arrow" {{ stimulus_target('odds', 'arrow') }}></span>
+                {%- else -%}
+                    —
+                {%- endif -%}
+            </span>
+        {% endfor %}
+    </p>
+
+    <div class="master-bar">
+        {% for camp in market.camps %}
+            <div class="master-bar__fill master-bar__fill--{{ loop.index }}" style="width:{{ camp.percent }}%"></div>
+        {% endfor %}
+    </div>
+
+    <p class="master-odds__shares tnum">
+        {% for camp in market.camps %}
+            <span class="master-odds__share">{{ camp.label }} · {{ camp.percent }} %</span>
+        {% endfor %}
+    </p>
+
+    {% if not (compact ?? false) %}
+        <p class="master-odds__pool tnum">{{ market.total }} jeton{{ market.total > 1 ? 's' }} dans la cagnotte</p>
+    {% endif %}
+</div>

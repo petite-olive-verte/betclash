@@ -55,6 +55,25 @@ enum MarketStatus: string
         };
     }
 
+    /**
+     * Ce que l'**écran maître** en annonce (MVP-18, artboard « Maître · Duel,
+     * paris fermés »).
+     *
+     * Ce n'est pas le libellé du téléphone, et c'est voulu : sur la page d'un
+     * duel, `closed` veut dire « le duel est en cours » — l'information utile
+     * est que ça se joue. Sur le mur, la salle a le score sous les yeux et ce
+     * qu'elle doit comprendre est l'inverse : il est trop tard pour miser.
+     */
+    public function projectedLabel(): string
+    {
+        return match ($this) {
+            self::Open => 'Paris ouverts',
+            self::Closed => 'Paris fermés',
+            self::Settled => 'Marché réglé',
+            self::Voided => 'Marché annulé',
+        };
+    }
+
     /** Les mises ne vivent que tant que le marché est ouvert. */
     public function acceptsBets(): bool
     {

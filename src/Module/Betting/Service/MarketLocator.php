@@ -13,25 +13,43 @@ use App\Module\Core\Entity\Event;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * L'adresse du marché d'un duel (MVP-17).
+ * Ce que Betting laisse lire de ses marchés au reste de l'application
+ * (MVP-17 pour l'adresse, MVP-18 pour l'instantané).
  *
  * Un duel sans marché — un exempt, un duel annulé avant l'ouverture — n'a pas
- * d'entrée dans le tableau rendu : c'est ce qui évite le lien mort dans la
- * grille (récit 4).
+ * d'entrée dans les tableaux rendus : c'est ce qui évite le lien mort dans la
+ * grille du joueur (récit 4) et la fausse cote sur le mur (récit 16).
  */
 final readonly class MarketLocator implements MarketLocatorInterface
 {
-    public function __construct(private MarketRepository $markets)
-    {
+    public function __construct(
+        private MarketRepository $markets,
+        private MarketSnapshots $snapshots,
+    ) {
     }
 
     public function marketsOfDuels(Event $event, array $duelIds): array
     {
-        $subjects = \array_map(static fn (string $duelId): Uuid => Uuid::fromString($duelId), $duelIds);
-
         return \array_map(
             static fn (Market $market): string => $market->getId()->toRfc4122(),
-            $this->markets->ofSubjects($event, SubjectType::Duel, $subjects, MarketKind::Winner),
+            $this->ofDuels($event, $duelIds),
         );
+    }
+
+    public function snapshotsOfDuels(Event $event, array $duelIds): array
+    {
+        return $this->snapshots->ofAll($this->ofDuels($event, $duelIds));
+    }
+
+    /**
+     * @param list<string> $duelIds
+     *
+     * @return array<string, Market> identifiant du duel => son marché
+     */
+    private function ofDuels(Event $event, array $duelIds): array
+    {
+        $subjects = \array_map(static fn (string $duelId): Uuid => Uuid::fromString($duelId), $duelIds);
+
+        return $this->markets->ofSubjects($event, SubjectType::Duel, $subjects, MarketKind::Winner);
     }
 }

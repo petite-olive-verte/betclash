@@ -1,6 +1,31 @@
-{# Une mise vient d'entrer ou de sortir : les cotes ont bougé pour toute la
-   salle (doc/07-temps-reel.md §3). Le tableau part entier — les parts se
-   recalculent ensemble. #}
-<turbo-stream action="replace" target="market-odds">
-    <template>{{ include('market/_odds.html.twig') }}</template>
+{# Une mise vient d'entrer ou de sortir, le guichet de fermer, le marché de se
+   régler : ce que la salle lit du marché a changé (doc/07-temps-reel.md §3).
+
+   Trois surfaces le montrent, et chacune a sa maquette : la tuile du
+   téléphone, la carte de la grille du mur, le bloc géant de la vue duel. Un
+   seul message les porte toutes les trois — Turbo n'applique une action que
+   sur les écrans qui portent sa cible, et chaque cible est nommée par son
+   marché pour qu'aucun écran ne reçoive les cotes du voisin.
+
+   Le tableau part **entier** : les parts se recalculent ensemble, et un
+   fragment qui n'en porterait qu'une laisserait l'autre menteuse.
+
+   La tuile du téléphone ne part que **tant qu'il y a des cotes**. Une cagnotte
+   est la somme des mises encore posées ; au règlement elles passent toutes
+   `won`/`lost`, et la recalculer rendrait « 2,00 » — la cote de fermeture
+   n'étant stockée nulle part. Ne rien pousser laisse le téléphone sur la
+   dernière cote vraie, celle de la fermeture, plutôt que de l'écraser par une
+   cote inventée. #}
+{% if snapshot.isPriced %}
+    <turbo-stream action="replace" target="market-odds-{{ market.id.toRfc4122 }}">
+        <template>{{ include('market/_odds.html.twig') }}</template>
+    </turbo-stream>
+{% endif %}
+
+<turbo-stream action="replace" target="master-card-market-{{ snapshot.marketId }}">
+    <template>{{ include('master/_card-market.html.twig', {market: snapshot}) }}</template>
+</turbo-stream>
+
+<turbo-stream action="replace" target="master-duel-market-{{ snapshot.marketId }}">
+    <template>{{ include('master/_duel-market.html.twig', {market: snapshot}) }}</template>
 </turbo-stream>

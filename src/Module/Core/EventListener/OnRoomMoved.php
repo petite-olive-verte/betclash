@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\EventListener;
+
+use App\Module\Core\Event\MasterScreenChanged;
+use App\Module\Duels\Event\IndividualRankingUpdated;
+use App\Module\Duels\Event\LegRecorded;
+use App\Module\Duels\Event\RoundPublished;
+use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * La partie bouge sous le mur (MVP-18).
+ *
+ * Trois faits de Duels changent ce que le vidéoprojecteur devrait montrer, et
+ * aucun d'eux ne sait qu'un mur existe : un tour publié remplit la grille, une
+ * manche saisie fait bouger le score géant, un classement recalculé change les
+ * dix lignes projetées.
+ *
+ * Ce listener n'est que le traducteur : il ne publie rien, il redit ces faits
+ * dans le vocabulaire de Core. C'est ce qui laisse `Realtime\MasterPublisher`
+ * n'écouter que les évènements de Core, comme doc/07-temps-reel.md §3 le
+ * demande de chaque publieur. Écouter les évènements d'un autre module depuis
+ * un `EventListener` est en revanche la voie normale — c'est déjà ce que fait
+ * `Betting\EventListener\OnDuelStarted` (doc/01-architecture.md §3.4).
+ *
+ * Trois faits **rares**, choisis pour ça. Les cotes bougent des centaines de
+ * fois dans un week-end et ont leur propre canal, chirurgical.
+ *
+ * Le verdict passe par `IndividualRankingUpdated` et non par `DuelSettled` :
+ * c'est le seul des deux qui soit levé **après** l'écriture du classement.
+ * Écouter le verdict lui-même, ce serait risquer de projeter les points
+ * d'avant, l'ordre des handlers n'étant garanti par rien.
+ */
+final readonly class OnRoomMoved
+{
+    public function __construct(private MessageBusInterface $bus)
+    {
+    }
+
+    #[AsMessageHandler]
+    public function onRoundPublished(RoundPublished $published): void
+    {
+        $this->announce($published->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onLegRecorded(LegRecorded $recorded): void
+    {
+        $this->announce($recorded->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onIndividualRankingUpdated(IndividualRankingUpdated $updated): void
+    {
+        $this->announce($updated->eventId);
+    }
+
+    private function announce(Uuid $eventId): void
+    {
+        $this->bus->dispatch(new MasterScreenChanged($eventId));
+    }
+}

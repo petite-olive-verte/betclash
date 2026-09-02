@@ -1,0 +1,17 @@
+{# Le pied d'une carte de la grille du mur : les cotes tant qu'elles veulent
+   dire quelque chose, la fin du marché sinon. C'est la cible que Mercure
+   remplace à chaque mise. #}
+<div class="master-card__market" id="master-card-market-{{ market.marketId }}">
+    {% if market.isPriced %}
+        {# Une cote figée ne se distingue pas d'une cote vivante : sur la
+           grille comme sur la vue phare, la fermeture s'annonce (récit 10). #}
+        {% if not market.status.acceptsBets %}
+            <p class="master-card__closed">{{ market.status.projectedLabel }}</p>
+        {% endif %}
+        {{ include('master/_odds.html.twig', {market: market, compact: true}) }}
+    {% elseif market.voidReason %}
+        <p class="master-card__verdict">Remboursé — {{ market.voidReason }}</p>
+    {% elseif market.winningCamp %}
+        <p class="master-card__verdict">🏅 {{ market.winningCamp }}</p>
+    {% endif %}
+</div>

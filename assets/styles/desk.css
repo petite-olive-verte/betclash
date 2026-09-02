@@ -120,3 +120,11 @@
 /* La manche décisive est un lien, pas un bouton : elle mène à l'écran qui dit
    ce qu'elle engage. Sous le doigt, elle doit rester la jumelle de l'autre. */
 a.tap{flex:1; text-decoration:none}
+
+/* ---- L'onglet « Écran » (MVP-18, artboard « Desk · Direction », bloc
+       « Écran ») : le mur n'a pas un bouton, ils sont tous ici. ---- */
+
+.screen-choice{display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-2) 0}
+.screen-choice__hint{font-size:var(--text-xs); color:var(--text-muted)}
+/* La vue au mur se reconnaît sans lire : son bouton est le seul plein. */
+.screen-choice--current .screen-choice__hint{color:var(--text)}

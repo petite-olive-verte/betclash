@@ -117,3 +117,316 @@
   text-transform:uppercase;
 }
 .master__dates{margin:0; font-size:var(--text-md); color:var(--text-muted)}
+
+/* ---- Les vues du tour, du duel et du classement (MVP-18, artboards
+       « Maître · Grille du tour », « Maître · Duel en cours » et
+       « Maître · Classement ») ----
+
+   Deux fonds, pour deux natures. La grille et le classement **listent** : fond
+   sobre `--bg`, cartes denses, trois colonnes qui tiennent sur un 1080p sans
+   défiler. La vue duel **raconte** : fond saturé du registre « moment », une
+   seule information, du 140 px lisible du fond de la salle.
+
+   Comme ailleurs dans ce dépôt, `--ink-terrain` et `--ink-jeton` des artboards
+   ne sont définis par aucun fichier de tokens : on prend l'encre du texte et
+   `--jeton` plutôt que d'inventer une couleur ici. */
+
+.master--dense{
+  justify-content:flex-start;
+  gap:var(--sp-6);
+  padding:var(--sp-9) var(--sp-10) var(--sp-8);
+  background:var(--bg);
+}
+.master--moment{justify-content:flex-start; gap:var(--sp-6)}
+
+.master-empty{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0;
+  font-size:var(--text-xl);
+  color:var(--text-muted);
+  text-align:center;
+}
+
+.master-grid__head{
+  width:100%;
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:var(--sp-6);
+}
+.master-grid__title{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--display-sm);
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+.master-grid__meta{margin:0; font-size:var(--text-md); color:var(--text-muted)}
+
+/* Trois colonnes : douze à vingt cartes doivent tenir sans défiler
+   (doc/14-design-brief.md §6.2). `align-content:start` garde aux cartes leur
+   hauteur naturelle — sans lui, le premier tour, qui n'a parfois qu'un duel,
+   étirerait sa carte unique sur tout l'écran. */
+.master-grid{
+  width:100%;
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  align-content:start;
+  gap:var(--sp-4);
+}
+
+.master-card{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+  min-height:0;
+  padding:var(--sp-4) var(--sp-5);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+  box-shadow:var(--shadow-card);
+}
+.master-card--bye{opacity:.6}
+.master-card__head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  margin:0;
+  font-size:var(--text-sm);
+  color:var(--text-muted);
+}
+.master-card__game{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.master-card__status{
+  flex:none;
+  font-size:var(--text-micro);
+  font-weight:800;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+}
+.master-card__faces{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:var(--sp-3);
+  margin:0;
+}
+.master-card__side{display:flex; align-items:center; gap:var(--sp-3); min-width:0}
+.master-card__side--right{justify-content:flex-end}
+.master-card__side--right .master-card__name{text-align:right}
+.master-card__avatar{
+  width:44px;
+  height:44px;
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+}
+.master-card__name{
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:var(--text-md);
+  font-weight:700;
+}
+.master-card__score{
+  font-family:var(--font-display);
+  font-size:var(--text-xl);
+  min-width:64px;
+  text-align:center;
+}
+.master-card__market{margin-top:auto}
+.master-card__closed{
+  margin:0 0 var(--sp-2);
+  font-size:var(--text-micro);
+  font-weight:800;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text-faint);
+}
+.master-card__verdict{margin:0; font-size:var(--text-sm); color:var(--gold)}
+
+/* ---- Les cotes projetées ---- */
+
+.master-odds{display:flex; flex-direction:column; gap:var(--sp-2)}
+.master-odds__row{display:flex; align-items:baseline; justify-content:space-between; margin:0}
+.master-odds__camp{font-family:var(--font-display); font-size:var(--text-lg); color:var(--text)}
+.master-odds--compact .master-odds__camp{font-size:var(--text-md)}
+/* La flèche accompagne toujours la couleur : `--market-down` ne tient pas
+   4,5:1, et rien d'important ne se porte par la couleur seule
+   (doc/14-design-brief.md §4). */
+.master-odds__arrow{margin-left:var(--sp-1); font-size:.6em}
+.camp--up .master-odds__arrow, .master-odds__camp.camp--up{color:var(--market-up)}
+.camp--down .master-odds__arrow, .master-odds__camp.camp--down{color:var(--market-down)}
+.master-odds__camp{animation:master-odds-pulse var(--dur-slow) var(--ease-out)}
+@keyframes master-odds-pulse{0%{transform:scale(1)} 35%{transform:scale(1.05)} 100%{transform:scale(1)}}
+/* « Rien ne saute sans raison », et rien ne saute du tout pour qui a demandé
+   le calme (doc/14-design-brief.md §5.5). */
+@media (prefers-reduced-motion:reduce){
+  .master-odds__camp, .tile__avatar{animation:none}
+}
+
+.master-bar{display:flex; height:10px; overflow:hidden; border-radius:var(--radius-pill); background:var(--surface-2)}
+.master-odds:not(.master-odds--compact) .master-bar{height:20px}
+.master-bar__fill--1{background:var(--jeton); opacity:.9}
+.master-bar__fill--2{background:var(--info); opacity:.75}
+
+.master-odds__shares{display:flex; justify-content:space-between; gap:var(--sp-3); margin:0}
+.master-odds__share{font-size:var(--text-xs); color:var(--text-faint)}
+.master-odds--compact .master-odds__share{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.master-odds:not(.master-odds--compact) .master-odds__share{font-size:var(--text-md); font-weight:700; color:var(--text)}
+.master-odds__pool{margin:0; text-align:center; font-size:var(--text-md); font-weight:700; color:var(--jeton)}
+
+/* ---- La vue phare : un duel, plein écran ---- */
+
+.master-duel{width:100%; flex:1; display:flex; flex-direction:column; gap:var(--sp-6); min-height:0}
+.master-duel__head{display:flex; align-items:center; justify-content:space-between}
+.master-duel__round{
+  margin:0;
+  font-size:var(--text-base);
+  font-weight:700;
+  letter-spacing:var(--tracking-widest);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.master-duel__badge{
+  align-self:flex-end;
+  margin:0 0 var(--sp-4);
+  padding:var(--sp-2) var(--sp-4);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+  background:var(--surface-3);
+  font-size:var(--text-base);
+  font-weight:700;
+  color:var(--text-muted);
+}
+.master-duel__badge--open{
+  border-color:var(--gold-line);
+  background:var(--jeton-wash);
+  color:var(--text);
+}
+
+.master-duel__faces{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:var(--sp-9);
+}
+.master-duel__middle{display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
+.master-duel__score{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--display-xl);
+  line-height:var(--lh-tight);
+  color:#fff;
+}
+.master-duel__legs{
+  margin:0;
+  font-size:var(--text-base);
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.master-duel__game{margin:var(--sp-2) 0 0; font-size:var(--text-md); color:var(--text-muted)}
+
+.master-face{display:flex; flex-direction:column; align-items:center; gap:var(--sp-3)}
+.master-face__avatar{
+  width:180px;
+  height:180px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:84px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-3);
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.2);
+}
+.master-face--winner .master-face__avatar{background:var(--gold-wash); box-shadow:var(--shadow-gold-glow)}
+.master-face--winner .master-face__name{color:var(--gold)}
+.master-face__name{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:var(--display-md);
+  letter-spacing:.03em;
+  text-transform:uppercase;
+}
+.master-face__crown{
+  margin:0;
+  font-size:var(--text-md);
+  font-weight:700;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--moment-gold);
+}
+/* Points et rang portent l'encre du terrain — celle du texte, faute de token
+   `--ink-terrain` — et jamais celle des jetons : le terrain remplit la
+   cagnotte, la cagnotte ne remplit jamais le terrain. */
+.master-face__rank, .master-face__points{margin:0; font-size:var(--text-lg); font-weight:600; color:var(--text)}
+
+.master-duel__market{width:100%; margin-top:auto; display:flex; flex-direction:column; gap:var(--sp-3)}
+.master-duel__nomarket, .master-duel__settlement{margin:0; font-size:var(--text-lg); color:var(--text-muted)}
+.master-duel__settlement{font-weight:800; color:var(--jeton)}
+
+/* Le bandeau des cinq dernières mises, tout ce qu'est le feed du MVP
+   (doc/13-tickets.md §1). */
+.master-feed{
+  display:flex;
+  gap:var(--sp-9);
+  align-items:center;
+  margin:0 calc(-1 * var(--sp-11));
+  padding:var(--sp-4) var(--sp-11);
+  list-style:none;
+  border-top:1px solid rgba(255,255,255,.1);
+  background:rgba(0,0,0,.35);
+}
+.master-feed__item{display:flex; align-items:baseline; gap:var(--sp-2); font-size:var(--text-md); white-space:nowrap}
+.master-feed__who{font-weight:700}
+.master-feed__what{color:var(--jeton)}
+.master-feed__empty{font-size:var(--text-md); color:var(--text-faint)}
+
+/* ---- Le classement projeté ---- */
+
+.master-ranking{width:100%; flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.master-rank{
+  display:grid;
+  grid-template-columns:70px 64px 1fr auto;
+  align-items:center;
+  gap:var(--sp-5);
+  padding:var(--sp-2) var(--sp-6);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+}
+/* Le podium porte `--rank-*`, et non l'or (doc/14-design-brief.md §6.4) :
+   l'or est réservé à ce qu'on gagne — un titre, un vainqueur de duel — et si
+   tout est doré, rien ne l'est (§4). Les trois premiers d'un classement
+   provisoire ne sont pas encore des vainqueurs. */
+.master-rank--podium{border-color:var(--line-strong)}
+.master-rank__rank{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text-muted)}
+.master-rank:nth-child(1) .master-rank__rank{color:var(--rank-1)}
+.master-rank:nth-child(2) .master-rank__rank{color:var(--rank-2)}
+.master-rank:nth-child(3) .master-rank__rank{color:var(--rank-3)}
+.master-rank__avatar{
+  width:52px;
+  height:52px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:26px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+}
+.master-rank__name{font-size:var(--text-lg); font-weight:700}
+.master-rank__points{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text)}
+.master-rank__unit{font-family:var(--font-body); font-size:var(--text-base); color:var(--text-muted)}
