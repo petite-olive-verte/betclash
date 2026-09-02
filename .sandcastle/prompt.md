@@ -42,10 +42,16 @@ où en est la semaine. Tu le tiens à jour avec `.sandcastle/harness/bin/projet`
 
 !`echo "Branche courante : $(git branch --show-current)"; echo; echo "Fichiers modifiés non committés :"; git status --short | head -20 | sed 's/^/  /'; echo`
 
-Une itération démarre **sur `develop`**, sans modification en cours. Si la branche
-courante est une branche d'issue, ou si des fichiers sont modifiés, c'est qu'une
-itération précédente s'est arrêtée en route : va au § « Reprendre une itération
-interrompue » avant de prendre quoi que ce soit.
+Une itération démarre **sur `sandcastle/atelier`**, sans modification en cours.
+C'est la branche du run : elle est recalée sur `origin/develop` à chaque tour, tu n'y
+committes jamais, tu ne la pousses jamais. Si la branche courante est une branche
+d'issue, ou si des fichiers sont modifiés, c'est qu'une itération précédente s'est
+arrêtée en route : va au § « Reprendre une itération interrompue » avant de prendre
+quoi que ce soit.
+
+`develop` n'est pas à toi. Elle appartient au porteur du projet, qui la garde sortie
+de son côté ; tu la fais avancer par la fusion de tes PR, côté GitHub, et jamais
+autrement.
 
 ## Les pull requests ouvertes
 
@@ -192,6 +198,7 @@ Les branches longues, de la moins relue à la plus exposée :
 
 | Branche | Ce que c'est | Comment elle avance |
 |---|---|---|
+| `sandcastle/atelier` | ton point de départ, propre au run | recalée sur `origin/develop` à chaque itération, jamais poussée |
 | `develop` | l'intégration : ce que tu as produit, ticket après ticket | la fusion d'une PR d'issue — la tienne |
 | `main` | la production, branche par défaut | un humain y fusionne `develop` |
 
@@ -230,7 +237,7 @@ refusent :
 
 | Ce qu'ils refusent | Ce qu'il faut faire à la place |
 |---|---|
-| un commit sur `develop`, `main`, ou en HEAD détachée | `git stash -u`, ouvrir la branche d'issue, `git stash pop` |
+| un commit sur `sandcastle/atelier`, `develop`, `main`, ou en HEAD détachée | `git stash -u`, ouvrir la branche d'issue, `git stash pop` |
 | un commit sur une branche qui ne commence pas par `<numéro>-` | renommer la branche, ou la recréer par `gh issue develop` |
 | un message de commit qui ne cite pas le `#<numéro>` de sa branche | mettre `Closes #<numéro>` dans le corps |
 | un `git push` vers `develop` ou `main` | passer par `gh pr create` puis `gh pr merge --squash` |
@@ -401,11 +408,13 @@ Lis `.claude/skills/README.md` si tu veux le raisonnement complet.
 10. **Reposer la branche de travail** — pour que l'itération suivante parte du
     travail fusionné :
     ```bash
-    git switch develop
-    git fetch origin && git merge --ff-only origin/develop
+    git switch sandcastle/atelier
+    git fetch origin && git reset --hard origin/develop
     ```
-    Tu ne pousses pas `develop` : elle vient d'avancer côté GitHub par la fusion de
-    ta PR, tu ne fais que la rattraper en local.
+    `reset --hard` et non `merge` : la branche d'atelier ne porte rien qui lui soit
+    propre, elle n'est qu'un point de départ jetable. Tu ne sors pas `develop` et tu ne
+    la pousses pas — elle vient d'avancer côté GitHub par la fusion de ta PR, et
+    l'humain l'a sortie de son côté.
 
 11. **Rendre la main.** L'itération est terminée : ne prends pas un autre ticket dans
     la foulée — c'est ainsi que le travail finit par s'empiler sur une seule branche.
@@ -445,9 +454,9 @@ comme l'étape 5 traite un outil absent : dis-le dans le corps de la PR et ne fu
 ## Reprendre une itération interrompue
 
 Le bloc « Où tu en es » te dit sur quelle branche tu démarres. Si ce n'est pas
-`develop`, une itération précédente s'est arrêtée en route. **Tu la termines avant de
-prendre un nouveau ticket** — c'est le ticket de cette branche que tu finis, pas un
-autre.
+`sandcastle/atelier`, une itération précédente s'est arrêtée en route. **Tu la
+termines avant de prendre un nouveau ticket** — c'est le ticket de cette branche que
+tu finis, pas un autre.
 
 Regarde d'abord si l'issue porte déjà un commentaire de spec
 (`gh issue view <numéro> --comments`) : c'est lui qui dit jusqu'où l'itération
@@ -459,7 +468,7 @@ précédente était allée.
 | une branche `<numéro>-…`, une spec publiée, des modifications non committées | reprends à l'étape 5 (vérifier), puis la revue |
 | une branche `<numéro>-…` committée et poussée, sans PR | reprends à l'étape 8 (ouvrir la PR) |
 | une PR déjà ouverte pour cette branche | reprends à l'étape 9 (fusionner, ou laisser ouverte) |
-| des modifications non committées sur `develop` ou `main` | `git stash -u`, ouvre la branche d'issue par `gh issue develop`, puis `git stash pop` |
+| des modifications non committées sur `sandcastle/atelier` | `git stash -u`, ouvre la branche d'issue par `gh issue develop`, puis `git stash pop` |
 
 Une branche d'issue existe déjà ? `gh issue develop <numéro> --checkout` la reprend,
 sans `--name` ni `--base`.

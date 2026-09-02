@@ -6,19 +6,23 @@ fusionne ses tickets **un par un, en continu, sans attendre de relecture** — e
 ce qu'il produit n'atteint `main` sans qu'un humain l'ait relu**.
 
 ```bash
-git switch main      # l'hôte ne doit pas avoir `develop` sous la main
-npm run sandcastle
+npm run sandcastle   # depuis `develop`, sans rien changer de branche
 ```
 
-Pourquoi `git switch main` d'abord : le run sort `develop` dans un worktree sous
-`.sandcastle/worktrees/`, et git refuse de sortir la même branche deux fois. `main.mts`
-le vérifie avant de démarrer le conteneur et te le dit en une ligne. Ton arbre de travail
-n'est jamais touché par un run.
+Tu restes sur `develop`. Le run, lui, sort sa propre branche — `sandcastle/atelier` —
+dans un worktree sous `.sandcastle/worktrees/`, et la recale sur `origin/develop` à
+chaque itération. Git refuse de sortir la même branche dans deux worktrees : c'est
+précisément pour ça que le run n'en réclame pas une que tu gardes sous la main. Ton
+arbre de travail n'est jamais touché.
+
+Le seul cas que `main.mts` refuse avant de démarrer le conteneur, c'est l'hôte assis sur
+`sandcastle/atelier` — elle appartient au run.
 
 ## Les branches
 
 | Branche | Ce que c'est | Comment elle avance |
 |---|---|---|
+| `sandcastle/atelier` | le point de départ du run, jetable | recalée sur `origin/develop` avant chaque itération, jamais poussée |
 | `<n>-mvp-XX-slug` | une issue, une branche, une PR | l'agent y committe, une fois |
 | `develop` | l'intégration : ce que l'agent a produit | la fusion d'une PR d'issue, par l'agent |
 | `main` | la production, branche par défaut | **toi**, quand tu fusionnes `develop` |
@@ -204,7 +208,7 @@ les porte pas encore, et le garde-fou tomberait sans bruit.
 
 | Hook | Ce qu'il refuse |
 |---|---|
-| `pre-commit` | un commit sur `develop`, `main`, en HEAD détachée, ou sur une branche qui ne commence pas par `<numéro>-` |
+| `pre-commit` | un commit sur `develop`, `main`, `sandcastle/atelier`, en HEAD détachée, ou sur une branche qui ne commence pas par `<numéro>-` |
 | `commit-msg` | un message qui ne cite pas le `#<numéro>` porté par le nom de la branche |
 | `pre-push` | un push vers `develop` ou `main` |
 

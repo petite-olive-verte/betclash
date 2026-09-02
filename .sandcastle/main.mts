@@ -34,11 +34,16 @@ function verifieLesSecrets() {
   }
 }
 
-// La stratégie `branch` fait tourner l'agent dans un worktree sous
-// .sandcastle/worktrees/, et git refuse de sortir la même branche dans deux
-// worktrees à la fois. Si l'hôte a `develop` sous la main, le run échoue — après
-// avoir démarré le sandbox, sur un message en anglais qui parle de HEAD ambiguë.
-// On le dit ici, avant.
+// La branche d'atelier du run : celle que sandcastle sort dans son worktree, et
+// dont l'agent tire ses branches d'issue. Ce n'est pas `develop`, et c'est le
+// point : git refuse de sortir la même branche dans deux worktrees à la fois, et
+// `develop` est la branche où l'humain vit. Elle n'est jamais poussée, jamais
+// committée — les hooks refusent un commit qui n'est pas sur une branche d'issue.
+const BRANCHE_ATELIER = "sandcastle/atelier";
+
+// Le seul cas qui reste interdit : l'hôte assis sur la branche d'atelier. Le run
+// échouerait alors après avoir démarré le sandbox, sur un message en anglais qui
+// parle de HEAD ambiguë. On le dit ici, avant.
 function verifieLaBrancheHote() {
   let branche = "";
   try {
@@ -49,11 +54,11 @@ function verifieLaBrancheHote() {
     return; // pas un dépôt git : sandcastle le dira mieux que nous
   }
 
-  if (branche === "develop") {
+  if (branche === BRANCHE_ATELIER) {
     throw new Error(
-      "L'hôte est sur `develop`, et c'est la branche que le run doit sortir dans son worktree.\n" +
-        "  git switch main   (puis relance)\n" +
-        "  Le run travaille sur `develop` de son côté ; ton arbre de travail n'est pas touché.",
+      `L'hôte est sur \`${BRANCHE_ATELIER}\`, la branche que le run sort dans son worktree.\n` +
+        "  git switch develop   (puis relance)\n" +
+        "  Cette branche-là appartient au run ; la tienne est `develop`.",
     );
   }
 }
@@ -68,13 +73,15 @@ verifieLaBrancheHote();
 // pousse une PR qui porte « Closes #n » vers `develop`, et la fusionne si les
 // vérifications passent. Comme le ferait un humain : une issue, une branche, une PR.
 //
-// Les branches longues, de la plus exposée à la moins relue :
+// Les branches, de la plus exposée à la moins relue :
 //
 //   main    ← la production, branche par défaut. Ne bouge que par une fusion de
 //             `develop`, et cette fusion-là est le geste d'un humain.
 //   develop ← l'intégration : ce que l'agent a produit. N'avance que par la fusion
-//             d'une PR d'issue, jamais par un push direct.
+//             d'une PR d'issue, jamais par un push direct. C'est la branche que
+//             l'humain garde sous la main ; le run ne la sort jamais.
 //   <n>-mvp-XX-slug ← une issue, une branche, une PR.
+//   sandcastle/atelier ← le point de départ du run, jetable et local.
 
 await run({
   // Nom du run, préfixe des lignes de log.
@@ -93,13 +100,21 @@ await run({
   // Une itération = une issue. Monter ce nombre pour enchaîner plus de tickets.
   maxIterations: 3,
 
-  // L'agent travaille depuis `develop` et n'y committe jamais : il en tire une
-  // branche par issue, et c'est la fusion de la PR qui fait avancer `develop`.
+  // Le run sort sa propre branche d'atelier, calée sur `origin/develop`. L'agent
+  // n'y committe jamais : il en tire une branche par issue, et c'est la fusion de
+  // la PR qui fait avancer `develop` — côté GitHub, jamais par un push local.
+  //
+  // Pourquoi une branche à part plutôt que `develop` : git refuse de sortir la
+  // même branche dans deux worktrees, et `develop` est la branche que l'humain
+  // garde sous la main. Le run qui la réclamait obligeait à s'en écarter pour
+  // lancer un tour.
+  //
+  // `baseBranch` ne sert qu'à la création — ensuite la branche dérive. C'est
+  // `onSandboxReady` qui la recale sur `origin/develop` à chaque itération.
   //
   // Pas de `merge-to-head` : il ramènerait le travail sur la branche que l'hôte a
-  // sous la main — donc, ici, sur `main` sans relecture. Le run ne touche qu'à
-  // `develop`, que l'humain relit avant de la fusionner dans `main`.
-  branchStrategy: { type: "branch", branch: "develop", baseBranch: "origin/develop" },
+  // sous la main, sans relecture ni PR.
+  branchStrategy: { type: "branch", branch: BRANCHE_ATELIER, baseBranch: "origin/develop" },
 
   hooks: {
     sandbox: {
@@ -123,6 +138,26 @@ await run({
             '[ "$(git config --get remote.origin.url)" = "$url" ] || git remote set-url origin "$url"',
             "gh auth setup-git",
             "git fetch origin",
+          ].join("\n"),
+        },
+        // La branche d'atelier est jetable : on la recale sur `origin/develop` à
+        // chaque itération, sinon elle reste au commit de sa création et les
+        // expressions !`…` du prompt montrent à l'agent un dépôt périmé.
+        //
+        // Deux gardes, et elles comptent : on ne recale que si le worktree est
+        // *sur* la branche d'atelier et *propre*. Une itération interrompue laisse
+        // le worktree sur sa branche d'issue, avec du travail à reprendre — le
+        // prompt sait le faire, et un `reset --hard` le détruirait.
+        {
+          command: [
+            "set -e",
+            `atelier=${JSON.stringify(BRANCHE_ATELIER)}`,
+            'if [ "$(git symbolic-ref --quiet --short HEAD || true)" = "$atelier" ] \\',
+            "   && git diff --quiet && git diff --cached --quiet; then",
+            '  git reset --hard origin/develop && echo "$atelier recalée sur origin/develop"',
+            "else",
+            '  echo "worktree laissé tel quel : $(git symbolic-ref --quiet --short HEAD || echo HEAD détachée)"',
+            "fi",
           ].join("\n"),
         },
         // Une identité, sinon `git commit` refuse. On ne touche à rien si le
