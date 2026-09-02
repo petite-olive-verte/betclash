@@ -6,6 +6,7 @@ namespace App\Module\Core\Entity;
 
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\JoinCode;
+use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Repository\EventRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -53,6 +54,19 @@ class Event
 
     #[ORM\Column(length: 40)]
     private string $timezone;
+
+    /**
+     * Ce que le vidéoprojecteur montre, et le duel qu'il suit le cas échéant
+     * (MVP-18). C'est une donnée de la **partie**, et non de la session du
+     * desk qui l'a choisie : le mur est un autre navigateur, sans cookie ni
+     * participant, et il doit retrouver son réglage après un redémarrage.
+     */
+    #[ORM\Column(name: 'master_view', length: 16, enumType: MasterView::class)]
+    private MasterView $masterView = MasterView::Lobby;
+
+    /** Le duel épinglé depuis le desk, sans clé étrangère : c'est un autre module. */
+    #[ORM\Column(name: 'master_focus_duel_id', type: UuidType::NAME, nullable: true)]
+    private ?Uuid $masterFocusDuelId = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -135,6 +149,37 @@ class Event
     public function getTimezone(): string
     {
         return $this->timezone;
+    }
+
+    public function getMasterView(): MasterView
+    {
+        return $this->masterView;
+    }
+
+    public function getMasterFocusDuelId(): ?Uuid
+    {
+        return $this->masterFocusDuelId;
+    }
+
+    /** Le commissaire pose la vue du mur. L'épingle, elle, ne bouge pas. */
+    public function project(MasterView $view): void
+    {
+        $this->masterView = $view;
+    }
+
+    /**
+     * Le commissaire demande à la vue « duel » de suivre celui-ci — ou, avec
+     * `null`, de reprendre le duel du moment.
+     *
+     * L'épingle **survit** au passage par une autre vue : projeter le
+     * classement trente secondes puis revenir au duel ne doit pas obliger à
+     * réépingler. Une épingle devenue caduque ne coince rien non plus — la
+     * règle d'élection ne l'honore que tant que le duel reste projetable.
+     */
+    public function follow(?Uuid $duelId): void
+    {
+        $this->masterView = MasterView::Duel;
+        $this->masterFocusDuelId = $duelId;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

@@ -1,0 +1,19 @@
+{# Artboard « Maître · Grille du tour » : douze à vingt cartes sur trois
+   colonnes, sans défiler. Le tour le plus récent seul — c'est celui qui se
+   joue et celui sur lequel on parie. #}
+<main class="master master--dense">
+    {% if round is null %}
+        <p class="master-empty">Aucun tour publié. Le premier arrivera sur cet écran tout seul.</p>
+    {% else %}
+        <header class="master-grid__head">
+            <h1 class="master-grid__title">Tour {{ round.number }}</h1>
+            <p class="master-grid__meta">{{ round.status.label }} · {{ event.name }} · {{ event.edition }}</p>
+        </header>
+
+        <div class="master-grid">
+            {% for duel in duels %}
+                {{ include('master/_card.html.twig', {duel: duel, market: markets[duel.duelId] ?? null}) }}
+            {% endfor %}
+        </div>
+    {% endif %}
+</main>

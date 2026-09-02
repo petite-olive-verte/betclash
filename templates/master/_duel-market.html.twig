@@ -1,0 +1,45 @@
+{# Le marché sous le duel, dans l'état où il est. C'est ce fragment que Mercure
+   remplace à chaque mise, à chaque fermeture et au règlement — jamais autre
+   chose : les deux camps et la cagnotte se recalculent ensemble, et n'en
+   pousser qu'un laisserait l'autre menteur. #}
+<div class="master-duel__market" id="master-duel-market-{{ market ? market.marketId : 'none' }}">
+{% if market %}
+    {# Le badge vit **dans** le bloc remplacé, et non dans l'en-tête : sinon
+       « paris fermés » n'arriverait jamais sur un mur resté ouvert, et le
+       tampon de l'artboard mentirait jusqu'au prochain rechargement. #}
+    <p class="master-duel__badge master-duel__badge--{{ market.status.value }}">{{ market.status.projectedLabel }}</p>
+{% endif %}
+{% if market is null %}
+    <p class="master-duel__nomarket">Pas de marché sur ce duel.</p>
+{% else %}
+    {% if market.isPriced %}
+        {{ include('master/_odds.html.twig', {market: market, compact: false}) }}
+    {% elseif market.voidReason %}
+        <p class="master-duel__settlement">Remboursé — {{ market.voidReason }}</p>
+    {% else %}
+        {# Réglé : la cote de fermeture n'est stockée nulle part, et la
+           recalculer rendrait celle de l'amorce de la maison. On raconte la
+           fin autrement (doc/06-paris-et-cotes.md §2). #}
+        <p class="master-duel__settlement tnum">
+            {%- if market.winningCamp %}🏅 {{ market.winningCamp }} — {% endif -%}
+            {{ market.paidBettors }} parieur{{ market.paidBettors > 1 ? 's' }} payé{{ market.paidBettors > 1 ? 's' }}
+            · {{ market.paidTokens }} jeton{{ market.paidTokens > 1 ? 's' }} distribué{{ market.paidTokens > 1 ? 's' }}
+        </p>
+    {% endif %}
+
+    {# Le bandeau survit à la fermeture et au règlement : c'est exactement
+       pourquoi l'instantané garde les mises **non retirées** plutôt que les
+       seules actives. La salle regarde le mur au moment du verdict, et le
+       vider à cet instant serait le vider quand il compte le plus. #}
+    <ul class="master-feed">
+        {% for stake in market.lastStakes %}
+            <li class="master-feed__item tnum">
+                <span class="master-feed__who">{{ avatar_glyph(stake.avatar) }} {{ stake.nickname }}</span>
+                <span class="master-feed__what">{{ stake.amount }} sur {{ stake.camp }}</span>
+            </li>
+        {% else %}
+            <li class="master-feed__empty">Personne n'a encore misé.</li>
+        {% endfor %}
+    </ul>
+{% endif %}
+</div>

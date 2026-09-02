@@ -76,6 +76,8 @@ erDiagram
 | starts_at, ends_at | timestamptz | |
 | timezone | varchar(40) | `Europe/Paris` |
 | settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
+| master_view | enum `lobby · round · duel · ranking` | Ce que l'écran maître projette. Posé depuis le desk, porté par la partie : le vidéoprojecteur rallumé retrouve son réglage |
+| master_focus_duel_id | uuid, **sans FK** | Le duel que la vue « duel » suit, s'il y en a un. Sans contrainte : `duel_duel` est d'un autre module (§1.3) |
 | created_at, updated_at | | |
 
 ### `core_module_config`

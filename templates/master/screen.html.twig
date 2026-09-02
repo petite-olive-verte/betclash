@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ event.name }} — écran maître{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Le mur n'a qu'une route et quatre vues : c'est ce qui lui permet de
+       retrouver ce qu'il montrait après un redémarrage du vidéoprojecteur, et
+       de changer de vue sans que le commissaire quitte son desk
+       (doc/07-temps-reel.md §6). #}
+    {{ include('master/_view.html.twig') }}
+{% endblock %}

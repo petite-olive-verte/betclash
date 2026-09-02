@@ -1,0 +1,16 @@
+{# Un camp de la vue phare : avatar géant, pseudo en capitales, et sous lui ce
+   qui se joue pour lui — son rang, ou les points que le verdict vient de lui
+   donner. Un joueur qui n'a encore réglé aucun duel n'a pas de rang, et la
+   ligne se tait plutôt que d'afficher un zéro. #}
+<div class="master-face{{ won ? ' master-face--winner' }}">
+    <span class="master-face__avatar">{{ avatar_glyph(avatar) }}</span>
+    <p class="master-face__name">{{ name }}</p>
+    {% if won %}
+        <p class="master-face__crown">Vainqueur</p>
+    {% endif %}
+    {% if points > 0 %}
+        <p class="master-face__points tnum">+{{ points }} pt{{ points > 1 ? 's' }}</p>
+    {% elseif rank %}
+        <p class="master-face__rank tnum">{{ rank.rank }}{{ rank.rank == 1 ? 're' : 'e' }} · {{ rank.points }} pt{{ rank.points > 1 ? 's' }}</p>
+    {% endif %}
+</div>

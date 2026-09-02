@@ -1,0 +1,36 @@
+{# Une carte de la grille du mur. Elle porte les cotes **tant qu'elles veulent
+   dire quelque chose** : réglé ou annulé, la cagnotte n'est plus que l'amorce
+   de la maison, et l'instantané n'en rend aucune (doc/06-paris-et-cotes.md §2).
+
+   Un exempt n'a pas de marché du tout : ni cote, ni barre, ni zéro qui
+   ressemblerait à une cote. #}
+<article class="master-card{{ duel.isBye ? ' master-card--bye' }}" id="master-card-{{ duel.duelId }}">
+    <p class="master-card__head">
+        <span class="master-card__game">{{ duel.game ?? 'Jeu à confirmer' }}{% if duel.table %} · {{ duel.table }}{% endif %}</span>
+        <span class="master-card__status">{{ duel.status.label }}</span>
+    </p>
+
+    <p class="master-card__faces">
+        <span class="master-card__side">
+            <span class="master-card__avatar">{{ avatar_glyph(duel.avatarA) }}</span>
+            <span class="master-card__name">{{ duel.playerA }}</span>
+        </span>
+        <span class="master-card__score tnum">
+            {%- if duel.isBye -%}
+                exempt
+            {%- elseif duel.hasScore -%}
+                {{ duel.scoreA }} – {{ duel.scoreB }}
+            {%- else -%}
+                vs
+            {%- endif -%}
+        </span>
+        <span class="master-card__side master-card__side--right">
+            <span class="master-card__name">{{ duel.playerB ?? '—' }}</span>
+            <span class="master-card__avatar">{{ duel.avatarB ? avatar_glyph(duel.avatarB) : '·' }}</span>
+        </span>
+    </p>
+
+    {% if market %}
+        {{ include('master/_card-market.html.twig') }}
+    {% endif %}
+</article>

@@ -110,7 +110,7 @@ final class MarketPageTest extends WebTestCase
         self::assertSelectorTextContains('.badge', 'Paris ouverts');
 
         // Deux camps, à parts égales : l'amorce de la maison, +5 sur chacun.
-        self::assertCount(2, $crawler->filter('#market-odds .camp'));
+        self::assertCount(2, $crawler->filter('#market-odds-'.$this->marketId->toRfc4122().' .camp'));
         self::assertSelectorTextContains('.board__pool-value', '10 jetons');
 
         $parts = $crawler->filter('.camp__share')->each(static fn ($node): string => $node->text());
@@ -174,7 +174,13 @@ final class MarketPageTest extends WebTestCase
 
         $stream = $published[0]->getData();
 
-        self::assertStringContainsString('<turbo-stream action="replace" target="market-odds">', $stream);
+        // La cible porte l'identifiant du marché : un téléphone est abonné à
+        // tous les marchés de la partie par gabarit d'URI, et sans lui la mise
+        // du duel d'à côté remplacerait le tableau qu'il regarde (MVP-18).
+        self::assertStringContainsString(
+            '<turbo-stream action="replace" target="market-odds-'.$this->marketId->toRfc4122().'">',
+            $stream,
+        );
         self::assertStringContainsString('20 jetons', $stream);
         // Rien de personnel ne part sur un canal que toute la salle écoute.
         self::assertStringNotContainsString('Mes mises', $stream);

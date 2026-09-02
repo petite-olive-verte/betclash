@@ -1,0 +1,12 @@
+{# L'enveloppe de la vue du mur, et la seule chose qui porte `master-view`.
+
+   Elle est partagée par la page et par le fragment que Mercure pousse, parce
+   qu'un `replace` remplace l'élément **entier** : si le fragment ne reposait
+   pas l'identifiant, la deuxième publication n'aurait plus de cible et le mur
+   se figerait sur la première. C'est la règle que le dépôt suit déjà pour les
+   cotes et pour « ton duel ».
+
+   Aucun téléphone ne porte cette cible : Turbo ignore l'action chez eux. #}
+<div id="master-view">
+    {{ include('master/_' ~ view.value ~ '.html.twig', screen) }}
+</div>

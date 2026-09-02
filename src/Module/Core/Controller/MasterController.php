@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Controller;
 
-use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\MasterScreen;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
- * L'écran maître : le support d'invitation de la salle, projeté au mur
- * (doc/05-flow-invitation.md §6, artboard « Maître · Lobby nominal »).
+ * L'écran maître : ce que la salle regarde au mur (doc/05-flow-invitation.md
+ * §6 pour le lobby, doc/14-design-brief.md §6.2 à §6.4 pour le reste).
  *
  * Ce n'est pas un participant : il n'a ni session ni cookie de partie, et
  * doit survivre à un rechargement sans qu'on le reconnecte. Le MVP le protège
@@ -24,13 +23,18 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * révocable par `master_token_version`) attend un tableau de bord
  * organisateur, que le MVP ne construit pas.
  *
- * L'écran est en lecture seule : aucune route d'écriture n'accepte ce jeton.
+ * L'écran est en lecture seule : aucune route d'écriture n'accepte ce jeton,
+ * et il n'a pas un bouton (doc/14-design-brief.md §5.2). **Il ne choisit pas
+ * non plus sa vue** : il obéit à celle que le commissaire a posée depuis son
+ * desk, et qui vit sur la partie. Une seule route les rend toutes — ce qui
+ * garantit qu'un vidéoprojecteur rallumé retrouve exactement ce qu'il
+ * montrait.
  */
 final class MasterController extends AbstractController
 {
     public function __construct(
         private readonly EventFinder $events,
-        private readonly ParticipantRepository $participants,
+        private readonly MasterScreen $screen,
         private readonly Subscription $subscription,
         #[Autowire('%env(BETCLASH_MASTER_TOKEN)%')]
         private readonly string $token,
@@ -48,17 +52,10 @@ final class MasterController extends AbstractController
             return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
         }
 
-        $lobby = $this->participants->lobby($event);
-        $link = $this->generateUrl('join', ['code' => $event->getJoinCode()->value], UrlGeneratorInterface::ABSOLUTE_URL);
-
-        return $this->render('master/lobby.html.twig', [
+        return $this->render('master/screen.html.twig', [
             'event' => $event,
-            'lobby' => $lobby,
-            'total' => \count($lobby),
-            // Le QR encode l'URL complète ; l'écran, lui, l'affiche sans son
-            // schéma — c'est ce qu'on tape à la main quand on n'a pas scanné.
-            'link' => $link,
-            'readableLink' => \preg_replace('#^https?://#', '', $link) ?? $link,
+            'view' => $event->getMasterView(),
+            'screen' => $this->screen->body($event),
             'topics' => $this->subscription->forMaster($request, $event->getId()),
         ]);
     }

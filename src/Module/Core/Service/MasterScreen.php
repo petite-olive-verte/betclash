@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Core\Service;
+
+use App\Module\Betting\Contract\MarketLocatorInterface;
+use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Duels\Contract\GridRound;
+use App\Module\Duels\Contract\ProjectedDuelReaderInterface;
+use App\Module\Duels\Contract\RankedPlayer;
+use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Duels\Contract\RoundGridReaderInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+
+/**
+ * Ce que le mur montre, vue par vue (MVP-18).
+ *
+ * C'est Core qui compose : les tours, le duel projeté et le classement
+ * viennent de contrats de Duels, les marchés d'un contrat de Betting, et
+ * aucun des deux modules n'apprend l'existence de l'autre
+ * (doc/01-architecture.md §3.4). Le service existe pour que ce montage soit
+ * fait **une seule fois** — le contrôleur le rend au chargement, le publieur
+ * le repousse par Mercure, et les deux doivent montrer exactement la même
+ * chose.
+ */
+final readonly class MasterScreen
+{
+    /**
+     * Le mur montre les dix premiers : le registre « moment » veut une
+     * information lisible à trois mètres (doc/15-maquettes.md §3), et trente
+     * lignes ne tiennent pas sur un 1080p à cette taille.
+     */
+    private const int TOP = 10;
+
+    public function __construct(
+        private RoundGridReaderInterface $grid,
+        private ProjectedDuelReaderInterface $projected,
+        private RankingReaderInterface $rankings,
+        private MarketLocatorInterface $markets,
+        private ParticipantRepository $participants,
+        private UrlGeneratorInterface $urls,
+    ) {
+    }
+
+    /**
+     * Ce que la vue courante a besoin de savoir.
+     *
+     * Un seul chemin pour les deux usages : le contrôleur le rend au
+     * chargement, le publieur le repousse par Mercure. Deux chemins
+     * finiraient par diverger, et le mur resté ouvert n'afficherait plus la
+     * même chose que le mur qui recharge.
+     *
+     * @return array<string, mixed>
+     */
+    public function body(Event $event): array
+    {
+        return match ($event->getMasterView()) {
+            MasterView::Lobby => $this->lobby($event),
+            MasterView::Round => $this->grid($event),
+            MasterView::Duel => $this->duel($event),
+            MasterView::Ranking => $this->ranking($event),
+        };
+    }
+
+    /**
+     * Le code, son QR et qui est déjà entré (artboard « Maître · Lobby
+     * nominal »).
+     *
+     * @return array<string, mixed>
+     */
+    private function lobby(Event $event): array
+    {
+        $lobby = $this->participants->lobby($event);
+        $link = $this->urls->generate(
+            'join',
+            ['code' => $event->getJoinCode()->value],
+            UrlGeneratorInterface::ABSOLUTE_URL,
+        );
+
+        return [
+            'lobby' => $lobby,
+            'total' => \count($lobby),
+            // Le QR encode l'URL complète ; l'écran, lui, l'affiche sans son
+            // schéma — c'est ce qu'on tape à la main quand on n'a pas scanné.
+            'link' => $link,
+            'readableLink' => \preg_replace('#^https?://#', '', $link) ?? $link,
+        ];
+    }
+
+    /**
+     * La grille du tour, cartes et cotes (artboard « Maître · Grille du
+     * tour »). Le tour le plus récent seul : le mur en montre douze à vingt
+     * sans défiler, deux tours n'y tiendraient pas.
+     *
+     * @return array<string, mixed>
+     */
+    private function grid(Event $event): array
+    {
+        $rounds = $this->grid->grid($event);
+        $round = $rounds[0] ?? null;
+        $duels = $round instanceof GridRound ? $round->duels : [];
+
+        return [
+            'round' => $round,
+            'duels' => $duels,
+            'markets' => $this->markets->snapshotsOfDuels(
+                $event,
+                \array_map(static fn ($duel): string => $duel->duelId, $duels),
+            ),
+        ];
+    }
+
+    /**
+     * Le duel qui prend le mur, son score et son marché (artboard « Maître ·
+     * Duel en cours »). Le duel est élu par une règle de domaine, qui respecte
+     * l'épingle du desk tant qu'elle désigne un duel projetable.
+     *
+     * @return array<string, mixed>
+     */
+    private function duel(Event $event): array
+    {
+        $duel = $this->projected->projected($event, $event->getMasterFocusDuelId());
+
+        if (null === $duel) {
+            return ['duel' => null, 'market' => null, 'ranks' => []];
+        }
+
+        $markets = $this->markets->snapshotsOfDuels($event, [$duel->duelId]);
+
+        return [
+            'duel' => $duel,
+            'market' => $markets[$duel->duelId] ?? null,
+            // « 1re · 16 pts » sous chaque avatar : la salle doit voir ce qui
+            // se joue pour eux, pas seulement qui joue.
+            'ranks' => $this->ranksOf($event),
+        ];
+    }
+
+    /**
+     * Le classement individuel, réduit à ce qui se lit du fond de la salle
+     * (artboard « Maître · Classement »).
+     *
+     * @return array<string, mixed>
+     */
+    private function ranking(Event $event): array
+    {
+        $rows = $this->rankings->individual($event);
+
+        return [
+            'rows' => \array_slice($rows, 0, self::TOP),
+            'total' => \count($rows),
+            'shown' => self::TOP,
+        ];
+    }
+
+    /**
+     * Le rang de chacun, par identifiant de participant. Un joueur qui n'a
+     * encore réglé aucun duel n'y figure pas, et le mur n'affiche alors rien
+     * sous son avatar.
+     *
+     * @return array<string, RankedPlayer>
+     */
+    private function ranksOf(Event $event): array
+    {
+        $ranks = [];
+
+        foreach ($this->rankings->individual($event) as $row) {
+            $ranks[$row->participantId] = $row;
+        }
+
+        return $ranks;
+    }
+}

@@ -1,0 +1,32 @@
+{# Artboard « Maître · Classement ». Le classement individuel, et lui seul :
+   les équipes (#21) et les créateurs (#24) n'ont encore rien à montrer, et le
+   mur n'a pas un bouton pour choisir (doc/14-design-brief.md §5.2).
+
+   Pas de tendance « ↑2 » : l'instantané de classement ne garde aucun rang
+   précédent, et inventer une flèche serait mentir.
+
+   Le mur ne reçoit pas de fragment de classement à lui : c'est la vue entière
+   qui est repoussée sur `state` à chaque recalcul, ce qui la garde vivante
+   sans dupliquer le gabarit du téléphone — une table à six colonnes dont le
+   Buchholz ne se lit pas à six mètres. #}
+<main class="master master--dense">
+    <header class="master-grid__head">
+        <h1 class="master-grid__title">Classement</h1>
+        {% if total > shown %}
+            <p class="master-grid__meta">Les {{ shown }} premiers sur {{ total }}</p>
+        {% endif %}
+    </header>
+
+    <ol class="master-ranking" id="master-ranking">
+        {% for row in rows %}
+            <li class="master-rank{{ row.rank <= 3 ? ' master-rank--podium' }}">
+                <span class="master-rank__rank tnum">{{ row.rank }}</span>
+                <span class="master-rank__avatar">{{ avatar_glyph(row.avatar) }}</span>
+                <span class="master-rank__name">{{ row.nickname }}</span>
+                <span class="master-rank__points tnum">{{ row.points }} <span class="master-rank__unit">pt{{ row.points > 1 ? 's' }}</span></span>
+            </li>
+        {% else %}
+            <li class="master-empty">Aucun duel réglé : le classement s'ouvrira au premier verdict.</li>
+        {% endfor %}
+    </ol>
+</main>

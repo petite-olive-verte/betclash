@@ -82,6 +82,47 @@ final class BetRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les mises réellement posées sur ces marchés — tout sauf les retraits —
+     * de la plus récente à la plus ancienne, groupées par marché (MVP-18).
+     *
+     * Pas « les actives » : au règlement chaque mise passe `won` ou `lost`, à
+     * l'annulation `refunded`, et le bandeau de l'écran maître se viderait au
+     * moment précis où la salle le regarde. Le retrait, lui, en sort — c'est
+     * une mise reprise, elle n'est plus dans la cagnotte
+     * (doc/06-paris-et-cotes.md §6).
+     *
+     * Une requête pour tous les marchés d'un tour : le mur en projette vingt.
+     *
+     * @param list<Market> $markets
+     *
+     * @return array<string, list<Bet>> identifiant du marché => ses mises
+     */
+    public function placedOn(array $markets): array
+    {
+        if ([] === $markets) {
+            return [];
+        }
+
+        /** @var list<Bet> $bets */
+        $bets = $this->createQueryBuilder('b')
+            ->andWhere('b.market IN (:markets)')
+            ->andWhere('b.status != :withdrawn')
+            ->setParameter('markets', $markets)
+            ->setParameter('withdrawn', BetStatus::Withdrawn)
+            ->orderBy('b.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        $byMarket = [];
+
+        foreach ($bets as $bet) {
+            $byMarket[$bet->getMarket()->getId()->toRfc4122()][] = $bet;
+        }
+
+        return $byMarket;
+    }
+
+    /**
      * Tout ce qu'un joueur a misé dans sa partie, de la plus récente à la plus
      * ancienne — la fiche « Moi » (MVP-17).
      *
