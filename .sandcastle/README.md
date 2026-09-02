@@ -356,7 +356,7 @@ gh auth token > /dev/null && echo ok
 | Restreindre les tickets pris | retirer le label `Sandcastle` des issues à mettre de côté |
 | Viser un autre tableau | `.sandcastle/projet.env` |
 | Voir les logs d'un run | `.sandcastle/logs/` |
-| « Branch 'develop' is already checked out » | l'hôte est sur `develop` — `git switch main` |
+| « Branch 'sandcastle/atelier' is already checked out » | l'hôte est assis sur la branche du run — `git switch develop` |
 | « could not lock config file .git/config » | voir ci-dessous |
 
 ### Le `.git/config` est partagé avec l'hôte
