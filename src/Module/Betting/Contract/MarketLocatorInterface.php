@@ -10,10 +10,11 @@ use App\Module\Core\Entity\Event;
  * Où parier sur un duel, si tant est qu'on le puisse
  * (doc/01-architecture.md §3.4).
  *
- * Deux lectures, et deux seulement. L'**adresse** d'un marché, dont la grille
- * du joueur fait un lien ; et son **instantané**, que l'écran maître projette
- * — cotes, parts, cagnotte, cinq dernières mises. Ni l'une ni l'autre ne fait
- * sortir une entité de Betting.
+ * Trois lectures, et trois seulement. L'**adresse** d'un marché, dont la
+ * grille du joueur fait un lien ; son **instantané**, que l'écran maître
+ * projette — cotes, parts, cagnotte, cinq dernières mises ; et le **compte de
+ * ceux qu'une annulation rembourserait**, que le desk annonce avant de fermer
+ * une phase. Aucune ne fait sortir une entité de Betting.
  *
  * Les deux demandes sont groupées, parce que la grille les demande toutes
  * d'un coup : une requête pour vingt duels plutôt que vingt requêtes.
@@ -39,4 +40,20 @@ interface MarketLocatorInterface
      * @return array<string, MarketSnapshot> identifiant du duel => l'état de son marché
      */
     public function snapshotsOfDuels(Event $event, array $duelIds): array;
+
+    /**
+     * Combien de ces duels portent un marché qu'une annulation rembourserait
+     * (MVP-19).
+     *
+     * Ni seulement les marchés `open` : un marché `closed` — les paris fermés
+     * au coup d'envoi, le duel pas encore réglé — rend lui aussi ses mises.
+     * `VoidMarket` ne refuse que le `settled` et le déjà `voided`, et le desk
+     * doit annoncer ce qui tombera vraiment, pas moins.
+     *
+     * Un compte, et non les marchés eux-mêmes : `MarketStatus` reste chez
+     * Betting, l'appelant n'a qu'un nombre à afficher.
+     *
+     * @param list<string> $duelIds les identifiants que Duels donne à ses duels
+     */
+    public function countRefundableMarketsOfDuels(Event $event, array $duelIds): int;
 }

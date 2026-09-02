@@ -17,6 +17,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidRound;
 use App\Module\Duels\Domain\RoundPreview;
@@ -275,6 +276,37 @@ final class RoundTest extends KernelTestCase
         $this->publish($preview);
     }
 
+    #[TestDox('On ne publie pas un tour dans une phase déjà close')]
+    public function testARoundIsNotPublishedIntoAnAlreadyClosedPhase(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $preview = $this->generate();
+
+        // La phase des duels est terminée : publier maintenant poserait des
+        // duels annoncés et débiterait l'amorce de la maison sur des marchés
+        // qu'aucune clôture ne repasserait jamais annuler.
+        $phase = $this->phaseAt(0);
+        $phase->activate();
+        $phase->close();
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('close');
+
+        $this->publish($preview);
+    }
+
+    #[TestDox('Une phase de duels seulement à venir laisse publier')]
+    public function testADuelsPhaseThatIsMerelyPendingStillLetsYouPublish(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        // On ne refuse que ce qui est certainement faux : un commissaire qui
+        // n'a pas encore lancé la partie ne doit pas se retrouver bloqué.
+        self::assertCount(1, $this->publish($this->generate())->getDuels());
+    }
+
     #[TestDox('Une manche se rattache à son duel et à son vainqueur')]
     public function testALegAttachesToItsDuelAndItsWinner(): void
     {
@@ -341,5 +373,14 @@ final class RoundTest extends KernelTestCase
         self::assertInstanceOf(Participant::class, $participant);
 
         return $participant;
+    }
+
+    /** La n-ième phase du programme, sans détour par un accès nullable. */
+    private function phaseAt(int $index): Phase
+    {
+        $phase = $this->event->getPhases()[$index];
+        self::assertInstanceOf(Phase::class, $phase);
+
+        return $phase;
     }
 }

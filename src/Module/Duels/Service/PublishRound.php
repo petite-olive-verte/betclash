@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Duels\Service;
 
 use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
@@ -105,16 +106,29 @@ final readonly class PublishRound
     }
 
     /**
-     * La phase qui porte les duels. Le MVP ne gère pas encore le passage de
-     * phase (MVP-19) : on prend celle du programme, qui existe depuis les
-     * fixtures.
+     * La phase qui porte les duels.
+     *
+     * Une phase **close** arrête la publication : ses duels non joués viennent
+     * d'être annulés par la clôture, et rien ne repasserait annuler ceux qu'on
+     * poserait après — ils resteraient annoncés, marchés ouverts et amorce de
+     * la maison débitée, jusqu'à la fin du week-end.
+     *
+     * Une phase seulement `pending`, en revanche, laisse publier : on ne
+     * refuse que ce qui est certainement faux, et non un commissaire qui a
+     * simplement pris de l'avance sur son programme.
      */
     private function duelsPhase(Event $event): Phase
     {
         foreach ($event->getPhases() as $phase) {
-            if (PhaseKind::Duels === $phase->getKind()) {
-                return $phase;
+            if (PhaseKind::Duels !== $phase->getKind()) {
+                continue;
             }
+
+            if (PhaseStatus::Closed === $phase->getStatus()) {
+                throw new InvalidRound(\sprintf('La phase « %s » est close : on n\'y publie plus de tour.', $phase->getLabel()));
+            }
+
+            return $phase;
         }
 
         throw new InvalidRound('Le programme de cette partie ne compte aucune phase de duels.');

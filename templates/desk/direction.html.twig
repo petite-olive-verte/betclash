@@ -1,0 +1,105 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Direction — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Direction » : où en est le programme, et les gestes
+       qui touchent aux personnes (doc/14-design-brief.md §6.14). #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Direction</h1>
+            <p class="header__meta">Le programme, les forfaits, les reprises.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Phase active</h2>
+
+            {% if active %}
+                <p class="card__title">{{ active.label }}</p>
+            {% else %}
+                <p class="list__empty">La partie n'est pas lancée.</p>
+            {% endif %}
+
+            {% if following %}
+                <div class="card">
+                    <p class="card__eyebrow">Phase suivante : {{ following.label }}</p>
+                    {# Ce que le commissaire perd en appuyant. On le dit avant,
+                       parce que c'est irréversible (doc/03-flow-partie.md §2). #}
+                    <p class="card__hint">
+                        {%- if losses > 0 -%}
+                            → {{ losses }} duel{{ losses > 1 ? 's' }} non joué{{ losses > 1 ? 's' }} seront annulés,
+                            et {{ refunded }} marché{{ refunded > 1 ? 's' }} remboursé{{ refunded > 1 ? 's' }}.
+                        {%- else -%}
+                            → rien ne reste en suspens dans la phase en cours.
+                        {%- endif -%}
+                    </p>
+                </div>
+            {% endif %}
+
+            <form method="post" action="{{ path('desk_direction_phase', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                {% if active %}
+                    <button class="button" type="submit">Passer à la phase suivante</button>
+                {% else %}
+                    <button class="button" type="submit">Lancer la partie</button>
+                {% endif %}
+            </form>
+
+            <ol class="list">
+                {% for phase in event.phases %}
+                    <li class="row">
+                        <span class="row__nickname">{{ phase.label }}</span>
+                        <span class="row__role">{{ phase.status.label }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        {% if recovery and recoveryUrl %}
+            <section class="board-section recovery">
+                <h2 class="card__eyebrow">Nouveau lien — {{ recovery.nickname }}</h2>
+                <p class="card__hint">Fais-le scanner à {{ recovery.nickname }}. Valable dix minutes, et une seule fois.</p>
+                {# Le QR seul, jamais un lien à cliquer : le commissaire qui
+                   ouvrirait la reprise sur son propre téléphone y perdrait le
+                   desk, le drapeau staff vivant sur la session. #}
+                <div class="recovery__qr" data-recovery-url="{{ recoveryUrl }}">{{ qr_svg(recoveryUrl, 220) }}</div>
+            </section>
+        {% endif %}
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Les participants</h2>
+
+            {% for participant in participants %}
+                <div class="row roster__row">
+                    <span class="row__nickname">{{ avatar_glyph(participant.avatar) }} {{ participant.nickname }}</span>
+                    <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
+
+                    <form method="post" action="{{ path('desk_direction_link', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <input type="hidden" name="participant" value="{{ participant.id }}">
+                        <button class="button button--quiet" type="submit">Nouveau lien pour {{ participant.nickname }}</button>
+                    </form>
+
+                    {# Un spectateur n'est pas apparié, un forfait l'a déjà
+                       quitté : le bouton ne se propose qu'à qui il change
+                       quelque chose. #}
+                    {% if participant.role.value == 'player' and participant.status.value != 'withdrawn' %}
+                        <form method="post" action="{{ path('desk_direction_forfeit', {code: event.joinCode}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <input type="hidden" name="participant" value="{{ participant.id }}">
+                            <button class="button button--quiet" type="submit">Forfait de {{ participant.nickname }}</button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% else %}
+                <p class="list__empty">Personne n'est encore entré.</p>
+            {% endfor %}
+        </section>
+        {# Le desk, c'est l'écran des tours : générer et publier s'y font
+           déjà (MVP-13), et la Direction y ramène. #}
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">‹ Le desk — générer et publier un tour</a>
+    </main>
+{% endblock %}

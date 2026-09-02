@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Reprendre ta place — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Le GET ne fait que montrer de qui on prend la place ; seul le POST pose
+       le cookie. C'est le garde-fou du commissaire qui scanne son propre QR :
+       le drapeau staff vit sur la session (MVP-19). #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">Tu reprends la place de {{ participant.nickname }}</h1>
+            <p class="header__meta">
+                Ce lien ne sert qu'une fois. En confirmant, tu retrouves les jetons, les paris et les duels
+                de {{ participant.nickname }} — et les autres appareils connectés sous ce pseudo sont déconnectés.
+            </p>
+        </header>
+
+        <form method="post" action="{{ app.request.requestUri }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('recovery') }}">
+            <button class="button" type="submit">Reprendre ma place</button>
+        </form>
+    </main>
+{% endblock %}

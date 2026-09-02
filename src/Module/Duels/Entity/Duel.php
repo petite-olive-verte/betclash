@@ -113,6 +113,15 @@ class Duel
     #[ORM\Column(name: 'cancel_reason', type: Types::TEXT, nullable: true)]
     private ?string $cancelReason = null;
 
+    /**
+     * Le commissaire a-t-il demandé que ce duel se rejoue ? C'est une
+     * **intention**, pas une mécanique : la paire et le jeu redeviennent
+     * appariables de toute façon, puisque l'historique ignore les duels
+     * annulés. Le drapeau existe pour que les écrans le disent aux joueurs.
+     */
+    #[ORM\Column(name: 'cancel_replay', options: ['default' => false])]
+    private bool $cancelReplay = false;
+
     #[ORM\Version]
     #[ORM\Column(type: Types::INTEGER)]
     private int $version = 1;
@@ -296,6 +305,11 @@ class Duel
         return $this->cancelReason;
     }
 
+    public function isReplayed(): bool
+    {
+        return $this->cancelReplay;
+    }
+
     public function getVersion(): int
     {
         return $this->version;
@@ -409,6 +423,33 @@ class Duel
         $this->winner = $this->getLeader();
         $this->pointsA = $pointsA;
         $this->pointsB = $pointsB;
+    }
+
+    /**
+     * Le commissaire arrête le duel : match arrangé, blessure, terrain
+     * inondé (doc/03-flow-partie.md §3.1). Le motif est obligatoire et
+     * public — il s'affiche à côté du duel, et c'est ce qui rend la décision
+     * discutable plutôt qu'arbitraire.
+     *
+     * Un duel **réglé** n'est pas de ce ressort : reprendre des gains déjà
+     * versés demande une écriture inverse au livre, et le MVP la réserve à
+     * la commande console du commissaire (doc/13-tickets.md §1).
+     */
+    public function cancel(string $reason, bool $replay): void
+    {
+        $reason = \trim($reason);
+
+        if ('' === $reason) {
+            throw new InvalidDuel('Une annulation sans motif ne se justifie pas : dis pourquoi.');
+        }
+
+        if (DuelStatus::Settled === $this->status) {
+            throw new InvalidDuel('Ce duel est réglé : son annulation reprend des gains déjà versés, et passe par la commande console `betclash:duel:cancel` (MVP-26).');
+        }
+
+        $this->cancelledAt = $this->transitionTo(DuelStatus::Cancelled);
+        $this->cancelReason = \mb_substr($reason, 0, 500);
+        $this->cancelReplay = $replay;
     }
 
     /** Le score se relit des manches : il n'est jamais incrémenté à l'aveugle. */

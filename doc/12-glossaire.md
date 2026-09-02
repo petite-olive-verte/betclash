@@ -25,7 +25,10 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Participant** | `Participant` | Une personne dans **un** évènement : pseudo, avatar, rôle. Porte les points et les jetons. |
 | **Compte** | `User` | Identité persistante optionnelle, rattachée à 0..n participants. Obligatoire pour l'organisateur. |
 | **Session anonyme** | `Session` | Cookie qui relie un téléphone à un participant sans compte. |
-| **Code de reprise** | `recovery_code` | 4 chiffres personnels pour retrouver son participant depuis un autre appareil. |
+| **Code de reprise** | `recovery_code` | 4 chiffres personnels pour retrouver son participant depuis un autre appareil. Coupé par le MVP au profit du lien de reprise (doc/13-tickets.md §1, ADR-014). |
+| **Lien de reprise** | `recovery_nonce` | URL signée valable 10 min, montrée en QR par le commissaire, à usage unique : le nonce est écrit sur le participant et effacé dès qu'il a servi. |
+| **Forfait** | `ParticipantWithdrawn` | Le commissaire sort un joueur de l'appariement : ses duels en suspens sont annulés, ses points et ses jetons lui restent. |
+| **Liste du desk** | `roster` | Tous les participants d'un évènement, forfaits compris — la liste que le commissaire parcourt, à la différence du lobby. |
 | **Joueur** | `role = player` | Participant apparié dans les duels. |
 | **Spectateur / Public** | `role = spectator` | Participant qui parie et vote mais ne joue pas ; le dimanche, les équipes qui ne jouent pas sont le public. |
 | **Organisateur** | `owner_user_id` | Le compte qui a créé l'évènement. Commissaire de droit. |
@@ -72,6 +75,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Fermeture / Coup d'envoi** | `MarketClosed` | Moment où les mises ne sont plus acceptées : la première manche. |
 | **Règlement** | `Settlement`, `MarketSettled` | Distribution de la cagnotte aux gagnants, arrondie au jeton supérieur. |
 | **Remboursement / Annulation** | `MarketVoided` | Toutes les mises rendues : égalité, forfait, blessure, match arrangé. |
+| **À rejouer** | `cancel_replay` | Drapeau posé en annulant un duel : une intention annoncée à la salle, affichée à côté du motif. Elle ne recrée aucun duel. |
 | **Paris annexes** | `side_markets` | Marchés secondaires d'un match d'équipe : score exact, écart, meilleur joueur. |
 | **Ticket** | `BetSlipComponent` | Le panneau persistant en bas de l'écran joueur où l'on compose et valide une mise. |
 | **Feed** | `bet_feed_item`, topic `feed` | Le fil des moments du marché et des décisions du commissaire. |

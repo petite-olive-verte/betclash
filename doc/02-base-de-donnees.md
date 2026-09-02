@@ -151,9 +151,10 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | nickname | varchar(24) | UNIQUE (event_id, lower(nickname)) |
 | avatar | varchar(32) | identifiant d'avatar prédéfini |
 | role | enum `player · spectator` | un spectateur parie mais ne joue pas |
-| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels futurs sont des byes |
+| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels en suspens sont **annulés**, pas transformés en byes (MVP-19 — un bye fabriqué consommerait le bye unique de l'adversaire) |
 | joined_at | timestamptz | |
 | last_seen_at | timestamptz | présence dans le lobby |
+| recovery_nonce | varchar(32) nullable | jeton du lien de reprise en cours, effacé dès qu'il a servi (ADR-014) |
 
 ### `core_session` — session anonyme (le « façon Kahoot »)
 
@@ -205,7 +206,8 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | score_a, score_b | smallint | manches gagnées |
 | points_a, points_b | smallint | issus du barème, figés au règlement |
 | started_at, settled_at, cancelled_at | timestamptz | |
-| cancel_reason | text | |
+| cancel_reason | text | motif de l'annulation, obligatoire et public |
+| cancel_replay | boolean | « à rejouer » : une intention annoncée à la salle, affichée à côté du motif — elle ne recrée aucun duel |
 | version | int | verrou optimiste |
 
 Contraintes :

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Repository;
 
+use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Session;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -25,5 +26,25 @@ final class SessionRepository extends ServiceEntityRepository
     public function findActiveByTokenHash(string $tokenHash): ?Session
     {
         return $this->findOneBy(['tokenHash' => $tokenHash, 'revokedAt' => null]);
+    }
+
+    /**
+     * Les sessions encore ouvertes d'un participant. Il n'y en a qu'une en
+     * temps normal ; il peut en rester plusieurs si un ancien téléphone n'a
+     * jamais été révoqué (doc/05-flow-invitation.md §5.1).
+     *
+     * @return list<Session>
+     */
+    public function activeOf(Participant $participant): array
+    {
+        /** @var list<Session> $sessions */
+        $sessions = $this->createQueryBuilder('s')
+            ->andWhere('s.participant = :participant')
+            ->andWhere('s.revokedAt IS NULL')
+            ->setParameter('participant', $participant)
+            ->getQuery()
+            ->getResult();
+
+        return $sessions;
     }
 }

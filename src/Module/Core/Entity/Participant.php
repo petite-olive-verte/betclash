@@ -53,6 +53,18 @@ class Participant
     #[ORM\Column(name: 'last_seen_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $lastSeenAt;
 
+    /**
+     * Le jeton du dernier lien de reprise donné par le commissaire, s'il n'a
+     * pas encore servi (MVP-19, doc/13-tickets.md §1).
+     *
+     * Il rend le lien **à usage unique** : la signature seule le laisserait
+     * rejouer autant de fois qu'on veut pendant ses dix minutes, et un QR
+     * s'attrape en photo par-dessus une épaule. Demander un nouveau lien
+     * écrase celui-ci ; le consommer l'efface.
+     */
+    #[ORM\Column(name: 'recovery_nonce', length: 32, nullable: true)]
+    private ?string $recoveryNonce = null;
+
     public function __construct(
         Event $event,
         Nickname $nickname,
@@ -126,9 +138,45 @@ class Participant
     }
 
     /**
+     * Le commissaire demande un lien de reprise pour ce joueur. Le jeton rendu
+     * n'est valable que jusqu'au prochain, ou jusqu'à son usage.
+     */
+    public function openRecovery(): string
+    {
+        return $this->recoveryNonce = \bin2hex(\random_bytes(16));
+    }
+
+    /**
+     * Ce jeton est-il celui du lien en cours ? C'est ce que l'écran de
+     * confirmation regarde : un lien mort se dit tout de suite, et non après
+     * que le joueur a appuyé.
+     */
+    public function awaitsRecovery(string $nonce): bool
+    {
+        return null !== $this->recoveryNonce && \hash_equals($this->recoveryNonce, $nonce);
+    }
+
+    /** Le lien a servi : il ne resservira pas. */
+    public function consumeRecovery(string $nonce): bool
+    {
+        if (!$this->awaitsRecovery($nonce)) {
+            return false;
+        }
+
+        $this->recoveryNonce = null;
+
+        return true;
+    }
+
+    /**
      * Forfait : le participant garde ses points, ses jetons et son historique,
-     * mais il ne joue plus et ne mise plus. Ses duels à venir deviennent des
-     * byes (doc/03-flow-partie.md).
+     * mais il ne joue plus et ne mise plus.
+     *
+     * Ses duels en suspens sont **annulés**, et non transformés en byes malgré
+     * doc/02-base-de-donnees.md §4 et doc/08-appariement-suisse.md §6 : un bye
+     * fabriqué consommerait le bye unique auquel son adversaire a droit et ne
+     * lui rapporterait aucun point. L'adversaire se retrouve sans duel ce
+     * tour-ci — ce qu'est un bye en pratique, sans ses effets de bord (MVP-19).
      */
     public function withdraw(): void
     {

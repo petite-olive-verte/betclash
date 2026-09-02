@@ -25,6 +25,20 @@ enum DuelStatus: string
     case Cancelled = 'cancelled';
     case Bye = 'bye';
 
+    /**
+     * Les duels qui restent à jouer : ni réglés, ni annulés, ni exempts.
+     *
+     * Ce sont ceux qu'une clôture de phase ou un forfait emporte, et ceux que
+     * le desk propose d'arrêter. La liste vit ici plutôt que recopiée dans
+     * chaque requête : elle est la définition d'« en suspens ».
+     *
+     * @return list<self>
+     */
+    public static function pending(): array
+    {
+        return [self::Announced, self::Running];
+    }
+
     public function canGoTo(self $target): bool
     {
         return \in_array($target, $this->nextStatuses(), true);
