@@ -1,0 +1,67 @@
+{# Le dimanche, en tête du téléphone (MVP-22). Il ne se joue qu'un match à la
+   fois : ou bien le lecteur en est, ou bien il en est le public
+   (doc/12-glossaire.md, « Rotation »). Aucun artboard ne couvre cet écran ;
+   il transpose « Joueur · Ton duel annoncé / en cours / terminé ».
+
+   Deux états prennent une mise en page à eux — le verdict et le direct, pour
+   qui joue. Tout le reste, y compris le public à tous les états, partage le
+   même bloc « qui joue contre qui, à quel jeu ».
+
+   La balise porte son identifiant à elle : c'est la cible que Mercure
+   remplace, donc le fragment poussé doit la reposer telle quelle. #}
+<section class="focus" id="ton-match">
+    {%- if teamMatch -%}
+        {% if teamMatch.mine and teamMatch.status.value == 'settled' %}
+            <p class="focus__eyebrow">👥 Ton match — terminé</p>
+            <div class="focus__verdict">
+                <p class="focus__outcome">{{ teamMatch.won ? 'Ton équipe gagne' : 'Ton équipe perd' }}</p>
+                <p class="focus__score tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</p>
+                <p class="focus__against">
+                    {{ teamMatch.teamName }} contre {{ teamMatch.opponentName }}{% if teamMatch.game %} · {{ teamMatch.game }}{% endif %}
+                </p>
+            </div>
+        {% elseif teamMatch.mine and teamMatch.status.value == 'running' %}
+            <p class="focus__eyebrow">
+                👥 Ton match
+                <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
+            </p>
+            <div class="focus__tally">
+                <span class="focus__side"><span class="focus__who">{{ teamMatch.teamName }}</span></span>
+                <span class="focus__score tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</span>
+                <span class="focus__side"><span class="focus__who focus__opponent">{{ teamMatch.opponentName }}</span></span>
+            </div>
+            <p class="focus__meta">manches</p>
+            <p class="card__note">Le greffier saisit les manches — le score se met à jour tout seul.</p>
+        {% else %}
+            <p class="focus__eyebrow">
+                👥 {{ teamMatch.mine ? 'Ton match' : 'Tu es public' }} — Match {{ teamMatch.number }}
+                {%- if teamMatch.status.value == 'running' %}
+                    <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
+                {% endif -%}
+            </p>
+            <div class="card focus__facing">
+                <span>
+                    <span class="focus__opponent">{{ teamMatch.teamName }} contre {{ teamMatch.opponentName }}</span><br>
+                    <span class="focus__legs">
+                        {%- if teamMatch.status.value == 'announced' -%}
+                            Première à {{ teamMatch.legsToWin }} manche{{ teamMatch.legsToWin > 1 ? 's' }} gagnante{{ teamMatch.legsToWin > 1 ? 's' }}
+                        {%- else -%}
+                            <span class="tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</span> · manches
+                        {%- endif -%}
+                    </span>
+                </span>
+            </div>
+            <div class="card focus__where">
+                <span class="focus__game">🎲 {{ teamMatch.game ?? 'Jeu à confirmer' }}</span>
+            </div>
+            {# Le bouton n'est que pour le public : un membre des deux camps ne
+               mise ni pour ni contre son équipe (doc/06-paris-et-cotes.md §5),
+               et l'écran ne le lui propose pas plutôt que de le lui refuser. #}
+            {% if not teamMatch.mine and teamMarket %}
+                <a class="button push" href="{{ path('market', {code: event.joinCode, id: teamMarket}) }}">
+                    {{ teamMatch.isBettable ? 'Parie sur ce match' : 'Les paris sont fermés — voir le marché' }}
+                </a>
+            {% endif %}
+        {% endif %}
+    {%- endif -%}
+</section>

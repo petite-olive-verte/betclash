@@ -8,6 +8,7 @@ use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Event\TeamMatchCancelled;
 use App\Module\Teams\Event\TeamMatchLegRecorded;
 use App\Module\Teams\Event\TeamRankingUpdated;
 use App\Module\Teams\Event\TeamsComposed;
@@ -18,12 +19,13 @@ use Symfony\Component\Uid\Uuid;
 /**
  * La partie bouge sous le mur (MVP-18).
  *
- * Six faits changent ce que le vidéoprojecteur devrait montrer, et aucun d'eux
+ * Sept faits changent ce que le vidéoprojecteur devrait montrer, et aucun d'eux
  * ne sait qu'un mur existe : un tour publié remplit la grille, une manche
  * saisie fait bouger le score géant, un classement recalculé change les dix
  * lignes projetées, une équipe composée remplit une colonne du draft (MVP-20),
  * et le dimanche, une manche de match d'équipe puis le classement par équipe
- * qui la suit (MVP-21).
+ * qui la suit (MVP-21), enfin l'annulation d'un match, qui fait passer le mur
+ * au suivant plutôt que de l'y laisser (MVP-22).
  *
  * Ce listener n'est que le traducteur : il ne publie rien, il redit ces faits
  * dans le vocabulaire de Core. C'est ce qui laisse `Realtime\MasterPublisher`
@@ -74,6 +76,12 @@ final readonly class OnRoomMoved
     public function onTeamMatchLegRecorded(TeamMatchLegRecorded $recorded): void
     {
         $this->announce($recorded->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamMatchCancelled(TeamMatchCancelled $cancelled): void
+    {
+        $this->announce($cancelled->eventId);
     }
 
     /**

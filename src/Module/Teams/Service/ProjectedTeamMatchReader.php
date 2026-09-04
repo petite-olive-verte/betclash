@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Teams\Service;
+
+use App\Module\Core\Entity\Event;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Contract\ProjectedTeamMatch;
+use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
+use App\Module\Teams\Domain\TeamMatchFocus;
+use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Repository\TeamMatchRepository;
+
+/**
+ * Le match du dimanche, aplati pour le mur (MVP-22).
+ *
+ * Le service charge, la règle de domaine élit — la même que celle du
+ * téléphone, sans quoi le mur et la salle ne parleraient pas du même match.
+ * Il n'a pas la garde de phase du lecteur joueur : le mur obéit au
+ * commissaire, pas au programme.
+ */
+final readonly class ProjectedTeamMatchReader implements ProjectedTeamMatchReaderInterface
+{
+    public function __construct(
+        private TeamMatchRepository $matches,
+        private CatalogueReaderInterface $catalogue,
+    ) {
+    }
+
+    public function projected(Event $event): ?ProjectedTeamMatch
+    {
+        $match = TeamMatchFocus::of($this->matches->ofEvent($event));
+
+        return $match instanceof TeamMatch ? $this->flatten($event, $match) : null;
+    }
+
+    private function flatten(Event $event, TeamMatch $match): ProjectedTeamMatch
+    {
+        return new ProjectedTeamMatch(
+            $match->getId()->toRfc4122(),
+            $match->getStatus(),
+            $match->getNumber(),
+            $match->getTeamA()->getId()->toRfc4122(),
+            $match->getTeamA()->getName(),
+            $match->getTeamB()->getId()->toRfc4122(),
+            $match->getTeamB()->getName(),
+            $this->gameName($event, $match),
+            $match->getScoreA(),
+            $match->getScoreB(),
+            $match->getWinner()?->getId()->toRfc4122(),
+        );
+    }
+
+    /**
+     * Un jeu retiré du catalogue après coup n'a plus de nom, et le mur s'en
+     * passe plutôt que d'inventer un libellé.
+     */
+    private function gameName(Event $event, TeamMatch $match): ?string
+    {
+        $wanted = $match->getGameId()->toRfc4122();
+
+        foreach ($this->catalogue->forTeams($event) as $game) {
+            if ($game->id->toRfc4122() === $wanted) {
+                return $game->name;
+            }
+        }
+
+        return null;
+    }
+}
