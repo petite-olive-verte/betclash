@@ -244,14 +244,20 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 ### `team_team`
 `id, event_id, name, color, captain_id (uuid → participant), seed (smallint), points, wins, losses, created_at`
 
+`color` **n'est pas créée** (MVP-20) : rien ne dit d'où sortirait sa valeur — ni `TeamsConfig`, ni un token de `assets/styles/`, et l'artboard « Maître · Draft » ne peint pas quatre couleurs, il peint la colonne « au tour de » en or. `design/README.md` demande de signaler un token manquant plutôt que de l'inventer. La colonne reviendra avec sa palette.
+
 ### `team_member`
-`id, team_id, participant_id, picked_at_round (smallint), UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe.
+`id, event_id, team_id, participant_id, created_at, UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe. Le capitaine est membre de sa propre équipe : MVP-21 crédite *chaque membre* du vainqueur.
+
+`event_id` est **ajoutée** (MVP-20) : la contrainte `UNIQUE (event_id, participant_id)` ci-dessus l'exige, et l'invariant 2 du §1 la demande de toute table métier. `picked_at_round` n'est **pas créée** : c'est le numéro de tour du draft, et le draft en direct est coupé (ADR-015).
 
 ### `team_draft`
 `id, event_id UNIQUE, mode enum (draft · random · free), status enum (pending · running · completed), order jsonb (liste ordonnée des team_id, ex. serpentin), current_pick smallint, version int`
 
 ### `team_draft_pick`
 `id, draft_id, pick_number smallint UNIQUE (draft_id, pick_number), team_id, participant_id, picked_by (uuid capitaine), picked_at`
+
+Ces deux tables **ne sont pas créées** par le MVP : elles portent le draft en direct, coupé par ADR-015. Les modes `random` et `free` supposent le même objet.
 
 ### `team_match`
 

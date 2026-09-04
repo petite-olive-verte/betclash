@@ -1,0 +1,572 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\WithdrawParticipant;
+use App\Module\Duels\Domain\RankingRow;
+use App\Module\Duels\Entity\RankingSnapshot;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Repository\TeamMemberRepository;
+use App\Module\Teams\Repository\TeamRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * L'onglet « Équipes » du desk (MVP-20).
+ *
+ * Le draft se dit à voix haute et le commissaire enregistre : on regarde ce
+ * qu'il obtient en appuyant, et ce qu'on lui refuse. C'est un écran tenu
+ * debout, au milieu du bruit, un samedi soir.
+ */
+final class DeskTeamsTest extends WebTestCase
+{
+    private const string PASSWORD = 'change-moi';
+
+    /** Les joueurs entrés dans la partie, dans l'ordre où ils arrivent. */
+    private const array ROSTER = ['Alice', 'Bob', 'Chloé', 'David', 'Eva', 'Malo'];
+
+    private KernelBrowser $client;
+
+    private string $code;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+
+        foreach (self::ROSTER as $nickname) {
+            $this->joins($nickname);
+            $this->client->getCookieJar()->clear();
+        }
+
+        $this->joins('Olive');
+        $this->takesTheDesk();
+    }
+
+    #[TestDox("Un joueur sans le mot de passe n'atteint pas les équipes")]
+    public function testAPlayerWithoutThePasswordDoesNotReachTheTeams(): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Curieuse');
+
+        $this->client->request('GET', $this->teams());
+
+        self::assertResponseRedirects('/e/'.$this->code.'/staff');
+    }
+
+    #[TestDox('Sans équipe formée, l\'écran propose quatre capitaines à valider')]
+    public function testWithoutTeamsTheScreenProposesFourCaptainsToConfirm(): void
+    {
+        $crawler = $this->client->request('GET', $this->teams());
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(4, $crawler->filter('select[name="captains[]"]'));
+        self::assertSelectorExists('button:contains("Former les 4 équipes")');
+    }
+
+    #[TestDox('Former les équipes pose quatre équipes nommées d\'après leur capitaine')]
+    public function testFormingTheTeamsCreatesFourTeamsNamedAfterTheirCaptain(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        self::assertResponseRedirects($this->teams());
+
+        $teams = $this->allTeams();
+        self::assertCount(4, $teams);
+        self::assertSame(
+            ['Équipe Alice', 'Équipe Bob', 'Équipe Chloé', 'Équipe David'],
+            \array_map(static fn (Team $team): string => $team->getName(), $teams),
+        );
+        self::assertSame([1, 2, 3, 4], \array_map(static fn (Team $team): int => $team->getSeed(), $teams));
+    }
+
+    #[TestDox('Le capitaine est membre de sa propre équipe')]
+    public function testTheCaptainIsAMemberOfTheirOwnTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $membership = self::getContainer()->get(TeamMemberRepository::class)->byParticipant($this->event());
+
+        self::assertSame(
+            'Équipe Alice',
+            $membership[$this->participant('Alice')->getId()->toRfc4122()]->getTeam()->getName(),
+        );
+    }
+
+    #[TestDox('On ne forme pas les équipes deux fois')]
+    public function testTheTeamsAreNotFormedTwice(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        // L'écran retire son formulaire dès que les équipes existent : le
+        // second envoi ne peut venir que d'un double appui, d'un retour
+        // arrière ou d'un deuxième desk. C'est le serveur qui doit refuser,
+        // donc c'est le serveur qu'on interroge.
+        $this->client->request('POST', $this->teams().'/create', [
+            '_csrf_token' => $this->token(),
+            'captains' => \array_map(
+                fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
+                ['Eva', 'Malo', 'Olive', 'Alice'],
+            ),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'déjà constituées');
+        self::assertCount(4, $this->allTeams());
+    }
+
+    #[TestDox('Un même capitaine ne mène pas deux équipes')]
+    public function testTheSameCaptainDoesNotLeadTwoTeams(): void
+    {
+        $this->forms('Alice', 'Alice', 'Chloé', 'David');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'capitaine de deux équipes');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Affecter un joueur le met dans l\'équipe, et le sort des restants')]
+    public function testAssigningAPlayerPutsThemInTheTeamAndOutOfTheRest(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Eva', 'Équipe Alice');
+
+        self::assertResponseRedirects($this->teams());
+        self::assertSame('Équipe Alice', $this->teamOf('Eva'));
+
+        $this->client->request('GET', $this->teams());
+        self::assertSelectorTextContains('.card__note', '2 joueurs encore sans équipe');
+    }
+
+    #[TestDox('Réaffecter un joueur le déplace, sans qu\'il faille le retirer d\'abord')]
+    public function testReassigningAPlayerMovesThemWithoutHavingToRemoveThemFirst(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Eva', 'Équipe Alice');
+        $this->assigns('Eva', 'Équipe Bob');
+
+        self::assertResponseRedirects($this->teams());
+        self::assertSame('Équipe Bob', $this->teamOf('Eva'));
+    }
+
+    #[TestDox('Un joueur peut ressortir de toute équipe')]
+    public function testAPlayerCanLeaveEveryTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Eva', 'Équipe Alice');
+        $this->assigns('Eva', null);
+
+        self::assertResponseRedirects($this->teams());
+        self::assertNull($this->teamOf('Eva'));
+    }
+
+    #[TestDox("Un capitaine qui ne s'est pas réveillé se sort de son équipe")]
+    public function testACaptainWhoDidNotWakeUpIsTakenOutOfTheirTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Alice', null);
+
+        self::assertResponseRedirects($this->teams());
+        self::assertNull($this->teamOf('Alice'));
+
+        // L'équipe garde son nom : la salle a appris « l'équipe d'Alice » la
+        // veille, et changer de capitaine est un geste que le MVP n'a pas.
+        self::assertSame('Équipe Alice', $this->allTeams()[0]->getName());
+    }
+
+    #[TestDox('Un formulaire sans jeton valide ne forme aucune équipe')]
+    public function testAFormWithoutAValidTokenFormsNoTeam(): void
+    {
+        $this->client->request('POST', $this->teams().'/create', ['_csrf_token' => 'au-hasard']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Un joueur étranger à la partie ne s\'affecte pas')]
+    public function testAPlayerFromOutsideTheEventIsNotAssigned(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $this->client->request('POST', $this->teams().'/assign', [
+            '_csrf_token' => $this->token(),
+            'participant' => '0192c3a4-0000-7000-8000-000000000000',
+            'team' => $this->team('Équipe Alice')->getId()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'pas dans cette partie');
+    }
+
+    #[TestDox('Une équipe qui n\'existe pas ne reçoit personne')]
+    public function testATeamThatDoesNotExistReceivesNobody(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $this->client->request('POST', $this->teams().'/assign', [
+            '_csrf_token' => $this->token(),
+            'participant' => $this->participant('Eva')->getId()->toRfc4122(),
+            'team' => '0192c3a4-0000-7000-8000-000000000000',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Cette équipe n\'existe pas');
+        self::assertNull($this->teamOf('Eva'));
+    }
+
+    #[TestDox('Une fois les équipes posées, l\'écran ne repropose plus de capitaines')]
+    public function testOnceTheTeamsAreSetTheScreenNoLongerProposesCaptains(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $crawler = $this->client->request('GET', $this->teams());
+
+        self::assertCount(0, $crawler->filter('select[name="captains[]"]'));
+        self::assertSelectorTextContains('.card__eyebrow', 'La composition');
+    }
+
+    #[TestDox("L'écran montre l'effectif de chaque équipe, capitaine compris")]
+    public function testTheScreenShowsTheHeadcountOfEachTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Eva', 'Équipe Alice');
+
+        $crawler = $this->client->request('GET', $this->teams());
+        $effectifs = $crawler->filter('.row__role')->each(static fn ($row): string => \preg_replace('/\s+/u', ' ', \trim($row->text())) ?? '');
+
+        // Le capitaine compte dans son propre effectif : MVP-21 crédite
+        // « chaque membre » du vainqueur, et il est du nombre.
+        self::assertStringStartsWith('2 joueurs · capitaine Alice', $effectifs[0]);
+        self::assertStringStartsWith('1 joueur · capitaine Bob', $effectifs[1]);
+    }
+
+    #[TestDox('Un envoi sans capitaine du tout est refusé, et ne forme rien')]
+    public function testFormingWithoutAnyCaptainIsRefused(): void
+    {
+        // Le formulaire pose quatre cases obligatoires : un envoi vide ne peut
+        // venir que d'ailleurs. C'est le serveur qui compte, pas le navigateur.
+        $this->client->request('POST', $this->teams().'/create', ['_csrf_token' => $this->token()]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Il faut 4 capitaines');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox("Un refus rend au commissaire les capitaines qu'il avait choisis")]
+    public function testARefusalGivesTheCommissionerBackTheCaptainsTheyChose(): void
+    {
+        // Alice deux fois : le refus porte sur une seule case, et reprendre
+        // les trois autres ferait tout retaper devant la salle.
+        $this->forms('Alice', 'Alice', 'Malo', 'Eva');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(
+            ['Alice', 'Alice', 'Malo', 'Eva'],
+            $this->selectedCaptains(),
+        );
+    }
+
+    #[TestDox("Sans refus, l'écran propose les quatre premiers du classement")]
+    public function testWithoutARefusalTheScreenProposesTheTopRankedCaptains(): void
+    {
+        $this->ranks('Malo', 'Eva', 'David', 'Chloé', 'Bob', 'Alice');
+
+        $this->client->request('GET', $this->teams());
+
+        self::assertSame(['Malo', 'Eva', 'David', 'Chloé'], $this->selectedCaptains());
+    }
+
+    #[TestDox("Le classement donne l'ordre, mais c'est le roster qui donne la population")]
+    public function testTheRankingGivesTheOrderAndTheRosterGivesThePopulation(): void
+    {
+        $this->joins('Sonia', role: 'spectator');
+        $this->takesTheDesk();
+
+        // Eva partira forfait, Sonia n'a jamais joué : ni l'une ni l'autre ne
+        // mène une équipe, et le suivant remonte capitaine plutôt que de
+        // laisser un trou.
+        $this->ranks('Malo', 'Eva', 'David', 'Chloé', 'Bob', 'Alice');
+        self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
+
+        $this->client->request('GET', $this->teams());
+
+        self::assertSame(['Malo', 'David', 'Chloé', 'Bob'], $this->selectedCaptains());
+    }
+
+    #[TestDox("Une spectatrice n'entre dans aucune équipe")]
+    public function testASpectatorEntersNoTeam(): void
+    {
+        $this->joins('Sonia', role: 'spectator');
+        $this->takesTheDesk();
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        // « Un spectateur parie et vote, mais ne joue pas. » Sa ligne n'est pas
+        // sur l'écran, et l'envoi forgé qui la contournerait est refusé.
+        $crawler = $this->client->request('GET', $this->teams());
+        self::assertNotContains('🦊 Sonia', $crawler->filter('.row__nickname')->each(static fn ($row): string => $row->text()));
+
+        $this->client->request('POST', $this->teams().'/assign', [
+            '_csrf_token' => $this->token(),
+            'participant' => $this->participant('Sonia')->getId()->toRfc4122(),
+            'team' => $this->team('Équipe Alice')->getId()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertNull($this->teamOf('Sonia'));
+    }
+
+    #[TestDox('Un jeton expiré ne reprend pas non plus les capitaines choisis')]
+    public function testAnExpiredTokenDoesNotTakeBackTheChosenCaptainsEither(): void
+    {
+        $this->client->request('POST', $this->teams().'/create', [
+            '_csrf_token' => 'au-hasard',
+            'captains' => \array_map(
+                fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
+                ['Malo', 'Eva', 'Bob', 'Alice'],
+            ),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertSame(['Malo', 'Eva', 'Bob', 'Alice'], $this->selectedCaptains());
+    }
+
+    #[TestDox('Une case de capitaine laissée vide se dit « il en manque »')]
+    public function testAnEmptyCaptainSlotSaysOneIsMissing(): void
+    {
+        $this->client->request('POST', $this->teams().'/create', [
+            '_csrf_token' => $this->token(),
+            'captains' => [$this->participant('Alice')->getId()->toRfc4122(), '', '', ''],
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'tu en as désigné 1');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Un membre déclaré forfait reste sortable de son équipe')]
+    public function testAMemberDeclaredForfeitCanStillBeTakenOutOfTheirTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->assigns('Eva', 'Équipe Alice');
+
+        self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
+
+        // Le mur la montre encore dans sa colonne, et l'effectif la compte
+        // encore : le desk doit donc encore pouvoir l'en sortir. Filtrée sur
+        // les seuls actifs, sa ligne disparaissait et elle devenait inamovible.
+        $this->assigns('Eva', null);
+
+        self::assertResponseRedirects($this->teams());
+        self::assertNull($this->teamOf('Eva'));
+    }
+
+    #[TestDox("Un forfait qu'aucune équipe ne tient ne revient pas dans la liste")]
+    public function testAForfeitNobodyPickedDoesNotComeBackToTheList(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
+
+        $crawler = $this->client->request('GET', $this->teams());
+        $names = $crawler->filter('.row__nickname')->each(static fn ($row): string => $row->text());
+
+        self::assertNotContains('🦊 Eva', $names);
+    }
+
+    #[TestDox("Un formulaire d'affectation sans jeton valide n'affecte personne")]
+    public function testAnAssignmentWithoutAValidTokenAssignsNobody(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $this->client->request('POST', $this->teams().'/assign', [
+            '_csrf_token' => 'au-hasard',
+            'participant' => $this->participant('Eva')->getId()->toRfc4122(),
+            'team' => $this->team('Équipe Alice')->getId()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertNull($this->teamOf('Eva'));
+    }
+
+    /**
+     * Le pseudo sélectionné dans chaque case de capitaine, ou `null` quand la
+     * case est vide.
+     *
+     * @return list<?string>
+     */
+    private function selectedCaptains(): array
+    {
+        return $this->client->getCrawler()->filter('select[name="captains[]"]')->each(
+            static function ($select): ?string {
+                $selected = $select->filter('option[selected]');
+
+                return 0 === $selected->count() ? null : \trim(\mb_substr($selected->first()->text(), 2));
+            },
+        );
+    }
+
+    /**
+     * Poser un classement individuel, du premier au dernier.
+     *
+     * On écrit l'instantané que le lecteur relit, plutôt que de jouer six
+     * duels : ce qui est sous le test ici, c'est le pré-remplissage, pas le
+     * calcul du classement — `RankingTest` s'en charge.
+     */
+    private function ranks(string ...$nicknames): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $rank = 1;
+
+        foreach ($nicknames as $nickname) {
+            $snapshot = new RankingSnapshot($this->event(), $this->participant($nickname));
+            $snapshot->record(new RankingRow(
+                $this->participant($nickname)->getId()->toRfc4122(),
+                $rank,
+                100 - $rank,
+                0, 0, 0, 0, 0,
+            ));
+            $entityManager->persist($snapshot);
+            ++$rank;
+        }
+
+        $entityManager->flush();
+        $entityManager->clear();
+    }
+
+    /** Le geste du commissaire : il corrige les capitaines proposés et valide. */
+    private function forms(string ...$captains): void
+    {
+        $this->client->request('GET', $this->teams());
+
+        $this->client->submitForm('Former les 4 équipes', [
+            'captains' => \array_map(
+                fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
+                $captains,
+            ),
+        ]);
+    }
+
+    /** Le geste suivant : il pose un joueur dans une équipe, ou l'en sort. */
+    private function assigns(string $nickname, ?string $team): void
+    {
+        $this->client->request('GET', $this->teams());
+
+        $this->client->submitForm('Affecter '.$nickname, [
+            'team' => null === $team ? '' : $this->team($team)->getId()->toRfc4122(),
+        ]);
+    }
+
+    /** Le nom de l'équipe d'un joueur, relu en base, ou `null` s'il n'en a pas. */
+    private function teamOf(string $nickname): ?string
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $member = self::getContainer()->get(TeamMemberRepository::class)
+            ->of($this->event(), $this->participant($nickname));
+
+        return $member?->getTeam()->getName();
+    }
+
+    /** @return list<Team> */
+    private function allTeams(): array
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        return self::getContainer()->get(TeamRepository::class)->ofEvent($this->event());
+    }
+
+    private function team(string $name): Team
+    {
+        foreach ($this->allTeams() as $team) {
+            if ($team->getName() === $name) {
+                return $team;
+            }
+        }
+
+        self::fail(\sprintf('L\'équipe « %s » n\'existe pas.', $name));
+    }
+
+    /**
+     * Le jeton que la page vient de rendre. On le lit sur l'écran plutôt que
+     * dans le gestionnaire : c'est celui que le navigateur du commissaire
+     * renverrait, et il exige la session que le desk a ouverte.
+     */
+    private function token(): string
+    {
+        $value = $this->client->request('GET', $this->teams())
+            ->filter('input[name="_csrf_token"]')->first()->attr('value');
+        self::assertIsString($value);
+
+        return $value;
+    }
+
+    private function teams(): string
+    {
+        return '/e/'.$this->code.'/desk/teams';
+    }
+
+    private function event(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['joinCode' => $this->code]);
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+
+    private function participant(string $nickname): Participant
+    {
+        $participant = self::getContainer()->get(ParticipantRepository::class)
+            ->findOneBy(['event' => $this->event(), 'nickname' => $nickname]);
+        self::assertInstanceOf(Participant::class, $participant);
+
+        return $participant;
+    }
+
+    private function takesTheDesk(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/staff');
+        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
+    }
+
+    private function joins(string $nickname, string $role = 'player'): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => $role,
+        ]);
+        $this->client->followRedirect();
+    }
+}

@@ -13,6 +13,7 @@ use App\Module\Duels\Contract\ProjectedDuelReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Contract\RoundGridReaderInterface;
+use App\Module\Teams\Contract\TeamReaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -40,6 +41,7 @@ final readonly class MasterScreen
         private ProjectedDuelReaderInterface $projected,
         private RankingReaderInterface $rankings,
         private MarketLocatorInterface $markets,
+        private TeamReaderInterface $teams,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
     ) {
@@ -62,6 +64,7 @@ final readonly class MasterScreen
             MasterView::Round => $this->grid($event),
             MasterView::Duel => $this->duel($event),
             MasterView::Ranking => $this->ranking($event),
+            MasterView::Draft => $this->draft($event),
         };
     }
 
@@ -153,6 +156,24 @@ final readonly class MasterScreen
             'rows' => \array_slice($rows, 0, self::TOP),
             'total' => \count($rows),
             'shown' => self::TOP,
+        ];
+    }
+
+    /**
+     * Les équipes du dimanche et le bandeau des restants (artboard « Maître ·
+     * Draft »).
+     *
+     * Il n'y a pas de « au tour de : Alice » : c'est l'indicateur du draft en
+     * direct, et il n'a plus d'objet quand le tour de parole se tient à voix
+     * haute (doc/13-tickets.md §1).
+     *
+     * @return array<string, mixed>
+     */
+    private function draft(Event $event): array
+    {
+        return [
+            'teams' => $this->teams->teams($event),
+            'unassigned' => $this->teams->unassigned($event),
         ];
     }
 

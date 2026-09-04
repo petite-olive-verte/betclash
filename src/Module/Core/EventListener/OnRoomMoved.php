@@ -8,6 +8,7 @@ use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Event\TeamsComposed;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
@@ -15,10 +16,11 @@ use Symfony\Component\Uid\Uuid;
 /**
  * La partie bouge sous le mur (MVP-18).
  *
- * Trois faits de Duels changent ce que le vidéoprojecteur devrait montrer, et
- * aucun d'eux ne sait qu'un mur existe : un tour publié remplit la grille, une
+ * Quatre faits changent ce que le vidéoprojecteur devrait montrer, et aucun
+ * d'eux ne sait qu'un mur existe : un tour publié remplit la grille, une
  * manche saisie fait bouger le score géant, un classement recalculé change les
- * dix lignes projetées.
+ * dix lignes projetées, et une équipe composée remplit une colonne du draft
+ * (MVP-20).
  *
  * Ce listener n'est que le traducteur : il ne publie rien, il redit ces faits
  * dans le vocabulaire de Core. C'est ce qui laisse `Realtime\MasterPublisher`
@@ -27,7 +29,7 @@ use Symfony\Component\Uid\Uuid;
  * un `EventListener` est en revanche la voie normale — c'est déjà ce que fait
  * `Betting\EventListener\OnDuelStarted` (doc/01-architecture.md §3.4).
  *
- * Trois faits **rares**, choisis pour ça. Les cotes bougent des centaines de
+ * Des faits **rares**, choisis pour ça. Les cotes bougent des centaines de
  * fois dans un week-end et ont leur propre canal, chirurgical.
  *
  * Le verdict passe par `IndividualRankingUpdated` et non par `DuelSettled` :
@@ -57,6 +59,12 @@ final readonly class OnRoomMoved
     public function onIndividualRankingUpdated(IndividualRankingUpdated $updated): void
     {
         $this->announce($updated->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamsComposed(TeamsComposed $composed): void
+    {
+        $this->announce($composed->eventId);
     }
 
     private function announce(Uuid $eventId): void
