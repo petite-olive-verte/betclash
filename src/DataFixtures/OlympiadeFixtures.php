@@ -178,7 +178,7 @@ final readonly class OlympiadeFixtures
             new Phase($event, 2, PhaseKind::Vote, 'Samedi soir — meilleur jeu de duel', $saturday->setTime(18, 30), ['scope' => 'duel_games']),
             new Phase($event, 3, PhaseKind::Draft, 'Samedi soir — draft', $saturday->setTime(19, 30)),
             new Phase($event, 4, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $sunday->setTime(10, 0)),
-            new Phase($event, 5, PhaseKind::Vote, "Dimanche — meilleur jeu d'équipe", $sunday->setTime(17, 0)),
+            new Phase($event, 5, PhaseKind::Vote, "Dimanche — meilleur jeu d'équipe", $sunday->setTime(17, 0), ['scope' => 'team_games']),
             new Phase($event, 6, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
         ];
     }

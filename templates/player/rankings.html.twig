@@ -5,10 +5,10 @@
 {% block body %}
     {{ include('realtime/_subscription.html.twig') }}
 
-    {# Artboard « Joueur · Classements ». Les créateurs (#24) n'ont encore rien
-       à montrer, et une pastille morte est un mensonge — les équipes, elles,
-       apparaissent dès le premier match d'équipe réglé, et pas avant : le
-       samedi ne doit rien voir changer (MVP-21). #}
+    {# Artboard « Joueur · Classements ». Les créateurs apparaissent au premier
+       scrutin dépouillé, les équipes au premier match du dimanche réglé, et
+       pas avant : une pastille morte est un mensonge, et le samedi ne doit
+       rien voir changer (MVP-21, MVP-23). #}
     <main class="screen screen--tabbed">
         <header class="header">
             <p class="header__brand">{{ event.name }}</p>
@@ -55,6 +55,17 @@
                 partis, le gain n'arrive qu'au règlement.
             </p>
         </section>
+
+        {% if creators is not empty %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Créateurs</h2>
+
+                {# Pas de ligne épinglée ici, contrairement aux trois autres
+                   classements : la plupart des joueurs n'ont pas apporté de
+                   jeu, et « tu n'y es pas » n'apprendrait rien à personne. #}
+                {{ include('ranking/_creator.html.twig') }}
+            </section>
+        {% endif %}
 
         {% if teams is not empty %}
             <section class="board-section">

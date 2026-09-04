@@ -11,6 +11,7 @@ use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\RankedTeam;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Shared\Realtime\Subscription;
@@ -23,13 +24,14 @@ use Symfony\Component\Routing\Attribute\Route;
  * La page « Classements » du téléphone (MVP-17, artboard « Joueur ·
  * Classements »).
  *
- * Trois classements au plus : les créateurs (#24) n'ont encore rien à montrer,
- * et celui des équipes n'apparaît qu'une fois un match du dimanche réglé — une
- * pastille morte est un mensonge (MVP-21).
+ * Quatre classements au plus : celui des créateurs n'apparaît qu'au premier
+ * scrutin dépouillé, celui des équipes qu'une fois un match du dimanche réglé
+ * — une pastille morte est un mensonge (MVP-21, MVP-23).
  *
  * Core compose, comme il le fait déjà pour « ton duel » : l'individuel vient
- * d'un contrat de Duels, les parieurs d'un contrat de Betting, et aucun des
- * deux modules n'apprend l'existence de l'autre (doc/01-architecture.md §3.4).
+ * d'un contrat de Duels, les parieurs d'un contrat de Betting, les créateurs
+ * d'un contrat de Games, et aucun de ces modules n'apprend l'existence des
+ * autres (doc/01-architecture.md §3.4).
  */
 final class PlayerRankingController extends AbstractController
 {
@@ -38,6 +40,7 @@ final class PlayerRankingController extends AbstractController
         private readonly Subscription $subscription,
         private readonly RankingReaderInterface $rankings,
         private readonly BettorRankingReaderInterface $bettors,
+        private readonly CreatorRankingReaderInterface $creators,
         private readonly TeamReaderInterface $teams,
     ) {
     }
@@ -65,6 +68,8 @@ final class PlayerRankingController extends AbstractController
         // réglé, et la section ne s'affiche alors pas : une pastille morte est
         // un mensonge (MVP-21).
         $teams = $this->teams->ranking($event);
+        // Games rend une liste vide tant qu'aucun scrutin n'est dépouillé.
+        $creators = $this->creators->creators($event);
 
         return $this->render('player/rankings.html.twig', [
             'event' => $event,
@@ -76,6 +81,7 @@ final class PlayerRankingController extends AbstractController
             // parieurs ne compte que ceux qui l'ont fait.
             'mine' => $this->mineAmong($rows, $me),
             'myBet' => $this->myBetAmong($bettors, $me),
+            'creators' => $creators,
             'teams' => $teams,
             'myTeam' => $this->myTeamAmong($teams, $this->teams->teamIdOf($event, $identity->participantId)),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),

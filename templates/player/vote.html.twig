@@ -1,0 +1,72 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Vote des jeux — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Artboard « Joueur · Vote ». Le canvas fait glisser trois jeux dans trois
+       emplacements ; doc/13-tickets.md §1 coupe les Live Components, alors ce
+       sont trois listes déroulantes et un bouton. Mon jeu n'est pas dans la
+       liste : l'artboard le grise « pas le tien », on ne le propose pas. #}
+    <main class="screen screen--tabbed">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">Vote des jeux</h1>
+            {% if phase %}<p class="header__meta">{{ phase.label }}</p>{% endif %}
+        </header>
+
+        {% if error and phase is null %}
+            <p class="field__error" role="alert">{{ error }}</p>
+        {% endif %}
+
+        {% if phase is null %}
+            <div class="card">
+                <p class="card__title">Aucun scrutin n'est ouvert.</p>
+                <p class="card__text">
+                    Le vote du meilleur jeu s'ouvre depuis le desk, en fin de journée.
+                    Cet écran s'allumera à ce moment-là.
+                </p>
+            </div>
+        {% elseif games is empty %}
+            <div class="card">
+                <p class="card__title">Aucun jeu n'est soumis à ce scrutin.</p>
+                <p class="card__text">Le catalogue de ce vote est vide — c'est au commissaire de le dire.</p>
+            </div>
+        {% else %}
+            <form id="vote-form" class="vote" method="post" action="{{ path('player_vote_cast', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('vote') }}">
+
+                <p class="card__text">Classe tes trois jeux préférés, en partant du haut. Le tien ne compte pas.</p>
+
+                {% if error %}
+                    <p class="field__error" role="alert">{{ error }}</p>
+                {% endif %}
+
+                {% for slot in slots %}
+                    {% set points = 3 - loop.index0 %}
+                    <div class="field vote__slot vote__slot--{{ points }}">
+                        <label class="field__label" for="vote-{{ slot }}">
+                            <span class="vote__points tnum">{{ points }}</span> {{ points > 1 ? points ~ ' points' : '1 point' }}
+                        </label>
+                        <select class="field__input" id="vote-{{ slot }}" name="{{ slot }}">
+                            <option value="">Choisis un jeu</option>
+                            {% for game in games %}
+                                <option value="{{ game.id }}"{{ chosen[slot] == game.id ? ' selected' }}>{{ game.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endfor %}
+
+                <button class="button" type="submit">Enregistrer mon vote</button>
+
+                <p class="card__note">
+                    Tu peux revenir sur ton vote tant que le scrutin est ouvert.
+                    Un seul jeu suffit : le deuxième et le troisième sont facultatifs.
+                </p>
+            </form>
+        {% endif %}
+
+        {{ include('player/_nav.html.twig', {tab: 'vote'}) }}
+    </main>
+{% endblock %}
