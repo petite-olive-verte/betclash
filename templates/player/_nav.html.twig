@@ -1,17 +1,22 @@
-{# La barre des quatre pages du téléphone (MVP-17, récit 17). Toujours
-   visible, en bas de chaque écran : un joueur ne doit jamais se retrouver
-   coincé sur une page sans issue.
+{# La barre des pages du téléphone (MVP-17, récit 17). Toujours visible, en
+   bas de chaque écran : un joueur ne doit jamais se retrouver coincé sur une
+   page sans issue.
 
    Les onglets composés de doc/04-flow-utilisateurs.md §5 supposaient un
-   routeur d'écrans que doc/13-tickets.md §1 coupe : ce sont quatre routes, et
-   quatre liens. #}
+   routeur d'écrans que doc/13-tickets.md §1 coupe : ce sont des routes, et
+   des liens.
+
+   Le cinquième n'existe que pendant un scrutin (MVP-23) : une pastille morte
+   est un mensonge, et la nature d'une phase est une notion de Core — la barre
+   n'apprend rien du module Games pour ça. #}
+{% set voting = event.activePhase is not null and event.activePhase.kind.value == 'vote' %}
 <nav class="nav" aria-label="Les pages de la partie">
     {% for page in [
         {route: 'player', key: 'duel', label: 'Ton duel', glyph: '🎯'},
         {route: 'player_round', key: 'round', label: 'Grille', glyph: '🗓️'},
         {route: 'player_rankings', key: 'rankings', label: 'Classements', glyph: '🏆'},
         {route: 'player_me', key: 'me', label: 'Moi', glyph: '👤'},
-    ] %}
+    ]|merge(voting ? [{route: 'player_vote', key: 'vote', label: 'Vote', glyph: '🗳️'}] : []) %}
         <a class="nav__tab{{ page.key == tab ? ' nav__tab--current' }}"
            href="{{ path(page.route, {code: event.joinCode}) }}"
            {%- if page.key == tab %} aria-current="page"{% endif %}>

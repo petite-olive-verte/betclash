@@ -96,6 +96,12 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Classement par équipe** | `TeamRanking`, `TeamRankingRow`, `RankedTeam` | Points, puis différence de manches (doc/03-flow-partie.md §8). Recalculé entier à chaque match réglé, jamais incrémenté. |
 | **Rotation** | `public = teams − {a, b}` | Qui joue, qui est public, à chaque match. |
 | **Vote 3·2·1** | `Vote.rank` | Chacun classe trois jeux ; 3, 2, 1 points ; pas le sien. |
+| **Scrutin** | phase `vote`, `BallotBox` | Une tranche du programme où l'on élit le meilleur jeu d'un format. Il s'ouvre et se ferme avec sa phase ; c'est la clôture qui dépouille. |
+| **Portée du scrutin** | `VoteScope` | Les formats de jeux soumis au vote, lus dans `phase.settings.scope` : `duel_games` le samedi soir, `team_games` le dimanche. Absente, tout le catalogue est au vote. |
+| **Bulletin** | `Ballot`, `BallotEntry` | Le classement d'un votant : un à trois jeux, du meilleur au troisième. Modifiable tant que le scrutin est ouvert — il se réécrit entier. |
+| **Dépouillement** | `TallyVotes`, `VoteTally`, `GameBallots` | Le compte des bulletins à la clôture. Égalité départagée aux premières places, puis aux deuxièmes, puis au nom du jeu (ADR-016). |
+| **Jeu élu** | `TalliedGame`, `BestGameElected` | Le meilleur jeu d'un scrutin. Une urne vide n'élit personne. Son parrain touche `rewards.best_game`. |
+| **Classement des créateurs** | `CreatorRanking`, `CreatorRow`, `RankedCreator` | Points 3·2·1 cumulés par parrain sur les scrutins **dépouillés** (doc/03-flow-partie.md §8). N'y figure que qui a reçu une voix. |
 | **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |
 | **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. |
 | **Cérémonie / Remise des prix** | phase `ceremony` | Révélation des titres un par un sur l'écran maître. |

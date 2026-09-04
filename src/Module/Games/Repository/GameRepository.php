@@ -29,10 +29,24 @@ final class GameRepository extends ServiceEntityRepository
      */
     public function approved(Event $event, GameFormat $format): array
     {
-        $formats = GameFormat::Duel === $format
-            ? [GameFormat::Duel, GameFormat::Both]
-            : [GameFormat::Team, GameFormat::Both];
+        return $this->approvedIn($event, \array_values(\array_filter(
+            GameFormat::cases(),
+            static fn (GameFormat $candidate): bool => GameFormat::Duel === $format
+                ? $candidate->fitsDuel()
+                : $candidate->fitsTeam(),
+        )));
+    }
 
+    /**
+     * Les jeux retenus au catalogue parmi ces formats. C'est par là que passe
+     * la portée d'un scrutin, qui n'a pas un format mais une liste (MVP-23).
+     *
+     * @param list<GameFormat> $formats
+     *
+     * @return list<Game>
+     */
+    public function approvedIn(Event $event, array $formats): array
+    {
         /** @var list<Game> $games */
         $games = $this->createQueryBuilder('g')
             ->andWhere('g.event = :event')

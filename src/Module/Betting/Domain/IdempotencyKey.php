@@ -101,6 +101,23 @@ final readonly class IdempotencyKey
         return self::fromString('tm_won:'.$teamMatchId->toRfc4122().':'.$participantId->toRfc4122());
     }
 
+    /**
+     * La prime du meilleur jeu, **une par scrutin** : c'est la phase qui la
+     * nomme, et non le jeu. Un jeu `both` élu au samedi soir puis au dimanche
+     * gagne deux fois, et la clé par jeu avalerait silencieusement la seconde
+     * prime (MVP-23).
+     */
+    public static function bestGame(Uuid $phaseId): self
+    {
+        return self::fromString('best_game:phase:'.$phaseId->toRfc4122());
+    }
+
+    /** La prime du parrain à la validation de son jeu : une fois par jeu. */
+    public static function gameApproved(Uuid $gameId): self
+    {
+        return self::fromString('game_approved:game:'.$gameId->toRfc4122());
+    }
+
     /** Les jetons que la maison ajoute pour couvrir les arrondis d'un règlement. */
     public static function houseRounding(Uuid $marketId): self
     {

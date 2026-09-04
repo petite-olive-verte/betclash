@@ -158,6 +158,16 @@ class Game
     }
 
     /**
+     * Ce jeu est-il celui de ce participant ? C'est ce qui lui interdit de
+     * voter pour lui (doc/10-securite.md §2). Un jeu de l'organisateur n'est à
+     * personne : il n'a pas de parrain (doc/02-base-de-donnees.md §7).
+     */
+    public function isOwnedBy(Participant $participant): bool
+    {
+        return $this->sponsor?->getId()->equals($participant->getId()) ?? false;
+    }
+
+    /**
      * Retenu au catalogue : celui qui l'a proposé en devient le parrain — c'est
      * lui qui apporte le matériel et arbitre la règle le jour J.
      */

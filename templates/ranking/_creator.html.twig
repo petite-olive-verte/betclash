@@ -1,0 +1,22 @@
+{# Le classement des créateurs : les points 3·2·1 cumulés sur les deux
+   scrutins (doc/03-flow-partie.md §8). N'y figure que le parrain d'un jeu qui
+   a reçu une voix — un jeu de l'organisateur n'a pas de parrain, et un jeu
+   que personne n'a classé n'apporte rien. #}
+<table class="ranking" id="ranking-creator">
+    <thead>
+        <tr>
+            <th scope="col">Rang</th>
+            <th scope="col">Créateur</th>
+            <th scope="col">Points</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for creator in creators %}
+            <tr class="ranking__row{{ creator.rank <= 3 ? ' ranking__row--podium' }}">
+                <td class="tnum">{{ creator.rank }}</td>
+                <th scope="row">{{ avatar_glyph(creator.avatar) }} {{ creator.nickname }}</th>
+                <td class="tnum">{{ creator.points }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

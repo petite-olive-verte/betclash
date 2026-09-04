@@ -211,6 +211,20 @@
 
 .list__empty{margin:0; font-size:var(--text-sm); color:var(--text-faint)}
 
+/* ---- Vote des jeux (artboard « Joueur · Vote ») ---- */
+
+.vote{display:flex; flex-direction:column; gap:var(--sp-3)}
+.vote__points{
+  font-family:var(--font-display);
+  font-size:var(--text-lg);
+  color:var(--rank-3);
+}
+/* Le rang se lit à la couleur avant de se lire au chiffre : l'or au premier,
+   l'argent au deuxième, l'encre au troisième — c'est le code de couleur des
+   podiums du dépôt. */
+.vote__slot--3 .vote__points{color:var(--rank-1)}
+.vote__slot--2 .vote__points{color:var(--rank-2)}
+
 /* ---- Marché (artboards « Joueur · Marché ouvert », « ...fermé »,
        « ...réglé », « ...mon duel », « Ticket déplié », « Ticket erreur ») ---- */
 

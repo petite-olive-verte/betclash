@@ -13,11 +13,22 @@ use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Service\OpenMarket;
 use App\Module\Betting\Service\PlaceBet;
+use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
+use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
+use App\Module\Games\Service\CastVote;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -164,6 +175,114 @@ final class PlayerRankingTest extends WebTestCase
         // groupée dessus serait une ligne fantôme en tête du classement.
         self::assertSelectorTextNotContains('#ranking-bettor', 'maison');
         self::assertSelectorCount(1, '#ranking-bettor .ranking__row');
+    }
+
+    #[TestDox("Sans un scrutin dépouillé, le classement des créateurs n'est pas là")]
+    public function testWithoutATalliedBallotTheCreatorRankingIsNotThere(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+
+        $this->opens('Alice');
+
+        self::assertSelectorNotExists('#ranking-creator');
+    }
+
+    #[TestDox('Le scrutin encore ouvert ne montre rien : les votes en cours ne se lisent pas')]
+    public function testTheStillOpenBallotShowsNothing(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->sponsors('Bob', 'Ricochets de bouchon');
+        $this->votesFor('Alice', 'Ricochets de bouchon', close: false);
+
+        $this->opens('Alice');
+
+        self::assertSelectorNotExists('#ranking-creator');
+    }
+
+    #[TestDox('Le parrain du jeu voté entre au classement des créateurs')]
+    public function testTheSponsorOfTheVotedGameEntersTheCreatorRanking(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->sponsors('Bob', 'Ricochets de bouchon');
+        $this->votesFor('Alice', 'Ricochets de bouchon');
+
+        $this->opens('Alice');
+
+        self::assertSelectorTextContains('#ranking-creator', 'Bob');
+        // Une première place vaut trois points (doc/12-glossaire.md).
+        self::assertSelectorTextContains('#ranking-creator', '3');
+    }
+
+    #[TestDox("Le parrain d'un jeu que personne n'a voté n'y figure pas")]
+    public function testTheSponsorOfAGameNobodyVotedForIsNotThere(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->sponsors('Bob', 'Ricochets de bouchon');
+        $this->sponsors('Alice', 'Course en sac');
+        $this->votesFor('Alice', 'Ricochets de bouchon');
+
+        $this->opens('Bob');
+
+        self::assertSelectorTextNotContains('#ranking-creator', 'Alice');
+    }
+
+    /** Un jeu proposé par un participant, et validé : son parrain existe. */
+    private function sponsors(string $nickname, string $name): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $game = new Game(
+            $this->freshEvent(),
+            $name,
+            'Un bouchon, un seau.',
+            'Trois lancers chacun.',
+            'Le plus de ricochets.',
+            GameFormat::Both,
+            5,
+            1,
+            $this->participant($nickname),
+        );
+        $game->approve();
+        $entityManager->persist($game);
+        $entityManager->flush();
+    }
+
+    /** Le programme jusqu'au scrutin, un bulletin, et — au choix — la clôture. */
+    private function votesFor(string $voter, string $name, bool $close = true): void
+    {
+        $event = $this->freshEvent();
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        if (EventStatus::Running !== $event->getStatus()) {
+            $phases->start($event);
+        }
+
+        while (PhaseKind::Vote !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
+
+        $phase = $event->getActivePhase();
+        self::assertInstanceOf(Phase::class, $phase);
+
+        $game = self::getContainer()->get(GameRepository::class)->findOneBy(['event' => $event, 'name' => $name]);
+        self::assertInstanceOf(Game::class, $game);
+
+        self::getContainer()->get(CastVote::class)($phase, $this->participant($voter), [$game->getId()->toRfc4122()]);
+
+        if ($close) {
+            $phases->next($event);
+        }
+    }
+
+    private function freshEvent(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneByJoinCode(JoinCode::fromString($this->code));
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
     }
 
     private function settleADuel(): void
