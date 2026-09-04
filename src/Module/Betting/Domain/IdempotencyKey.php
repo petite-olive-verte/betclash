@@ -80,6 +80,27 @@ final readonly class IdempotencyKey
         return self::fromString('duel_won:duel:'.$duelId->toRfc4122());
     }
 
+    /**
+     * La prime du vainqueur d'un match d'équipe, **une par membre** : c'est
+     * le couple (match, joueur) qui la nomme, et rien d'autre ne peut le
+     * faire — ni l'un ni l'autre ne se déduit de son voisin.
+     *
+     * D'où le préfixe télégraphique. doc/03-flow-partie.md §6 prescrivait
+     * `reward:team_match:{id}:participant:{id}`, soit 103 caractères, quand
+     * doc/02-base-de-donnees.md §7 fixe la colonne à 80. Les deux documents ne
+     * peuvent pas être vrais ensemble, et le dépôt a déjà arbitré ce conflit
+     * dans ce sens : le même §7 donne `settle:market:{id}:bet:{id}` en exemple
+     * (91 caractères) là où `settlement()` écrit `settle:bet:{id}`. On
+     * raccourcit la clé, on n'élargit pas la colonne.
+     *
+     * Les 80 caractères sont donc pleins, au caractère près, et un test le
+     * fige : rallonger ce préfixe casserait un règlement en pleine salle.
+     */
+    public static function teamMatchWon(Uuid $teamMatchId, Uuid $participantId): self
+    {
+        return self::fromString('tm_won:'.$teamMatchId->toRfc4122().':'.$participantId->toRfc4122());
+    }
+
     /** Les jetons que la maison ajoute pour couvrir les arrondis d'un règlement. */
     public static function houseRounding(Uuid $marketId): self
     {

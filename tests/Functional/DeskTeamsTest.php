@@ -6,10 +6,12 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Domain\RankingRow;
 use App\Module\Duels\Entity\RankingSnapshot;
@@ -414,6 +416,60 @@ final class DeskTeamsTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'a expiré');
         self::assertNull($this->teamOf('Eva'));
+    }
+
+    #[TestDox("Tant que le dimanche n'est pas ouvert, le bouton dit pourquoi il ne génère rien")]
+    public function testTheButtonSaysWhyItGeneratesNothingBeforeSunday(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $this->client->request('GET', $this->teams());
+        $this->client->submitForm('Générer les matchs');
+
+        // Les équipes se saisissent le samedi soir : générer maintenant
+        // ouvrirait six marchés pour la nuit (MVP-21).
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'n\'est pas ouverte');
+    }
+
+    #[TestDox('Une fois le dimanche ouvert, le bouton mène à la saisie des matchs')]
+    public function testOnceSundayIsOpenTheButtonLeadsToTheMatchScoring(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->opensTheTeamMatchesPhase();
+
+        // L'activation a déjà généré : l'écran propose donc la saisie, et non
+        // plus un bouton qui poserait le round robin une seconde fois.
+        $this->client->request('GET', $this->teams());
+
+        self::assertSelectorExists('a:contains("Saisir les matchs")');
+        self::assertSelectorNotExists('button:contains("Générer les matchs")');
+    }
+
+    #[TestDox('Le commissaire en retard rattrape la génération depuis les équipes')]
+    public function testALateCommissionerCatchesUpFromTheTeamsTab(): void
+    {
+        // Il a lancé le dimanche avant d'avoir saisi les équipes : rien n'a été
+        // généré, et le bouton est là pour ça.
+        $this->opensTheTeamMatchesPhase();
+        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+
+        $this->client->request('GET', $this->teams());
+        $this->client->submitForm('Générer les matchs');
+
+        self::assertResponseRedirects('/e/'.$this->code.'/desk/matches');
+    }
+
+    /** Le programme jusqu'au dimanche matin. */
+    private function opensTheTeamMatchesPhase(): void
+    {
+        $event = $this->event();
+        $phases = self::getContainer()->get(ChangePhase::class);
+        $phases->start($event);
+
+        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
     }
 
     /**

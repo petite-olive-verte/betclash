@@ -8,6 +8,8 @@ use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamRankingUpdated;
 use App\Module\Teams\Event\TeamsComposed;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -16,11 +18,12 @@ use Symfony\Component\Uid\Uuid;
 /**
  * La partie bouge sous le mur (MVP-18).
  *
- * Quatre faits changent ce que le vidéoprojecteur devrait montrer, et aucun
- * d'eux ne sait qu'un mur existe : un tour publié remplit la grille, une
- * manche saisie fait bouger le score géant, un classement recalculé change les
- * dix lignes projetées, et une équipe composée remplit une colonne du draft
- * (MVP-20).
+ * Six faits changent ce que le vidéoprojecteur devrait montrer, et aucun d'eux
+ * ne sait qu'un mur existe : un tour publié remplit la grille, une manche
+ * saisie fait bouger le score géant, un classement recalculé change les dix
+ * lignes projetées, une équipe composée remplit une colonne du draft (MVP-20),
+ * et le dimanche, une manche de match d'équipe puis le classement par équipe
+ * qui la suit (MVP-21).
  *
  * Ce listener n'est que le traducteur : il ne publie rien, il redit ces faits
  * dans le vocabulaire de Core. C'est ce qui laisse `Realtime\MasterPublisher`
@@ -65,6 +68,23 @@ final readonly class OnRoomMoved
     public function onTeamsComposed(TeamsComposed $composed): void
     {
         $this->announce($composed->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamMatchLegRecorded(TeamMatchLegRecorded $recorded): void
+    {
+        $this->announce($recorded->eventId);
+    }
+
+    /**
+     * Le classement par équipe, et non le verdict du match : c'est le seul des
+     * deux qui soit levé **après** l'écriture du classement. C'est déjà la
+     * raison qui fait passer les duels par `IndividualRankingUpdated`.
+     */
+    #[AsMessageHandler]
+    public function onTeamRankingUpdated(TeamRankingUpdated $updated): void
+    {
+        $this->announce($updated->eventId);
     }
 
     private function announce(Uuid $eventId): void

@@ -9,6 +9,7 @@ use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
 use App\Module\Betting\Domain\ReferenceType;
 use App\Module\Betting\Domain\StakeAllowance;
+use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Bet;
 use App\Module\Betting\Entity\LedgerEntry;
 use App\Module\Betting\Entity\Market;
@@ -44,6 +45,7 @@ final readonly class PlaceBet
         private EntityManagerInterface $entityManager,
         private BetRepository $bets,
         private MarketPools $pools,
+        private MarketRoster $roster,
         private Wallet $wallet,
         private Ledger $ledger,
         private MessageBusInterface $bus,
@@ -113,7 +115,8 @@ final readonly class PlaceBet
     /**
      * Les gardes, dans l'ordre où elles ont du sens pour celui qui les lit :
      * es-tu encore là, le guichet est-il ouvert, ta mise a-t-elle une forme,
-     * est-ce ton duel, as-tu les jetons, et enfin le plafond.
+     * est-ce ton duel — ou le match de ton équipe —, as-tu les jetons, et
+     * enfin le plafond.
      */
     private function refuseUnlessAllowed(Participant $participant, Market $market, int $amount): void
     {
@@ -129,8 +132,8 @@ final readonly class PlaceBet
             throw BetRefused::invalidStake($amount);
         }
 
-        if ($market->involves($participant->getId())) {
-            throw BetRefused::ownDuel();
+        if ($this->roster->involves($market, $participant)) {
+            throw SubjectType::TeamMatch === $market->getSubjectType() ? BetRefused::ownTeamMatch() : BetRefused::ownDuel();
         }
 
         $allowance = $this->allowance($market, $participant);

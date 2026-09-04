@@ -1,0 +1,34 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer — {{ match.teamA.name }} — {{ match.teamB.name }}{% endblock %}
+
+{% block body %}
+    {# Même forme que « Desk · Confirmation » : le verdict au centre, ce qu'il
+       déclenche en dessous, et un seul bouton qui engage. Il en déclenche plus
+       qu'un duel — une prime par joueur de l'équipe —, donc il le dit. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="verdict">
+            <p class="verdict__who">{{ winner.name }} gagne</p>
+            <p class="verdict__score">{{ winnerLegs }} – {{ loserLegs }}</p>
+            <p class="verdict__meta">
+                {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}<br>
+                {{ winner.name }} +{{ points }} pt{{ points > 1 ? 's' }} ·
+                +{{ reward }} jetons à chaque joueur de l'équipe · le marché se règle
+            </p>
+        </div>
+
+        <form class="push" method="post"
+              action="{{ path('desk_match_leg', {code: event.joinCode, matchId: match.id}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <input type="hidden" name="winner" value="{{ winner.id }}">
+            <input type="hidden" name="version" value="{{ match.version }}">
+            <button class="button" type="submit">Confirmer · {{ winner.name }} {{ winnerLegs }} – {{ loserLegs }}</button>
+        </form>
+
+        <a class="button button--quiet" href="{{ path('desk_match', {code: event.joinCode, matchId: match.id}) }}">
+            Revenir à la saisie
+        </a>
+    </main>
+{% endblock %}

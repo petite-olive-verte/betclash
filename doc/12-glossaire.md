@@ -87,7 +87,11 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Équipe composée** | `ComposedTeam`, `TeamPlayer` | Ce qu'un écran lit d'une équipe sans entrer dans Teams : identifiant, nom, capitaine, rang, membres — le capitaine en tête, porteur de la mention « cap. ». |
 | **Composition** | `TeamsComposed` | Le fait que les équipes ont bougé : posées, ou un joueur affecté. C'est lui qui fait repeindre le mur. |
 | **Draft** | `Draft`, `DraftPick` | Constitution des équipes par choix successifs des capitaines, en serpentin, devant tout le monde. **Coupé du MVP** : il se tient à voix haute et le commissaire saisit au desk (doc/13-tickets.md §2, ADR-015). |
-| **Round robin** | `RoundRobin` | Chaque équipe affronte toutes les autres. |
+| **Round robin** | `RoundRobin` | Chaque équipe affronte toutes les autres. Ordonné par la **méthode du cercle**, pour que chacune joue à intervalles réguliers (doc/03-flow-partie.md §6). |
+| **Appariement d'équipes** | `TeamPairing` | Un match tel que le round robin le propose : deux équipes et son rang dans l'ordre de passage. |
+| **Match d'équipe** | `TeamMatch` | Deux équipes, un jeu, un rang dans le round robin. Même machine à états qu'un duel. `number` est un **ordre d'exécution** : il ne s'en joue qu'un à la fois. |
+| **Manche de match** | `TeamMatchLeg` | Une manche d'un match d'équipe. Gagnée par une **équipe**, pas par un joueur ; la première ferme les paris. |
+| **Classement par équipe** | `TeamRanking`, `TeamRankingRow`, `RankedTeam` | Points, puis différence de manches (doc/03-flow-partie.md §8). Recalculé entier à chaque match réglé, jamais incrémenté. |
 | **Rotation** | `public = teams − {a, b}` | Qui joue, qui est public, à chaque match. |
 | **Vote 3·2·1** | `Vote.rank` | Chacun classe trois jeux ; 3, 2, 1 points ; pas le sien. |
 | **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |

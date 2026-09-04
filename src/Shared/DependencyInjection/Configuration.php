@@ -80,6 +80,21 @@ final class Configuration implements ConfigurationInterface
                     ->children()
                         ->integerNode('count')->min(2)->defaultValue(4)->end()
                         ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
+                        // Le barème du dimanche. doc/13-tickets.md §2 ne le
+                        // montre pas, et doc/03-flow-partie.md §8 départage
+                        // pourtant l'*Équipe championne* par des points que
+                        // rien d'autre ne produirait. Il vaut par défaut celui
+                        // des duels, que `teams.legs_to_win` partage.
+                        ->arrayNode('points')
+                            ->normalizeKeys(false)
+                            ->useAttributeAsKey('score')
+                            ->integerPrototype()->end()
+                            ->defaultValue(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0])
+                            ->validate()
+                                ->ifTrue(static fn (array $points): bool => [] === $points)
+                                ->thenInvalid('Le barème ne peut pas être vide.')
+                            ->end()
+                        ->end()
                     ->end()
                 ->end()
                 ->arrayNode('betting')

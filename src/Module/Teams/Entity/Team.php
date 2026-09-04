@@ -6,6 +6,7 @@ namespace App\Module\Teams\Entity;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Teams\Domain\TeamRankingRow;
 use App\Module\Teams\Repository\TeamRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -121,5 +122,35 @@ class Team
     public function getSeed(): int
     {
         return $this->seed;
+    }
+
+    public function getPoints(): int
+    {
+        return $this->points;
+    }
+
+    public function getWins(): int
+    {
+        return $this->wins;
+    }
+
+    public function getLosses(): int
+    {
+        return $this->losses;
+    }
+
+    /**
+     * Le bilan de l'équipe, réécrit à chaque match réglé (MVP-21).
+     *
+     * Il se **remplace**, il ne s'incrémente pas : `RecomputeTeamRanking`
+     * rejoue tous les matchs réglés à chaque verdict, et un compteur qu'on
+     * pousse d'un cran se tromperait en silence le jour où un match est
+     * annulé après coup.
+     */
+    public function record(TeamRankingRow $row): void
+    {
+        $this->points = $row->points;
+        $this->wins = $row->wins;
+        $this->losses = $row->losses;
     }
 }

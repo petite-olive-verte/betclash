@@ -27,10 +27,14 @@
                 <div class="card">
                     <p class="card__eyebrow">Phase suivante : {{ following.label }}</p>
                     {# Ce que le commissaire perd en appuyant. On le dit avant,
-                       parce que c'est irréversible (doc/03-flow-partie.md §2). #}
+                       parce que c'est irréversible (doc/03-flow-partie.md §2).
+
+                       « Rencontres » et non « duels » : le dimanche, ce que la
+                       clôture emporte sont des matchs d'équipe, et les deux
+                       comptes s'additionnent dans le même nombre (MVP-21). #}
                     <p class="card__hint">
                         {%- if losses > 0 -%}
-                            → {{ losses }} duel{{ losses > 1 ? 's' }} non joué{{ losses > 1 ? 's' }} seront annulés,
+                            → {{ losses }} rencontre{{ losses > 1 ? 's' }} non jouée{{ losses > 1 ? 's' }} {{ losses > 1 ? 'seront' : 'sera' }} annulée{{ losses > 1 ? 's' }},
                             et {{ refunded }} marché{{ refunded > 1 ? 's' }} remboursé{{ refunded > 1 ? 's' }}.
                         {%- else -%}
                             → rien ne reste en suspens dans la phase en cours.

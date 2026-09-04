@@ -25,7 +25,7 @@ final class BetclashExtension extends Extension
         /** @var array{
          *     event: array{name: string, edition: string, slug: string, timezone: string, starts_at: string, ends_at: string|null},
          *     duels: array{rounds: int, legs_to_win: int, points: array<string, int>, fixed_match_penalty: int},
-         *     teams: array{count: int, legs_to_win: int},
+         *     teams: array{count: int, legs_to_win: int, points: array<string, int>},
          *     betting: array{starting_tokens: int, max_stake_ratio: float, house_seed: int, rewards: array{duel_won: int, team_match_won: int, game_approved: int, best_game: int}},
          *     titles: list<string>,
          * } $config */
@@ -51,6 +51,7 @@ final class BetclashExtension extends Extension
                 new Definition(TeamsConfig::class, [
                     $config['teams']['count'],
                     $config['teams']['legs_to_win'],
+                    $config['teams']['points'],
                 ]),
                 new Definition(BettingConfig::class, [
                     $config['betting']['starting_tokens'],

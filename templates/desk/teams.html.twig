@@ -92,6 +92,23 @@
             </section>
         {% endif %}
 
+        {% if teams|length >= 2 %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Les matchs du dimanche</h2>
+                {% if generated %}
+                    <a class="button" href="{{ path('desk_matches', {code: event.joinCode}) }}">Saisir les matchs</a>
+                {% else %}
+                    {# Le round robin se pose tout seul à l'activation de la
+                       phase du dimanche. Ce bouton est là pour le cas où elle
+                       a été lancée avant que les équipes soient saisies. #}
+                    <form method="post" action="{{ path('desk_teams_matches', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <button class="button" type="submit">Générer les matchs</button>
+                    </form>
+                {% endif %}
+            </section>
+        {% endif %}
+
         <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
         <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>

@@ -15,6 +15,7 @@ use App\Module\Core\Service\EventFinder;
 use App\Module\Core\Service\RecoveryLink;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Contract\PendingDuelsReaderInterface;
+use App\Module\Teams\Contract\PendingTeamMatchesReaderInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -43,6 +44,7 @@ final class DeskDirectionController extends AbstractController
         private readonly EventFinder $events,
         private readonly ParticipantRepository $participants,
         private readonly PendingDuelsReaderInterface $pending,
+        private readonly PendingTeamMatchesReaderInterface $pendingMatches,
         private readonly MarketLocatorInterface $markets,
         private readonly ChangePhase $changePhase,
         private readonly WithdrawParticipant $withdraw,
@@ -153,13 +155,19 @@ final class DeskDirectionController extends AbstractController
         // les marchés de ces duels-là — ouverts comme fermés, un marché fermé
         // au coup d'envoi rendant ses mises tout autant.
         $doomed = null === $active ? [] : $this->pending->pendingDuelIds($active->getId());
+        // Le dimanche, ce sont des matchs d'équipe et non des duels que la
+        // clôture emporte. Les deux comptes s'additionnent plutôt que de se
+        // choisir : le commissaire lit ce qui tombera, pas ce que la phase
+        // active laisse deviner (MVP-21).
+        $doomedMatches = null === $active ? [] : $this->pendingMatches->pendingTeamMatchIds($active->getId());
 
         return $this->render('desk/direction.html.twig', [
             'event' => $event,
             'active' => $active,
             'following' => $following,
-            'losses' => \count($doomed),
-            'refunded' => [] === $doomed ? 0 : $this->markets->countRefundableMarketsOfDuels($event, $doomed),
+            'losses' => \count($doomed) + \count($doomedMatches),
+            'refunded' => ([] === $doomed ? 0 : $this->markets->countRefundableMarketsOfDuels($event, $doomed))
+                + ([] === $doomedMatches ? 0 : $this->markets->countRefundableMarketsOfTeamMatches($event, $doomedMatches)),
             'participants' => $this->participants->roster($event),
             'recovery' => $recovery,
             'recoveryUrl' => $url,

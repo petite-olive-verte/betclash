@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
+use App\Module\Teams\Domain\TeamMatchStatus;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Entity\TeamMember;
+use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Repository\TeamRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Le desk du greffier, côté dimanche (MVP-21).
+ *
+ * On regarde ce qu'un pouce obtient : la liste rangée par numéro, les deux
+ * gros boutons, l'écran qui annonce ce que la manche décisive engage, et le
+ * conflit quand deux greffiers saisissent le même match.
+ *
+ * Les règles de la saisie ont déjà leurs tests dans `RecordTeamMatchLegTest` ;
+ * ici, c'est l'écran.
+ */
+final class DeskTeamMatchTest extends WebTestCase
+{
+    private const string PASSWORD = 'change-moi';
+
+    private const string MASTER_TOKEN = 'jeton-de-l-ecran-maitre';
+
+    private KernelBrowser $client;
+
+    private string $code;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+
+        foreach (['Alice', 'Malo', 'Zoé', 'Lina'] as $nickname) {
+            $this->joins($nickname);
+            $this->client->getCookieJar()->clear();
+        }
+
+        $this->joins('Olive');
+        $this->takesTheDesk();
+
+        $this->composes(['Alice', 'Malo'], ['Zoé', 'Lina']);
+        $this->reachesTheTeamMatchesPhase();
+    }
+
+    #[TestDox("Un joueur sans le mot de passe n'atteint pas la saisie des matchs")]
+    public function testAPlayerWithoutThePasswordDoesNotReachTheMatchScoring(): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Curieuse');
+
+        $this->client->request('GET', $this->matchList());
+
+        self::assertResponseRedirects('/e/'.$this->code.'/staff');
+    }
+
+    #[TestDox('La liste range les matchs par numéro, avec le jeu de chacun')]
+    public function testTheListOrdersMatchesByNumberWithTheirGame(): void
+    {
+        $crawler = $this->client->request('GET', $this->matchList());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__title', 'Matchs d\'équipe');
+        self::assertSelectorTextContains('.row__nickname', 'Équipe Alice — Équipe Zoé');
+        self::assertStringContainsString('Match 1', $crawler->filter('.row__role')->first()->text());
+    }
+
+    #[TestDox('La feuille du match porte le score et les deux gros boutons')]
+    public function testTheMatchSheetCarriesTheScoreAndTheTwoBigButtons(): void
+    {
+        $this->client->request('GET', $this->sheet());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.tally__score', '0 – 0');
+        self::assertCount(2, $this->client->getCrawler()->filter('.tap'));
+    }
+
+    #[TestDox('Une manche saisie fait bouger le score, et le match passe en cours')]
+    public function testARecordedLegMovesTheScoreAndStartsTheMatch(): void
+    {
+        $this->records('Équipe Alice');
+
+        self::assertResponseRedirects($this->sheet());
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.tally__score', '1 – 0');
+        self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
+    }
+
+    #[TestDox('La manche décisive passe par un écran qui dit ce qu\'elle engage')]
+    public function testTheDecidingLegGoesThroughAScreenThatSaysWhatItCommits(): void
+    {
+        $this->records('Équipe Alice');
+
+        // Deuxième manche gagnante : le bouton devient un lien vers la
+        // confirmation, parce qu'il figerait des points, des jetons et le
+        // marché de toute la salle.
+        $this->client->request('GET', $this->sheet());
+        $this->client->click($this->client->getCrawler()->selectLink('Manche pour')->link());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.verdict__who', 'Équipe Alice gagne');
+        self::assertSelectorTextContains('.verdict__score', '2 – 0');
+        self::assertSelectorTextContains('.verdict__meta', '+4 pts');
+        self::assertSelectorTextContains('.verdict__meta', '+10 jetons à chaque joueur de l\'équipe');
+    }
+
+    #[TestDox('Confirmer règle le match, et la feuille annonce le vainqueur')]
+    public function testConfirmingSettlesTheMatchAndTheSheetAnnouncesTheWinner(): void
+    {
+        $this->records('Équipe Alice');
+        $this->records('Équipe Alice');
+
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.card__title', 'Équipe Alice gagne');
+        self::assertSame(TeamMatchStatus::Settled, $this->match()->getStatus());
+    }
+
+    #[TestDox('Le greffier reprend la dernière manche depuis la feuille')]
+    public function testTheClerkTakesBackTheLastLegFromTheSheet(): void
+    {
+        $this->records('Équipe Alice');
+
+        $this->client->request('GET', $this->sheet());
+        $this->client->submitForm('Annuler la dernière manche');
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.tally__score', '0 – 0');
+    }
+
+    #[TestDox('Une saisie fondée sur un écran périmé mène au conflit, pas à une manche')]
+    public function testAnEntryBasedOnAStaleScreenLeadsToTheConflictScreen(): void
+    {
+        // Le greffier a ouvert sa feuille, un autre a saisi avant lui : la
+        // version qu'il renvoie n'est plus celle du match.
+        $this->records('Équipe Alice');
+
+        $this->client->request('POST', $this->sheet().'/leg', [
+            '_csrf_token' => $this->token(),
+            'winner' => $this->team('Équipe Zoé')->getId()->toRfc4122(),
+            'version' => 1,
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSelectorTextContains('.card__title', 'Ce match a bougé pendant que tu regardais');
+        self::assertSame(1, $this->match()->getScoreA());
+        self::assertSame(0, $this->match()->getScoreB());
+    }
+
+    #[TestDox('Un jeton périmé ne saisit aucune manche')]
+    public function testAnExpiredTokenRecordsNoLeg(): void
+    {
+        $this->client->request('POST', $this->sheet().'/leg', [
+            '_csrf_token' => 'au-hasard',
+            'winner' => $this->team('Équipe Alice')->getId()->toRfc4122(),
+            'version' => $this->match()->getVersion(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertSame(0, $this->match()->getScoreA());
+    }
+
+    #[TestDox('Une équipe étrangère au match ne prend aucune manche')]
+    public function testATeamFromOutsideTheMatchTakesNoLeg(): void
+    {
+        $this->client->request('POST', $this->sheet().'/leg', [
+            '_csrf_token' => $this->token(),
+            'winner' => '0192c3a4-0000-7000-8000-000000000000',
+            'version' => $this->match()->getVersion(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'ne joue pas ce match');
+    }
+
+    #[TestDox("Un match d'une autre partie ne s'ouvre pas : on repart à la liste")]
+    public function testAMatchFromAnotherEventDoesNotOpen(): void
+    {
+        $this->client->request('GET', $this->matchList().'/0192c3a4-0000-7000-8000-000000000000');
+
+        self::assertResponseRedirects($this->matchList());
+    }
+
+    #[TestDox("Tant qu'aucun match n'est réglé, aucun écran ne montre de classement par équipe")]
+    public function testNoScreenShowsATeamRankingUntilAMatchIsSettled(): void
+    {
+        // Le samedi ne doit rien voir changer : des équipes toutes à zéro, ce
+        // n'est pas un classement, c'est la liste des équipes (récit 20).
+        $this->watchesAsAPlayer();
+        $this->client->request('GET', '/e/'.$this->code.'/rankings');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#ranking-individual');
+        self::assertSelectorNotExists('#ranking-teams');
+
+        $this->client->request('GET', $this->wall());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#master-ranking');
+        self::assertSelectorNotExists('#master-ranking-teams');
+    }
+
+    #[TestDox('Un match réglé fait apparaître le classement par équipe, sur le téléphone et sur le mur')]
+    public function testASettledMatchBringsTheTeamRankingToThePhoneAndTheWall(): void
+    {
+        $this->records('Équipe Alice');
+        $this->records('Équipe Alice');
+
+        // Le téléphone (récit 18).
+        $this->watchesAsAPlayer();
+        $this->client->request('GET', '/e/'.$this->code.'/rankings');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#ranking-teams');
+        self::assertSelectorTextContains('#ranking-teams', 'Équipe Alice');
+
+        // Et le mur, que la salle regarde (récit 19).
+        $this->client->request('GET', $this->wall());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#master-ranking-teams');
+        self::assertSelectorTextContains('#master-ranking-teams', 'Équipe Alice');
+    }
+
+    /** Le geste du greffier : une manche pour une équipe. */
+    private function records(string $team): void
+    {
+        $this->client->request('POST', $this->sheet().'/leg', [
+            '_csrf_token' => $this->token(),
+            'winner' => $this->team($team)->getId()->toRfc4122(),
+            'version' => $this->match()->getVersion(),
+        ]);
+    }
+
+    private function match(): TeamMatch
+    {
+        $matches = self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event());
+        self::assertCount(1, $matches);
+
+        return $matches[0];
+    }
+
+    private function team(string $name): Team
+    {
+        foreach (self::getContainer()->get(TeamRepository::class)->ofEvent($this->event()) as $team) {
+            if ($team->getName() === $name) {
+                return $team;
+            }
+        }
+
+        self::fail(\sprintf('L\'équipe « %s » n\'existe pas.', $name));
+    }
+
+    /**
+     * Le mur, projeté sur le classement : c'est cette vue-là que le dimanche
+     * doit gagner une seconde colonne.
+     */
+    private function wall(): string
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $event = $this->event();
+        $event->project(MasterView::Ranking);
+        $entityManager->flush();
+
+        return '/e/'.$this->code.'/master?t='.self::MASTER_TOKEN;
+    }
+
+    /** Reprendre un téléphone de joueuse : le desk n'est pas un écran de joueur. */
+    private function watchesAsAPlayer(): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Curieuse');
+    }
+
+    private function matchList(): string
+    {
+        return '/e/'.$this->code.'/desk/matches';
+    }
+
+    private function sheet(): string
+    {
+        return $this->matchList().'/'.$this->match()->getId()->toRfc4122();
+    }
+
+    /** Le jeton que la feuille vient de rendre, tel qu'un navigateur le renverrait. */
+    private function token(): string
+    {
+        $value = $this->client->request('GET', $this->sheet())
+            ->filter('input[name="_csrf_token"]')->first()->attr('value');
+        self::assertIsString($value);
+
+        return $value;
+    }
+
+    /**
+     * @param list<string> ...$rosters
+     */
+    private function composes(array ...$rosters): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $seed = 1;
+
+        foreach ($rosters as $roster) {
+            $team = null;
+
+            foreach ($roster as $nickname) {
+                $player = $this->participant($nickname);
+                $team ??= new Team($this->event(), $player, $seed);
+                $entityManager->persist($team);
+                $entityManager->persist(new TeamMember($team, $player));
+            }
+
+            ++$seed;
+        }
+
+        $entityManager->flush();
+    }
+
+    /** Le programme jusqu'au dimanche matin : c'est l'activation qui génère. */
+    private function reachesTheTeamMatchesPhase(): void
+    {
+        $event = $this->event();
+        $phases = self::getContainer()->get(ChangePhase::class);
+        $phases->start($event);
+
+        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
+    }
+
+    private function event(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['joinCode' => $this->code]);
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+
+    private function participant(string $nickname): Participant
+    {
+        $participant = self::getContainer()->get(ParticipantRepository::class)
+            ->findOneBy(['event' => $this->event(), 'nickname' => $nickname]);
+        self::assertInstanceOf(Participant::class, $participant);
+
+        return $participant;
+    }
+
+    private function takesTheDesk(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/staff');
+        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
+    }
+
+    private function joins(string $nickname): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => 'player',
+        ]);
+        $this->client->followRedirect();
+    }
+}

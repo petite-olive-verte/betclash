@@ -8,12 +8,15 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Teams\Contract\ComposedTeam;
+use App\Module\Teams\Contract\RankedTeam;
 use App\Module\Teams\Contract\TeamPlayer;
 use App\Module\Teams\Contract\TeamReaderInterface;
+use App\Module\Teams\Domain\TeamRankingRow;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Les équipes, aplaties pour sortir de Teams (MVP-20).
@@ -28,6 +31,7 @@ final readonly class TeamReader implements TeamReaderInterface
         private TeamRepository $teams,
         private TeamMemberRepository $members,
         private ParticipantRepository $participants,
+        private TeamStandings $standings,
     ) {
     }
 
@@ -41,9 +45,77 @@ final readonly class TeamReader implements TeamReaderInterface
                 $team->getName(),
                 $team->getCaptainId(),
                 $team->getSeed(),
-                $this->membersOf($team, $grouped[$team->getId()->toRfc4122()] ?? []),
+                $this->rosterOf($team, $grouped[$team->getId()->toRfc4122()] ?? []),
             ),
             $this->teams->ofEvent($event),
+        );
+    }
+
+    public function teamIdOf(Event $event, Uuid $participantId): ?string
+    {
+        $participant = $this->participants->find($participantId);
+
+        if (!$participant instanceof Participant || !$participant->getEvent()->getId()->equals($event->getId())) {
+            return null;
+        }
+
+        return $this->members->of($event, $participant)?->getTeamId();
+    }
+
+    public function membersOf(Event $event, string $teamId): array
+    {
+        foreach ($this->teams($event) as $team) {
+            if ($team->teamId === $teamId) {
+                return $team->members;
+            }
+        }
+
+        return [];
+    }
+
+    public function ranking(Event $event): array
+    {
+        $rows = $this->standings->rows($event);
+
+        // Tant qu'aucun match n'est réglé, toutes les équipes sont à zéro et
+        // premières ex æquo : ce n'est pas un classement, c'est la liste des
+        // équipes. On rend le vide, et les écrans n'ont qu'à ne rien afficher
+        // — une pastille morte est un mensonge. La règle vit ici plutôt que
+        // recopiée chez chaque lecteur, sans quoi le mur et le téléphone
+        // pourraient un jour ne pas être d'accord.
+        foreach ($rows as $row) {
+            if (0 !== $row->wins + $row->losses) {
+                return $this->ranked($event, $rows);
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @param list<TeamRankingRow> $rows
+     *
+     * @return list<RankedTeam>
+     */
+    private function ranked(Event $event, array $rows): array
+    {
+        $names = [];
+
+        foreach ($this->teams->ofEvent($event) as $team) {
+            $names[$team->getId()->toRfc4122()] = $team->getName();
+        }
+
+        return \array_map(
+            static fn (TeamRankingRow $row): RankedTeam => new RankedTeam(
+                $row->teamId,
+                $names[$row->teamId] ?? '',
+                $row->rank,
+                $row->points,
+                $row->wins,
+                $row->losses,
+                $row->legsDiff(),
+            ),
+            $rows,
         );
     }
 
@@ -75,7 +147,7 @@ final readonly class TeamReader implements TeamReaderInterface
      *
      * @return list<TeamPlayer>
      */
-    private function membersOf(Team $team, array $members): array
+    private function rosterOf(Team $team, array $members): array
     {
         $captainId = $team->getCaptainId();
         $players = [];

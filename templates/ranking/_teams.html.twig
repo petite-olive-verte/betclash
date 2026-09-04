@@ -1,0 +1,28 @@
+{# Le classement par équipe (MVP-21, doc/03-flow-partie.md §8). Départage :
+   points, puis différence de manches — les deux colonnes sont là parce que
+   c'est sur elles que la salle discute quand deux équipes se tiennent.
+
+   Ses lignes sont plates (`Teams\Contract\RankedTeam`), comme celles du
+   classement individuel : l'entité ne sort pas de Teams. #}
+<table class="ranking" id="ranking-teams">
+    <thead>
+        <tr>
+            <th scope="col">Rang</th>
+            <th scope="col">Équipe</th>
+            <th scope="col">Points</th>
+            <th scope="col">V–D</th>
+            <th scope="col">Manches</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in teams %}
+            <tr class="ranking__row{{ row.rank <= 3 ? ' ranking__row--podium' }}">
+                <td class="tnum">{{ row.rank }}</td>
+                <th scope="row">{{ row.name }}</th>
+                <td class="tnum">{{ row.points }}</td>
+                <td class="tnum">{{ row.wins }}–{{ row.losses }}</td>
+                <td class="tnum">{{ row.legsDiff > 0 ? '+' }}{{ row.legsDiff }}</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>

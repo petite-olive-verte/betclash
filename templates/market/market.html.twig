@@ -42,9 +42,19 @@
         {% endif %}
 
         {% if mine %}
+            {# Le marché d'un match du dimanche ne se dit pas « ton duel » :
+               le joueur refusé n'est pas sur le terrain, il est dans l'équipe
+               de ceux qui y sont. Aucun artboard « Joueur · Marché, match
+               d'équipe » n'existe : la formulation est dérivée de celle du
+               duel plutôt qu'inventée (design/README.md). #}
             <p class="card__note">
-                Tu ne paries pas sur ton propre duel.<br>
-                <span class="card__note-strong">Va plutôt gagner tes manches.</span>
+                {% if teamMatch %}
+                    C'est le match de ton équipe : tu ne paries pas dessus.<br>
+                    <span class="card__note-strong">Va plutôt les encourager.</span>
+                {% else %}
+                    Tu ne paries pas sur ton propre duel.<br>
+                    <span class="card__note-strong">Va plutôt gagner tes manches.</span>
+                {% endif %}
             </p>
         {% elseif open %}
             <form class="slip" method="post" action="{{ path('market_bet', {code: event.joinCode, id: market.id}) }}"
@@ -76,7 +86,7 @@
                 </div>
 
                 <p class="slip__line tnum">
-                    <span>Plafond restant sur ce duel</span>
+                    <span>Plafond restant sur ce {{ teamMatch ? 'match' : 'duel' }}</span>
                     <span class="slip__line-value">{{ allowance.remaining }} jeton{{ allowance.remaining > 1 ? 's' }} max</span>
                 </p>
 
