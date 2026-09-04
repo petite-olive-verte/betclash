@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Module\Betting\Controller;
 
 use App\Module\Betting\Domain\Exception\BetRefused;
+use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Bet;
 use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Repository\BetRepository;
 use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Betting\Service\MarketBoard;
+use App\Module\Betting\Service\MarketRoster;
 use App\Module\Betting\Service\PlaceBet;
 use App\Module\Betting\Service\Wallet;
 use App\Module\Betting\Service\WithdrawBet;
@@ -49,6 +51,7 @@ final class MarketController extends AbstractController
         private readonly BetRepository $bets,
         private readonly ParticipantRepository $participants,
         private readonly MarketBoard $board,
+        private readonly MarketRoster $roster,
         private readonly PlaceBet $placeBet,
         private readonly WithdrawBet $withdrawBet,
         private readonly Wallet $wallet,
@@ -137,7 +140,7 @@ final class MarketController extends AbstractController
     ): Response {
         $board = $this->board->of($market);
         $allowance = $this->placeBet->allowance($market, $me);
-        $mine = $market->involves($me->getId());
+        $mine = $this->roster->involves($market, $me);
 
         return $this->render('market/market.html.twig', [
             'event' => $event,
@@ -146,9 +149,13 @@ final class MarketController extends AbstractController
             'title' => \implode(' — ', \array_map(static fn ($row): string => $row->label, $board->rows)),
             'wallet' => $this->wallet->balance($me),
             'allowance' => $allowance,
-            // Un joueur du duel ne mise ni pour ni contre lui-même : les tuiles
-            // se grisent avant qu'il n'essaie (doc/06-paris-et-cotes.md §5).
+            // Un joueur du duel — ou un membre d'une des deux équipes en lice —
+            // ne mise ni pour ni contre lui-même : les tuiles se grisent avant
+            // qu'il n'essaie (doc/06-paris-et-cotes.md §5).
             'mine' => $mine,
+            // Le sujet, pour que la page nomme ce qu'elle montre : « ton
+            // propre duel » sur un match du dimanche parlerait d'autre chose.
+            'teamMatch' => SubjectType::TeamMatch === $market->getSubjectType(),
             'bets' => $this->bets->of($market, $me),
             'error' => $error,
             'amount' => $amount,

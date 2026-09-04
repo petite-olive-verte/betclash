@@ -26,6 +26,14 @@ betclash:
     teams:
         count: 4
         legs_to_win: 2
+        # Le barème du dimanche, celui des duels : doc/03-flow-partie.md §8
+        # départage l'« Équipe championne » aux points, et rien d'autre ne les
+        # produirait.
+        points:
+            '2-0': 4
+            '2-1': 3
+            '1-2': 1
+            '0-2': 0
 
     betting:
         starting_tokens: 100

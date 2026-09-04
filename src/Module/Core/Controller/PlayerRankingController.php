@@ -11,6 +11,8 @@ use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Teams\Contract\RankedTeam;
+use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -21,8 +23,9 @@ use Symfony\Component\Routing\Attribute\Route;
  * La page « Classements » du téléphone (MVP-17, artboard « Joueur ·
  * Classements »).
  *
- * Deux classements, pas quatre : équipes (#21) et créateurs (#24) n'ont
- * encore rien à montrer, et une pastille morte est un mensonge.
+ * Trois classements au plus : les créateurs (#24) n'ont encore rien à montrer,
+ * et celui des équipes n'apparaît qu'une fois un match du dimanche réglé — une
+ * pastille morte est un mensonge (MVP-21).
  *
  * Core compose, comme il le fait déjà pour « ton duel » : l'individuel vient
  * d'un contrat de Duels, les parieurs d'un contrat de Betting, et aucun des
@@ -35,6 +38,7 @@ final class PlayerRankingController extends AbstractController
         private readonly Subscription $subscription,
         private readonly RankingReaderInterface $rankings,
         private readonly BettorRankingReaderInterface $bettors,
+        private readonly TeamReaderInterface $teams,
     ) {
     }
 
@@ -57,6 +61,10 @@ final class PlayerRankingController extends AbstractController
         $me = $identity->participantId->toRfc4122();
         $bettors = $this->bettors->bettors($event);
         $rows = $this->rankings->individual($event);
+        // Teams rend une liste vide tant qu'aucun match du dimanche n'est
+        // réglé, et la section ne s'affiche alors pas : une pastille morte est
+        // un mensonge (MVP-21).
+        $teams = $this->teams->ranking($event);
 
         return $this->render('player/rankings.html.twig', [
             'event' => $event,
@@ -68,6 +76,8 @@ final class PlayerRankingController extends AbstractController
             // parieurs ne compte que ceux qui l'ont fait.
             'mine' => $this->mineAmong($rows, $me),
             'myBet' => $this->myBetAmong($bettors, $me),
+            'teams' => $teams,
+            'myTeam' => $this->myTeamAmong($teams, $this->teams->teamIdOf($event, $identity->participantId)),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
     }
@@ -80,6 +90,28 @@ final class PlayerRankingController extends AbstractController
         foreach ($rows as $row) {
             if ($row->participantId === $me) {
                 return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Ma ligne au classement par équipe, s'il y en a une : le joueur qui n'est
+     * dans aucune équipe est du public, et le lui dire vaut mieux que de le
+     * laisser se chercher.
+     *
+     * @param list<RankedTeam> $teams
+     */
+    private function myTeamAmong(array $teams, ?string $teamId): ?RankedTeam
+    {
+        if (null === $teamId) {
+            return null;
+        }
+
+        foreach ($teams as $team) {
+            if ($team->teamId === $teamId) {
+                return $team;
             }
         }
 

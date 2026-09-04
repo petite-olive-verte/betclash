@@ -109,8 +109,10 @@ final class DeskDirectionTest extends WebTestCase
 
         $this->client->request('GET', $this->direction());
 
-        // Quatre joueurs, donc deux duels : c'est ce qu'on perdrait.
-        self::assertSelectorTextContains('.card__hint', '2 duels non joués');
+        // Quatre joueurs, donc deux duels : c'est ce qu'on perdrait. L'écran
+        // dit « rencontres » depuis MVP-21 : le dimanche, ce que la clôture
+        // emporte sont des matchs d'équipe, et le même nombre les additionne.
+        self::assertSelectorTextContains('.card__hint', '2 rencontres non jouées seront annulées');
 
         // Et les marchés qui tomberaient avec eux : le commissaire décide « en
         // connaissance de cause », donc il lit les deux comptes, pas un seul.

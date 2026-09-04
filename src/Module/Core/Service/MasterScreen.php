@@ -151,11 +151,17 @@ final readonly class MasterScreen
     private function ranking(Event $event): array
     {
         $rows = $this->rankings->individual($event);
+        // Le classement par équipe, à côté, dès qu'un match du dimanche est
+        // réglé : c'est le mur que la salle regarde, et le titre *Équipe
+        // championne* en sort (MVP-21). Avant le premier match réglé, Teams
+        // rend une liste vide et le mur n'affiche rien de plus.
+        $teams = $this->teams->ranking($event);
 
         return [
             'rows' => \array_slice($rows, 0, self::TOP),
             'total' => \count($rows),
             'shown' => self::TOP,
+            'teams' => \array_slice($teams, 0, self::TOP),
         ];
     }
 

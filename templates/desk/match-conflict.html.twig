@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Déjà saisi — {{ match.teamA.name }} — {{ match.teamB.name }}{% endblock %}
+
+{% block body %}
+    {# Même forme que « Desk · Conflit » : quelqu'un d'autre a saisi entre-temps.
+       On montre l'état réel, on n'écrit rien, et on laisse repartir de là. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="tally tally--stale">
+            <span class="tally__name tally__name--a">{{ match.teamA.name }}</span>
+            <span class="tally__score">{{ match.scoreA }} – {{ match.scoreB }}</span>
+            <span class="tally__name">{{ match.teamB.name }}</span>
+        </div>
+
+        <div class="notice notice--info">
+            <p class="card__title">Ce match a bougé pendant que tu regardais</p>
+            <p class="card__text">
+                Un autre greffier l'a saisi de son côté. Voilà où il en est
+                vraiment : {{ match.scoreA }} – {{ match.scoreB }}{% if match.status.value == 'settled' %},
+                {{ match.winner.name }} l'emporte{% endif %}. Ton appui n'a rien écrit.
+            </p>
+        </div>
+
+        <a class="button push" href="{{ path('desk_match', {code: event.joinCode, matchId: match.id}) }}">
+            Reprendre la saisie
+        </a>
+    </main>
+{% endblock %}

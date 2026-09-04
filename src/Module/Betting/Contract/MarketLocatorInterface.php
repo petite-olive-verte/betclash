@@ -56,4 +56,16 @@ interface MarketLocatorInterface
      * @param list<string> $duelIds les identifiants que Duels donne à ses duels
      */
     public function countRefundableMarketsOfDuels(Event $event, array $duelIds): int;
+
+    /**
+     * La même chose pour les matchs d'équipe du dimanche (MVP-21).
+     *
+     * Une seconde méthode plutôt qu'un `countRefundableMarketsOfDuels()`
+     * élargi à un `SubjectType` : la signature existante est déjà appelée par
+     * l'écran Direction (MVP-19), et la changer ferait relire un écran qui
+     * marche pour économiser six lignes.
+     *
+     * @param list<string> $teamMatchIds les identifiants que Teams donne à ses matchs
+     */
+    public function countRefundableMarketsOfTeamMatches(Event $event, array $teamMatchIds): int;
 }

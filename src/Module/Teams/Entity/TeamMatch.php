@@ -1,0 +1,406 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Teams\Entity;
+
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
+use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
+use App\Module\Teams\Domain\TeamMatchStatus;
+use App\Module\Teams\Repository\TeamMatchRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * Deux équipes, un jeu, un rang dans le round robin
+ * (doc/02-base-de-donnees.md §5).
+ *
+ * Il porte sa **phase** et non un tour : le round robin n'a pas de tours, il a
+ * un ordre. `number` est cet ordre de passage, et il ne se joue qu'un match à
+ * la fois — c'est ce que suppose la rotation `public = toutes les équipes −
+ * {a, b}` de doc/03-flow-partie.md §6, et c'est ce qui laisse la moitié de la
+ * salle parier.
+ *
+ * Le jeu n'est désigné que par son identifiant : `Games` est un autre module
+ * (doc/01-architecture.md §3.4).
+ *
+ * Deux colonnes du §5 ne sont **pas** reprises :
+ *
+ * - `table_label` : le §5 n'en donne pas au match, et il n'y en a qu'un à la
+ *   fois ; la liste du greffier range par `number`.
+ * - `best_player_id` : elle ne sert que le marché annexe `best_player`, et
+ *   doc/13-tickets.md §1 coupe les paris annexes. La garde du §6 (« saisi
+ *   avant le règlement ») n'a donc plus de marché à servir. Même raison qui a
+ *   fait refuser `team_team.color` à MVP-20 : rien ne la remplirait.
+ *
+ * Les points ne sont pas figés ici non plus, contrairement au duel : le §5 ne
+ * leur donne pas de colonne, et le classement par équipe se recalcule entier
+ * depuis les scores et le barème de l'édition.
+ *
+ * `legs_to_win` est **copié** de la configuration à l'annonce : le match reste
+ * juste même si l'édition change de format en cours de route.
+ */
+#[ORM\Entity(repositoryClass: TeamMatchRepository::class)]
+#[ORM\Table(name: 'team_match')]
+#[ORM\UniqueConstraint(name: 'uniq_team_match_numero', columns: ['phase_id', 'number'])]
+#[ORM\Index(name: 'idx_team_match_event_status', columns: ['event_id', 'status'])]
+class TeamMatch
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\ManyToOne(targetEntity: Event::class)]
+    #[ORM\JoinColumn(name: 'event_id', nullable: false, onDelete: 'CASCADE')]
+    private Event $event;
+
+    #[ORM\ManyToOne(targetEntity: Phase::class)]
+    #[ORM\JoinColumn(name: 'phase_id', nullable: false, onDelete: 'CASCADE')]
+    private Phase $phase;
+
+    /** Le rang dans le round robin, donc l'ordre de passage. */
+    #[ORM\Column(type: Types::SMALLINT)]
+    private int $number;
+
+    #[ORM\ManyToOne(targetEntity: Team::class)]
+    #[ORM\JoinColumn(name: 'team_a_id', nullable: false, onDelete: 'CASCADE')]
+    private Team $teamA;
+
+    #[ORM\ManyToOne(targetEntity: Team::class)]
+    #[ORM\JoinColumn(name: 'team_b_id', nullable: false, onDelete: 'CASCADE')]
+    private Team $teamB;
+
+    /** Un jeu du catalogue, sans clé étrangère : c'est un autre module. */
+    #[ORM\Column(name: 'game_id', type: UuidType::NAME)]
+    private Uuid $gameId;
+
+    #[ORM\Column(length: 16, enumType: TeamMatchStatus::class)]
+    private TeamMatchStatus $status = TeamMatchStatus::Announced;
+
+    #[ORM\Column(name: 'legs_to_win', type: Types::SMALLINT)]
+    private int $legsToWin;
+
+    /** @var Collection<int, TeamMatchLeg> */
+    #[ORM\OneToMany(targetEntity: TeamMatchLeg::class, mappedBy: 'match', cascade: ['persist'], orphanRemoval: true)]
+    private Collection $legs;
+
+    #[ORM\ManyToOne(targetEntity: Team::class)]
+    #[ORM\JoinColumn(name: 'winner_team_id', nullable: true, onDelete: 'SET NULL')]
+    private ?Team $winner = null;
+
+    #[ORM\Column(name: 'score_a', type: Types::SMALLINT, options: ['default' => 0])]
+    private int $scoreA = 0;
+
+    #[ORM\Column(name: 'score_b', type: Types::SMALLINT, options: ['default' => 0])]
+    private int $scoreB = 0;
+
+    #[ORM\Column(name: 'started_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $startedAt = null;
+
+    #[ORM\Column(name: 'settled_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $settledAt = null;
+
+    #[ORM\Column(name: 'cancelled_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $cancelledAt = null;
+
+    #[ORM\Column(name: 'cancel_reason', type: Types::TEXT, nullable: true)]
+    private ?string $cancelReason = null;
+
+    #[ORM\Version]
+    #[ORM\Column(type: Types::INTEGER)]
+    private int $version = 1;
+
+    public function __construct(
+        Phase $phase,
+        int $number,
+        Team $teamA,
+        Team $teamB,
+        Uuid $gameId,
+        int $legsToWin,
+    ) {
+        if ($teamA->getId()->equals($teamB->getId())) {
+            throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
+        }
+
+        if ($legsToWin < 1) {
+            throw new InvalidTeamMatch(\sprintf('Un match se gagne en au moins une manche, pas %d.', $legsToWin));
+        }
+
+        $this->id = Uuid::v7();
+        $this->event = $phase->getEvent();
+        $this->phase = $phase;
+        $this->number = $number;
+        $this->teamA = $teamA;
+        $this->teamB = $teamB;
+        $this->gameId = $gameId;
+        $this->legsToWin = $legsToWin;
+        $this->legs = new ArrayCollection();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getEvent(): Event
+    {
+        return $this->event;
+    }
+
+    public function getPhase(): Phase
+    {
+        return $this->phase;
+    }
+
+    public function getNumber(): int
+    {
+        return $this->number;
+    }
+
+    public function getTeamA(): Team
+    {
+        return $this->teamA;
+    }
+
+    public function getTeamB(): Team
+    {
+        return $this->teamB;
+    }
+
+    public function getGameId(): Uuid
+    {
+        return $this->gameId;
+    }
+
+    public function getStatus(): TeamMatchStatus
+    {
+        return $this->status;
+    }
+
+    public function getLegsToWin(): int
+    {
+        return $this->legsToWin;
+    }
+
+    /**
+     * Les manches dans leur ordre de saisie.
+     *
+     * @return list<TeamMatchLeg>
+     */
+    public function getLegs(): array
+    {
+        $legs = $this->legs->toArray();
+
+        \usort($legs, static fn (TeamMatchLeg $a, TeamMatchLeg $b): int => $a->getNumber() <=> $b->getNumber());
+
+        return $legs;
+    }
+
+    /** @internal appelé par `TeamMatchLeg::__construct` */
+    public function addLeg(TeamMatchLeg $leg): void
+    {
+        if (!$this->legs->contains($leg)) {
+            $this->legs->add($leg);
+        }
+    }
+
+    public function getWinner(): ?Team
+    {
+        return $this->winner;
+    }
+
+    public function getScoreA(): int
+    {
+        return $this->scoreA;
+    }
+
+    public function getScoreB(): int
+    {
+        return $this->scoreB;
+    }
+
+    public function getStartedAt(): ?\DateTimeImmutable
+    {
+        return $this->startedAt;
+    }
+
+    public function getSettledAt(): ?\DateTimeImmutable
+    {
+        return $this->settledAt;
+    }
+
+    public function getCancelledAt(): ?\DateTimeImmutable
+    {
+        return $this->cancelledAt;
+    }
+
+    public function getCancelReason(): ?string
+    {
+        return $this->cancelReason;
+    }
+
+    public function getVersion(): int
+    {
+        return $this->version;
+    }
+
+    /**
+     * Le coup d'envoi, appelé par la première manche : le greffier n'a pas de
+     * bouton « démarrer », et c'est ce qui ferme le guichet
+     * (doc/06-paris-et-cotes.md §2).
+     */
+    public function start(): void
+    {
+        $this->startedAt = $this->transitionTo(TeamMatchStatus::Running);
+    }
+
+    /**
+     * Une manche de plus au compteur de l'équipe qui vient de la gagner.
+     *
+     * Ni un match qu'on n'a pas démarré, ni un match réglé n'accepte de
+     * saisie ; une manche au-delà du format non plus — le desk aurait raté un
+     * règlement.
+     */
+    public function recordLeg(Team $winner, ?Participant $recordedBy = null): TeamMatchLeg
+    {
+        if (TeamMatchStatus::Running !== $this->status) {
+            throw new InvalidTeamMatch(\sprintf('Un match « %s » ne prend pas de manche.', $this->status->value));
+        }
+
+        if ($this->isDecided()) {
+            throw new InvalidTeamMatch('Ce match est joué : il reste à confirmer le résultat, pas à saisir une manche.');
+        }
+
+        if (!$this->opposes($winner)) {
+            throw new InvalidTeamMatch('Cette équipe ne joue pas ce match.');
+        }
+
+        $leg = new TeamMatchLeg($this, \count($this->legs) + 1, $winner, $recordedBy);
+        $this->tally();
+
+        return $leg;
+    }
+
+    /**
+     * Le geste de rattrapage du greffier : la dernière manche saisie n'a
+     * jamais eu lieu. Il s'arrête au règlement — défaire un match réglé
+     * reprendrait des jetons déjà payés, et c'est une annulation.
+     */
+    public function undoLastLeg(): TeamMatchLeg
+    {
+        if (TeamMatchStatus::Running !== $this->status) {
+            throw new InvalidTeamMatch(\sprintf('Un match « %s » n\'a pas de manche à reprendre.', $this->status->value));
+        }
+
+        $legs = $this->getLegs();
+        $last = \end($legs);
+
+        if (!$last instanceof TeamMatchLeg) {
+            throw new InvalidTeamMatch('Aucune manche n\'a encore été saisie sur ce match.');
+        }
+
+        $this->legs->removeElement($last);
+        $this->tally();
+
+        return $last;
+    }
+
+    /** Une équipe a-t-elle atteint le nombre de manches gagnantes du format ? */
+    public function isDecided(): bool
+    {
+        return \max($this->scoreA, $this->scoreB) >= $this->legsToWin;
+    }
+
+    /**
+     * Cette manche-là serait-elle la dernière ? C'est ce qui distingue un
+     * appui de plus d'un verdict, donc ce qui mène à l'écran de confirmation.
+     */
+    public function wouldDecide(Team $winner): bool
+    {
+        $score = $winner->getId()->equals($this->teamA->getId()) ? $this->scoreA : $this->scoreB;
+
+        return $score + 1 >= $this->legsToWin;
+    }
+
+    /** Celle qui mène, ou personne quand les deux sont à égalité. */
+    public function getLeader(): ?Team
+    {
+        if ($this->scoreA === $this->scoreB) {
+            return null;
+        }
+
+        return $this->scoreA > $this->scoreB ? $this->teamA : $this->teamB;
+    }
+
+    /** Le verdict : l'équipe qui mène l'emporte. */
+    public function settle(): void
+    {
+        if (!$this->isDecided()) {
+            throw new InvalidTeamMatch(\sprintf('Ce match en est à %d–%d : il se joue en %d manches gagnantes.', $this->scoreA, $this->scoreB, $this->legsToWin));
+        }
+
+        $this->settledAt = $this->transitionTo(TeamMatchStatus::Settled);
+        $this->winner = $this->getLeader();
+    }
+
+    /**
+     * Le commissaire arrête le match, ou la phase se ferme sur lui. Le motif
+     * est obligatoire et public.
+     *
+     * Un match **réglé** n'est pas de ce ressort : reprendre des gains déjà
+     * versés passe par la commande console (doc/13-tickets.md §1).
+     */
+    public function cancel(string $reason): void
+    {
+        $reason = \trim($reason);
+
+        if ('' === $reason) {
+            throw new InvalidTeamMatch('Une annulation sans motif ne se justifie pas : dis pourquoi.');
+        }
+
+        if (TeamMatchStatus::Settled === $this->status) {
+            throw new InvalidTeamMatch('Ce match est réglé : son annulation reprend des gains déjà versés, et passe par la commande console (MVP-26).');
+        }
+
+        $this->cancelledAt = $this->transitionTo(TeamMatchStatus::Cancelled);
+        $this->cancelReason = \mb_substr($reason, 0, 500);
+    }
+
+    public function opposes(Team $team): bool
+    {
+        return $this->teamA->getId()->equals($team->getId()) || $this->teamB->getId()->equals($team->getId());
+    }
+
+    /** Le score se relit des manches : il n'est jamais incrémenté à l'aveugle. */
+    private function tally(): void
+    {
+        $this->scoreA = 0;
+        $this->scoreB = 0;
+
+        foreach ($this->legs as $leg) {
+            if ($leg->getWinner()->getId()->equals($this->teamA->getId())) {
+                ++$this->scoreA;
+            } else {
+                ++$this->scoreB;
+            }
+        }
+    }
+
+    /** Refuse le saut d'état et rend l'heure du passage. */
+    private function transitionTo(TeamMatchStatus $target): \DateTimeImmutable
+    {
+        if (!$this->status->canGoTo($target)) {
+            throw new InvalidTeamMatch(\sprintf('Un match « %s » ne passe pas « %s ».', $this->status->value, $target->value));
+        }
+
+        $this->status = $target;
+
+        return new \DateTimeImmutable();
+    }
+}

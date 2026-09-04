@@ -22,9 +22,22 @@ final readonly class Catalogue implements CatalogueReaderInterface
 
     public function forDuels(Event $event): array
     {
+        return $this->entries($event, GameFormat::Duel);
+    }
+
+    public function forTeams(Event $event): array
+    {
+        return $this->entries($event, GameFormat::Team);
+    }
+
+    /**
+     * @return list<CatalogueEntry>
+     */
+    private function entries(Event $event, GameFormat $format): array
+    {
         return \array_map(
             static fn (Game $game): CatalogueEntry => new CatalogueEntry($game->getId(), $game->getName(), $game->getTables()),
-            $this->games->approved($event, GameFormat::Duel),
+            $this->games->approved($event, $format),
         );
     }
 }

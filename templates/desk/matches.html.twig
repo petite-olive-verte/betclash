@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Matchs d'équipe — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Même forme que « Desk · Liste greffier » : les trois onglets, puis les
+       matchs. Rangés par numéro et non par terrain — il ne s'en joue qu'un à
+       la fois, et c'est ce numéro que le commissaire annonce à voix haute. #}
+    <main class="screen">
+        <header class="lobby__header">
+            <h1 class="header__title">Matchs d'équipe</h1>
+            <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
+        </header>
+
+        <nav class="tabs">
+            {% for key, label in {'todo': 'À saisir', 'running': 'En cours', 'done': 'Terminés'} %}
+                <a class="tab{{ tab == key ? ' tab--on' }}"
+                   href="{{ path('desk_matches', {code: event.joinCode, tab: key}) }}">
+                    {{ label }}{% if counts[key] > 0 %} · {{ counts[key] }}{% endif %}
+                </a>
+            {% endfor %}
+        </nav>
+
+        <div class="list">
+            {% set shown = 0 %}
+            {% for match in matches %}
+                {% set bucket = match.status.value == 'announced' ? 'todo' : (match.status.value == 'running' ? 'running' : 'done') %}
+                {% if bucket == tab %}
+                    {% set shown = shown + 1 %}
+                    <a class="row row--duel row--tap"
+                       href="{{ path('desk_match', {code: event.joinCode, matchId: match.id}) }}">
+                        <span class="row__what">
+                            <span class="row__nickname">{{ match.teamA.name }} — {{ match.teamB.name }}</span><br>
+                            <span class="row__role row__role--under">
+                                Match {{ match.number }}{% if games[match.gameId] is defined %} · {{ games[match.gameId] }}{% endif %}
+                            </span>
+                        </span>
+                        <span class="row__state row__state--{{ match.status.value }}">
+                            {% if match.status.value == 'running' %}{{ match.scoreA }}–{{ match.scoreB }}{% else %}{{ match.status.label }}{% endif %}
+                        </span>
+                    </a>
+                {% endif %}
+            {% endfor %}
+
+            {% if shown == 0 %}
+                <p class="list__empty">
+                    {%- if matches is empty -%}
+                        Aucun match d'équipe. Le round robin se pose à l'activation de la phase du dimanche, ou depuis l'onglet des équipes.
+                    {%- else -%}
+                        Rien dans cet onglet.
+                    {%- endif -%}
+                </p>
+            {% endif %}
+        </div>
+
+        <a class="button button--quiet push" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

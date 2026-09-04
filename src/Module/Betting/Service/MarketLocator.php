@@ -44,16 +44,30 @@ final readonly class MarketLocator implements MarketLocatorInterface
 
     public function countRefundableMarketsOfDuels(Event $event, array $duelIds): int
     {
-        $refundable = \array_filter(
-            $this->ofDuels($event, $duelIds),
+        return self::refundable($this->ofDuels($event, $duelIds));
+    }
+
+    public function countRefundableMarketsOfTeamMatches(Event $event, array $teamMatchIds): int
+    {
+        return self::refundable($this->ofSubjects($event, SubjectType::TeamMatch, $teamMatchIds));
+    }
+
+    /**
+     * Ni seulement les marchés `open` : un marché `closed` — les paris fermés
+     * au coup d'envoi, le sujet pas encore réglé — rend lui aussi ses mises.
+     *
+     * @param array<string, Market> $markets
+     */
+    private static function refundable(array $markets): int
+    {
+        return \count(\array_filter(
+            $markets,
             static fn (Market $market): bool => !\in_array(
                 $market->getStatus(),
                 [MarketStatus::Settled, MarketStatus::Voided],
                 true,
             ),
-        );
-
-        return \count($refundable);
+        ));
     }
 
     /**
@@ -63,8 +77,18 @@ final readonly class MarketLocator implements MarketLocatorInterface
      */
     private function ofDuels(Event $event, array $duelIds): array
     {
-        $subjects = \array_map(static fn (string $duelId): Uuid => Uuid::fromString($duelId), $duelIds);
+        return $this->ofSubjects($event, SubjectType::Duel, $duelIds);
+    }
 
-        return $this->markets->ofSubjects($event, SubjectType::Duel, $subjects, MarketKind::Winner);
+    /**
+     * @param list<string> $subjectIds
+     *
+     * @return array<string, Market> identifiant du sujet => son marché
+     */
+    private function ofSubjects(Event $event, SubjectType $type, array $subjectIds): array
+    {
+        $subjects = \array_map(static fn (string $id): Uuid => Uuid::fromString($id), $subjectIds);
+
+        return $this->markets->ofSubjects($event, $type, $subjects, MarketKind::Winner);
     }
 }

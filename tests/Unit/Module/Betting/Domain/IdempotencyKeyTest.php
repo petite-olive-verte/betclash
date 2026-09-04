@@ -55,6 +55,52 @@ final class IdempotencyKeyTest extends TestCase
         );
     }
 
+    #[TestDox('La prime d\'un match d\'équipe nomme le match et le joueur payé')]
+    public function testTheTeamMatchRewardNamesBothTheMatchAndThePaidPlayer(): void
+    {
+        $matchId = Uuid::v7();
+        $participantId = Uuid::v7();
+
+        $key = IdempotencyKey::teamMatchWon($matchId, $participantId);
+
+        self::assertSame('tm_won:'.$matchId->toRfc4122().':'.$participantId->toRfc4122(), $key->value);
+    }
+
+    #[TestDox('Deux membres de l\'équipe gagnante ne partagent pas leur clé')]
+    public function testTwoMembersOfTheWinningTeamDoNotShareTheirKey(): void
+    {
+        $matchId = Uuid::v7();
+
+        self::assertNotSame(
+            IdempotencyKey::teamMatchWon($matchId, Uuid::v7())->value,
+            IdempotencyKey::teamMatchWon($matchId, Uuid::v7())->value,
+        );
+    }
+
+    /**
+     * Elle porte **deux** identifiants et frôle donc la largeur de la
+     * colonne. doc/03-flow-partie.md §6 en prescrivait une troisième fois plus
+     * longue (`reward:team_match:{id}:participant:{id}`, 103 caractères) que
+     * le `varchar(80)` de doc/02-base-de-donnees.md §7 ne peut pas porter ;
+     * on a raccourci la clé plutôt qu'élargir la colonne, comme
+     * `settlement()` l'avait déjà fait avant elle.
+     *
+     * Ce test existe pour qu'un préfixe rallongé casse ici, en rouge, plutôt
+     * qu'au moment de payer six joueurs devant la salle.
+     */
+    #[TestDox('La prime d\'un match d\'équipe tient dans la colonne, et de justesse')]
+    public function testTheTeamMatchRewardKeyFitsInTheColumn(): void
+    {
+        // La longueur **exacte**, et non « au plus 80 » : `fromString()` lève
+        // déjà au-delà, et une borne haute ne pourrait donc jamais échouer.
+        // Ce qu'on fige, c'est que la clé remplit la colonne au caractère
+        // près — la rallonger d'un seul cassera ici, en rouge.
+        self::assertSame(
+            IdempotencyKey::LONGUEUR_MAX,
+            \strlen(IdempotencyKey::teamMatchWon(Uuid::v7(), Uuid::v7())->value),
+        );
+    }
+
     #[TestDox('Une clé trop longue est refusée')]
     public function testATooLongKeyIsRejected(): void
     {

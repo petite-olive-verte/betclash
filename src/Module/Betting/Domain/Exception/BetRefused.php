@@ -42,6 +42,17 @@ final class BetRefused extends \RuntimeException
         return new self('C\'est ton duel : on ne parie pas dessus, ni pour ni contre.');
     }
 
+    /**
+     * `OwnTeamMatch` (doc/06-paris-et-cotes.md §5). Un refus distinct de
+     * `ownDuel()`, et pas seulement par politesse : le dimanche, le joueur
+     * refusé n'est pas sur le terrain, il est dans l'équipe de ceux qui y
+     * sont, et « c'est ton duel » ne lui dirait rien.
+     */
+    public static function ownTeamMatch(): self
+    {
+        return new self('C\'est le match de ton équipe : on ne parie pas dessus, ni pour ni contre.');
+    }
+
     public static function participantInactive(): self
     {
         return new self('Tu n\'es plus dans la partie.');

@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ match.teamA.name }} — {{ match.teamB.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Match d'équipe », moins la liste « meilleur joueur » :
+       elle ne résout que le pari annexe `best_player`, et doc/13-tickets.md §1
+       coupe les paris annexes. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="tally">
+            <span class="tally__name tally__name--a">{{ match.teamA.name }}</span>
+            <span class="tally__score">{{ match.scoreA }} – {{ match.scoreB }}</span>
+            <span class="tally__name">{{ match.teamB.name }}</span>
+        </div>
+        <p class="tally__meta">
+            manches · {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}
+        </p>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        {% if match.status.value == 'settled' %}
+            <div class="card">
+                <p class="card__title">{{ match.winner.name }} gagne</p>
+                <p class="card__text">
+                    Chaque joueur de l'équipe a touché sa prime, et le marché est réglé.
+                </p>
+            </div>
+            <a class="button push" href="{{ path('desk_matches', {code: event.joinCode}) }}">Match suivant</a>
+        {% elseif match.status.value in ['announced', 'running'] %}
+            <div class="taps">
+                {% for team in [match.teamA, match.teamB] %}
+                    {% if match.wouldDecide(team) %}
+                        {# La manche décisive ne s'écrit pas d'un pouce : elle
+                           mène d'abord à l'écran qui dit ce qu'elle engage. #}
+                        <a class="tap" href="{{ path('desk_match_confirm', {code: event.joinCode, matchId: match.id, teamId: team.id}) }}">
+                            <span class="tap__lead">Manche pour</span>
+                            <span class="tap__name">{{ team.name }}</span>
+                        </a>
+                    {% else %}
+                        <form class="taps__form" method="post"
+                              action="{{ path('desk_match_leg', {code: event.joinCode, matchId: match.id}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <input type="hidden" name="winner" value="{{ team.id }}">
+                            <input type="hidden" name="version" value="{{ match.version }}">
+                            <button class="tap" type="submit">
+                                <span class="tap__lead">Manche pour</span>
+                                <span class="tap__name">{{ team.name }}</span>
+                            </button>
+                        </form>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            {% if match.legs|length > 0 %}
+                <form class="push" method="post"
+                      action="{{ path('desk_match_undo', {code: event.joinCode, matchId: match.id}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <button class="button button--quiet" type="submit">Annuler la dernière manche</button>
+                </form>
+            {% endif %}
+        {% else %}
+            <p class="card__text push">Ce match ne se saisit pas : il est {{ match.status.label|lower }}.</p>
+        {% endif %}
+    </main>
+{% endblock %}
