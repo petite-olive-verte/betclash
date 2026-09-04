@@ -56,7 +56,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Rejoindre / Entrer** | route `join`, `/j/{code}` | Le formulaire d'entrée : pseudo, avatar, « je joue » ou « je regarde ». |
 | **Écran joueur** | route `player` | (voir plus haut) le téléphone. |
 | **Écran maître** | route `master` | (voir plus haut) l'écran projeté. |
-| **Vue du mur** | `MasterView`, `core_event.master_view` | Ce que l'écran maître projette : `lobby`, `round`, `duel`, `ranking` — et la cérémonie plus tard. Portée par la partie, choisie depuis le desk, jamais par le mur lui-même. |
+| **Vue du mur** | `MasterView`, `core_event.master_view` | Ce que l'écran maître projette : `lobby`, `round`, `duel`, `ranking`, `draft` — et la cérémonie plus tard. Portée par la partie, choisie depuis le desk, jamais par le mur lui-même. |
 | **Duel épinglé** | `core_event.master_focus_duel_id` | Le duel que le commissaire demande à la vue « duel ». Une épingle qui ne désigne plus un duel projetable laisse la place, sans qu'on la défasse. |
 | **Duel projeté** | `ProjectedDuel`, `MasterDuelFocus` | Le duel qui prend le mur : en cours d'abord, puis annoncé, puis le dernier verdict. Ni l'exempt ni l'annulé — il n'y a rien à y montrer. |
 | **Arrondi** | `houseRounding` | Les centimes de jeton que le prorata laisse manquer ; la maison les comble. |
@@ -81,8 +81,12 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Feed** | `bet_feed_item`, topic `feed` | Le fil des moments du marché et des décisions du commissaire. |
 | **Match arrangé** | `DuelCancelled(reason=fixed)` | Duel joué sans sérieux : annulé, remboursé, rejoué, −3 points au fautif. |
 | **Pénalité** | `admin_penalty` | Points (rarement jetons) retirés par le commissaire, motivés et publics. |
-| **Équipe** | `Team` | Groupe formé au draft ; joue le round robin du dimanche. |
-| **Draft** | `Draft`, `DraftPick` | Constitution des équipes par choix successifs des capitaines, en serpentin, devant tout le monde. |
+| **Équipe** | `Team` | Groupe formé au draft ; joue le round robin du dimanche. Porte le nom de son capitaine — « l'équipe d'Alice » —, figé à la création. |
+| **Membre d'équipe** | `TeamMember` | Un joueur dans une équipe, capitaine compris. Un joueur, une équipe : `UNIQUE (event_id, participant_id)`. |
+| **Rang d'équipe** | `Team.seed` | Le numéro de la case du formulaire, de 1 à `teams.count`. Il ordonne les colonnes du mur, et rien d'autre. Les cases arrivant pré-remplies dans l'ordre du classement, il le suit tant que le commissaire ne les réordonne pas. |
+| **Équipe composée** | `ComposedTeam`, `TeamPlayer` | Ce qu'un écran lit d'une équipe sans entrer dans Teams : identifiant, nom, capitaine, rang, membres — le capitaine en tête, porteur de la mention « cap. ». |
+| **Composition** | `TeamsComposed` | Le fait que les équipes ont bougé : posées, ou un joueur affecté. C'est lui qui fait repeindre le mur. |
+| **Draft** | `Draft`, `DraftPick` | Constitution des équipes par choix successifs des capitaines, en serpentin, devant tout le monde. **Coupé du MVP** : il se tient à voix haute et le commissaire saisit au desk (doc/13-tickets.md §2, ADR-015). |
 | **Round robin** | `RoundRobin` | Chaque équipe affronte toutes les autres. |
 | **Rotation** | `public = teams − {a, b}` | Qui joue, qui est public, à chaque match. |
 | **Vote 3·2·1** | `Vote.rank` | Chacun classe trois jeux ; 3, 2, 1 points ; pas le sien. |

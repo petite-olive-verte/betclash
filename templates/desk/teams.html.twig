@@ -1,0 +1,99 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Les équipes — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Le desk du draft à voix haute (MVP-20, doc/13-tickets.md §1). Il
+       alimente l'artboard « Maître · Draft », qui est au mur.
+
+       Deux temps, dans l'ordre du samedi soir : les capitaines d'abord, la
+       composition ensuite. Tant qu'il n'y a pas d'équipes, seul le premier
+       bloc s'affiche — proposer une composition sans équipe où affecter
+       n'aurait rien à montrer. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Les équipes</h1>
+            <p class="header__meta">Le draft se dit à voix haute. Tu l'enregistres ici.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        {% if teams is empty %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Les capitaines</h2>
+                <p class="card__note">
+                    Proposés depuis le classement des duels, du premier au dernier.
+                    Corrige ce qu'il faut : rien n'est écrit tant que tu n'as pas validé.
+                </p>
+
+                <form method="post" action="{{ path('desk_teams_create', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+
+                    {% for slot in 1..slots %}
+                        <label class="field">
+                            <span class="field__label">Équipe {{ slot }}</span>
+                            <select class="field__input" name="captains[]" required>
+                                <option value="">— choisis un capitaine —</option>
+                                {% for player in players %}
+                                    <option value="{{ player.id }}"
+                                            {{ proposed[slot - 1] and proposed[slot - 1].id == player.id ? 'selected' }}>
+                                        {{ avatar_glyph(player.avatar) }} {{ player.nickname }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                    {% endfor %}
+
+                    <button class="button" type="submit">Former les {{ slots }} équipes</button>
+                </form>
+            </section>
+        {% else %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">La composition</h2>
+                <p class="card__note">
+                    {{ unassigned }} joueur{{ unassigned > 1 ? 's' }} encore sans équipe.
+                </p>
+
+                <div class="list">
+                    {% for player in players %}
+                        <form class="row" method="post" action="{{ path('desk_teams_assign', {code: event.joinCode}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <input type="hidden" name="participant" value="{{ player.id }}">
+                            <span class="row__nickname">{{ avatar_glyph(player.avatar) }} {{ player.nickname }}</span>
+                            <select class="field__input" name="team">
+                                <option value="">— sans équipe —</option>
+                                {% for team in teams %}
+                                    <option value="{{ team.id }}" {{ teamOf[player.id] == team.id ? 'selected' }}>{{ team.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <button class="button button--quiet" type="submit">Affecter {{ player.nickname }}</button>
+                        </form>
+                    {% else %}
+                        <p class="list__empty">Aucun joueur actif : personne à répartir.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="board-section">
+                <h2 class="card__eyebrow">Les effectifs</h2>
+
+                <div class="list">
+                    {% for team in teams %}
+                        <p class="row">
+                            <span class="row__nickname">{{ team.name }}</span>
+                            <span class="row__role">
+                                {{ sizes[team.id]|default(0) }} joueur{{ sizes[team.id]|default(0) > 1 ? 's' }} ·
+                                capitaine {{ team.captain.nickname }}
+                            </span>
+                        </p>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
+        <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

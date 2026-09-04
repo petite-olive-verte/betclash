@@ -88,6 +88,12 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 **Décision.** Le commissaire donne un lien : URL signée par `UriSigner`, valable 10 minutes, portant un **nonce à usage unique** écrit sur le participant et effacé à la consommation. Il est montré en QR sur le desk, sans lien cliquable. Le `GET` ne fait qu'annoncer de qui on reprend la place ; seul le `POST` révoque les sessions existantes et en ouvre une neuve. La session ainsi ouverte n'est pas staff.
 **Conséquences.** Remplace le code de reprise d'ADR-007 ; la validation humaine du commissaire disparaît avec la file de demandes, le bouton la rendant inutile. Une signature valide dont le nonce a changé ou disparu est refusée : une photo du QR prise par-dessus l'épaule ne vaut plus rien après le premier usage. Le drapeau staff vivant sur la session, un commissaire qui confirmerait la reprise sur son propre téléphone perdrait le desk jusqu'à ressaisir le mot de passe.
 
+## ADR-015 — Le draft se tient à voix haute ; le commissaire saisit les équipes au desk
+
+**Contexte.** `doc/03-flow-partie.md` §2 fait naître les équipes d'un listener à l'activation de la phase `draft`, puis les capitaines choisissent tour à tour depuis leur téléphone. `doc/13-tickets.md` §2 coupe ce draft en direct : « le draft se fait à voix haute ; le commissaire saisit les équipes sur le desk ». Le MVP gagne jusqu'au 11 octobre 2026.
+**Décision.** Un onglet « Équipes » au desk, en deux gestes : former les `teams.count` équipes d'un coup, capitaines pré-remplis depuis le classement individuel et corrigibles ; puis un sélecteur d'équipe par joueur, « — » valant « aucune équipe ». Pas de listener de phase, pas de `team_draft`, pas de canal Mercure `draft` — les équipes se repeignent sur le canal `state`, déjà celui du mur. Le pré-remplissage ne se rejoue jamais par-dessus une équipe existante : un duel réglé en retard ne défait pas ce que le commissaire a écrit.
+**Conséquences.** L'artboard « Joueur · Draft capitaine » n'est pas repris, et l'indicateur « au tour de : Alice » du mur non plus — il n'a plus d'objet quand le tour de parole se tient dans la salle. `team_draft`, `team_draft_pick` et `team_member.picked_at_round` ne sont pas créées, ni les modes `random` et `free`. Aucune garde de phase ne protège la saisie : une équipe porte `event_id` et pas de `phase_id`, et le commissaire doit pouvoir corriger le dimanche matin. Un joueur qu'aucune équipe ne prend reste possible, et le desk l'affiche sans l'interdire.
+
 ---
 
 ## À trancher (décisions ouvertes)

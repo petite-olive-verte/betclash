@@ -430,3 +430,94 @@
 .master-rank__name{font-size:var(--text-lg); font-weight:700}
 .master-rank__points{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text)}
 .master-rank__unit{font-family:var(--font-body); font-size:var(--text-base); color:var(--text-muted)}
+
+/* ---- Les équipes projetées (artboard « Maître · Draft ») ---- */
+
+/* N colonnes de largeur égale : `teams.count` vaut 4 dans la configuration,
+   mais la grille ne le suppose pas — trois ou cinq équipes se rangent aussi
+   bien, et le mur n'a pas à connaître le format.
+
+   Par le flux automatique, et non par `repeat(auto-fit, …)` : `auto-fit`
+   compte ses répétitions en divisant la place par le minimum de la piste, et
+   un minimum de zéro ne se divise pas — la grille retombe alors sur une seule
+   colonne, toutes les équipes empilées. `grid-auto-flow` pose une colonne par
+   équipe sans avoir à nommer de largeur minimale. */
+.master-teams{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0, 1fr);
+  gap:var(--sp-5);
+}
+.master-team{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+  padding:var(--sp-4);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+}
+/* Les colonnes ne se distinguent pas par une couleur : aucun token n'en
+   définit une pour les équipes, et l'artboard lui-même n'en peint pas quatre.
+   C'est le nom — celui du capitaine — qui les sépare (MVP-20).
+
+   L'encre est celle du texte, comme au classement : `--ink-terrain` n'existe
+   pas en token, et jamais celle des jetons — le terrain remplit la cagnotte,
+   la cagnotte ne remplit jamais le terrain. */
+.master-team__name{
+  margin:0;
+  font-size:var(--text-lg);
+  font-weight:800;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text);
+}
+.master-team__members{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:var(--sp-2)}
+.master-team__member{display:flex; align-items:center; gap:var(--sp-2); font-size:var(--text-lg)}
+.master-team__avatar{
+  width:40px;
+  height:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+}
+.master-team__nickname{font-weight:600}
+.master-team__captain{
+  font-size:var(--text-base);
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:var(--tracking-wide);
+  color:var(--text-muted);
+}
+/* Le bandeau des restants : ceux qu'aucune équipe n'a pris. Il se lit d'un
+   coup d'œil parce que c'est ce qui dit au commissaire s'il a fini. */
+.master-teams__rest{
+  flex:none;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--sp-3);
+  padding-top:var(--sp-4);
+  border-top:1px solid var(--line);
+}
+.master-teams__rest-label{
+  font-size:var(--text-base);
+  font-weight:700;
+  letter-spacing:var(--tracking-wide);
+  text-transform:uppercase;
+  color:var(--text-muted);
+}
+.master-teams__pill{
+  display:inline-flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-4);
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+  font-size:var(--text-md);
+}
