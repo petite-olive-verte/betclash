@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Module\Core\Controller;
 
 use App\Module\Betting\Contract\BalanceReaderInterface;
+use App\Module\Betting\Contract\MarketLocatorInterface;
+use App\Module\Core\Domain\PlayerFocus;
+use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
+use App\Module\Teams\Contract\PlayerTeamMatch;
+use App\Module\Teams\Contract\PlayerTeamMatchReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,6 +36,8 @@ final class PlayerController extends AbstractController
         private readonly Subscription $subscription,
         private readonly BalanceReaderInterface $balances,
         private readonly PlayerDuelReaderInterface $duels,
+        private readonly PlayerTeamMatchReaderInterface $teamMatches,
+        private readonly MarketLocatorInterface $markets,
     ) {
     }
 
@@ -55,6 +62,12 @@ final class PlayerController extends AbstractController
 
         $lobby = $this->participants->lobby($event);
 
+        // Le dimanche, le match du moment prend la tête de l'écran : Core ne
+        // sait rien du round robin, il lit un contrat de Teams comme il lit
+        // celui de Duels (doc/01-architecture.md §3.4).
+        $teamMatch = $this->teamMatches->matchOf($me);
+        $duel = $this->duels->duelOf($me);
+
         return $this->render('player/player.html.twig', [
             'event' => $event,
             'identity' => $identity,
@@ -71,9 +84,23 @@ final class PlayerController extends AbstractController
             'wallet' => $this->balances->balance($me),
             // Le duel qui prend la tête de l'écran, s'il y en a un : Core ne
             // sait rien des tours ni des manches, il lit un contrat de Duels
-            // (doc/01-architecture.md §3.4).
-            'duel' => $this->duels->duelOf($me),
+            // (doc/01-architecture.md §3.4). Le match du dimanche le chasse
+            // quand il ne montrait que le verdict de la veille.
+            'duel' => PlayerFocus::keepsDuel($duel, $teamMatch) ? $duel : null,
+            'teamMatch' => $teamMatch,
+            // L'adresse du marché du match, pour que le public y aille d'un
+            // geste. Un match sans marché ne devient pas un lien mort.
+            'teamMarket' => $this->marketOf($event, $teamMatch),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
+    }
+
+    private function marketOf(Event $event, ?PlayerTeamMatch $match): ?string
+    {
+        if (!$match instanceof PlayerTeamMatch) {
+            return null;
+        }
+
+        return $this->markets->marketsOfTeamMatches($event, [$match->teamMatchId])[$match->teamMatchId] ?? null;
     }
 }

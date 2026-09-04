@@ -19,7 +19,12 @@
 
         {# « Ton duel » prend la tête de l'écran dès que le tour est publié, et
            s'y met tout seul : la carte arrive sur le canal privé du joueur
-           (MVP-16). #}
+           (MVP-16). Le dimanche, « ton match » la prend à sa place (MVP-22).
+
+           Les deux emplacements sont posés à chaque chargement, vides quand il
+           n'y a rien à dire : un `replace` sans cible est ignoré, et le
+           fragment poussé serait perdu sans bruit. #}
+        {{ include('player/_team-match.html.twig') }}
         {{ include('player/_duel.html.twig') }}
 
         <section class="card schedule">

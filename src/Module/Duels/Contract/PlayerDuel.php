@@ -42,6 +42,20 @@ final readonly class PlayerDuel
     }
 
     /**
+     * Ce duel attend-il encore le joueur — annoncé, ou en cours ?
+     *
+     * C'est ce qui sépare un duel qui **appelle** son joueur à une table d'un
+     * duel qui n'a plus qu'un verdict à montrer. Le prédicat vit ici plutôt
+     * que chez le lecteur : `DuelStatus` est du domaine de Duels, et un module
+     * n'importe d'un autre que ses évènements et ses contrats
+     * (doc/01-architecture.md §3.4).
+     */
+    public function isLive(): bool
+    {
+        return \in_array($this->status, [DuelStatus::Announced, DuelStatus::Running], true);
+    }
+
+    /**
      * La manche qui vient est-elle la dernière, quel que soit son vainqueur ?
      * C'est ce que l'écran annonce sous le score : « manche décisive en
      * cours ».

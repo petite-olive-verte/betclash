@@ -18,7 +18,10 @@ namespace App\Module\Core\Domain;
  * la phase (`PhaseKind::Draft`) — même si le draft en direct est coupé, le
  * moment du programme garde son nom (MVP-20).
  *
- * La cérémonie manque, et c'est volontaire : elle arrive avec MVP-24 (#25).
+ * `match` est le match d'équipe du dimanche, la vue phare de l'après-midi
+ * (MVP-22). doc/07-temps-reel.md §6 ne l'énumère pas ; le plan MVP la demande,
+ * et le MVP gagne — l'enum grandit ticket par ticket, comme le montre la
+ * cérémonie, qui manque encore et arrive avec MVP-24 (#25).
  */
 enum MasterView: string
 {
@@ -27,6 +30,7 @@ enum MasterView: string
     case Duel = 'duel';
     case Ranking = 'ranking';
     case Draft = 'draft';
+    case TeamMatch = 'match';
 
     /** Ce que le desk lit sur son bouton. */
     public function label(): string
@@ -37,6 +41,7 @@ enum MasterView: string
             self::Duel => 'Le duel en cours',
             self::Ranking => 'Le classement',
             self::Draft => 'Les équipes',
+            self::TeamMatch => 'Le match d\'équipe',
         };
     }
 
@@ -49,6 +54,7 @@ enum MasterView: string
             self::Duel => 'Un duel en grand, son score et son marché.',
             self::Ranking => 'Les dix premiers au classement individuel.',
             self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
+            self::TeamMatch => 'Le match du moment, son score et son marché.',
         };
     }
 }

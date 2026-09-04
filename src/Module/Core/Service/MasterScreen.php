@@ -13,6 +13,8 @@ use App\Module\Duels\Contract\ProjectedDuelReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Contract\RoundGridReaderInterface;
+use App\Module\Teams\Contract\ProjectedTeamMatch;
+use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -42,6 +44,7 @@ final readonly class MasterScreen
         private RankingReaderInterface $rankings,
         private MarketLocatorInterface $markets,
         private TeamReaderInterface $teams,
+        private ProjectedTeamMatchReaderInterface $projectedMatches,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
     ) {
@@ -65,6 +68,7 @@ final readonly class MasterScreen
             MasterView::Duel => $this->duel($event),
             MasterView::Ranking => $this->ranking($event),
             MasterView::Draft => $this->draft($event),
+            MasterView::TeamMatch => $this->teamMatch($event),
         };
     }
 
@@ -180,6 +184,32 @@ final readonly class MasterScreen
         return [
             'teams' => $this->teams->teams($event),
             'unassigned' => $this->teams->unassigned($event),
+        ];
+    }
+
+    /**
+     * Le match d'équipe qui prend le mur, son score et son marché (MVP-22).
+     *
+     * Le pendant du duel projeté, aux deux différences que le dimanche
+     * impose : il n'y a rien à épingler — il ne se joue qu'un match à la fois
+     * (doc/12-glossaire.md) — et il n'y a pas de rang sous les avatars, une
+     * équipe n'en ayant pas tant qu'aucun match n'est réglé.
+     *
+     * @return array<string, mixed>
+     */
+    private function teamMatch(Event $event): array
+    {
+        $match = $this->projectedMatches->projected($event);
+
+        if (!$match instanceof ProjectedTeamMatch) {
+            return ['match' => null, 'market' => null];
+        }
+
+        $markets = $this->markets->snapshotsOfTeamMatches($event, [$match->teamMatchId]);
+
+        return [
+            'match' => $match,
+            'market' => $markets[$match->teamMatchId] ?? null,
         ];
     }
 

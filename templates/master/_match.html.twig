@@ -1,0 +1,41 @@
+{# Le match d'équipe au mur (MVP-22). Aucun artboard ne le couvre : il
+   transpose « Maître · Duel en cours » dans le registre « moment », deux
+   camps face à face, le score en très grand, le marché dessous. Les classes
+   sont celles du duel projeté — c'est la même surface, et le système de
+   design n'a pas deux façons de la dessiner.
+
+   Ce qui change : les camps sont des équipes. Pas d'avatar, pas de rang sous
+   le nom — une équipe n'en a pas tant qu'aucun match n'est réglé (MVP-21). #}
+<main class="master master--moment">
+    {% if match is null %}
+        <p class="master-empty">Aucun match d'équipe à suivre pour l'instant.</p>
+    {% else %}
+        <section class="master-duel master-match" id="master-match-{{ match.teamMatchId }}">
+            <header class="master-duel__head">
+                <p class="master-duel__round">Match {{ match.number }} · {{ match.status.label }}</p>
+            </header>
+
+            <div class="master-duel__faces">
+                <div class="master-face{{ match.hasWon(match.teamAId) ? ' master-face--winner' }}">
+                    <p class="master-face__name">{{ match.teamA }}</p>
+                    {% if match.hasWon(match.teamAId) %}<p class="master-face__crown">Vainqueur</p>{% endif %}
+                </div>
+
+                <div class="master-duel__middle">
+                    <p class="master-duel__score tnum">{{ match.scoreA }} – {{ match.scoreB }}</p>
+                    <p class="master-duel__legs">manches</p>
+                    <p class="master-duel__game">{{ match.game ?? 'Jeu à confirmer' }}</p>
+                </div>
+
+                <div class="master-face{{ match.hasWon(match.teamBId) ? ' master-face--winner' }}">
+                    <p class="master-face__name">{{ match.teamB }}</p>
+                    {% if match.hasWon(match.teamBId) %}<p class="master-face__crown">Vainqueur</p>{% endif %}
+                </div>
+            </div>
+
+            {# Le même bloc que sous un duel, au mot près : ce n'en est pas un, et un
+               marché absent doit le dire juste. #}
+            {{ include('master/_duel-market.html.twig', {market: market, subject: 'match'}) }}
+        </section>
+    {% endif %}
+</main>

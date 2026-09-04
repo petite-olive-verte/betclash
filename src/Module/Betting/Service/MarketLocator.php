@@ -52,6 +52,19 @@ final readonly class MarketLocator implements MarketLocatorInterface
         return self::refundable($this->ofSubjects($event, SubjectType::TeamMatch, $teamMatchIds));
     }
 
+    public function marketsOfTeamMatches(Event $event, array $teamMatchIds): array
+    {
+        return \array_map(
+            static fn (Market $market): string => $market->getId()->toRfc4122(),
+            $this->ofSubjects($event, SubjectType::TeamMatch, $teamMatchIds),
+        );
+    }
+
+    public function snapshotsOfTeamMatches(Event $event, array $teamMatchIds): array
+    {
+        return $this->snapshots->ofAll($this->ofSubjects($event, SubjectType::TeamMatch, $teamMatchIds));
+    }
+
     /**
      * Ni seulement les marchés `open` : un marché `closed` — les paris fermés
      * au coup d'envoi, le sujet pas encore réglé — rend lui aussi ses mises.

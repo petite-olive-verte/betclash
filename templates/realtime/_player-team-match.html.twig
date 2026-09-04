@@ -1,0 +1,14 @@
+{# Le dimanche vient de bouger : la carte du match arrive sur le canal privé du
+   joueur, déjà tournée de son côté — « ton match » pour les deux camps, « tu es
+   public » pour la salle (doc/07-temps-reel.md §3).
+
+   Les deux emplacements de tête partent ensemble, et arbitrés par la même
+   règle que la page. Sans le second, un téléphone resté ouvert depuis samedi
+   garderait le verdict de son duel au-dessus du match du dimanche : l'écran ne
+   porte qu'un focus, au chargement comme en direct. #}
+<turbo-stream action="replace" target="ton-match">
+    <template>{{ include('player/_team-match.html.twig') }}</template>
+</turbo-stream>
+<turbo-stream action="replace" target="ton-duel">
+    <template>{{ include('player/_duel.html.twig') }}</template>
+</turbo-stream>

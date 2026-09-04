@@ -10,7 +10,7 @@
     <p class="master-duel__badge master-duel__badge--{{ market.status.value }}">{{ market.status.projectedLabel }}</p>
 {% endif %}
 {% if market is null %}
-    <p class="master-duel__nomarket">Pas de marché sur ce duel.</p>
+    <p class="master-duel__nomarket">Pas de marché sur ce {{ subject|default('duel') }}.</p>
 {% else %}
     {% if market.isPriced %}
         {{ include('master/_odds.html.twig', {market: market, compact: false}) }}
