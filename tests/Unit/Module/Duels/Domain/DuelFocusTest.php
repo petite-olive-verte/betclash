@@ -114,18 +114,23 @@ final class DuelFocusTest extends TestCase
     private function duel(int $round): Duel
     {
         return Duel::announce(
-            new Round($this->event, $this->phase, $round),
+            $this->round($round),
             $this->alice,
             $this->bob,
             Uuid::v7(),
-            'Terrain 2',
+            1,
             2,
         );
     }
 
     private function bye(int $round): Duel
     {
-        return Duel::bye(new Round($this->event, $this->phase, $round), $this->alice, 2);
+        return Duel::bye($this->round($round), $this->alice, 2);
+    }
+
+    private function round(int $number): Round
+    {
+        return new Round($this->event, $this->phase, $number, Uuid::v7());
     }
 
     private function settled(int $round): Duel

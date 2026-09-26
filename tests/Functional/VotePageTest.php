@@ -345,7 +345,6 @@ final class VotePageTest extends WebTestCase
             'Le plus de ricochets.',
             GameFormat::Both,
             5,
-            1,
             $participant,
         );
         $game->approve();

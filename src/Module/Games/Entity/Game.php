@@ -15,8 +15,11 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Une épreuve du catalogue. `tables` est sa capacité : le nombre de duels qui
- * peuvent s'y dérouler en même temps (doc/08-appariement-suisse.md §1).
+ * Une épreuve du catalogue : ce qu'on joue, avec quoi, et comment on gagne.
+ *
+ * Elle n'a plus de capacité en terrains : depuis MVP-13b (#99), un tour se joue
+ * à **un** jeu et ses duels s'y enchaînent, donc un jeu porte un duel à la fois
+ * et le compter n'apprenait plus rien.
  */
 #[ORM\Entity(repositoryClass: GameRepository::class)]
 #[ORM\Table(name: 'game_game')]
@@ -60,9 +63,6 @@ class Game
     #[ORM\Column(name: 'leg_duration_min', type: Types::SMALLINT)]
     private int $legDurationMin;
 
-    #[ORM\Column(name: 'tables', type: Types::SMALLINT, options: ['default' => 1])]
-    private int $tables;
-
     #[ORM\Column(length: 16, enumType: GameStatus::class)]
     private GameStatus $status = GameStatus::Proposed;
 
@@ -77,7 +77,6 @@ class Game
         string $winCondition,
         GameFormat $format,
         int $legDurationMin,
-        int $tables = 1,
         ?Participant $proposedBy = null,
     ) {
         $this->id = Uuid::v7();
@@ -88,7 +87,6 @@ class Game
         $this->winCondition = $winCondition;
         $this->format = $format;
         $this->legDurationMin = $legDurationMin;
-        $this->tables = $tables;
         $this->proposedBy = $proposedBy;
     }
 
@@ -130,11 +128,6 @@ class Game
     public function getLegDurationMin(): int
     {
         return $this->legDurationMin;
-    }
-
-    public function getTables(): int
-    {
-        return $this->tables;
     }
 
     public function getStatus(): GameStatus

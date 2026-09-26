@@ -61,7 +61,8 @@ test("Le commissaire pose la grille au mur, et le mur la montre", async ({
   const wall = await room.newPage()
   await wall.goto(`/e/${joinCode}/master?t=${TOKEN}`)
 
-  await expect(wall.locator('.master-grid__title')).toHaveText(`Tour ${number}`)
+  // Le titre porte le jeu du tour : tout le monde y joue, chacun son tour (#99).
+  await expect(wall.locator('.master-grid__title')).toContainText(`Tour ${number} · `)
   await expect(wall.locator('.master-card').first()).toBeVisible()
 
   // Le mur suit le desk d'une vue à l'autre, sans qu'on le touche.

@@ -26,6 +26,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -42,6 +43,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class WithdrawParticipantTest extends KernelTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private Event $event;
 
     /** @var array<string, Participant> */
@@ -76,7 +79,7 @@ final class WithdrawParticipantTest extends KernelTestCase
         self::assertSame(ParticipantStatus::Withdrawn, $this->players['Bob']->getStatus());
 
         // Le tour suivant se compose sans lui : trois joueurs, donc un bye.
-        $preview = self::getContainer()->get(GenerateRound::class)($this->event);
+        $preview = self::getContainer()->get(GenerateRound::class)($this->event, self::nextGameId($this->event));
 
         self::assertNotNull($preview->pairing->bye);
         self::assertCount(1, $preview->pairing->duels);
@@ -359,7 +362,7 @@ final class WithdrawParticipantTest extends KernelTestCase
     {
         return self::getContainer()->get(PublishRound::class)(
             $this->event,
-            self::getContainer()->get(GenerateRound::class)($this->event),
+            self::getContainer()->get(GenerateRound::class)($this->event, self::nextGameId($this->event)),
         );
     }
 

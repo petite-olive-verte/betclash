@@ -21,6 +21,7 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -44,6 +45,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class MasterRealtimeTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -244,7 +247,7 @@ final class MasterRealtimeTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
     }
 

@@ -31,7 +31,7 @@ final readonly class PlayerDuel
         public ?string $opponent,
         public ?string $opponentAvatar,
         public ?string $game,
-        public ?string $table,
+        public ?int $position,
         public int $legs,
         public int $opponentLegs,
         public int $legsToWin,

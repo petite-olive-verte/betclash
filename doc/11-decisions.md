@@ -62,7 +62,7 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 **Contexte.** Double contrainte adversaire + jeu, plus capacité des terrains, sur ≤ 40 joueurs.
 **Décision.** Heuristique `SwissPairing` pure, reproductible par seed, relaxations explicites remontées au commissaire, correction manuelle possible avant publication.
-**Conséquences.** Pas de solveur externe ; explicable à voix haute. Le simulateur CLI sert à dimensionner le catalogue.
+**Conséquences.** Pas de solveur externe ; explicable à voix haute. Le simulateur CLI sert à dimensionner l'édition. **Supplantée en partie par ADR-018** : la contrainte de jeu et la capacité des terrains sortent de l'algorithme, qui ne choisit plus que les adversaires.
 
 ## ADR-011 — Le classement « Meilleur parieur » mesure le net des paris, pas la cagnotte
 
@@ -112,11 +112,24 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 **Décision.** Trois arbitrages.
 
-1. **Le catalogue est figé au lancement.** On ajoute, retire et remet un jeu tant que l'évènement est `open` ; en `running`, l'écran du desk devient une liste. Le catalogue est l'entrée de l'appariement, qui y puise les jeux et refuse un tour dès que la somme des terrains ne couvre plus les duels, et c'est la portée des scrutins, dont le dépouillement recompte depuis le catalogue retenu (ADR-016) : le bouger sous eux perdrait des voix déjà déposées, sans rien dire.
+1. **Le catalogue est figé au lancement.** On ajoute, retire et remet un jeu tant que l'évènement est `open` ; en `running`, l'écran du desk devient une liste. Le catalogue est l'entrée du samedi — **ADR-018 remplace ici la phrase sur la somme des terrains** : un jeu retiré est un tour de moins, et le desk ne propose que les jeux qu'aucun tour ne porte — et c'est la portée des scrutins, dont le dépouillement recompte depuis le catalogue retenu (ADR-016) : le bouger sous eux perdrait des voix déjà déposées, sans rien dire.
 2. **La garde vit dans les services** — `AddGame`, `ApproveGame`, `RetireGame` — pour qu'elle ne dépende pas de l'écran par lequel on passe, et ses appelants la pré-vérifient pour la dire avant d'avoir rien écrit. C'est l'inverse de `ComposeTeams`, qui annonce « aucune garde de phase » pour un `Team` portant lui aussi `event_id` et pas de `phase_id` ; ce qui les sépare n'est pas le rattachement mais le livre de comptes — composer une équipe tard n'écrit rien, approuver un jeu parrainé tard verse 10 jetons dans une économie déjà lancée.
 3. **Retirer est un statut, jamais une suppression** : `GameStatus::Retired`, valeur que `doc/02-base-de-donnees.md` §7 prévoyait et que rien n'employait. La ligne porte la clé d'idempotence de la prime versée à son parrain, `game_vote.game_id` la référence, et le livre est append-only (ADR-003) : rien ne se reprend. Un jeu retiré se remet au catalogue depuis l'écran, et sa remise ne le repaie pas.
 
 **Conséquences.** Cette entrée **supplante la dernière phrase des conséquences d'ADR-016** : le parrain n'existe plus seulement par `betclash:game:approve`, l'onglet « Les jeux » du desk en crée aussi. La commande console perd en revanche son rattrapage après lancement, sur lequel le docblock d'`Event::start()` s'appuyait pour déléguer à l'appariement le prérequis « assez de jeux au catalogue » — #99 (« un tour = un jeu ») referme cette fenêtre en supprimant la contrainte de capacité. `uniq_game_game_name` réserve le nom d'un jeu retiré : corriger une faute de frappe passe donc par un autre nom, donc par un autre jeu, donc par une seconde prime au même parrain. Le statut `proposed` reste inatteignable depuis le desk — un seul `flush`, celui de l'approbation.
+
+## ADR-018 — Un tour se joue à un jeu, choisi par le desk ; la capacité par terrain disparaît
+
+**Contexte.** ADR-010 pose un appariement « à double contrainte » : l'algorithme attribue **un jeu par duel**, neuf pour les deux joueurs, dans la limite de la capacité `game.tables`. La partie de test du 26 septembre 2026 a montré que la salle ne joue pas comme ça : le commissaire annonce un jeu, tout le monde y joue, les duels passent l'un après l'autre sur le terrain, et au tour suivant on change de jeu (#99). Le nombre de tours, lui, venait d'une clé de configuration (`duels.rounds: 5`) sans rapport avec les huit jeux du catalogue.
+
+**Décision.** Quatre arbitrages.
+
+1. **Le jeu appartient au tour** (`duel_round.game_id`), et le desk le choisit au moment de générer, parmi ceux qu'aucun tour ne porte encore. Le duel garde un `game_id`, **copié** du tour comme `legs_to_win` l'est de la config : les marchés et les écrans le lisent là, et il reste juste quand on relit le tour plus tard. Un tour publié consomme son jeu **définitivement**, même si tous ses duels finissent annulés — c'est la seule lecture qui rende vraie la limite « autant de tours que de jeux ».
+2. **`duels.rounds` disparaît.** Le plafond devient « plus aucun jeu non joué », et le desk affiche ce qui reste. Deux réglages du même nombre auraient fini par se contredire un samedi après-midi.
+3. **L'appariement ne choisit plus que les adversaires**, et sa relaxation se réduit à une seule, le rematch — donc à deux passes, l'une qui le refuse et l'autre qui l'accepte en le déclarant. Ce qui l'appelle n'est plus un catalogue trop court mais un petit effectif : à trois joueurs il n'existe que trois paires. Le contrat ne change pas — une contrainte relâchée est déclarée, jamais silencieuse (`duel_duel.relaxations`).
+4. **La capacité par jeu meurt entièrement** : `game_game.tables`, le champ du contrat de catalogue, l'option `--tables` de la commande d'approbation. `duel_duel.table_label` (« Terrain 3 ») devient `position`, le rang du duel dans la file, nullable pour l'exempt. Un jeu porte un duel à la fois : le compter n'apprend plus rien, et laisser le chiffre inviterait à ressusciter la contrainte.
+
+**Conséquences.** Cette entrée **supplante ADR-010** sur la contrainte de jeu et la capacité des terrains ; ce qu'ADR-010 garde, c'est le glouton avec retour arrière et les relaxations déclarées. Elle répond aussi à la ligne « À trancher » sur le tour n+1 généré avant la fin du tour n : **pas de garde, pas d'avertissement** — le chevauchement reste permis, il n'est simplement plus la source de la fenêtre de paris, qui vient maintenant de la file des duels du tour. La recommandation par défaut de `doc/08-appariement-suisse.md` §6 devient « générer quand le tour est clos, ou que son dernier duel est en cours » : sous une file, « tous les duels du tour sont en route » ne se produit qu'à la fin. Un tour dont la phase se clôt, ou qu'un forfait vide, perd son jeu sans retour : rien dans le MVP ne le rend, et `cancel_replay` reste ce qu'il était, une intention annoncée à la salle. Enfin, le nombre de tours n'est plus garanti par la check-list de lancement : il se lit au desk, avant, dans l'onglet « Les jeux ».
 
 ---
 
@@ -126,6 +139,5 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 |---|---|---|
 | Lien magique vs mot de passe pour le compte optionnel | lien magique (recommandé) / les deux | Étape 1 |
 | `Buchholz` vs `Sonneborn-Berger` pour le départage | Buchholz (recommandé, plus simple à expliquer) | Étape 3 |
-| Le tour n+1 se génère-t-il par défaut avant la fin du tour n ? | oui (rythme) / non (justesse) — recommandé : bouton avec avertissement | Étape 3 |
 | Hébergeur | VPS + compose (recommandé) / Fly.io / Clever Cloud | Étape 0 |
 | Sentry ou équivalent auto-hébergé | Sentry SaaS (gratuit à ce volume) | Étape 6 |

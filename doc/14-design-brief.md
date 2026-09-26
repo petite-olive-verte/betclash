@@ -88,14 +88,14 @@ Icônes : **Lucide**, encrées par rôle (`dice` → jeton, `target` et `team` �
 
 ### 6.2 Écran maître — grille du tour
 
-- Titre : « Tour 3 / 5 ». Une carte par duel : les deux pseudos + avatars, le jeu, le terrain, l'état (à venir / en cours avec score / terminé avec vainqueur en or).
+- Titre : « Tour 3 · Palet breton » — le jeu est celui du tour, annoncé une fois (ADR-018). Une carte par duel : les deux pseudos + avatars, le rang de passage (« Passage 2 »), l'état (à venir / en cours avec score / terminé avec vainqueur en or).
 - Chaque carte porte la **cote actuelle** de chaque camp en `.tnum` et une mini barre de répartition (« 78 % »).
 - 12 à 20 cartes doivent tenir sur un 1080p sans défiler : trois colonnes, cartes compactes.
 
 ### 6.3 Écran maître — duel en cours + marché
 
 La vue phare. Plein écran sur **un** duel :
-- Les deux joueurs face à face (avatar grand, pseudo, rang actuel), le score en manches au centre en `--display-xl`, le jeu et le terrain en petit.
+- Les deux joueurs face à face (avatar grand, pseudo, rang actuel), le score en manches au centre en `--display-xl`, le jeu et le rang de passage en petit.
 - Sous chaque joueur : sa cote en grand, la part des jetons en barre pleine largeur (Alice 78 % | Bob 22 %), le total de la cagnotte.
 - Bandeau bas : le **feed** — « Bob vient de lâcher 20 jetons sur l'outsider », « +26 pour Zoé » — défilant, trois items visibles.
 - Quand le marché ferme : les cotes se figent, un tampon « paris fermés ». Au verdict : le vainqueur passe en or, les gagnants du marché apparaissent (« 4 parieurs, +112 jetons distribués »), célébration si gros gain.
@@ -118,7 +118,7 @@ La vue phare. Plein écran sur **un** duel :
 
 ### 6.7 Écran joueur — le marché d'un duel
 
-- En-tête : les deux joueurs, jeu, terrain, statut (paris ouverts · en cours · terminé), face-à-face passé s'il existe.
+- En-tête : les deux joueurs, jeu, rang de passage, statut (paris ouverts · en cours · terminé), face-à-face passé s'il existe.
 - Deux **grandes tuiles de camp** côte à côte : pseudo, cote actuelle en `.tnum` avec flèche ↑↓ et pulsation, part en % et barre. Toucher une tuile = l'ajouter au ticket.
 - Cagnotte totale, « les plus pariés », derniers coups du feed pour ce duel.
 - États : ouvert · fermé (tuiles grisées, « dernières cotes ») · réglé (camp gagnant en or, mon résultat en +/−) · remboursé (bandeau motif) · c'est mon duel (tuiles désactivées : « tu ne paries pas sur ton propre duel »).
@@ -134,7 +134,7 @@ Le composant signature. **Persistant en bas de l'écran**, `--backdrop-blur`, `-
 
 ### 6.9 Écran joueur — « ton duel »
 
-Écran qui **prend le focus** quand mon duel est annoncé : adversaire (avatar, rang, face-à-face), jeu (règle en 3 lignes, dépliable), terrain, « les paris sur ton duel » en lecture seule (je ne peux pas miser mais je peux voir que 70 % ne croient pas en moi). Pendant le duel : score en manches en direct. Après : résultat, points gagnés (encre terrain), jetons gagnés (encre jeton) — **deux lignes distinctes**.
+Écran qui **prend le focus** quand mon duel est annoncé : adversaire (avatar, rang, face-à-face), jeu (règle en 3 lignes, dépliable), rang de passage, « les paris sur ton duel » en lecture seule (je ne peux pas miser mais je peux voir que 70 % ne croient pas en moi). Pendant le duel : score en manches en direct. Après : résultat, points gagnés (encre terrain), jetons gagnés (encre jeton) — **deux lignes distinctes**.
 
 ### 6.10 Écran joueur — Moi
 
@@ -154,7 +154,7 @@ Deux blocs séparés visuellement : **Terrain** (points, rang, historique des du
 
 ### 6.13 Desk — saisie greffier
 
-- Liste des duels du tour par terrain, état, filtre « à saisir ».
+- Liste des duels du tour dans l'ordre de passage, état, filtre « à saisir ».
 - Écran d'un duel : les deux pseudos, score en manches en grand, **deux boutons géants** « Manche pour Alice » / « Manche pour Bob » (moitié d'écran chacun), « annuler la dernière manche » en petit. Au dernier point : « Alice gagne 2–1 — confirmer ». Conflit : « déjà saisi par Karim il y a 10 s ».
 - Match d'équipe : idem + choix du meilleur joueur avant confirmation.
 

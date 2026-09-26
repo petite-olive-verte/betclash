@@ -255,7 +255,6 @@ final class CastVoteTest extends KernelTestCase
             'Le plus de ricochets.',
             GameFormat::Both,
             5,
-            1,
             $proposer,
         );
         $entityManager->persist($game);

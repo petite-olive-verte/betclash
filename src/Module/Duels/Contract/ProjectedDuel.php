@@ -35,7 +35,7 @@ final readonly class ProjectedDuel
         public string $playerB,
         public string $avatarB,
         public ?string $game,
-        public ?string $table,
+        public ?int $position,
         public int $scoreA,
         public int $scoreB,
         public ?string $winnerId,

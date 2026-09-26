@@ -205,10 +205,12 @@ class Event
      * tout ce qui touche aux points et aux jetons s'ouvre
      * (doc/03-flow-partie.md §1).
      *
-     * Les deux prérequis qu'on garde du §1 : deux participants au moins, et
-     * un programme. Le troisième — assez de jeux `approved` pour couvrir les
-     * tours sans répétition — est déjà porté par l'appariement, qui refuse
-     * avec un message lisible au moment où ça compte.
+     * Les deux prérequis qu'on garde du §1 : deux participants au moins, et un
+     * programme. Le troisième — un catalogue de duel assez fourni — n'est pas
+     * vérifié ici : depuis #99, le nombre de tours **est** le nombre de jeux de
+     * duel au catalogue, l'onglet « Les jeux » du desk l'affiche avant le
+     * lancement, et `GenerateRound` refuse avec un message lisible le jour où
+     * il n'en reste plus.
      */
     public function start(): void
     {

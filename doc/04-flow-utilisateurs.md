@@ -66,7 +66,7 @@ flowchart TD
     J[Scanner le QR / entrer le code] --> P[Pseudo + avatar]
     P --> L[Lobby : je me vois sur l'écran maître<br/>+ 100 jetons crédités]
     L --> W{Phase active}
-    W -- duels --> D[« Ton duel » : adversaire, jeu, terrain<br/>+ marché des autres duels]
+    W -- duels --> D[« Ton duel » : adversaire, jeu du tour, rang de passage<br/>+ marché des autres duels]
     D --> D2[Je joue · le greffier saisit]
     D2 --> D3[Résultat, points, jetons · classement]
     D3 --> W
@@ -77,13 +77,13 @@ flowchart TD
     C --> K[Garder mon historique → compte]
 ```
 
-L'écran joueur est **une seule page** (`/e/{code}`) avec des onglets composés depuis les modules actifs. L'onglet mis en avant dépend de la phase et de l'état du joueur (`Core\Service\PlayerFocus`) : « ton duel commence, terrain 3 » l'emporte sur le marché.
+L'écran joueur est **une seule page** (`/e/{code}`) avec des onglets composés depuis les modules actifs. L'onglet mis en avant dépend de la phase et de l'état du joueur (`Core\Service\PlayerFocus`) : « ton duel commence, passage 3 » l'emporte sur le marché.
 
 ### 3.3 Greffier
 
 Le greffier est un participant à qui on a délégué. Son tableau de bord (`/e/{code}/desk`) :
 
-1. Liste des duels de la phase, filtrés `announced | running`, triés par terrain.
+1. Liste des duels de la phase, filtrés `announced | running`, triés par tour puis par ordre de passage : un tour se joue à un jeu et ses duels s'y enchaînent (ADR-018).
 2. Ouvrir un duel → deux gros boutons « Manche pour A » / « Manche pour B » (+ score interne optionnel).
 3. Première manche → `DuelStarted` (le marché ferme). Manche décisive → `DuelSettled`.
 4. Erreur de saisie : « annuler la dernière manche » possible **tant que le duel n'est pas réglé** (audité). Après règlement, c'est une correction commissaire.

@@ -28,17 +28,27 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelAnnounced;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Duels\Repository\RoundRepository;
+use App\Module\Duels\Service\CancelDuel;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
+use App\Module\Games\Contract\CatalogueEntry;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
+use App\Module\Games\Service\RetireGame;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Générer un tour, le publier, et ce que la publication déclenche
- * (MVP-13, doc/03-flow-partie.md §4).
+ * (MVP-13, MVP-13b, doc/03-flow-partie.md §4).
+ *
+ * Un tour se joue à **un** jeu, que le desk choisit parmi ceux qu'on n'a pas
+ * encore joués (#99) : c'est ce choix, et ce qu'il refuse, qu'on regarde ici.
  *
  * L'appariement lui-même a ses tests unitaires (`SwissPairingTest`) : ici on
  * regarde ce que la base et le bus en font — les duels posés, les marchés
@@ -46,6 +56,8 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
  */
 final class RoundTest extends KernelTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private Event $event;
 
     protected function setUp(): void
@@ -99,35 +111,123 @@ final class RoundTest extends KernelTestCase
         \sort($camps);
 
         self::assertSame(['Alice', 'Bob'], $camps);
-        self::assertContains($preview->gameNameOf($duel->gameId), [
-            'Chamboule-tout', 'Curling de table', 'Fléchettes molles', "Lancer d'anneaux",
-            'Mölkky', 'Palet breton', 'Puissance 4 géant', "Tir à l'élastique",
-        ]);
+        self::assertSame(self::nextGame($this->event)->name, $preview->game->name);
     }
 
-    #[TestDox('Publier pose le tour, ses duels et leurs terrains')]
-    public function testPublishingLaysDownTheRoundItsDuelsAndTheirTables(): void
+    #[TestDox('Le desk ne choisit le jeu que parmi ceux qui restent à jouer')]
+    public function testTheDeskOnlyChoosesAmongTheGamesLeftToPlay(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $played = self::nextGame($this->event);
+        $this->publish($this->generate($played->id->toRfc4122()));
+
+        $left = \array_map(
+            static fn (CatalogueEntry $game): string => $game->id->toRfc4122(),
+            self::unplayedGames($this->event),
+        );
+
+        self::assertCount(7, $left);
+        self::assertNotContains($played->id->toRfc4122(), $left);
+    }
+
+    #[TestDox('Un tour annulé de bout en bout garde son jeu consommé')]
+    public function testARoundCancelledFromEndToEndKeepsItsGameConsumed(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $game = self::nextGame($this->event);
+        $round = $this->publish($this->generate($game->id->toRfc4122()));
+
+        $cancel = self::getContainer()->get(CancelDuel::class);
+        foreach ($round->getDuels() as $duel) {
+            $cancel($duel, 'Terrain inondé.', true);
+        }
+
+        // Le jeu ne revient pas : c'est ce qui rend vraie la limite « autant de
+        // tours que de jeux », et rien dans le MVP ne réannonce un duel.
+        self::assertNotContains($game->id->toRfc4122(), \array_map(
+            static fn (CatalogueEntry $left): string => $left->id->toRfc4122(),
+            self::unplayedGames($this->event),
+        ));
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('a déjà été joué');
+
+        $this->generate($game->id->toRfc4122());
+    }
+
+    #[TestDox('Sans jeu de duel au catalogue, le refus le dit')]
+    public function testWithoutADuelGameInTheCatalogueTheRefusalSaysSo(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        self::getContainer()->get(EntityManagerInterface::class)
+            ->getConnection()->executeStatement("UPDATE game_game SET status = 'retired'");
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('Aucun jeu de duel');
+
+        $this->generate(Uuid::v7()->toRfc4122());
+    }
+
+    #[TestDox('Un jeu déjà joué ne se rejoue pas')]
+    public function testAGameAlreadyPlayedIsNotPlayedAgain(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $game = self::nextGame($this->event);
+        $this->publish($this->generate($game->id->toRfc4122()));
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('a déjà été joué');
+
+        $this->generate($game->id->toRfc4122());
+    }
+
+    #[TestDox('Un jeu hors du catalogue des duels est refusé')]
+    public function testAGameOutsideTheDuelCatalogueIsRefused(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('plus au catalogue');
+
+        $this->generate(Uuid::v7()->toRfc4122());
+    }
+
+    #[TestDox('Publier pose le tour, son jeu, et ses duels dans leur ordre de passage')]
+    public function testPublishingLaysDownTheRoundItsGameAndItsDuelsInOrder(): void
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David');
 
-        $round = $this->publish($this->generate());
+        $game = self::nextGame($this->event);
+        $round = $this->publish($this->generate($game->id->toRfc4122()));
 
         self::assertSame(1, $round->getNumber());
         self::assertSame(RoundStatus::Published, $round->getStatus());
         self::assertNotNull($round->getPublishedAt());
+        self::assertTrue($round->getGameId()->equals($game->id));
         self::assertCount(2, $round->getDuels());
 
         foreach ($round->getDuels() as $duel) {
             self::assertSame(DuelStatus::Announced, $duel->getStatus());
             self::assertNotNull($duel->getParticipantB());
-            self::assertNotNull($duel->getGameId());
-            self::assertStringStartsWith('Terrain ', (string) $duel->getTableLabel());
-            // Le format est copié de la config : le duel reste juste si
-            // l'édition change d'avis en cours de week-end.
+            // Le jeu du tour est copié sur chaque duel, comme le format l'est
+            // de la config : les deux restent justes si on relit plus tard.
+            self::assertTrue($duel->getGameId()?->equals($game->id) ?? false);
             self::assertSame(2, $duel->getLegsToWin());
             self::assertSame(0, $duel->getScoreA());
             self::assertSame([], $duel->getRelaxations());
         }
+
+        // Les duels s'enchaînent sur le terrain : ils sont numérotés de 1 à n
+        // dans l'ordre de la grille.
+        self::assertSame([1, 2], \array_map(
+            static fn (Duel $duel): ?int => $duel->getPosition(),
+            $round->getDuels(),
+        ));
     }
 
     #[TestDox('Chaque duel annoncé ouvre son marché, amorcé par la maison')]
@@ -179,6 +279,7 @@ final class RoundTest extends KernelTestCase
         self::assertCount(1, $byes);
         self::assertNull($byes[0]->getParticipantB());
         self::assertNull($byes[0]->getGameId());
+        self::assertNull($byes[0]->getPosition());
         self::assertCount(1, SpyBus::of(DuelAnnounced::class));
         self::assertCount(1, self::getContainer()->get(MarketRepository::class)->findAll());
     }
@@ -194,18 +295,15 @@ final class RoundTest extends KernelTestCase
         self::assertSame(2, $second->getNumber());
 
         $pairs = [];
-        $games = [];
 
         foreach ([...$first->getDuels(), ...$second->getDuels()] as $duel) {
             $left = $duel->getParticipantA()->getNickname();
             $right = $duel->getParticipantB()?->getNickname() ?? '';
             $pairs[] = $left < $right ? $left.'|'.$right : $right.'|'.$left;
-            $games[] = $left.'|'.$duel->getGameId()?->toRfc4122();
-            $games[] = $right.'|'.$duel->getGameId()?->toRfc4122();
         }
 
         self::assertSame($pairs, \array_unique($pairs));
-        self::assertSame($games, \array_unique($games));
+        self::assertFalse($first->getGameId()->equals($second->getGameId()));
     }
 
     #[TestDox('Un spectateur ne joue pas')]
@@ -231,19 +329,43 @@ final class RoundTest extends KernelTestCase
         $this->generate();
     }
 
-    #[TestDox("On ne publie pas plus de tours que l'édition n'en compte")]
-    public function testNoMoreRoundsArePublishedThanTheEditionCounts(): void
+    #[TestDox("Le samedi s'arrête quand le catalogue est épuisé")]
+    public function testSaturdayStopsWhenTheCatalogueIsExhausted(): void
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David');
 
-        for ($i = 0; $i < 5; ++$i) {
-            $this->publish($this->generate());
+        // Huit jeux de duel au catalogue, donc huit tours — et pas un neuvième.
+        foreach (self::unplayedGames($this->event) as $game) {
+            $this->publish($this->generate($game->id->toRfc4122()));
         }
 
-        $this->expectException(InvalidRound::class);
-        $this->expectExceptionMessage('5 tours');
+        self::assertCount(8, $this->rounds());
+        self::assertSame([], self::unplayedGames($this->event));
 
-        $this->generate();
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('Tous les jeux');
+
+        $this->generate(Uuid::v7()->toRfc4122());
+    }
+
+    #[TestDox('Un aperçu dont le jeu a quitté le catalogue ne se publie pas')]
+    public function testAPreviewWhoseGameHasLeftTheCatalogueIsNotPublished(): void
+    {
+        $this->players('Alice', 'Bob');
+
+        $game = self::nextGame($this->event);
+        $preview = $this->generate($game->id->toRfc4122());
+
+        // L'aperçu vit en session entre les deux gestes : le desk a retiré le
+        // jeu du catalogue entre-temps.
+        $retired = self::getContainer()->get(GameRepository::class)->find($game->id);
+        self::assertInstanceOf(Game::class, $retired);
+        self::getContainer()->get(RetireGame::class)($retired);
+
+        $this->expectException(InvalidRound::class);
+        $this->expectExceptionMessage('plus au catalogue');
+
+        $this->publish($preview);
     }
 
     #[TestDox('Un aperçu déjà publié ne se publie pas deux fois')]
@@ -328,10 +450,13 @@ final class RoundTest extends KernelTestCase
         self::assertSame('Bob', $relu->getLegs()[0]->getRecordedBy()?->getNickname());
     }
 
-    /** Un tour composé, sans rien écrire. */
-    private function generate(): RoundPreview
+    /** Un tour composé, sans rien écrire, sur le jeu demandé ou le premier qui reste. */
+    private function generate(?string $gameId = null): RoundPreview
     {
-        return self::getContainer()->get(GenerateRound::class)($this->event);
+        return self::getContainer()->get(GenerateRound::class)(
+            $this->event,
+            $gameId ?? self::nextGameId($this->event),
+        );
     }
 
     private function publish(RoundPreview $preview): Round

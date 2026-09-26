@@ -13,6 +13,8 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -33,6 +35,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class PlayerRoundTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -87,6 +91,25 @@ final class PlayerRoundTest extends WebTestCase
         self::assertSelectorTextContains('#round-1', 'Alice');
         self::assertSelectorTextContains('#round-1', 'Bob');
         self::assertSelectorTextContains('#round-1', 'Chloé');
+    }
+
+    #[TestDox('Le jeu est nommé une fois, en tête du tour, et la carte porte le passage')]
+    public function testTheGameIsNamedOnceAtTheHeadOfTheRoundAndTheCardCarriesThePosition(): void
+    {
+        $this->threePlayers();
+        $round = $this->publishARound();
+        $game = $this->gameNameOf($round);
+
+        $crawler = $this->opens('Alice');
+
+        // Le jeu du tour, une fois : le tour suivant en prendra un autre (#99).
+        self::assertSelectorTextContains('#round-1 .grid-round__title', 'Tour 1 · '.$game);
+        $card = $crawler->filter('#round-1 .grid-duel')->first();
+
+        // La carte dit où le duel passe dans la file, et ne répète pas le jeu.
+        self::assertStringContainsString('Passage 1', $card->text());
+        self::assertStringNotContainsString($game, $card->text());
+        self::assertSame(1, $round->getDuels()[0]->getPosition());
     }
 
     #[TestDox("Chaque ligne porte l'état de son duel")]
@@ -153,10 +176,13 @@ final class PlayerRoundTest extends WebTestCase
         $crawler = $this->opens('Alice');
 
         // Le tour du haut est le plus récent : c'est celui sur lequel on parie.
-        self::assertSame(
-            ['Tour 2', 'Tour 1'],
-            $crawler->filter('.grid-round__title')->each(static fn ($title): string => \trim($title->text())),
-        );
+        // Chacun annonce son jeu, une fois, en tête de son bloc (#99).
+        $titles = $crawler->filter('.grid-round__title')->each(static fn ($title): string => \trim($title->text()));
+
+        self::assertCount(2, $titles);
+        self::assertStringStartsWith('Tour 2 · ', $titles[0]);
+        self::assertStringStartsWith('Tour 1 · ', $titles[1]);
+        self::assertNotSame($titles[0], $titles[1]);
     }
 
     private function playedDuelOf(Round $round): Duel
@@ -170,13 +196,25 @@ final class PlayerRoundTest extends WebTestCase
         self::fail('Le tour n\'a pas de duel joué.');
     }
 
+    /** Le nom du jeu qu'un tour porte, tel que la salle le lit. */
+    private function gameNameOf(Round $round): string
+    {
+        foreach (self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($round->getEvent()) as $game) {
+            if ($game->id->equals($round->getGameId())) {
+                return $game->name;
+            }
+        }
+
+        self::fail('Le jeu du tour a quitté le catalogue.');
+    }
+
     private function publishARound(): Round
     {
         $event = $this->participant('Alice')->getEvent();
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
     }
 

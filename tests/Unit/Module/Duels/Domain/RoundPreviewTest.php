@@ -7,42 +7,40 @@ namespace App\Tests\Unit\Module\Duels\Domain;
 use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\Pairing;
 use App\Module\Duels\Domain\RoundPreview;
+use App\Module\Games\Contract\CatalogueEntry;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Uid\Uuid;
 
 /**
- * L'aperçu ne calcule rien : il rend lisible ce que l'appariement a décidé.
+ * L'aperçu ne calcule rien : il rend lisible ce que l'appariement a décidé, et
+ * il nomme le jeu du tour (#99).
  */
 final class RoundPreviewTest extends TestCase
 {
-    #[TestDox("L'aperçu rend les pseudos et les noms de jeux du tour")]
-    public function testThePreviewGivesBackTheNicknamesAndGameNamesOfTheRound(): void
+    #[TestDox("L'aperçu nomme le jeu du tour et les joueurs de ses duels")]
+    public function testThePreviewNamesTheGameOfTheRoundAndThePlayersOfItsDuels(): void
     {
+        $molkky = new CatalogueEntry(Uuid::v7(), 'Mölkky');
+
         $preview = new RoundPreview(
             3,
-            new Pairing([new PairedDuel('alice', 'bob', 'molkky', 2)]),
+            $molkky,
+            new Pairing([new PairedDuel('alice', 'bob', 1)]),
             ['alice' => 'Alice', 'bob' => 'Bob'],
-            ['molkky' => 'Mölkky'],
         );
 
         self::assertSame(3, $preview->number);
+        self::assertSame('Mölkky', $preview->game->name);
+        self::assertTrue($preview->game->id->equals($molkky->id));
         self::assertSame('Alice', $preview->nicknameOf('alice'));
-        self::assertSame('Mölkky', $preview->gameNameOf('molkky'));
     }
 
     #[TestDox("Un identifiant inconnu se lit tel quel plutôt que de faire tomber l'écran")]
     public function testAnUnknownIdentifierReadsAsItselfRatherThanBringingTheScreenDown(): void
     {
-        $preview = new RoundPreview(1, new Pairing([]));
+        $preview = new RoundPreview(1, new CatalogueEntry(Uuid::v7(), 'Mölkky'), new Pairing([]));
 
         self::assertSame('fantome', $preview->nicknameOf('fantome'));
-        self::assertSame('inconnu', $preview->gameNameOf('inconnu'));
-    }
-
-    #[TestDox('Le terrain se lit comme le greffier le cherche des yeux')]
-    public function testTheTableReadsAsTheClerkLooksForIt(): void
-    {
-        self::assertSame('Terrain 1', RoundPreview::tableLabel(1));
-        self::assertSame('Terrain 12', RoundPreview::tableLabel(12));
     }
 }

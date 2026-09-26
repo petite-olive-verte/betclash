@@ -58,7 +58,6 @@ final class Configuration implements ConfigurationInterface
                 ->arrayNode('duels')
                     ->addDefaultsIfNotSet()
                     ->children()
-                        ->integerNode('rounds')->min(1)->defaultValue(5)->end()
                         ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
                         ->arrayNode('points')
                             // Sans quoi le composant Config transformerait la

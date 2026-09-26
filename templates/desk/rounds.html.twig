@@ -9,7 +9,12 @@
         <header class="header">
             <p class="header__brand">Desk</p>
             <h1 class="header__title">Les tours</h1>
-            <p class="header__meta">{{ rounds|length }} sur {{ total }} publiés.</p>
+            {# Un tour = un jeu (#99) : ce qui reste à jouer se compte en jeux,
+               et c'est la seule limite au nombre de tours. #}
+            <p class="header__meta">
+                {{ rounds|length }} tour{{ rounds|length > 1 ? 's' }} publié{{ rounds|length > 1 ? 's' }} ·
+                {{ unplayed|length }} jeu{{ unplayed|length > 1 ? 'x' }} à jouer
+            </p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
@@ -29,13 +34,25 @@
             <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
                 Reprendre l'aperçu du tour {{ preview.number }}
             </a>
-        {% elseif rounds|length < total %}
+        {% elseif unplayed is not empty %}
             <form class="push" method="post" action="{{ path('desk_round_generate', {code: event.joinCode}) }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+
+                <label class="field">
+                    <span class="field__label">Le jeu du tour</span>
+                    <select class="field__input" name="game">
+                        {% for game in unplayed %}
+                            <option value="{{ game.id }}">{{ game.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
                 <button class="button" type="submit">Générer le tour {{ rounds|length + 1 }}</button>
             </form>
-        {% else %}
-            <p class="card__note push">Les {{ total }} tours sont publiés. Place au dimanche.</p>
+        {% elseif obstacle %}
+            {# La phrase vient de la garde, pas de l'écran : un tour ne se
+               génère plus, et c'est elle qui sait pourquoi (#99). #}
+            <p class="card__note push">{{ obstacle }}</p>
         {% endif %}
 
         <a class="button button--quiet" href="{{ path('desk_scoring', {code: event.joinCode}) }}">Saisir les manches</a>

@@ -7,8 +7,13 @@ namespace App\Tests\Functional;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\MarketRepository;
+use App\Module\Core\Domain\JoinCode;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Repository\EventRepository;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Repository\RoundRepository;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -16,17 +21,20 @@ use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /**
- * Le desk du commissaire, côté écran (MVP-13, artboard « Desk · Générer le
- * tour ») : générer, relire, publier — et rien de tout cela sans le mot de
- * passe du desk.
+ * Le desk du commissaire, côté écran (MVP-13, MVP-13b, artboard « Desk ·
+ * Générer le tour ») : choisir le jeu du tour, relire, publier — et rien de
+ * tout cela sans le mot de passe du desk.
  *
  * Les règles de l'appariement ont leurs tests ailleurs (`SwissPairingTest`,
  * `RoundTest`) : ici, ce sont les gestes de l'écran qu'on regarde.
  */
 final class DeskRoundTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private const string PASSWORD = 'change-moi';
 
     private KernelBrowser $client;
@@ -87,9 +95,25 @@ final class DeskRoundTest extends WebTestCase
         $this->client->request('GET', '/e/'.$this->code.'/desk');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.header__meta', '0 sur 5 publiés');
+        self::assertSelectorTextContains('.header__meta', '0 tour publié · 8 jeux à jouer');
         self::assertSelectorTextContains('.list__empty', 'Aucun tour publié');
         self::assertSelectorExists('button:contains("Générer le tour 1")');
+    }
+
+    #[TestDox('Le formulaire ne propose que les jeux pas encore joués')]
+    public function testTheFormOnlyOffersTheGamesNotPlayedYet(): void
+    {
+        $this->takesTheDesk();
+        $this->generates();
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+
+        $options = $this->client->getCrawler()->filter('select[name="game"] option');
+
+        self::assertCount(7, $options);
+        self::assertNotContains($this->playedGameName(), $options->each(
+            static fn (\Symfony\Component\DomCrawler\Crawler $option): string => $option->text(),
+        ));
     }
 
     #[TestDox("Générer mène à l'aperçu, sans rien publier")]
@@ -105,9 +129,11 @@ final class DeskRoundTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__title', 'Tour 1 — aperçu');
-        // Quatre joueurs, deux duels, chacun avec son jeu et son terrain.
+        // Le jeu du tour est annoncé une fois, en tête.
+        self::assertSelectorTextContains('.header__meta', $this->firstGameName());
+        // Quatre joueurs, deux duels, qui passent l'un après l'autre.
         self::assertCount(2, $crawler->filter('.row--duel'));
-        self::assertStringContainsString('Terrain', $crawler->filter('.row__role--under')->text());
+        self::assertStringContainsString('Passage 1', $crawler->filter('.row__role--under')->text());
         self::assertSame([], $this->rounds());
     }
 
@@ -136,7 +162,7 @@ final class DeskRoundTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code.'/desk');
         $this->client->followRedirect();
 
-        self::assertSelectorTextContains('.header__meta', '1 sur 5 publiés');
+        self::assertSelectorTextContains('.header__meta', '1 tour publié · 7 jeux à jouer');
         self::assertSelectorTextContains('.row', 'Tour 1');
         self::assertSelectorTextContains('.row__role', '2 duels · Publié');
         self::assertCount(1, $this->rounds());
@@ -185,8 +211,8 @@ final class DeskRoundTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code.'/desk');
     }
 
-    #[TestDox('Le desk dit pourquoi il ne peut pas apparier')]
-    public function testTheDeskSaysWhyItCannotPair(): void
+    #[TestDox('Sans jeu au catalogue, le desk ne propose pas de générer')]
+    public function testWithoutAGameInTheCatalogueTheDeskOffersNoGeneration(): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired'");
@@ -195,10 +221,52 @@ final class DeskRoundTest extends WebTestCase
         $this->takesTheDesk();
 
         $this->client->request('GET', '/e/'.$this->code.'/desk');
-        $this->client->submitForm('Générer le tour 1');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('button:contains("Générer le tour")');
+        // La phrase est celle du refus, pas une seconde écrite pour l'écran.
+        self::assertSelectorTextContains('.card__note', 'Aucun jeu de duel n\'est retenu au catalogue');
+    }
+
+    #[TestDox('Un jeu déjà joué est refusé avec son motif, en 422')]
+    public function testAGameAlreadyPlayedIsRefusedWithItsReason(): void
+    {
+        $this->takesTheDesk();
+        $this->generates();
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+
+        // Le deuxième onglet du desk, resté sur l'ancienne liste : il repose le
+        // jeu que le premier vient de jouer.
+        $played = $this->playedGameId();
+        $crawler = $this->client->getCrawler();
+
+        $this->client->request('POST', '/e/'.$this->code.'/desk/round', [
+            '_csrf_token' => $crawler->filter('input[name="_csrf_token"]')->attr('value') ?? '',
+            'game' => $played,
+        ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'Aucun jeu de duel');
+        self::assertSelectorTextContains('.field__error', 'a déjà été joué');
+        self::assertCount(1, $this->rounds());
+    }
+
+    #[TestDox("Un jeu qui n'est plus jouable est refusé avec son motif")]
+    public function testAGameThatIsNoLongerPlayableIsRefusedWithItsReason(): void
+    {
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $crawler = $this->client->getCrawler();
+
+        $this->client->request('POST', '/e/'.$this->code.'/desk/round', [
+            '_csrf_token' => $crawler->filter('input[name="_csrf_token"]')->attr('value') ?? '',
+            'game' => Uuid::v7()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'plus au catalogue');
+        self::assertSame([], $this->rounds());
     }
 
     /**
@@ -217,6 +285,40 @@ final class DeskRoundTest extends WebTestCase
         $this->client->request('GET', '/e/'.$this->code.'/desk');
         $this->client->submitForm('Générer le tour 1');
         $this->client->followRedirect();
+    }
+
+    /** Le premier jeu de la liste : celui que le formulaire propose par défaut. */
+    private function firstGameName(): string
+    {
+        return self::nextGame($this->event())->name;
+    }
+
+    /** Le jeu du tour 1, celui que le formulaire ne proposera plus. */
+    private function playedGameName(): string
+    {
+        foreach (self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event()) as $game) {
+            if ($game->id->toRfc4122() === $this->playedGameId()) {
+                return $game->name;
+            }
+        }
+
+        self::fail('Le jeu du tour publié a quitté le catalogue.');
+    }
+
+    private function playedGameId(): string
+    {
+        $round = self::getContainer()->get(RoundRepository::class)->findOneBy([]);
+        self::assertInstanceOf(Round::class, $round);
+
+        return $round->getGameId()->toRfc4122();
+    }
+
+    private function event(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneByJoinCode(JoinCode::fromString($this->code));
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
     }
 
     private function takesTheDesk(): void

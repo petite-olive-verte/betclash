@@ -6,7 +6,9 @@
    ressemblerait à une cote. #}
 <article class="master-card{{ duel.isBye ? ' master-card--bye' }}" id="master-card-{{ duel.duelId }}">
     <p class="master-card__head">
-        <span class="master-card__game">{{ duel.game ?? 'Jeu à confirmer' }}{% if duel.table %} · {{ duel.table }}{% endif %}</span>
+        {# Le jeu est celui du tour, annoncé en tête de la grille : la carte
+           porte le rang du duel dans la file (#99). #}
+        <span class="master-card__game">{{ duel.isBye ? 'Exempt' : 'Passage ' ~ duel.position }}</span>
         <span class="master-card__status">{{ duel.status.label }}</span>
     </p>
 

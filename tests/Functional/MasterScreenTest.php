@@ -21,6 +21,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -42,6 +43,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class MasterScreenTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     /** Le jeton de l'écran maître, tel que `.env.test` le pose. */
     private const string TOKEN = 'jeton-de-l-ecran-maitre';
 
@@ -86,11 +89,15 @@ final class MasterScreenTest extends WebTestCase
 
         $crawler = $this->wall();
 
-        self::assertSelectorTextContains('.master-grid__title', 'Tour 1');
+        // Le titre porte le jeu du tour : tout le monde y joue, chacun son
+        // tour, et les cartes ne le répètent pas (#99).
+        self::assertSelectorTextContains('.master-grid__title', 'Tour 1 · ');
         // Trois joueurs : un duel et un exempt. Les deux sont sur la grille —
         // elle montre la salle, pas seulement ce sur quoi on parie.
         self::assertCount(2, $crawler->filter('.master-card'));
         self::assertSelectorTextContains('.master-grid', 'Alice');
+        self::assertSelectorTextContains('.master-card__game', 'Passage 1');
+        self::assertSelectorTextContains('.master-card--bye .master-card__game', 'Exempt');
     }
 
     #[TestDox('Sans tour publié, la grille le dit plutôt que de projeter le vide')]
@@ -309,7 +316,7 @@ final class MasterScreenTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
     }
 

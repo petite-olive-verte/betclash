@@ -21,7 +21,7 @@ Toute la documentation technique vit dans [`doc/`](doc/README.md) :
 | [Flow d'invitation](doc/05-flow-invitation.md) | Code de partie, QR, lobby, reconnexion |
 | [Paris & cotes](doc/06-paris-et-cotes.md) | Pari mutuel, calcul des cotes, règlement, remboursement |
 | [Temps réel](doc/07-temps-reel.md) | Topics Mercure, autorisation, stratégie de diffusion |
-| [Appariement suisse](doc/08-appariement-suisse.md) | Algorithme à double contrainte adversaire + jeu |
+| [Appariement suisse](doc/08-appariement-suisse.md) | L'algorithme qui choisit les adversaires d'un tour |
 | [CI/CD](doc/09-ci-cd.md) | Pipeline GitHub Actions, environnements, déploiement |
 | [Sécurité & intégrité](doc/10-securite.md) | Anti-triche, autorisations, audit |
 | [Décisions](doc/11-decisions.md) | Journal des décisions d'architecture (ADR) |

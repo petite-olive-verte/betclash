@@ -72,7 +72,7 @@
             </div>
             <div class="card focus__where">
                 <span class="focus__game">🎲 {{ duel.game ?? 'Jeu à confirmer' }}</span>
-                <span class="focus__table">{{ duel.table ?? 'Terrain à confirmer' }}</span>
+                {% if duel.position %}<span class="focus__table">Passage {{ duel.position }}</span>{% endif %}
             </div>
         {% endif %}
     {%- endif -%}

@@ -11,6 +11,10 @@ use App\Shared\Config\DuelsConfig;
  * résultat, met le classement à jour, recommence — et vérifie à chaque tour
  * que les invariants du §1 tiennent.
  *
+ * Elle ne modélise plus de catalogue : depuis MVP-13b (#99), le jeu d'un tour
+ * est un choix du desk, et un tour vaut un jeu. Ce qui s'explore ici, c'est
+ * l'appariement des adversaires sur un nombre de tours donné.
+ *
  * C'est le banc d'essai de `SwissPairing` (doc/08-appariement-suisse.md §7) :
  * il sert aux tests de propriété comme à `betclash:simulate`, qui laisse
  * explorer les paramètres d'une édition avant le jour J.
@@ -29,9 +33,6 @@ final class SwissSimulation
     /** @var array<string, list<string>> */
     private array $pastOpponents = [];
 
-    /** @var array<string, list<string>> */
-    private array $pastGames = [];
-
     /** @var list<string> */
     private array $pastByes = [];
 
@@ -39,12 +40,10 @@ final class SwissSimulation
     private array $violations = [];
 
     /**
-     * @param list<string>       $players
-     * @param array<string, int> $gameCapacity
+     * @param list<string> $players
      */
     private function __construct(
         private readonly array $players,
-        private readonly array $gameCapacity,
         private readonly DuelsConfig $duels,
         private readonly int $seed,
     ) {
@@ -52,17 +51,15 @@ final class SwissSimulation
             $this->points[$player] = 0;
             $this->legsDiff[$player] = 0;
             $this->pastOpponents[$player] = [];
-            $this->pastGames[$player] = [];
         }
     }
 
     /**
-     * @param list<string>       $players
-     * @param array<string, int> $gameCapacity
+     * @param list<string> $players
      */
-    public static function run(array $players, array $gameCapacity, int $rounds, int $seed, DuelsConfig $duels): SimulationReport
+    public static function run(array $players, int $rounds, int $seed, DuelsConfig $duels): SimulationReport
     {
-        return (new self($players, $gameCapacity, $duels, $seed))->play($rounds);
+        return (new self($players, $duels, $seed))->play($rounds);
     }
 
     private function play(int $rounds): SimulationReport
@@ -73,9 +70,7 @@ final class SwissSimulation
             $standings = $this->standings();
             $pairing = SwissPairing::pair(new PairingInput(
                 $standings,
-                $this->gameCapacity,
                 $this->pastOpponents,
-                $this->pastGames,
                 $this->pastByes,
                 $this->seed,
             ));
@@ -133,7 +128,7 @@ final class SwissSimulation
     private function inspect(Pairing $pairing, int $round): void
     {
         $seen = [];
-        $usage = [];
+        $positions = [];
 
         foreach ($pairing->duels as $duel) {
             foreach ([$duel->a, $duel->b] as $player) {
@@ -141,20 +136,16 @@ final class SwissSimulation
                     $this->violations[] = \sprintf('Tour %d : %s joue deux fois.', $round, $player);
                 }
                 $seen[$player] = true;
-
-                if (\in_array($duel->gameId, $this->pastGames[$player], true) && [] === $duel->relaxations) {
-                    $this->violations[] = \sprintf('Tour %d : %s rejoue %s sans que ce soit déclaré.', $round, $player, $duel->gameId);
-                }
             }
 
             if (\in_array($duel->b, $this->pastOpponents[$duel->a], true) && !$duel->isRematch()) {
                 $this->violations[] = \sprintf('Tour %d : %s et %s se retrouvent sans que ce soit déclaré.', $round, $duel->a, $duel->b);
             }
 
-            $usage[$duel->gameId] = ($usage[$duel->gameId] ?? 0) + 1;
-            if ($usage[$duel->gameId] > $this->gameCapacity[$duel->gameId]) {
-                $this->violations[] = \sprintf('Tour %d : %s accueille plus de duels que de terrains.', $round, $duel->gameId);
+            if (isset($positions[$duel->position])) {
+                $this->violations[] = \sprintf('Tour %d : deux duels passent en %de position.', $round, $duel->position);
             }
+            $positions[$duel->position] = true;
         }
 
         if (null !== $pairing->bye) {
@@ -190,8 +181,6 @@ final class SwissSimulation
 
             $this->pastOpponents[$duel->a][] = $duel->b;
             $this->pastOpponents[$duel->b][] = $duel->a;
-            $this->pastGames[$duel->a][] = $duel->gameId;
-            $this->pastGames[$duel->b][] = $duel->gameId;
         }
 
         if (null !== $pairing->bye) {

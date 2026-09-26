@@ -60,7 +60,7 @@ final readonly class ProjectedDuelReader implements ProjectedDuelReaderInterface
             $opponent->getNickname(),
             $opponent->getAvatar(),
             $this->gameName($event, $duel),
-            $duel->getTableLabel(),
+            $duel->getPosition(),
             $duel->getScoreA(),
             $duel->getScoreB(),
             $duel->getWinner()?->getId()->toRfc4122(),

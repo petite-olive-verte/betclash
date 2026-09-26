@@ -219,7 +219,6 @@ final class TallyVotesTest extends KernelTestCase
             'Le plus de ricochets.',
             GameFormat::Both,
             5,
-            1,
             $this->player($nickname),
         );
         $game->approve();

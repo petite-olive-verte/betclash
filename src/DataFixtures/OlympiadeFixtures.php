@@ -26,7 +26,7 @@ final readonly class OlympiadeFixtures
     /**
      * Le catalogue, tel qu'il est listé dans doc/14-design-brief.md §8.
      *
-     * @var list<array{name: string, material: string, rules: string, win: string, format: GameFormat, minutes: int, tables: int}>
+     * @var list<array{name: string, material: string, rules: string, win: string, format: GameFormat, minutes: int}>
      */
     private const array CATALOGUE = [
         [
@@ -36,7 +36,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le plus grand total sur trois volées.',
             'format' => GameFormat::Both,
             'minutes' => 6,
-            'tables' => 2,
         ],
         [
             'name' => 'Palet breton',
@@ -45,7 +44,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le premier à 12 points.',
             'format' => GameFormat::Both,
             'minutes' => 8,
-            'tables' => 2,
         ],
         [
             'name' => 'Mölkky',
@@ -54,7 +52,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Exactement 50 points ; au-delà, on retombe à 25.',
             'format' => GameFormat::Both,
             'minutes' => 10,
-            'tables' => 2,
         ],
         [
             'name' => "Tir à l'élastique",
@@ -63,7 +60,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le plus de gobelets tombés en dix tirs.',
             'format' => GameFormat::Duel,
             'minutes' => 5,
-            'tables' => 2,
         ],
         [
             'name' => 'Curling de table',
@@ -72,7 +68,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le meilleur total après deux tours de lancers.',
             'format' => GameFormat::Both,
             'minutes' => 6,
-            'tables' => 2,
         ],
         [
             'name' => "Lancer d'anneaux",
@@ -81,7 +76,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le plus grand total sur six lancers.',
             'format' => GameFormat::Both,
             'minutes' => 5,
-            'tables' => 2,
         ],
         [
             'name' => 'Chamboule-tout',
@@ -90,7 +84,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Le plus de boîtes tombées en trois balles.',
             'format' => GameFormat::Both,
             'minutes' => 5,
-            'tables' => 2,
         ],
         [
             'name' => 'Puissance 4 géant',
@@ -99,7 +92,6 @@ final readonly class OlympiadeFixtures
             'win' => 'Quatre jetons alignés.',
             'format' => GameFormat::Duel,
             'minutes' => 7,
-            'tables' => 1,
         ],
     ];
 
@@ -150,7 +142,6 @@ final readonly class OlympiadeFixtures
                 $entry['win'],
                 $entry['format'],
                 $entry['minutes'],
-                $entry['tables'],
             );
             // Le catalogue de départ vient de l'organisateur : il est retenu
             // d'office, et sans parrain à créditer.

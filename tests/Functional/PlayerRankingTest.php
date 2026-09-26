@@ -29,6 +29,7 @@ use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\CastVote;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -49,6 +50,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlayerRankingTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -242,7 +245,6 @@ final class PlayerRankingTest extends WebTestCase
             'Le plus de ricochets.',
             GameFormat::Both,
             5,
-            1,
             $this->participant($nickname),
         );
         $game->approve();
@@ -290,7 +292,7 @@ final class PlayerRankingTest extends WebTestCase
         $event = $this->participant('Alice')->getEvent();
         $round = self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
         $duel = $round->getDuels()[0];
         $recordLeg = self::getContainer()->get(RecordLeg::class);

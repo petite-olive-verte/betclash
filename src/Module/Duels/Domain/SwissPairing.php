@@ -7,18 +7,21 @@ namespace App\Module\Duels\Domain;
 use App\Module\Duels\Domain\Exception\PairingImpossible;
 
 /**
- * L'appariement suisse à double contrainte (doc/08-appariement-suisse.md §3) :
- * niveau proche, jamais le même adversaire, jamais le même jeu — et pas plus
- * de duels simultanés sur un jeu qu'il n'a de terrains.
+ * L'appariement suisse (doc/08-appariement-suisse.md §3) : niveau proche,
+ * jamais le même adversaire, un bye au plus par joueur.
+ *
+ * Il ne choisit **que les adversaires**. Depuis MVP-13b (#99), un tour se joue
+ * à un seul jeu, celui que le desk a choisi : l'appariement n'a plus de jeu à
+ * distribuer, et les duels qu'il pose s'enchaînent sur le terrain dans l'ordre
+ * où il les pose — d'où leur `position`.
  *
  * Glouton avec retour arrière : on prend le premier joueur du classement, on
- * lui cherche l'adversaire le plus proche possible puis un jeu neuf pour les
- * deux, et on descend. Si la descente échoue, on remonte essayer la suite. À
- * l'échelle de l'Olympiade (≤ 40 joueurs, ~8 jeux) c'est immédiat, et ça reste
- * explicable au commissaire.
+ * lui cherche l'adversaire le plus proche possible, et on descend. Si la
+ * descente échoue, on remonte essayer la suite. À l'échelle de l'Olympiade
+ * (≤ 40 joueurs) c'est immédiat, et ça reste explicable au commissaire.
  *
- * Quand plus rien ne tient, on relâche les contraintes une par une dans
- * l'ordre du §4 — jamais en silence : chaque duel porte les siennes.
+ * Quand plus rien ne tient, on repasse en autorisant la revanche — jamais en
+ * silence : le duel la porte (§4).
  *
  * Domaine pur : ni base, ni framework, ni horloge. Le seed remplace l'aléa,
  * donc deux appels identiques rendent le même tour.
@@ -26,13 +29,10 @@ use App\Module\Duels\Domain\Exception\PairingImpossible;
 final class SwissPairing
 {
     /**
-     * Le budget de retour arrière du §3. Au-delà, on passe au cran de
-     * relaxation suivant plutôt que de tourner.
+     * Le budget de retour arrière du §3. Au-delà, on repasse en relâchant la
+     * revanche plutôt que de tourner.
      */
     private const int MAX_BACKTRACKS = 10_000;
-
-    /** Le dernier cran de l'échelle de relaxation : tout est permis. */
-    private const int FULLY_RELAXED = 3;
 
     private int $backtracks = 0;
 
@@ -59,14 +59,12 @@ final class SwissPairing
             $players = \array_values(\array_filter($players, static fn (string $player): bool => $player !== $bye));
         }
 
-        $duels = \intdiv(\count($players), 2);
-        if ($this->input->totalTables() < $duels) {
-            throw new PairingImpossible(\sprintf('Le catalogue offre %d terrain(s) pour %d duel(s) : il en manque %d.', $this->input->totalTables(), $duels, $duels - $this->input->totalTables()));
-        }
-
-        for ($level = 0; $level <= self::FULLY_RELAXED; ++$level) {
+        // Deux passes : la première refuse toute revanche, la seconde les
+        // accepte en les déclarant (§4). Une paire de plus à relâcher un jour
+        // ajoute une passe, pas une mécanique.
+        foreach ([false, true] as $rematchAllowed) {
             $this->backtracks = 0;
-            $paired = $this->solve($players, [], [], $level);
+            $paired = $this->solve($players, [], $rematchAllowed);
 
             if (null !== $paired) {
                 return new Pairing($paired, $bye, [...$warnings, ...self::summarise($paired)]);
@@ -136,13 +134,15 @@ final class SwissPairing
      * élément est le joueur à servir et les suivants sont déjà rangés du plus
      * proche au plus lointain : c'est le « flottement » du système suisse.
      *
-     * @param list<string>       $remaining
-     * @param list<PairedDuel>   $duels
-     * @param array<string, int> $usage     jeu => terrains déjà occupés dans ce tour
+     * La position d'un duel est son rang dans la file, donc le nombre de duels
+     * déjà posés plus un : les mieux classés passent en premier.
+     *
+     * @param list<string>     $remaining
+     * @param list<PairedDuel> $duels
      *
      * @return list<PairedDuel>|null null quand cette branche ne mène nulle part
      */
-    private function solve(array $remaining, array $duels, array $usage, int $level): ?array
+    private function solve(array $remaining, array $duels, bool $rematchAllowed): ?array
     {
         if ([] === $remaining) {
             return $duels;
@@ -157,86 +157,29 @@ final class SwissPairing
 
         foreach ($rest as $index => $b) {
             $rematch = \in_array($b, $this->input->opponentsOf($a), true);
-            if ($rematch && $level < Relaxation::Rematch->rung()) {
+            if ($rematch && !$rematchAllowed) {
                 continue;
             }
 
             $others = $rest;
             unset($others[$index]);
-            $others = \array_values($others);
 
-            foreach ($this->playableGames($a, $b, $usage, $level) as [$gameId, $relaxation]) {
-                $relaxations = \array_values(\array_filter([$rematch ? Relaxation::Rematch : null, $relaxation]));
-                $table = ($usage[$gameId] ?? 0) + 1;
+            $found = $this->solve(
+                \array_values($others),
+                [...$duels, new PairedDuel($a, $b, \count($duels) + 1, $rematch ? [Relaxation::Rematch] : [])],
+                $rematchAllowed,
+            );
 
-                $found = $this->solve(
-                    $others,
-                    [...$duels, new PairedDuel($a, $b, $gameId, $table, $relaxations)],
-                    [...$usage, $gameId => $table],
-                    $level,
-                );
+            if (null !== $found) {
+                return $found;
+            }
 
-                if (null !== $found) {
-                    return $found;
-                }
-
-                if (++$this->backtracks > self::MAX_BACKTRACKS) {
-                    return null;
-                }
+            if (++$this->backtracks > self::MAX_BACKTRACKS) {
+                return null;
             }
         }
 
         return null;
-    }
-
-    /**
-     * Les jeux ouverts à ce duel, du moins relâché au plus relâché, puis du
-     * moins occupé au plus occupé — ce qui répartit les duels sur les terrains
-     * — et l'aléa seedé pour départager.
-     *
-     * @param array<string, int> $usage
-     *
-     * @return list<array{string, Relaxation|null}>
-     */
-    private function playableGames(string $a, string $b, array $usage, int $level): array
-    {
-        $playedByA = $this->input->gamesOf($a);
-        $playedByB = $this->input->gamesOf($b);
-        $candidates = [];
-
-        foreach ($this->input->gameCapacity as $gameId => $capacity) {
-            $taken = $usage[$gameId] ?? 0;
-            if ($taken >= $capacity) {
-                continue;
-            }
-
-            $seenBy = (int) \in_array($gameId, $playedByA, true) + (int) \in_array($gameId, $playedByB, true);
-            $relaxation = match ($seenBy) {
-                0 => null,
-                1 => Relaxation::GamePlayedByOne,
-                default => Relaxation::GamePlayedByBoth,
-            };
-
-            if (null !== $relaxation && $relaxation->rung() > $level) {
-                continue;
-            }
-
-            $candidates[] = ['relaxed' => $seenBy, 'taken' => $taken, 'noise' => $this->noise($gameId), 'game' => $gameId, 'relaxation' => $relaxation];
-        }
-
-        \usort($candidates, static function (array $left, array $right): int {
-            if ($left['relaxed'] !== $right['relaxed']) {
-                return $left['relaxed'] <=> $right['relaxed'];
-            }
-
-            if ($left['taken'] !== $right['taken']) {
-                return $left['taken'] <=> $right['taken'];
-            }
-
-            return $left['noise'] <=> $right['noise'];
-        });
-
-        return \array_map(static fn (array $candidate): array => [$candidate['game'], $candidate['relaxation']], $candidates);
     }
 
     /**

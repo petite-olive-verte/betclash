@@ -24,9 +24,10 @@ use Symfony\Component\Uid\Uuid;
  * salle en a quinze dans le même état au même moment. Si la règle laissait
  * l'ordre de la base départager, le mur sauterait d'un duel à l'autre à
  * chaque republication. Trois départages successifs le figent : le tour le
- * plus récent, puis le terrain — c'est ainsi qu'on circule dans la salle, et
- * c'est déjà le tri de la grille — puis l'identifiant du duel, qui porte son
- * heure de création.
+ * plus récent, puis l'ordre de passage — les duels d'un tour s'enchaînent
+ * (#99), donc le premier de la file est celui que la salle regarde, et c'est
+ * déjà le tri de la grille — puis l'identifiant du duel, qui porte son heure
+ * de création.
  *
  * Le desk peut **épingler** un duel depuis son onglet « Écran ». L'épingle
  * est respectée tant que le duel reste projetable ; sinon la règle élit à sa
@@ -85,7 +86,7 @@ final class MasterDuelFocus
      * La clé de tri d'un duel, du critère le plus fort au plus faible. Elle
      * est totale : deux duels distincts n'ont jamais la même.
      *
-     * @return array{int, int, string, string}
+     * @return array{int, int, int, string}
      */
     private static function key(Duel $duel): array
     {
@@ -94,7 +95,9 @@ final class MasterDuelFocus
             // Le tour le plus récent d'abord : la comparaison est croissante,
             // donc c'est son opposé qui trie.
             -$duel->getRound()->getNumber(),
-            $duel->getTableLabel() ?? '',
+            // L'exempt et l'annulé sont écartés plus haut : les duels qui
+            // arrivent ici ont tous leur rang dans la file.
+            $duel->getPosition() ?? \PHP_INT_MAX,
             $duel->getId()->toRfc4122(),
         ];
     }

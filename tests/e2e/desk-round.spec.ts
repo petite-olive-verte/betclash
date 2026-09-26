@@ -1,8 +1,8 @@
 import { expect, fillJoinForm, resetRateLimits, test } from './betclash'
 
 /**
- * Le desk du commissaire : générer un tour, le relire, le publier (MVP-13,
- * artboard « Desk · Générer le tour »).
+ * Le desk du commissaire : choisir le jeu du tour, le générer, le relire, le
+ * publier (MVP-13, MVP-13b, artboard « Desk · Générer le tour »).
  *
  * `tests/Functional/DeskRoundTest.php` couvre déjà ce que la base en fait. Ce
  * qui se joue ici, c'est l'enchaînement : trois écrans, deux redirections
@@ -44,11 +44,17 @@ test('Le commissaire génère un tour, le relit, puis le publie', async ({
   // Le numéro n'est pas figé : une reprise du cas repart du tour suivant.
   const generate = page.getByRole('button', { name: /Générer le tour \d+/ })
   const number = Number(/\d+/.exec((await generate.textContent()) ?? '')?.[0])
+
+  // Un tour = un jeu : le commissaire le choisit avant de générer (#99).
+  const games = page.locator('select[name="game"]')
+  const game = ((await games.locator('option').first().textContent()) ?? '').trim()
+  await games.selectOption({ label: game })
   await generate.click()
 
   await expect(page).toHaveURL(`/e/${joinCode}/desk/round/preview`)
   await expect(page.locator('.header__title')).toHaveText(`Tour ${number} — aperçu`)
-  await expect(page.locator('.row--duel').first()).toContainText('Terrain')
+  await expect(page.locator('.header__meta')).toContainText(game)
+  await expect(page.locator('.row--duel').first()).toContainText('Passage')
 
   // L'aperçu vit dans la session : le quitter ne le perd pas.
   await page.getByRole('link', { name: '‹ Les tours' }).click()

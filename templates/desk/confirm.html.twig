@@ -12,7 +12,7 @@
             <p class="verdict__who">{{ winner.nickname }} gagne</p>
             <p class="verdict__score">{{ verdict.legsA }} – {{ verdict.legsB }}</p>
             <p class="verdict__meta">
-                {{ game ?? 'jeu à confirmer' }} · {{ duel.tableLabel }}<br>
+                {{ game ?? 'jeu à confirmer' }}{% if duel.position %} · passage {{ duel.position }}{% endif %}<br>
                 {{ duel.participantA.nickname }} +{{ verdict.pointsA }} pt{{ verdict.pointsA > 1 ? 's' }} ·
                 {{ duel.participantB.nickname }} +{{ verdict.pointsB }} pt{{ verdict.pointsB > 1 ? 's' }} ·
                 {{ winner.nickname }} +{{ reward }} jetons · le marché se règle

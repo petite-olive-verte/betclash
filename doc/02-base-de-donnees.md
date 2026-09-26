@@ -24,7 +24,8 @@ erDiagram
     duel_round ||--o{ duel_duel : "apparie"
     duel_duel ||--o{ duel_leg : "manches"
     core_participant ||--o{ duel_duel : "joue (a, b)"
-    game_game ||--o{ duel_duel : "sur"
+    game_game ||--o{ duel_round : "jeu du tour"
+    game_game ||--o{ duel_duel : "sur, copié du tour"
 
     core_event ||--o{ team_team : "forme"
     team_team ||--o{ team_member : "compte"
@@ -113,16 +114,15 @@ Exemple de `config` pour `betting` (Olympiade éd. 2) :
 }
 ```
 
-Exemple pour `duels` :
+Exemple pour `duels` : pas de `rounds`, il y a autant de tours que de jeux de duel au catalogue (#99), et pas de `no_same_game`, le jeu se choisit au niveau du tour.
 
 ```json
 {
   "pairing": "swiss",
-  "rounds": 5,
   "legs_to_win": 2,
   "points": {"2-0": 4, "2-1": 3, "1-2": 1, "0-2": 0},
   "fixed_match_penalty": -3,
-  "constraints": {"no_rematch": true, "no_same_game": true}
+  "constraints": {"no_rematch": true}
 }
 ```
 
@@ -188,8 +188,13 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | id | uuid PK | |
 | event_id, phase_id | uuid | |
 | number | smallint | 1..N, UNIQUE (phase_id, number) |
+| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; **un tour = un jeu** (#99) |
 | status | enum `pending · published · running · closed` | |
 | published_at, closed_at | | |
+
+Un tour publié **consomme** son jeu : le desk ne propose, pour le tour suivant, que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Il y a donc autant de tours que de jeux, et une annulation ne rend pas le jeu.
+
+Contrainte : UNIQUE (event_id, game_id). La garde de lecture donne le message au desk ; l'unique tient la course, deux publications simultanées la passeraient toutes les deux.
 
 ### `duel_duel`
 
@@ -198,8 +203,8 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | id | uuid PK | |
 | event_id, round_id | uuid | |
 | participant_a_id, participant_b_id | uuid FK | `a < b` (UUID) pour l'unicité ; CHECK a ≠ b |
-| game_id | uuid | → `game_game`, sans FK inter-module |
-| table_label | varchar(20) | « Terrain 3 » |
+| game_id | uuid | → `game_game`, sans FK inter-module ; **copié du tour** à l'annonce, comme `legs_to_win` l'est de la config |
+| position | smallint nullable | le rang du duel dans la file du tour, 1..n ; null pour un exempt, qui ne passe pas |
 | status | enum `announced · betting_open · running · settled · cancelled · bye` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 |
 | legs_to_win | smallint | copié de la config à la création (le duel reste juste si la config change) |
 | winner_id | uuid nullable | |
@@ -211,8 +216,8 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | version | int | verrou optimiste |
 
 Contraintes :
-- UNIQUE (event_id, participant_a_id, participant_b_id) **partielle** `WHERE status NOT IN ('cancelled')` — jamais deux fois le même adversaire (un duel annulé pour match arrangé est rejoué : nouveau duel, même paire, l'ancien est `cancelled`).
-- L'unicité « jamais deux fois le même jeu » par joueur est vérifiée par l'algorithme d'appariement et par une requête dans `Duels\Service\PublishRound` ; un index n'exprime pas bien une contrainte sur deux colonnes de participants.
+- « Jamais deux fois le même adversaire » n'est **pas** une contrainte de base, et n'en a jamais eu : c'est une contrainte de l'appariement, avec relaxation **déclarée** dans la colonne `relaxations` (doc/08-appariement-suisse.md §4). Un index partiel l'interdirait là où le suisse doit pouvoir la relâcher en le disant — un effectif de trois joueurs sur huit tours n'a pas d'autre issue.
+- « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames`, que `GenerateRound` et `PublishRound` interrogent tous les deux : un jeu que porte déjà un tour de la partie est refusé. Elle ne porte plus sur le joueur — tout le monde joue à tout, une fois.
 
 ### `duel_leg` — manche
 

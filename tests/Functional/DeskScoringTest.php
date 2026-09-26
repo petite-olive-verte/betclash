@@ -74,8 +74,8 @@ final class DeskScoringTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code.'/staff');
     }
 
-    #[TestDox('La liste range les duels par terrain, à saisir en premier')]
-    public function testTheListSortsDuelsByTableToDoFirst(): void
+    #[TestDox("La liste range les duels dans l'ordre de passage, à saisir en premier")]
+    public function testTheListSortsDuelsInPlayingOrderToDoFirst(): void
     {
         $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/scoring');
 
@@ -83,11 +83,10 @@ final class DeskScoringTest extends WebTestCase
         self::assertSelectorTextContains('.header__meta', '2 à saisir · 0 en cours');
         self::assertCount(2, $crawler->filter('.row--tap'));
 
-        // Le terrain est numéroté par jeu (doc/08-appariement-suisse.md) : deux
-        // duels sur deux jeux différents sont tous deux « Terrain 1 ». C'est le
-        // nom du jeu, à côté, qui dit lequel — et c'est ce que le greffier lit.
+        // Un tour = un jeu, et ses duels s'enchaînent : ce que le greffier lit,
+        // c'est le rang du duel dans la file, et le jeu du tour à côté.
         foreach ($crawler->filter('.row__role--under') as $meta) {
-            self::assertMatchesRegularExpression('/Terrain \d+ · tour 1 · .+/u', \trim($meta->textContent));
+            self::assertMatchesRegularExpression('/Tour 1 · passage \d+ · .+/u', \trim($meta->textContent));
         }
     }
 
@@ -317,7 +316,7 @@ final class DeskScoringTest extends WebTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->clear();
 
-        return self::getContainer()->get(DuelRepository::class)->findBy([], ['tableLabel' => 'ASC']);
+        return self::getContainer()->get(DuelRepository::class)->findBy([], ['position' => 'ASC']);
     }
 
     private function reload(Duel $duel): Duel

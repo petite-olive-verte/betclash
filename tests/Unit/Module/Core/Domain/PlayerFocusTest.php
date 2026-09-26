@@ -63,7 +63,7 @@ final class PlayerFocusTest extends TestCase
 
     private static function duel(DuelStatus $status): PlayerDuel
     {
-        return new PlayerDuel($status, 3, 'renard', 'Bob', 'panda', 'Palet', 'Terrain 2', 2, 1, 2, true, 3, 10);
+        return new PlayerDuel($status, 3, 'renard', 'Bob', 'panda', 'Palet', 2, 2, 1, 2, true, 3, 10);
     }
 
     private static function match(): PlayerTeamMatch

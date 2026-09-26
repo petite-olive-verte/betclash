@@ -94,10 +94,6 @@ final readonly class AddGame
             $draft['win'],
             $format,
             (int) $duration,
-            // `tables` n'est pas demandé au desk : #99 (« un tour = un jeu »)
-            // fait disparaître la capacité par jeu, et les duels d'un tour
-            // s'enchaînent sur le même terrain.
-            1,
             $this->sponsor($event, $draft['sponsor']),
         );
 

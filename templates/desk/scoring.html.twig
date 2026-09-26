@@ -4,7 +4,7 @@
 
 {% block body %}
     {# Artboard « Desk · Liste greffier » : le titre et le tour à gauche, les
-       trois onglets, puis les duels rangés par terrain. #}
+       trois onglets, puis les duels rangés dans leur ordre de passage. #}
     <main class="screen">
         <header class="lobby__header">
             <h1 class="header__title">Saisie</h1>
@@ -40,7 +40,7 @@
                             <span class="row__what">
                                 <span class="row__nickname">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</span><br>
                                 <span class="row__role row__role--under">
-                                    {{ duel.tableLabel }} · tour {{ duel.round.number }}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
+                                    Tour {{ duel.round.number }}{% if duel.position %} · passage {{ duel.position }}{% endif %}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
                                 </span>
                             </span>
                             <span class="row__state row__state--{{ duel.status.value }}">

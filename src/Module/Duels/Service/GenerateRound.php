@@ -17,17 +17,16 @@ use App\Module\Duels\Domain\SwissPairing;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Repository\RoundRepository;
-use App\Module\Games\Contract\CatalogueEntry;
-use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Shared\Config\BetclashConfig;
 
 /**
- * Composer le prochain tour, sans rien écrire (doc/03-flow-partie.md §4).
+ * Composer le prochain tour sur le jeu que le desk a choisi, sans rien écrire
+ * (doc/03-flow-partie.md §4).
  *
- * Le service rassemble ce que l'appariement demande — le classement
- * provisoire, l'historique du week-end, la capacité du catalogue — puis
- * appelle le domaine pur et rend un aperçu. C'est le commissaire qui décide
- * ensuite : publier, ou régénérer.
+ * Un tour = un jeu (#99) : le commissaire le choisit parmi ceux qu'on n'a pas
+ * encore joués, et tous les duels du tour s'y enchaînent. Le service rassemble
+ * ce que l'appariement demande — le classement provisoire, l'historique du
+ * week-end — puis appelle le domaine pur et rend un aperçu. C'est le
+ * commissaire qui décide ensuite : publier, ou régénérer.
  *
  * Le seed est le **numéro du tour**. Deux générations du même tour rendent
  * donc le même appariement tant que rien n'a bougé : le commissaire qui
@@ -39,18 +38,14 @@ final readonly class GenerateRound
         private RoundRepository $rounds,
         private DuelRepository $duels,
         private ParticipantRepository $participants,
-        private CatalogueReaderInterface $catalogue,
-        private BetclashConfig $config,
+        private UnplayedGames $unplayedGames,
     ) {
     }
 
-    public function __invoke(Event $event): RoundPreview
+    public function __invoke(Event $event, string $gameId): RoundPreview
     {
         $number = $this->rounds->lastNumber($event) + 1;
-
-        if ($number > $this->config->duels->rounds) {
-            throw new InvalidRound(\sprintf('L\'édition compte %d tours, et ils sont tous publiés.', $this->config->duels->rounds));
-        }
+        $game = $this->unplayedGames->refuseUnlessPlayable($event, $gameId);
 
         $players = $this->participants->players($event);
 
@@ -58,24 +53,16 @@ final readonly class GenerateRound
             throw new InvalidRound(\sprintf('Il faut au moins deux joueurs pour apparier un tour, et il y en a %d.', \count($players)));
         }
 
-        $catalogue = $this->catalogue->forDuels($event);
-
-        if ([] === $catalogue) {
-            throw new InvalidRound('Aucun jeu de duel n\'est retenu au catalogue : il n\'y a nulle part où jouer.');
-        }
-
         $history = $this->duels->history($event);
 
         $pairing = SwissPairing::pair(new PairingInput(
             standings: $this->standings($event, $players),
-            gameCapacity: $this->capacity($catalogue),
             pastOpponents: $this->pastOpponents($history),
-            pastGames: $this->pastGames($history),
             pastByes: $this->pastByes($history),
             seed: $number,
         ));
 
-        return new RoundPreview($number, $pairing, $this->nicknames($players), $this->gameNames($catalogue));
+        return new RoundPreview($number, $game, $pairing, $this->nicknames($players));
     }
 
     /**
@@ -105,22 +92,6 @@ final readonly class GenerateRound
     }
 
     /**
-     * @param list<CatalogueEntry> $catalogue
-     *
-     * @return array<string, int>
-     */
-    private function capacity(array $catalogue): array
-    {
-        $capacity = [];
-
-        foreach ($catalogue as $game) {
-            $capacity[$game->id->toRfc4122()] = $game->tables;
-        }
-
-        return $capacity;
-    }
-
-    /**
      * @param list<Duel> $history
      *
      * @return array<string, list<string>>
@@ -144,31 +115,6 @@ final readonly class GenerateRound
         }
 
         return $opponents;
-    }
-
-    /**
-     * @param list<Duel> $history
-     *
-     * @return array<string, list<string>>
-     */
-    private function pastGames(array $history): array
-    {
-        $games = [];
-
-        foreach ($history as $duel) {
-            $gameId = $duel->getGameId();
-            $b = $duel->getParticipantB();
-
-            // Un bye n'occupe aucun terrain : il ne consomme pas de jeu.
-            if (null === $gameId || !$b instanceof Participant) {
-                continue;
-            }
-
-            $games[$duel->getParticipantA()->getId()->toRfc4122()][] = $gameId->toRfc4122();
-            $games[$b->getId()->toRfc4122()][] = $gameId->toRfc4122();
-        }
-
-        return $games;
     }
 
     /**
@@ -203,21 +149,5 @@ final readonly class GenerateRound
         }
 
         return $nicknames;
-    }
-
-    /**
-     * @param list<CatalogueEntry> $catalogue
-     *
-     * @return array<string, string>
-     */
-    private function gameNames(array $catalogue): array
-    {
-        $names = [];
-
-        foreach ($catalogue as $game) {
-            $names[$game->id->toRfc4122()] = $game->name;
-        }
-
-        return $names;
     }
 }

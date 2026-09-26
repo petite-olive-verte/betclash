@@ -212,11 +212,12 @@ final class CancelDuelTest extends KernelTestCase
         $phase = $this->event->getPhases()[0];
         self::assertNotNull($phase);
 
-        $round = Round::published($this->event, $phase, 1);
+        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[0];
+
+        $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[0];
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 'Terrain 1', 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
         $entityManager->persist($duel);
         $entityManager->flush();
 

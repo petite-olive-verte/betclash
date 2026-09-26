@@ -25,6 +25,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -47,6 +48,8 @@ use Symfony\Component\BrowserKit\Cookie;
  */
 final class PlayerTeamMatchTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -199,7 +202,7 @@ final class PlayerTeamMatchTest extends WebTestCase
         self::getContainer()->get(ChangePhase::class)->start($this->event());
 
         $event = $this->event();
-        $preview = self::getContainer()->get(GenerateRound::class)($event);
+        $preview = self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event));
         $round = self::getContainer()->get(PublishRound::class)($event, $preview);
 
         foreach ($round->getDuels() as $duel) {

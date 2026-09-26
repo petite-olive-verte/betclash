@@ -21,11 +21,13 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
-use Symfony\Component\Uid\Uuid;
 
 /**
- * Publier l'aperçu : le tour et ses duels entrent en base, et la salle
+ * Publier l'aperçu : le tour, son jeu et ses duels entrent en base, et la salle
  * l'apprend (doc/03-flow-partie.md §4).
+ *
+ * Le jeu du tour est copié sur chaque duel, et le rang de passage de
+ * l'appariement devient la position du duel (#99).
  *
  * C'est ici, et nulle part ailleurs, qu'un duel naît. Chacun part `announced`
  * et emporte son `DuelAnnounced` : Betting l'écoute et ouvre le marché, avec
@@ -41,6 +43,7 @@ final readonly class PublishRound
         private EntityManagerInterface $entityManager,
         private RoundRepository $rounds,
         private ParticipantRepository $participants,
+        private UnplayedGames $unplayedGames,
         private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
@@ -52,13 +55,18 @@ final readonly class PublishRound
             throw new InvalidRound(\sprintf('Le tour %d est déjà publié. Régénère l\'aperçu.', $preview->number));
         }
 
+        // L'aperçu a vécu en session entre les deux gestes : le jeu a pu servir
+        // ailleurs, ou quitter le catalogue, depuis qu'on l'a choisi (#99).
+        $this->unplayedGames->refuseUnlessPlayable($event, $preview->game->id->toRfc4122());
+
         $phase = $this->duelsPhase($event);
         $legsToWin = $this->config->duels->legsToWin;
         $players = $this->playersById($event);
+        $gameId = $preview->game->id;
 
         $round = $this->entityManager->wrapInTransaction(
-            function (EntityManagerInterface $entityManager) use ($event, $phase, $preview, $legsToWin, $players): Round {
-                $round = Round::published($event, $phase, $preview->number);
+            function (EntityManagerInterface $entityManager) use ($event, $phase, $preview, $gameId, $legsToWin, $players): Round {
+                $round = Round::published($event, $phase, $preview->number, $gameId);
                 $entityManager->persist($round);
 
                 foreach ($preview->pairing->duels as $paired) {
@@ -66,8 +74,8 @@ final readonly class PublishRound
                         $round,
                         $this->playerOf($players, $paired->a),
                         $this->playerOf($players, $paired->b),
-                        Uuid::fromString($paired->gameId),
-                        RoundPreview::tableLabel($paired->table),
+                        $gameId,
+                        $paired->position,
                         $legsToWin,
                         \array_map(static fn (Relaxation $relaxation): string => $relaxation->value, $paired->relaxations),
                     ));

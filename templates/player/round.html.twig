@@ -18,7 +18,7 @@
         {% for round in rounds %}
             <section class="grid-round" id="round-{{ round.number }}">
                 <div class="grid-round__head">
-                    <h2 class="grid-round__title">Tour {{ round.number }}</h2>
+                    <h2 class="grid-round__title">Tour {{ round.number }}{% if round.game %} · {{ round.game }}{% endif %}</h2>
                     <span class="grid-round__status">{{ round.status.label }}</span>
                 </div>
 

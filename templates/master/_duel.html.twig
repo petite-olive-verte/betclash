@@ -25,7 +25,7 @@
                        le duel est annoncé, personne n'a encore rien gagné. #}
                     <p class="master-duel__score tnum">{{ duel.scoreA }} – {{ duel.scoreB }}</p>
                     <p class="master-duel__legs">manches</p>
-                    <p class="master-duel__game">{{ duel.game ?? 'Jeu à confirmer' }}{% if duel.table %} · {{ duel.table }}{% endif %}</p>
+                    <p class="master-duel__game">{{ duel.game ?? 'Jeu à confirmer' }}{% if duel.position %} · Passage {{ duel.position }}{% endif %}</p>
                 </div>
 
                 {{ include('master/_face.html.twig', {

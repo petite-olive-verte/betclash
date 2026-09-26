@@ -24,13 +24,13 @@ final class DuelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Ce que le greffier a devant lui, rangé par terrain (MVP-14, artboard
-     * « Desk · Liste greffier »).
+     * Ce que le greffier a devant lui, dans l'ordre où la salle joue (MVP-14,
+     * artboard « Desk · Liste greffier »).
      *
-     * Par terrain, parce que c'est ainsi qu'on circule dans la salle — on va
-     * d'une table à la suivante, pas d'un numéro de tour au suivant. Les tours
-     * peuvent se chevaucher (doc/03-flow-partie.md §4) : deux vagues à la fois
-     * sous les mêmes terrains est le cas normal, pas l'exception.
+     * Tour par tour, puis dans l'ordre de passage : un tour se joue à un seul
+     * jeu et ses duels s'y enchaînent (#99), donc suivre la file du tour, c'est
+     * suivre la salle. Les tours peuvent se chevaucher
+     * (doc/03-flow-partie.md §4) ; le plus ancien passe d'abord.
      *
      * Rien n'en sort, pas même un tour clos : l'onglet « terminés » est ce que
      * le greffier rouvre quand un joueur conteste un score une heure plus
@@ -38,15 +38,15 @@ final class DuelRepository extends ServiceEntityRepository
      *
      * @return list<Duel>
      */
-    public function onTables(Event $event): array
+    public function inPlayingOrder(Event $event): array
     {
         /** @var list<Duel> $duels */
         $duels = $this->createQueryBuilder('d')
             ->innerJoin('d.round', 'r')
             ->andWhere('d.event = :event')
             ->setParameter('event', $event)
-            ->orderBy('d.tableLabel', 'ASC')
-            ->addOrderBy('r.number', 'ASC')
+            ->orderBy('r.number', 'ASC')
+            ->addOrderBy('d.position', 'ASC')
             ->getQuery()
             ->getResult();
 
@@ -70,8 +70,8 @@ final class DuelRepository extends ServiceEntityRepository
             ->andWhere('d.status IN (:pending)')
             ->setParameter('event', $event)
             ->setParameter('pending', DuelStatus::pending())
-            ->orderBy('d.tableLabel', 'ASC')
-            ->addOrderBy('r.number', 'ASC')
+            ->orderBy('r.number', 'ASC')
+            ->addOrderBy('d.position', 'ASC')
             ->getQuery()
             ->getResult();
 
@@ -97,7 +97,7 @@ final class DuelRepository extends ServiceEntityRepository
             ->setParameter('event', $event)
             ->setParameter('cancelled', DuelStatus::Cancelled)
             ->orderBy('r.number', 'DESC')
-            ->addOrderBy('d.tableLabel', 'ASC')
+            ->addOrderBy('d.position', 'ASC')
             ->getQuery()
             ->getResult();
 

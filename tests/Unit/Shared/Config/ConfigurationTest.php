@@ -31,7 +31,6 @@ final class ConfigurationTest extends TestCase
         self::assertSame('2026-10-10T10:00:00+02:00', $event['starts_at']);
 
         $duels = self::section($config, 'duels');
-        self::assertSame(5, $duels['rounds']);
         self::assertSame(2, $duels['legs_to_win']);
         self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $duels['points']);
         self::assertSame(-3, $duels['fixed_match_penalty']);
@@ -72,7 +71,7 @@ final class ConfigurationTest extends TestCase
         self::assertSame('Europe/Paris', $event['timezone']);
         self::assertNull($event['ends_at']);
 
-        self::assertSame(5, self::section($config, 'duels')['rounds']);
+        self::assertSame(2, self::section($config, 'duels')['legs_to_win']);
         self::assertSame(0.20, self::section($config, 'betting')['max_stake_ratio']);
         self::assertCount(5, self::section($config, 'titles'));
     }
@@ -94,7 +93,7 @@ final class ConfigurationTest extends TestCase
      */
     public static function rejectedEditions(): iterable
     {
-        yield 'sans évènement' => [['duels' => ['rounds' => 3]]];
+        yield 'sans évènement' => [['duels' => ['legs_to_win' => 3]]];
         yield 'slug majuscule' => [self::edition(['event' => ['slug' => 'Olympiade-2026']])];
         yield 'fuseau inconnu' => [self::edition(['event' => ['timezone' => 'Europe/Bretagne']])];
         yield 'date illisible' => [self::edition(['event' => ['starts_at' => 'samedi prochain']])];
@@ -102,7 +101,7 @@ final class ConfigurationTest extends TestCase
         yield 'plafond nul' => [self::edition(['betting' => ['max_stake_ratio' => 0.0]])];
         yield 'barème vide' => [self::edition(['duels' => ['points' => []]])];
         yield 'pénalité positive' => [self::edition(['duels' => ['fixed_match_penalty' => 3]])];
-        yield 'zéro tour' => [self::edition(['duels' => ['rounds' => 0]])];
+        yield 'zéro manche gagnante' => [self::edition(['duels' => ['legs_to_win' => 0]])];
     }
 
     /**
