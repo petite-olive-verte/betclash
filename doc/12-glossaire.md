@@ -41,6 +41,8 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Desk / Tableau de bord** | `/desk` | L'écran du greffier et du commissaire. |
 | **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche, capacité en terrains). |
 | **Catalogue** | module `Games` | L'ensemble des jeux proposés, validés ou refusés pour un évènement. |
+| **Jeu retiré** | `GameStatus::Retired`, `RetireGame` | Un jeu que le desk a sorti du catalogue avant le lancement : ni apparié, ni soumis au vote. Un statut, jamais une suppression — il garde son nom, que `uniq_game_game_name` réserve, et se remet au catalogue sans repayer son parrain (ADR-017). |
+| **Refus de catalogue** | `GameRefused` | Une règle du catalogue opposée au desk, dont le message est écrit pour être montré tel quel — comme `VoteRefused` l'est au votant. |
 | **Tour** | `Round` | Une vague de duels simultanés générée par l'appariement. L'Olympiade en a 5. |
 | **Duel** | `Duel` | Un contre un, sur un jeu, en X manches gagnantes. Le sujet d'un marché. |
 | **Manche** | `Leg` | Une unité de jeu dans un duel ou un match ; la première manche saisie ferme les paris. |

@@ -1,0 +1,164 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Les jeux — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# L'onglet des jeux du desk (MVP-23b, #98). Le catalogue se fait ici, sans
+       terminal, avant le lancement.
+
+       Deux blocs : ce qui est au catalogue, et ce qui en a été retiré. Le
+       second n'est pas une archive — c'est de là qu'on remet un jeu retiré par
+       erreur, et sans lui l'unicité du nom ferait du retrait un mur. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Les jeux</h1>
+            <p class="header__meta">Le catalogue de la partie. Il se fait avant le lancement.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Le catalogue</h2>
+            <p class="card__note">
+                {# Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
+                   lancement, dit là où le commissaire peut encore y faire
+                   quelque chose. L'appariement garde son refus chiffré. #}
+                {{ capacity.duelGames }} jeu{{ capacity.duelGames > 1 ? 'x' }} en duel ·
+                {{ capacity.tables }} terrain{{ capacity.tables > 1 ? 's' }} ·
+                il en faudra {{ capacity.needed }} par tour à {{ capacity.players }} joueur{{ capacity.players > 1 ? 's' }}.
+            </p>
+
+            <div class="list">
+                {% for game in catalogue %}
+                    {# Une fois la partie lancée, la ligne n'est plus un
+                       formulaire : elle n'a plus de geste à offrir. #}
+                    {% if open %}
+                        <form class="row" method="post" action="{{ path('desk_games_retire', {code: event.joinCode}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <input type="hidden" name="game" value="{{ game.id }}">
+                            <span class="row__nickname">{{ game.name }}</span>
+                            <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                            <button class="button button--quiet" type="submit">Retirer {{ game.name }}</button>
+                        </form>
+                    {% else %}
+                        <p class="row">
+                            <span class="row__nickname">{{ game.name }}</span>
+                            <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                        </p>
+                    {% endif %}
+                {% else %}
+                    <p class="list__empty">Aucun jeu au catalogue : il n'y a rien à jouer.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        {% if retired is not empty %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Les jeux retirés</h2>
+                <p class="card__note">
+                    Ils gardent leur nom, qu'on ne peut pas redonner à un autre jeu.
+                    {% if open %}Remets-les d'ici : leur parrain ne sera pas repayé.{% endif %}
+                </p>
+
+                <div class="list">
+                    {% for game in retired %}
+                        {% if open %}
+                            <form class="row" method="post" action="{{ path('desk_games_restore', {code: event.joinCode}) }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                <input type="hidden" name="game" value="{{ game.id }}">
+                                <span class="row__nickname">{{ game.name }}</span>
+                                <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                <button class="button button--quiet" type="submit">Remettre {{ game.name }}</button>
+                            </form>
+                        {% else %}
+                            <p class="row">
+                                <span class="row__nickname">{{ game.name }}</span>
+                                <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                            </p>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        {% if open %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Ajouter un jeu</h2>
+                <p class="card__note">
+                    Le parrain apporte le matériel et arbitre la règle. Il touche 10 jetons.
+                    Sans parrain, c'est un jeu de l'organisateur.
+                </p>
+
+                <form method="post" action="{{ path('desk_games_add', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+
+                    <label class="field">
+                        <span class="field__label">Le nom</span>
+                        <input class="field__input" type="text" name="name" maxlength="60"
+                               value="{{ draft.name|default('') }}" required>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">Le parrain</span>
+                        <select class="field__input" name="sponsor">
+                            <option value="">— aucun, jeu de l'organisateur —</option>
+                            {% for participant in lobby %}
+                                <option value="{{ participant.id }}"
+                                        {{ draft.sponsor|default('') == participant.id ? 'selected' }}>
+                                    {{ avatar_glyph(participant.avatar) }} {{ participant.nickname }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">Le matériel</span>
+                        <textarea class="field__input" name="material" rows="2" required>{{ draft.material|default('') }}</textarea>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">Les règles</span>
+                        <textarea class="field__input" name="rules" rows="3" required>{{ draft.rules|default('') }}</textarea>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">La condition de victoire</span>
+                        <textarea class="field__input" name="win" rows="2" required>{{ draft.win|default('') }}</textarea>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">Le format</span>
+                        <select class="field__input" name="format">
+                            {% for format in formats %}
+                                <option value="{{ format.value }}"
+                                        {{ draft.format|default('duel') == format.value ? 'selected' }}>
+                                    {{ format.label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">La durée d'une manche, en minutes</span>
+                        <input class="field__input" type="number" name="duration" min="1"
+                               value="{{ draft.duration|default(6) }}" required>
+                    </label>
+
+                    <button class="button" type="submit">Ajouter au catalogue</button>
+                </form>
+            </section>
+        {% else %}
+            <section class="board-section">
+                <p class="card__note">
+                    La partie est lancée : le catalogue ne bouge plus. C'est ce qu'on joue.
+                </p>
+                <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
+            </section>
+        {% endif %}
+
+        <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
+        <a class="button button--quiet" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

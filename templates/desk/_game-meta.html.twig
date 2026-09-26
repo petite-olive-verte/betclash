@@ -1,0 +1,4 @@
+{# Ce qui se lit d'un jeu sur une ligne du desk : format, durée, parrain. #}
+{{- game.format.label }} ·
+{{ game.legDurationMin }} min ·
+{{ game.sponsor ? 'parrain ' ~ game.sponsor.nickname : 'jeu de l\'organisateur' -}}

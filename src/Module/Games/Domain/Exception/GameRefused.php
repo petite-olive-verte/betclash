@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Games\Domain\Exception;
+
+use App\Module\Core\Domain\EventStatus;
+
+/**
+ * Un refus opposé au desk qui touche au catalogue (MVP-23b, #98).
+ *
+ * Comme `VoteRefused`, ce n'est pas un incident : c'est une règle du catalogue
+ * qui s'applique, et le message est fait pour être montré tel quel au
+ * commissaire — debout, au milieu du bruit, une heure avant le lancement.
+ */
+final class GameRefused extends \RuntimeException
+{
+    /**
+     * Le catalogue est l'entrée de l'appariement et la portée des scrutins :
+     * une fois la partie lancée, il ne bouge plus sous eux (#98, ADR-017).
+     *
+     * La garde porte sur « la partie est ouverte », et non sur « elle n'est pas
+     * lancée » : une partie `finished` n'est pas lancée non plus, et un appel
+     * direct au service y verserait une prime de validation. Le message nomme
+     * l'état, parce que « lancée » et « finie » ne se corrigent pas pareil.
+     */
+    public static function catalogueClosed(EventStatus $status): self
+    {
+        return new self(EventStatus::Running === $status
+            ? 'La partie est lancée : le catalogue ne bouge plus. Les jeux s\'ajoutent et se retirent avant le lancement.'
+            : \sprintf('Une partie %s n\'a pas de catalogue à modifier.', $status->label()));
+    }
+
+    public static function nameMissing(): self
+    {
+        return new self('Un jeu a besoin d\'un nom.');
+    }
+
+    public static function nameTooLong(int $max): self
+    {
+        return new self(\sprintf('Le nom d\'un jeu tient en %d caractères.', $max));
+    }
+
+    /** Déjà au catalogue : aucun champ n'est réécrit par-dessus (#98). */
+    public static function nameApproved(string $name): self
+    {
+        return new self(\sprintf('« %s » est déjà au catalogue. Rien n\'a été changé.', $name));
+    }
+
+    /**
+     * Le nom est tenu par un jeu retiré. Le dire, et dire par où le reprendre :
+     * l'unicité du nom ferait sinon du retrait un mur.
+     */
+    public static function nameRetired(string $name): self
+    {
+        return new self(\sprintf('« %s » a été retiré. Remets-le au catalogue depuis la liste des jeux retirés.', $name));
+    }
+
+    /**
+     * Ni au catalogue ni retiré : un jeu resté `proposed` ou `rejected` tient
+     * le nom. Le commissaire ne le voit dans aucune des deux listes, donc on ne
+     * l'y renvoie pas.
+     */
+    public static function nameHeld(string $name): self
+    {
+        return new self(\sprintf('Un jeu nommé « %s » existe déjà dans cette partie sans être au catalogue : donne-lui un autre nom.', $name));
+    }
+
+    public static function detailMissing(): self
+    {
+        return new self('Le matériel, les règles et la condition de victoire se remplissent : c\'est ce que le joueur lira sur son téléphone.');
+    }
+
+    public static function formatUnknown(): self
+    {
+        return new self('Le format d\'un jeu est « duel », « équipe » ou « les deux ».');
+    }
+
+    public static function durationUnusable(): self
+    {
+        return new self('La durée d\'une manche est un nombre de minutes, au moins 1.');
+    }
+
+    public static function unknownSponsor(): self
+    {
+        return new self('Ce parrain n\'est plus dans la partie : choisis-en un autre, ou aucun.');
+    }
+
+    public static function unknownGame(): self
+    {
+        return new self('Ce jeu n\'est pas au catalogue de cette partie.');
+    }
+}
