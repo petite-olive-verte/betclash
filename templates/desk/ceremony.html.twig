@@ -1,0 +1,64 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Cérémonie — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Desk · Cérémonie » (doc/14-design-brief.md §6.5) : un seul
+       bouton, appuyé cinq fois. Le commissaire tient le desk à bout de bras au
+       milieu de la salle — il doit lire d'un coup d'œil ce qui vient, et rien
+       d'autre.
+
+       Le formulaire poste la position attendue plutôt que « le suivant » :
+       c'est ce qui rend un double appui inoffensif. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Cérémonie</h1>
+            <p class="header__meta">Les titres, un par un, à ton rythme.</p>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        {% if titles is empty %}
+            <p class="list__empty">Les titres se calculent à l'ouverture de la remise des prix.</p>
+        {% else %}
+            <section class="board-section desk-ceremony">
+                {% if next %}
+                    <p class="card__eyebrow">Titre suivant</p>
+                    <p class="card__title desk-ceremony__next">{{ next.label }}</p>
+                    <p class="card__hint desk-ceremony__left">Encore {{ left }} titre{{ left > 1 ? 's' }} à révéler.</p>
+
+                    <form method="post" action="{{ path('desk_ceremony_reveal', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <input type="hidden" name="position" value="{{ next.position }}">
+                        <button class="button desk-ceremony__reveal" type="submit">Révéler le titre suivant</button>
+                    </form>
+                {% else %}
+                    <p class="card__title desk-ceremony__done">Tous les titres sont décernés.</p>
+                {% endif %}
+            </section>
+
+            <section class="board-section">
+                <h2 class="card__eyebrow">Le programme</h2>
+                <ol class="list">
+                    {% for title in titles %}
+                        <li class="row">
+                            <span class="row__nickname">{{ title.label }}</span>
+                            <span class="row__role">
+                                {%- if title.revealed -%}
+                                    {{ title.isAwarded ? title.winner.name : 'Non décerné' }}
+                                {%- else -%}
+                                    à venir
+                                {%- endif -%}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </section>
+        {% endif %}
+
+        <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
+        <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
+        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+    </main>
+{% endblock %}

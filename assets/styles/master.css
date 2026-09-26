@@ -521,3 +521,59 @@
   background:var(--surface-2);
   font-size:var(--text-md);
 }
+
+/* ---- La cérémonie ---- */
+
+/* L'or, ici et pas ailleurs (doc/14-design-brief.md §4) : c'est le seul écran
+   où l'on gagne quelque chose pour de bon. Le classement projeté s'en prive
+   exprès, ses trois premiers n'étant encore vainqueurs de rien. */
+.master--ceremony{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:var(--sp-6);
+  text-align:center;
+}
+.master-ceremony__head{display:flex; flex-direction:column; gap:var(--sp-2)}
+.master-ceremony__eyebrow{font-size:var(--text-md); color:var(--text-faint); text-transform:uppercase; letter-spacing:.08em}
+.master-ceremony__title{
+  font-family:var(--font-display);
+  font-size:var(--display-lg);
+  color:var(--gold);
+  text-shadow:var(--shadow-gold-glow);
+  margin:0;
+}
+.master-ceremony__podium{flex:0 1 auto; width:100%; max-width:1100px}
+/* Le vainqueur porte l'or ; les deux autres marches gardent `--rank-*`, comme
+   partout ailleurs. */
+.master-ceremony__standing:nth-child(1){border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}
+.master-ceremony__standing:nth-child(1) .master-rank__rank{color:var(--gold)}
+.master-ceremony__empty{font-size:var(--display-sm); color:var(--text-faint); font-family:var(--font-display)}
+/* Le palmarès de la soirée, en retrait sous le titre en cours : la salle
+   compte les titres, et un titre décerné ne doit pas disparaître de l'écran
+   au suivant. */
+.master-ceremony__done{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:var(--sp-3);
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.master-ceremony__past{
+  display:flex;
+  gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-4);
+  border:1px solid var(--gold-line);
+  border-radius:var(--radius-pill);
+  background:var(--gold-wash);
+  font-size:var(--text-md);
+}
+.master-ceremony__past-label{color:var(--text-faint)}
+.master-ceremony__past-winner{color:var(--gold-strong); font-weight:600}
+/* Ce qui vient : lisible, mais nettement en retrait du titre en cours —
+   l'écran d'attente entre deux révélations est sobre (§6.5). */
+.master-ceremony__footer{margin-top:auto}
+.master-ceremony__next{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text-muted); margin:0}

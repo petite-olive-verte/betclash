@@ -16,6 +16,7 @@ use App\Module\Duels\Contract\RoundGridReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
+use App\Module\Titles\Contract\CeremonyReaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 /**
@@ -45,6 +46,7 @@ final readonly class MasterScreen
         private MarketLocatorInterface $markets,
         private TeamReaderInterface $teams,
         private ProjectedTeamMatchReaderInterface $projectedMatches,
+        private CeremonyReaderInterface $ceremony,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
     ) {
@@ -69,6 +71,7 @@ final readonly class MasterScreen
             MasterView::Ranking => $this->ranking($event),
             MasterView::Draft => $this->draft($event),
             MasterView::TeamMatch => $this->teamMatch($event),
+            MasterView::Ceremony => $this->ceremony($event),
         };
     }
 
@@ -210,6 +213,25 @@ final readonly class MasterScreen
         return [
             'match' => $match,
             'market' => $markets[$match->teamMatchId] ?? null,
+        ];
+    }
+
+    /**
+     * La remise des prix (artboard « Maître · Cérémonie », MVP-24).
+     *
+     * Le mur montre tout ce qui est déjà décerné, plus le nom de ce qui vient :
+     * entre deux révélations, la salle doit savoir ce qu'elle attend
+     * (doc/14-design-brief.md §6.5).
+     *
+     * @return array<string, mixed>
+     */
+    private function ceremony(Event $event): array
+    {
+        return [
+            'titles' => $this->ceremony->titles($event),
+            'past' => $this->ceremony->alreadyAwarded($event),
+            'current' => $this->ceremony->current($event),
+            'next' => $this->ceremony->next($event),
         ];
     }
 

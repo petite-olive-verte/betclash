@@ -33,6 +33,13 @@ services:
     App\Module\Duels\Service\:
         resource: '../src/Module/Duels/Service/'
 
+    # La cérémonie du dimanche soir : ses services ne sont appelés que depuis
+    # un écouteur et un contrôleur de desk, donc inlinés eux aussi (MVP-24).
+    App\Module\Titles\Service\:
+        resource: '../src/Module/Titles/Service/'
+
+    App\Module\Titles\Contract\CeremonyReaderInterface: '@App\Module\Titles\Service\CeremonyBoard'
+
     # Nommé un par un, et non par un `resource:` : `Core\Service` abrite aussi
     # des objets de retour, qui ne sont pas des services (MVP-19).
     App\Module\Core\Service\ChangePhase: ~
