@@ -56,7 +56,7 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             $opponent?->getNickname(),
             $opponent?->getAvatar(),
             $this->gameName($duel),
-            $duel->getTableLabel(),
+            $duel->getPosition(),
             $legs,
             $opponentLegs,
             $duel->getLegsToWin(),

@@ -19,7 +19,8 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
  *
  * Les tours partent du plus récent : c'est celui sur lequel on parie. Au sein
  * d'un tour, l'ordre suit l'état — en cours, à venir, puis ce qui est joué —
- * et le terrain départage, parce que c'est ainsi qu'on circule dans la salle.
+ * et l'ordre de passage départage : c'est la file du tour, celle dans laquelle
+ * les duels s'enchaînent (#99).
  *
  * Les duels **annulés** sont affichés : doc/14-design-brief.md §7 en fait une
  * variante de la carte de duel, et les requêtes qui les écartent portent sur
@@ -52,23 +53,26 @@ final readonly class RoundGridReader implements RoundGridReaderInterface
         $grid = [];
 
         foreach (\array_reverse($this->rounds->of($event)) as $round) {
-            $grid[] = new GridRound($round->getNumber(), $round->getStatus(), $this->duelsOf($round, $games));
+            $grid[] = new GridRound(
+                $round->getNumber(),
+                $round->getStatus(),
+                $games[$round->getGameId()->toRfc4122()] ?? null,
+                $this->duelsOf($round),
+            );
         }
 
         return $grid;
     }
 
     /**
-     * @param array<string, string> $games
-     *
      * @return list<GridDuel>
      */
-    private function duelsOf(Round $round, array $games): array
+    private function duelsOf(Round $round): array
     {
         $duels = $round->getDuels();
 
-        \usort($duels, static fn (Duel $a, Duel $b): int => [self::ORDER[$a->getStatus()->value], $a->getTableLabel() ?? '']
-            <=> [self::ORDER[$b->getStatus()->value], $b->getTableLabel() ?? '']);
+        \usort($duels, static fn (Duel $a, Duel $b): int => [self::ORDER[$a->getStatus()->value], $a->getPosition() ?? \PHP_INT_MAX]
+            <=> [self::ORDER[$b->getStatus()->value], $b->getPosition() ?? \PHP_INT_MAX]);
 
         return \array_map(
             static fn (Duel $duel): GridDuel => new GridDuel(
@@ -78,8 +82,7 @@ final readonly class RoundGridReader implements RoundGridReaderInterface
                 $duel->getParticipantA()->getAvatar(),
                 $duel->getParticipantB()?->getNickname(),
                 $duel->getParticipantB()?->getAvatar(),
-                $games[$duel->getGameId()?->toRfc4122() ?? ''] ?? null,
-                $duel->getTableLabel(),
+                $duel->getPosition(),
                 $duel->getScoreA(),
                 $duel->getScoreB(),
             ),

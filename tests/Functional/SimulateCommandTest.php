@@ -20,7 +20,7 @@ final class SimulateCommandTest extends KernelTestCase
     #[TestDox("L'édition de référence tient sur cinquante seeds")]
     public function testTheReferenceEditionHoldsOverFiftySeeds(): void
     {
-        $tester = $this->runCommand(['--players' => '24', '--rounds' => '5', '--games' => '8', '--tables' => '2', '--runs' => '50']);
+        $tester = $this->runCommand(['--players' => '24', '--rounds' => '8', '--runs' => '50']);
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('50 sur 50', $tester->getDisplay());
@@ -30,7 +30,7 @@ final class SimulateCommandTest extends KernelTestCase
     #[TestDox('Une seule édition se détaille tour par tour')]
     public function testASingleEditionIsDetailedRoundByRound(): void
     {
-        $tester = $this->runCommand(['--players' => '8', '--rounds' => '3', '--games' => '4']);
+        $tester = $this->runCommand(['--players' => '8', '--rounds' => '3']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
@@ -39,22 +39,15 @@ final class SimulateCommandTest extends KernelTestCase
         self::assertStringContainsString('Tour 3', $display);
         self::assertStringContainsString('Classement final', $display);
         self::assertStringContainsString('Écart de rang', $display);
+        self::assertStringContainsString('Passage', $display);
     }
 
-    #[TestDox('Un catalogue trop court est signalé, pas subi')]
-    public function testATooShortCatalogueIsReportedRatherThanEndured(): void
+    #[TestDox('Plus de tours que d\'adversaires : la commande le dit')]
+    public function testMoreRoundsThanOpponentsIsReported(): void
     {
-        $tester = $this->runCommand(['--players' => '24', '--games' => '2', '--tables' => '2', '--runs' => '2']);
-
-        self::assertSame(Command::FAILURE, $tester->getStatusCode());
-        self::assertStringContainsString('Le catalogue offre 4 terrain(s)', $tester->getDisplay());
-        self::assertStringContainsString('ajoute des jeux ou des terrains', $tester->getDisplay());
-    }
-
-    #[TestDox('Un catalogue serré relâche, et le dit')]
-    public function testATightCatalogueRelaxesAndSaysSo(): void
-    {
-        $tester = $this->runCommand(['--players' => '8', '--rounds' => '5', '--games' => '4', '--runs' => '5']);
+        // Huit joueurs, huit tours : sept adversaires possibles chacun, donc
+        // le dernier tour rejoue forcément une paire.
+        $tester = $this->runCommand(['--players' => '8', '--rounds' => '8', '--runs' => '5']);
 
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('relâcher une contrainte', $tester->getDisplay());

@@ -49,9 +49,10 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await page.getByRole('link', { name: 'Saisir les manches' }).click()
   await expect(page).toHaveURL(`/e/${joinCode}/desk/scoring`)
 
-  // Le duel du tour qu'on vient de publier, avec son terrain sous les pseudos.
-  const duel = page.locator('.row--tap', { hasText: `tour ${number}` }).first()
-  await expect(duel).toContainText('Terrain')
+  // Le duel du tour qu'on vient de publier, avec son rang de passage sous les
+  // pseudos.
+  const duel = page.locator('.row--tap', { hasText: `Tour ${number}` }).first()
+  await expect(duel).toContainText('passage')
 
   const pair = (await duel.locator('.row__nickname').textContent()) ?? ''
   const [left] = pair.split(' — ').map((name) => name.trim())

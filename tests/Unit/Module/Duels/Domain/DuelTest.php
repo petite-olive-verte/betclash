@@ -232,7 +232,7 @@ final class DuelTest extends TestCase
         $this->alice = $this->player($round->getEvent(), 'Alice');
         $this->bob = $this->player($round->getEvent(), 'Bob');
 
-        return Duel::announce($round, $this->alice, $this->bob, Uuid::v7(), 'Terrain 2', 2);
+        return Duel::announce($round, $this->alice, $this->bob, Uuid::v7(), 1, 2);
     }
 
     private function round(): Round
@@ -240,7 +240,7 @@ final class DuelTest extends TestCase
         $event = new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable('2026-10-10'), new \DateTimeImmutable('2026-10-11'), JoinCode::fromString('KLMNPQ'));
         $phase = new Phase($event, 1, PhaseKind::Duels, 'Duels');
 
-        return Round::published($event, $phase, 1);
+        return Round::published($event, $phase, 1, Uuid::v7());
     }
 
     private function player(Event $event, string $nickname): Participant

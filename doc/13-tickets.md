@@ -20,14 +20,16 @@
 | Déploiement CI → staging → prod, rollback | Un `Dockerfile`, un VPS, `docker compose up -d` à la main. CI = cs + phpstan + phpunit. | v1 |
 | Thème clair/sombre | Joueur clair, maître sombre, point. | v1 |
 
-**Ce qu'on ne coupe pas** : le ledger append-only (c'est trois lignes de plus qu'un `balance` et ça évite le bug qui fâche), le pari mutuel avec `ceil`, l'appariement suisse à double contrainte, Mercure, l'interdiction de parier sur son duel, le remboursement en cas d'annulation. C'est le produit.
+**Ce qu'on ne coupe pas** : le ledger append-only (c'est trois lignes de plus qu'un `balance` et ça évite le bug qui fâche), le pari mutuel avec `ceil`, l'appariement suisse, Mercure, l'interdiction de parier sur son duel, le remboursement en cas d'annulation. C'est le produit.
+
+Le nombre de tours ne se règle pas ici : un tour = un jeu, donc le samedi compte autant de tours que le catalogue compte de jeux de duel (MVP-13b, ADR-018).
 
 ## 2. Les paramètres de l'édition (`config/betclash.yaml`)
 
 ```yaml
 betclash:
   event: { name: "Olympiade de l'adresse", edition: "Édition 2", starts_at: "2026-10-10T10:00:00+02:00" }
-  duels: { rounds: 5, legs_to_win: 2, points: { "2-0": 4, "2-1": 3, "1-2": 1, "0-2": 0 }, fixed_match_penalty: -3 }
+  duels: { legs_to_win: 2, points: { "2-0": 4, "2-1": 3, "1-2": 1, "0-2": 0 }, fixed_match_penalty: -3 }
   teams: { count: 4, legs_to_win: 2 }
   betting: { starting_tokens: 100, max_stake_ratio: 0.20, house_seed: 5,
              rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 50 } }
@@ -63,16 +65,16 @@ Un ticket = un commit ou deux. Ordre = dépendances. Les tailles sont en heures.
 
 | ID | Ticket | h |
 |---|---|---|
-| MVP-12 | `SwissPairing` (glouton + backtracking, capacité des jeux, bye, seed, relaxations) + **tests** 24 joueurs × 5 tours × 50 seeds + `betclash:simulate` | 3 |
+| MVP-12 | `SwissPairing` (glouton + backtracking, bye, seed, relaxations) + **tests** 24 joueurs × N tours × 50 seeds + `betclash:simulate` | 3 |
 | MVP-13 | `Round`, `Duel`, `Leg` ; `GenerateRound` → aperçu sur le desk → `PublishRound` (`DuelAnnounced` → marché ouvert) | 2 |
-| MVP-14 | Desk greffier : liste par terrain, écran à deux gros boutons, première manche ferme le marché, dernière règle le duel : points selon barème, +10 jetons, règlement du marché, annuler la dernière manche | 2 |
+| MVP-14 | Desk greffier : liste dans l'ordre de passage, écran à deux gros boutons, première manche ferme le marché, dernière règle le duel : points selon barème, +10 jetons, règlement du marché, annuler la dernière manche | 2 |
 | MVP-15 | Classement individuel (points, Buchholz, manches) recalculé à chaque `DuelSettled`, topic `ranking` | 1 |
 
 ### Jour 4 — Écrans du samedi
 
 | ID | Ticket | h |
 |---|---|---|
-| MVP-16 | Joueur : « ton duel » (adversaire, jeu, terrain, score en direct, résultat points/jetons sur deux lignes) — prend le focus quand le tour est publié | 2 |
+| MVP-16 | Joueur : « ton duel » (adversaire, jeu, rang de passage, score en direct, résultat points/jetons sur deux lignes) — prend le focus quand le tour est publié | 2 |
 | MVP-17 | Joueur : grille du tour (à venir / en cours / terminés, lien vers chaque marché), classements (individuel, parieurs = net des paris), « Moi » (solde, mes paris, mes duels) | 2 |
 | MVP-18 | Maître : grille du tour avec cotes, vue « duel en cours + marché » (score géant, cotes, barre, 5 dernières mises), classement ; onglet « Écran » du desk pour choisir la vue | 3 |
 | MVP-19 | Desk commissaire : changer de phase, publier un tour, annuler un duel (motif, rejouer), forfait d'un joueur, nouveau lien pour un participant | 1,5 |

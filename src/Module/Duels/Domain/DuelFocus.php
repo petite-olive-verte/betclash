@@ -17,7 +17,7 @@ use App\Module\Duels\Entity\Duel;
  *
  * 1. **celui qui se joue** — le joueur est debout à la table, rien ne passe
  *    devant ;
- * 2. **celui qui est annoncé** — « ton duel commence, terrain 3 » ;
+ * 2. **celui qui est annoncé** — « ton duel commence, passage 3 » ;
  * 3. **l'exempt** — il n'a rien à jouer ce tour-ci, autant le lui dire ;
  * 4. **le dernier verdict** — il reste affiché tant que le tour suivant n'est
  *    pas publié.

@@ -37,7 +37,7 @@ Dans l'autre sens, la passerelle est explicite et unique : `Betting\EventListene
 
 - `admin_audit_log` append-only : qui, quoi, avant/après, motif, quand, IP hashée.
 - Toute action de staff passe par une commande Messenger décorée par `AuditMiddleware`.
-- Les saisies de score écrivent aussi une entrée (contexte : terrain, tour, duel, manche).
+- Les saisies de score écrivent aussi une entrée (contexte : tour, duel, manche).
 - Le **feed des décisions** sur l'écran maître et dans l'onglet classements affiche les entrées `duel.cancelled`, `penalty.applied`, `score.corrected`, `market.boosted` en clair : la transparence est la sanction sociale.
 - Rétention : conservé avec l'évènement archivé.
 

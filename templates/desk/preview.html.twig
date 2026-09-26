@@ -8,6 +8,9 @@
     <main class="screen">
         <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
         <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
+        {# Le jeu du tour, annoncé une fois : tout le monde y joue, chacun son
+           tour (#99). #}
+        <p class="header__meta">{{ preview.game.name }} · {{ preview.pairing.duels|length }} duel{{ preview.pairing.duels|length > 1 ? 's' }} à la suite</p>
 
         {% for warning in preview.pairing.warnings %}
             <p class="notice">⚠️ {{ warning }}</p>
@@ -18,9 +21,7 @@
                 <p class="row row--duel">
                     <span class="row__what">
                         <span class="row__nickname">{{ preview.nicknameOf(duel.a) }} — {{ preview.nicknameOf(duel.b) }}</span><br>
-                        <span class="row__role row__role--under">
-                            {{ preview.gameNameOf(duel.gameId) }} · Terrain {{ duel.table }}
-                        </span>
+                        <span class="row__role row__role--under">Passage {{ duel.position }}</span>
                     </span>
                 </p>
             {% endfor %}

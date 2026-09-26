@@ -24,9 +24,12 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Le desk du greffier : la liste des duels par terrain, et l'écran à deux gros
- * boutons (MVP-14, artboards « Desk · Liste greffier », « Desk · Saisie duel »,
- * « Desk · Confirmation », « Desk · Conflit »).
+ * Le desk du greffier : la liste des duels dans leur ordre de passage, et
+ * l'écran à deux gros boutons (MVP-14, artboards « Desk · Liste greffier »,
+ * « Desk · Saisie duel », « Desk · Confirmation », « Desk · Conflit »).
+ *
+ * L'ordre est celui du tour puis de la file : un tour se joue à un jeu et ses
+ * duels s'y enchaînent (#99), donc suivre la liste, c'est suivre la salle.
  *
  * Trois gestes seulement, parce qu'un greffier debout à côté d'une table n'en
  * fait pas d'autres : une manche pour l'un, une manche pour l'autre, et la
@@ -61,7 +64,7 @@ final class DeskScoringController extends DeskController
     public function scoring(string $code, Request $request): Response
     {
         return $this->onDesk($code, function (Event $event) use ($request): Response {
-            $duels = $this->duels->onTables($event);
+            $duels = $this->duels->inPlayingOrder($event);
             $tab = $request->query->getString('tab', 'todo');
 
             return $this->render('desk/scoring.html.twig', [

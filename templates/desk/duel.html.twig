@@ -14,7 +14,7 @@
             <span class="tally__name">{{ duel.participantB.nickname }}</span>
         </div>
         <p class="tally__meta">
-            manches · {{ game ?? 'jeu à confirmer' }} · {{ duel.tableLabel }}
+            manches · {{ game ?? 'jeu à confirmer' }}{% if duel.position %} · passage {{ duel.position }}{% endif %}
         </p>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}

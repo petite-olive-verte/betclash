@@ -6,7 +6,7 @@
         <p class="master-empty">Aucun tour publié. Le premier arrivera sur cet écran tout seul.</p>
     {% else %}
         <header class="master-grid__head">
-            <h1 class="master-grid__title">Tour {{ round.number }}</h1>
+            <h1 class="master-grid__title">Tour {{ round.number }}{% if round.game %} · {{ round.game }}{% endif %}</h1>
             <p class="master-grid__meta">{{ round.status.label }} · {{ event.name }} · {{ event.edition }}</p>
         </header>
 

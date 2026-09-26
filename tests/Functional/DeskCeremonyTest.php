@@ -15,6 +15,7 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -31,6 +32,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskCeremonyTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private const string PASSWORD = 'change-moi';
 
     private const string TOKEN = 'jeton-de-l-ecran-maitre';
@@ -291,7 +294,7 @@ final class DeskCeremonyTest extends WebTestCase
         $event = $this->event();
         $round = self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
 
         $recordLeg = self::getContainer()->get(RecordLeg::class);

@@ -19,9 +19,9 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * « Ton duel » arrive tout seul sur le téléphone (MVP-16,
  * doc/07-temps-reel.md §3).
  *
- * Deux moments le déclenchent : le **tour publié**, qui donne son adversaire
- * et son terrain à chaque joueur, et la **manche saisie**, qui fait bouger le
- * score puis rend le verdict.
+ * Deux moments le déclenchent : le **tour publié**, qui donne son adversaire et
+ * son rang de passage à chaque joueur, et la **manche saisie**, qui fait bouger
+ * le score puis rend le verdict.
  *
  * La carte part sur le **canal privé** de chaque joueur, jamais sur celui du
  * duel : elle est tournée du côté de celui qui la lit — « toi 1, Alice 0 » sur

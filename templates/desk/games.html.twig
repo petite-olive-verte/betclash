@@ -21,12 +21,13 @@
         <section class="board-section">
             <h2 class="card__eyebrow">Le catalogue</h2>
             <p class="card__note">
-                {# Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
-                   lancement, dit là où le commissaire peut encore y faire
-                   quelque chose. L'appariement garde son refus chiffré. #}
-                {{ capacity.duelGames }} jeu{{ capacity.duelGames > 1 ? 'x' }} en duel ·
-                {{ capacity.tables }} terrain{{ capacity.tables > 1 ? 's' }} ·
-                il en faudra {{ capacity.needed }} par tour à {{ capacity.players }} joueur{{ capacity.players > 1 ? 's' }}.
+                {# Un tour = un jeu (#99) : le catalogue dit combien de tours le
+                   samedi comptera, là où le commissaire peut encore en ajouter
+                   un. Le refus du jour J reste celui de la génération. #}
+                {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel, donc
+                {{ reading.duelGames }} tour{{ reading.duelGames > 1 ? 's' }} ·
+                {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }} par tour
+                à {{ reading.players }} joueur{{ reading.players > 1 ? 's' }}.
             </p>
 
             <div class="list">

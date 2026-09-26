@@ -26,6 +26,7 @@ use App\Module\Titles\Domain\TitleStatus;
 use App\Module\Titles\Event\TitleComputed;
 use App\Module\Titles\Repository\TitleRepository;
 use App\Module\Titles\Service\ComputeTitles;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyBus;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
@@ -43,6 +44,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class CeremonyTitlesTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -349,7 +352,7 @@ final class CeremonyTitlesTest extends WebTestCase
         $event = $this->event();
         $round = self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
 
         $recordLeg = self::getContainer()->get(RecordLeg::class);

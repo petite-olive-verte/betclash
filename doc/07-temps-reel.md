@@ -75,7 +75,7 @@ Ordres de grandeur pour l'Olympiade : 30–40 téléphones, 1 écran maître, 2�
 
 ## 6. Écran maître : pilotage
 
-L'écran maître est **piloté** par l'état de l'évènement, pas par un humain : `/event/{id}/state` porte `{"view": "lobby" | "round" | "duel" | "draft" | "ranking" | "ceremony", "focus": {...}}`. Le desk a un onglet « Écran » avec des boutons (« montrer le classement », « suivre le terrain 3 », « mode auto »). Le mode auto suit la phase et alterne duel en cours / marché / classement toutes les N secondes.
+L'écran maître est **piloté** par l'état de l'évènement, pas par un humain : `/event/{id}/state` porte `{"view": "lobby" | "round" | "duel" | "draft" | "ranking" | "ceremony", "focus": {...}}`. Le desk a un onglet « Écran » avec des boutons (« montrer le classement », « suivre ce duel », « mode auto »). Le mode auto suit la phase et alterne duel en cours / marché / classement toutes les N secondes.
 
 ## 7. Dégradation
 

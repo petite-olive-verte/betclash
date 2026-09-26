@@ -14,9 +14,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * Sortir un jeu du catalogue, avant le lancement (MVP-23b, #98).
  *
  * Le pendant d'`ApproveGame`, et gardé par le même état pour la même raison —
- * mais celle-ci pèse plus lourd dans ce sens : un retrait enlève des terrains
- * à l'appariement, qui refuse un tour dès que la somme des capacités ne couvre
- * plus les duels, et il sort le jeu de la portée d'un scrutin, dont le
+ * mais celle-ci pèse plus lourd dans ce sens : depuis #99, un jeu retiré est un
+ * **tour de moins** au samedi, et il sort de la portée d'un scrutin, dont le
  * dépouillement recompte depuis le catalogue retenu (ADR-016). Retirer un jeu
  * pendant une phase `vote` perdrait donc, sans rien dire, les voix déjà
  * déposées sur lui.

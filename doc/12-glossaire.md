@@ -39,15 +39,17 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Écran maître** | `/master` | L'écran projeté : spectacle, lecture seule, piloté par l'état. |
 | **Écran joueur** | `/e/{code}` | Le téléphone : toutes les actions. |
 | **Desk / Tableau de bord** | `/desk` | L'écran du greffier et du commissaire. |
-| **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche, capacité en terrains). |
+| **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche). Pas de capacité en terrains : un tour se joue à un jeu, et ses duels s'y enchaînent (ADR-018). |
 | **Catalogue** | module `Games` | L'ensemble des jeux proposés, validés ou refusés pour un évènement. |
 | **Jeu retiré** | `GameStatus::Retired`, `RetireGame` | Un jeu que le desk a sorti du catalogue avant le lancement : ni apparié, ni soumis au vote. Un statut, jamais une suppression — il garde son nom, que `uniq_game_game_name` réserve, et se remet au catalogue sans repayer son parrain (ADR-017). |
 | **Refus de catalogue** | `GameRefused` | Une règle du catalogue opposée au desk, dont le message est écrit pour être montré tel quel — comme `VoteRefused` l'est au votant. |
-| **Tour** | `Round` | Une vague de duels simultanés générée par l'appariement. L'Olympiade en a 5. |
-| **Duel** | `Duel` | Un contre un, sur un jeu, en X manches gagnantes. Le sujet d'un marché. |
+| **Tour** | `Round` | Un jeu, et les duels qui s'y enchaînent : tout le monde joue au même jeu, chacun une fois. Le desk choisit le jeu au moment de générer le tour, et il y a autant de tours que de jeux de duel au catalogue (ADR-018). |
+| **Duel** | `Duel` | Un contre un, au jeu du tour, en X manches gagnantes, à son rang dans la file (`position`). Le sujet d'un marché. |
+| **Passage** | `duel_duel.position` | Le rang d'un duel dans la file de son tour, de 1 à n. Les duels d'un tour s'enchaînent sur le terrain du jeu : « Passage 3 » est ce que le joueur et la salle lisent. Un exempt n'en a pas. |
+| **Jeu consommé** | `UnplayedGames` | Un jeu qu'un tour porte déjà : le desk ne le propose plus, et une annulation ne le rend pas. C'est ce qui borne le samedi — autant de tours que de jeux non consommés au départ. |
 | **Manche** | `Leg` | Une unité de jeu dans un duel ou un match ; la première manche saisie ferme les paris. |
 | **Bye** | `status = bye` | Tour sans adversaire (effectif impair) ; compte comme une victoire. |
-| **Système suisse** | `SwissPairing` | Appariement par niveau, sans élimination, sans rematch — ici avec la contrainte supplémentaire « jamais deux fois le même jeu ». |
+| **Système suisse** | `SwissPairing` | Appariement par niveau, sans élimination, sans rematch. Il ne choisit que les adversaires : le jeu appartient au tour, et l'ordre de passage suit le classement. |
 | **Buchholz** | `buchholz` | Départage : somme des points des adversaires rencontrés. |
 | **Barème** | `config.duels.points` | Points par résultat : 2–0 → 4, 2–1 → 3, 1–2 → 1, 0–2 → 0. |
 | **Points** | `points` | La monnaie **sportive** : classement individuel et par équipe. Ne s'achète pas avec des jetons. |

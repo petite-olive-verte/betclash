@@ -75,7 +75,6 @@ final class SeedCommandTest extends KernelTestCase
 
         self::assertSame('olympiade-2026', $config->event->slug);
         self::assertSame('2026-10-10T10:00:00+02:00', $config->event->startsAt->format(\DATE_ATOM));
-        self::assertSame(5, $config->duels->rounds);
         self::assertSame(4, $config->duels->pointsFor(2, 0));
         self::assertSame(4, $config->teams->count);
         self::assertSame(100, $config->betting->startingTokens);
@@ -114,7 +113,6 @@ final class SeedCommandTest extends KernelTestCase
             // Le catalogue de départ vient de l'organisateur : pas de parrain,
             // donc pas de jetons à créditer.
             self::assertNull($game->getSponsor());
-            self::assertGreaterThanOrEqual(1, $game->getTables());
         }
     }
 

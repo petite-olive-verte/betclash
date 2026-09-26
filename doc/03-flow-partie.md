@@ -23,7 +23,7 @@ stateDiagram-v2
 | `finished` | Consulter, rattacher son compte | Toute écriture métier |
 | `archived` | Lecture seule, sessions révoquées | — |
 
-Passer `open → running` exige : ≥ 2 participants, ≥ 1 phase, et pour chaque module actif ses prérequis (`Duels` : ≥ N jeux `approved` pour couvrir N tours sans répétition ; `Betting` : rien).
+Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : le nombre de tours **est** le nombre de jeux `approved` de format duel/both — un tour par jeu (ADR-018) — et c'est l'onglet « Les jeux » du desk qui l'affiche avant le lancement, là où le commissaire peut encore en ajouter un. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc ce compte-là ne bouge plus après.
 
 ## 2. Phases et programme
 
@@ -31,7 +31,7 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
-| 1 | Samedi — duels | `duels` | Le module Duels crée `rounds` = 5 tours `pending` |
+| 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : un tour par jeu de duel au catalogue, générés un par un par le desk |
 | 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux `format IN (duel, both)` joués |
 | 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
 | 4 | Dimanche — matchs d'équipe | `team_matches` | Teams génère le round robin, calcule la rotation |
@@ -95,24 +95,28 @@ Remarque : `betting_open` est un état du **duel** piloté par un autre module. 
 
 ## 4. Un tour de duels, de bout en bout
 
+**Un tour = un jeu.** Tout le monde joue au même jeu, chacun une fois contre un adversaire, et les duels du tour **s'enchaînent** sur le terrain de ce jeu, dans l'ordre de la grille. Au tour suivant, le desk choisit un autre jeu ; il y a autant de tours que de jeux de duel au catalogue, et le samedi s'arrête quand il n'en reste aucun (ADR-018).
+
 ```mermaid
 flowchart TD
-    A[Commissaire : « Générer le tour n »] --> B[SwissPairing.pair<br/>classement · historique adversaires · historique jeux]
+    A[Commissaire : « Générer le tour n »<br/>+ le jeu du tour, parmi ceux pas encore joués] --> B[SwissPairing.pair<br/>classement · historique adversaires · byes]
     B --> C{Appariement complet ?}
-    C -- non --> C2[Écran : conflits listés,<br/>ajustement manuel possible] --> B
-    C -- oui --> D[Aperçu : liste des duels + terrains]
-    D --> E[« Publier »<br/>duels → announced]
-    E --> F[Betting : marchés winner ouverts<br/>+ amorce maison]
-    F --> G[Écran maître : grille du tour<br/>Écran joueur : « ton duel », marché des autres]
-    G --> H[Greffier saisit manche 1 → duel running,<br/>marché closed]
+    C -- non --> C2[Écran : relaxations listées,<br/>régénération possible] --> B
+    C -- oui --> D[Aperçu : le jeu du tour,<br/>et ses duels dans leur ordre de passage]
+    D --> E[« Publier »<br/>tour → jeu, duels → announced]
+    E --> F[Betting : marchés winner ouverts<br/>+ amorce maison, sur tous les duels du tour]
+    F --> G[Écran maître : « Tour n · le jeu »<br/>Écran joueur : « ton duel », marché des autres]
+    G --> H[Greffier saisit manche 1 du duel qui passe<br/>→ duel running, marché closed]
     H --> I[Manches jusqu'à legs_to_win]
     I --> J[DuelSettled → points, +10 jetons,<br/>règlement du marché, classement]
     J --> K{Tous les duels du tour settled/cancelled ?}
     K -- non --> H
-    K -- oui --> L[Tour closed · « Générer le tour n+1 »]
+    K -- oui --> L[Tour closed · « Générer le tour n+1 » sur un autre jeu]
 ```
 
-Les tours peuvent se **chevaucher** dans le temps réel : le commissaire peut générer et publier le tour n+1 dès que le classement est suffisamment stable (par défaut : quand tous les duels du tour n sont `running` ou terminés). Publier tôt = les joueurs parient sur les duels à venir pendant que les leurs se jouent — c'est le cœur de l'expérience. L'algorithme apparie sur le **classement provisoire** ; c'est un choix assumé, documenté dans [08-appariement-suisse.md](08-appariement-suisse.md) §6.
+La **fenêtre de paris** vient de la file : les marchés des duels qui attendent leur passage sont ouverts, et la salle parie sur eux pendant que le premier se joue. C'est le cœur de l'expérience, et il tient désormais à l'intérieur du tour.
+
+Deux tours peuvent malgré tout se **chevaucher** : rien n'interdit au commissaire de générer le tour n+1 avant la fin du n, et l'algorithme apparie alors sur le **classement provisoire** — un choix assumé, documenté dans [08-appariement-suisse.md](08-appariement-suisse.md) §6, dont la recommandation par défaut est d'attendre la fin du tour. Deux tours ouverts veulent dire deux jeux en salle : c'est au commissaire d'en décider, l'application ne le refuse pas.
 
 ## 5. Le draft
 

@@ -32,8 +32,9 @@ use Symfony\Component\Uid\Uuid;
  *
  * Deux colonnes du §5 ne sont **pas** reprises :
  *
- * - `table_label` : le §5 n'en donne pas au match, et il n'y en a qu'un à la
- *   fois ; la liste du greffier range par `number`.
+ * - un libellé de terrain : le §5 n'en donne pas au match, et il n'y en a
+ *   qu'un à la fois ; la liste du greffier range par `number`. Le samedi n'en a
+ *   plus non plus depuis #99, où le duel porte son rang de passage.
  * - `best_player_id` : elle ne sert que le marché annexe `best_player`, et
  *   doc/13-tickets.md §1 coupe les paris annexes. La garde du §6 (« saisi
  *   avant le règlement ») n'a donc plus de marché à servir. Même raison qui a

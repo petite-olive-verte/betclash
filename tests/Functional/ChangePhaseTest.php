@@ -30,6 +30,7 @@ use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -47,6 +48,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class ChangePhaseTest extends KernelTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private Event $event;
 
     private Participant $alice;
@@ -200,7 +203,7 @@ final class ChangePhaseTest extends KernelTestCase
     {
         return self::getContainer()->get(PublishRound::class)(
             $this->event,
-            self::getContainer()->get(GenerateRound::class)($this->event),
+            self::getContainer()->get(GenerateRound::class)($this->event, self::nextGameId($this->event)),
         );
     }
 

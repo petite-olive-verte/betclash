@@ -14,6 +14,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -31,6 +32,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskScreenTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private const string PASSWORD = 'change-moi';
 
     private const string TOKEN = 'jeton-de-l-ecran-maitre';
@@ -227,7 +230,7 @@ final class DeskScreenTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event),
+            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
         );
     }
 

@@ -19,12 +19,16 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Joue une édition sur le papier, sans base ni participant réel, pour choisir
- * les paramètres avant le jour J (doc/08-appariement-suisse.md §7) : combien
- * de jeux au catalogue, combien de terrains, combien de tours tiennent sans
- * relâcher la moindre contrainte.
+ * les paramètres avant le jour J (doc/08-appariement-suisse.md §7) : combien de
+ * tours un effectif donné supporte sans qu'il faille rejouer une paire.
+ *
+ * Elle ne parle plus de jeux ni de terrains : depuis MVP-13b (#99), un tour se
+ * joue à un jeu que le desk choisit, et le nombre de tours est le nombre de
+ * jeux du catalogue. Ce qui reste à explorer, c'est l'appariement.
  *
  * `--runs` rejoue la même édition sur autant de seeds consécutifs : c'est là
- * qu'on voit si un catalogue tient toujours ou seulement une fois sur deux.
+ * qu'on voit si un effectif tient toujours le nombre de tours demandé, ou
+ * seulement une fois sur deux.
  */
 #[AsCommand(
     name: 'betclash:simulate',
@@ -41,9 +45,10 @@ final class SimulateCommand extends Command
     {
         $this
             ->addOption('players', null, InputOption::VALUE_REQUIRED, 'Nombre de joueurs', '24')
-            ->addOption('rounds', null, InputOption::VALUE_REQUIRED, 'Nombre de tours', (string) $this->config->duels->rounds)
-            ->addOption('games', null, InputOption::VALUE_REQUIRED, 'Nombre de jeux au catalogue', '8')
-            ->addOption('tables', null, InputOption::VALUE_REQUIRED, 'Terrains par jeu', '2')
+            // Un tour par jeu : huit, comme le catalogue de l'Olympiade
+            // (doc/13-tickets.md §2). Le nombre vrai se lit au desk, pas ici —
+            // la simulation n'a ni base ni catalogue.
+            ->addOption('rounds', null, InputOption::VALUE_REQUIRED, 'Nombre de tours', '8')
             ->addOption('seed', null, InputOption::VALUE_REQUIRED, 'Premier seed du tirage', '1')
             ->addOption('runs', null, InputOption::VALUE_REQUIRED, 'Nombre de seeds consécutifs à jouer', '1')
         ;
@@ -55,20 +60,17 @@ final class SimulateCommand extends Command
 
         $players = self::intOption($input, 'players');
         $rounds = self::intOption($input, 'rounds');
-        $games = self::intOption($input, 'games');
-        $tables = self::intOption($input, 'tables');
         $seed = self::intOption($input, 'seed');
         $runs = self::intOption($input, 'runs');
 
-        if ($players < 2 || $rounds < 1 || $games < 1 || $tables < 1 || $runs < 1) {
+        if ($players < 2 || $rounds < 1 || $runs < 1) {
             $io->error('Chaque paramètre doit être positif, et il faut au moins deux joueurs.');
 
             return Command::INVALID;
         }
 
-        $io->title(\sprintf('%d joueurs · %d tours · %d jeux à %d terrain(s) · %d seed(s)', $players, $rounds, $games, $tables, $runs));
+        $io->title(\sprintf('%d joueurs · %d tours · %d seed(s)', $players, $rounds, $runs));
 
-        $catalogue = self::catalogue($games, $tables);
         $field = self::field($players);
 
         $relaxed = 0;
@@ -81,7 +83,7 @@ final class SimulateCommand extends Command
             $started = \hrtime(true);
 
             try {
-                $last = SwissSimulation::run($field, $catalogue, $rounds, $seed + $run, $this->config->duels);
+                $last = SwissSimulation::run($field, $rounds, $seed + $run, $this->config->duels);
             } catch (PairingImpossible $impossible) {
                 ++$failed;
                 $io->warning(\sprintf('Seed %d : %s', $seed + $run, $impossible->getMessage()));
@@ -120,7 +122,7 @@ final class SimulateCommand extends Command
         }
 
         if ($failed > 0) {
-            $io->error('Le catalogue ne suffit pas : ajoute des jeux ou des terrains.');
+            $io->error('L\'appariement n\'aboutit pas : réduis le nombre de tours, ou ajoute des joueurs.');
 
             return Command::FAILURE;
         }
@@ -142,11 +144,10 @@ final class SimulateCommand extends Command
         foreach ($report->rounds as $round) {
             $io->section(\sprintf('Tour %d', $round->number));
             $io->table(
-                ['Jeu', 'Terrain', 'Duel', 'Écart de rang', 'Relaxations'],
+                ['Passage', 'Duel', 'Écart de rang', 'Relaxations'],
                 \array_map(
                     static fn (PairedDuel $duel): array => [
-                        $duel->gameId,
-                        (string) $duel->table,
+                        (string) $duel->position,
                         \sprintf('%s — %s', $duel->a, $duel->b),
                         (string) $round->rankDistance($duel),
                         \implode(', ', \array_map(static fn (\BackedEnum $relaxation): string => $relaxation->value, $duel->relaxations)),
@@ -185,15 +186,6 @@ final class SimulateCommand extends Command
     private static function field(int $players): array
     {
         return \array_map(static fn (int $i): string => \sprintf('Joueur %02d', $i), \range(1, $players));
-    }
-
-    /** @return array<string, int> */
-    private static function catalogue(int $games, int $tables): array
-    {
-        return \array_combine(
-            \array_map(static fn (int $i): string => \sprintf('Jeu %02d', $i), \range(1, $games)),
-            \array_fill(0, $games, $tables),
-        );
     }
 
     private static function intOption(InputInterface $input, string $name): int

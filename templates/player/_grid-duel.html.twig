@@ -15,7 +15,7 @@
     {%- if clickable %} href="{{ path('market', {code: event.joinCode, id: market}) }}"{% endif %}>
     <span class="grid-duel__top">
         <span class="grid-duel__where">
-            {{- duel.game ?? 'Jeu à confirmer' }}{% if duel.table %} · {{ duel.table }}{% endif -%}
+            {{- duel.isBye ? 'Exempt' : 'Passage ' ~ duel.position -}}
         </span>
         <span class="badge {{ duel.status.value == 'running' ? 'badge--live' : 'badge--quiet' }}">
             {{- duel.status.label -}}

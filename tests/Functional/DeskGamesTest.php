@@ -101,24 +101,23 @@ final class DeskGamesTest extends WebTestCase
         self::assertSelectorTextContains('body', 'Mölkky');
     }
 
-    #[TestDox("Les compteurs disent ce que le catalogue offre et ce qu'il faudra par tour")]
-    public function testTheCountersSayWhatTheCatalogueOffersAndWhatEachRoundWillNeed(): void
+    #[TestDox('Les compteurs disent combien de tours le catalogue permet, et leur longueur')]
+    public function testTheCountersSayHowManyRoundsTheCatalogueAllowsAndHowLongTheyAre(): void
     {
         // Un spectateur de plus : il parie et vote, mais ne joue pas. Il ne
-        // change donc pas le nombre de terrains qu'un tour demande.
+        // change donc pas le nombre de duels qu'un tour enchaîne.
         $this->joins('Suzanne', 'spectator');
         $this->takesTheDesk();
 
         $this->client->request('GET', $this->games());
 
-        // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`,
-        // tous jouables en duel, et 15 terrains en tout.
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel');
-        self::assertSelectorTextContains('.card__note', '15 terrains');
+        // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`, tous
+        // jouables en duel — donc huit tours, un par jeu (#99).
+        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
         // Trois joueurs plus Olive font quatre, donc deux duels par tour. Les
         // quatre joueurs, pas les cinq participants : c'est le même effectif
         // des deux côtés de la phrase, sinon elle ne se referme pas.
-        self::assertSelectorTextContains('.card__note', 'il en faudra 2 par tour à 4 joueurs');
+        self::assertSelectorTextContains('.card__note', '2 duels par tour à 4 joueurs');
     }
 
     #[TestDox('Le desk des tours mène aux jeux')]

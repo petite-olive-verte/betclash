@@ -36,7 +36,7 @@ final readonly class Catalogue implements CatalogueReaderInterface
     private function entries(Event $event, GameFormat $format): array
     {
         return \array_map(
-            static fn (Game $game): CatalogueEntry => new CatalogueEntry($game->getId(), $game->getName(), $game->getTables()),
+            static fn (Game $game): CatalogueEntry => new CatalogueEntry($game->getId(), $game->getName()),
             $this->games->approved($event, $format),
         );
     }

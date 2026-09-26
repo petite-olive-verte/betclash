@@ -25,6 +25,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Le classement individuel de bout en bout (MVP-15) : un duel se règle, la
@@ -174,9 +175,13 @@ final class RankingTest extends KernelTestCase
     private function settle(string $winner, string $loser, int $winnerLegs, int $loserLegs): Duel
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[0];
 
-        $duel = Duel::announce($this->round(), $this->players[$winner], $this->players[$loser], $game->id, 'Terrain 1', 2);
+        // Un tour par duel, donc un jeu par duel : un tour = un jeu (#99), et
+        // la base le tient (`uniq_duel_round_jeu`).
+        $catalogue = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event);
+        $game = $catalogue[$this->rounds % \count($catalogue)];
+
+        $duel = Duel::announce($this->round($game->id), $this->players[$winner], $this->players[$loser], $game->id, 1, 2);
         $entityManager->persist($duel);
         $entityManager->flush();
 
@@ -193,14 +198,14 @@ final class RankingTest extends KernelTestCase
         return $duel;
     }
 
-    /** Un tour par duel : chacun se clôt sur son propre verdict. */
-    private function round(): Round
+    /** Un tour par duel : chacun se clôt sur son propre verdict, sur son jeu. */
+    private function round(Uuid $gameId): Round
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $phase = $this->event->getPhases()[0];
         self::assertNotNull($phase);
 
-        $round = Round::published($this->event, $phase, ++$this->rounds);
+        $round = Round::published($this->event, $phase, ++$this->rounds, $gameId);
         $entityManager->persist($round);
         $entityManager->flush();
 

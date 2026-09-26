@@ -14,8 +14,12 @@ use App\Module\Duels\Domain\DuelStatus;
  * deux camps y sont à égalité, et le lecteur s'y reconnaît par son pseudo.
  * C'est ce qui la sépare de `PlayerDuel`, tourné du côté de qui le lit.
  *
- * Le marché n'y est pas : sa localisation appartient à Betting, et l'écran
- * compose les deux (doc/01-architecture.md §3.4).
+ * Le jeu n'y est pas : il appartient au tour depuis #99, et le bloc de la
+ * grille le nomme une fois pour tous ses duels. Ce que la carte porte, c'est le
+ * rang du duel dans la file — « Passage 3 ».
+ *
+ * Le marché n'y est pas non plus : sa localisation appartient à Betting, et
+ * l'écran compose les deux (doc/01-architecture.md §3.4).
  */
 final readonly class GridDuel
 {
@@ -26,8 +30,7 @@ final readonly class GridDuel
         public string $avatarA,
         public ?string $playerB,
         public ?string $avatarB,
-        public ?string $game,
-        public ?string $table,
+        public ?int $position,
         public int $scoreA,
         public int $scoreB,
     ) {

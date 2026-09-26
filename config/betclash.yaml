@@ -14,7 +14,6 @@ betclash:
         ends_at: '2026-10-11T19:00:00+02:00'
 
     duels:
-        rounds: 5
         legs_to_win: 2
         points:
             '2-0': 4

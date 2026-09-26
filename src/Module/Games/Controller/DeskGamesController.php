@@ -15,7 +15,7 @@ use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\AddGame;
 use App\Module\Games\Service\ApproveGame;
-use App\Module\Games\Service\CatalogueCapacity;
+use App\Module\Games\Service\CatalogueOutlook;
 use App\Module\Games\Service\RetireGame;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,7 +50,7 @@ final class DeskGamesController extends AbstractController
         private readonly EventFinder $events,
         private readonly GameRepository $games,
         private readonly ParticipantRepository $participants,
-        private readonly CatalogueCapacity $capacity,
+        private readonly CatalogueOutlook $outlook,
         private readonly AddGame $add,
         private readonly ApproveGame $approve,
         private readonly RetireGame $retire,
@@ -189,7 +189,7 @@ final class DeskGamesController extends AbstractController
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :
             // l'appariement garde le sien, chiffré.
-            'capacity' => $this->capacity->of($event),
+            'reading' => $this->outlook->of($event),
             'draft' => $draft ?? [],
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));

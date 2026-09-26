@@ -74,8 +74,8 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('Le duel qui se joue passe devant celui qui est annoncé')]
     public function testTheRunningDuelComesBeforeTheAnnouncedOne(): void
     {
-        $announced = $this->duel(4, 'Terrain 1');
-        $running = $this->duel(3, 'Terrain 2');
+        $announced = $this->duel(4, 1);
+        $running = $this->duel(3, 2);
         $running->start();
 
         self::assertSame($running, MasterDuelFocus::of([$announced, $running], null));
@@ -84,8 +84,8 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('Un duel annoncé passe devant un verdict')]
     public function testAnAnnouncedDuelComesBeforeAVerdict(): void
     {
-        $settled = $this->settled(2, 'Terrain 1');
-        $announced = $this->duel(3, 'Terrain 2');
+        $settled = $this->settled(2, 1);
+        $announced = $this->duel(3, 2);
 
         self::assertSame($announced, MasterDuelFocus::of([$settled, $announced], null));
     }
@@ -101,17 +101,17 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('À état égal, le tour le plus récent gagne')]
     public function testAtEqualStatusTheMostRecentRoundWins(): void
     {
-        $early = $this->duel(2, 'Terrain 1');
-        $late = $this->duel(5, 'Terrain 1');
+        $early = $this->duel(2, 1);
+        $late = $this->duel(5, 1);
 
         self::assertSame($late, MasterDuelFocus::of([$early, $late], null));
     }
 
-    #[TestDox('À tour égal, le terrain départage — et toujours dans le même sens')]
-    public function testAtEqualRoundTheTableDecidesAndAlwaysTheSameWay(): void
+    #[TestDox('À tour égal, l\'ordre de passage départage — et toujours dans le même sens')]
+    public function testAtEqualRoundThePositionDecidesAndAlwaysTheSameWay(): void
     {
-        $second = $this->duel(3, 'Terrain 2');
-        $first = $this->duel(3, 'Terrain 1');
+        $second = $this->duel(3, 2);
+        $first = $this->duel(3, 1);
         $second->start();
         $first->start();
 
@@ -122,14 +122,14 @@ final class MasterDuelFocusTest extends TestCase
         self::assertSame($first, MasterDuelFocus::of([$first, $second], null));
     }
 
-    #[TestDox("À terrain égal, l'identifiant tranche : l'ordre reste total")]
-    public function testAtEqualTableTheIdentifierDecidesSoTheOrderStaysTotal(): void
+    #[TestDox("À rang de passage égal, l'identifiant tranche : l'ordre reste total")]
+    public function testAtEqualPositionTheIdentifierDecidesSoTheOrderStaysTotal(): void
     {
         // Deux duels que rien d'autre ne sépare — même état, même tour, même
-        // terrain. Sans ce dernier départage, le mur sauterait de l'un à
-        // l'autre au gré de l'ordre que la base rend.
-        $first = $this->duel(3, 'Terrain 1');
-        $second = $this->duel(3, 'Terrain 1');
+        // rang de passage. Sans ce dernier départage, le mur sauterait de l'un
+        // à l'autre au gré de l'ordre que la base rend.
+        $first = $this->duel(3, 1);
+        $second = $this->duel(3, 1);
         $earlier = $first->getId()->toRfc4122() < $second->getId()->toRfc4122() ? $first : $second;
 
         self::assertSame($earlier, MasterDuelFocus::of([$first, $second], null));
@@ -139,9 +139,9 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('Le duel épinglé par le desk gagne, même si un autre se joue')]
     public function testThePinnedDuelWinsEvenIfAnotherIsRunning(): void
     {
-        $running = $this->duel(3, 'Terrain 1');
+        $running = $this->duel(3, 1);
         $running->start();
-        $pinned = $this->duel(3, 'Terrain 9');
+        $pinned = $this->duel(3, 9);
 
         self::assertSame($pinned, MasterDuelFocus::of([$running, $pinned], $pinned->getId()));
     }
@@ -150,7 +150,7 @@ final class MasterDuelFocusTest extends TestCase
     public function testAPinOnAnUnprojectableDuelStepsAside(): void
     {
         $bye = $this->bye(3);
-        $running = $this->duel(3, 'Terrain 1');
+        $running = $this->duel(3, 1);
         $running->start();
 
         self::assertSame($running, MasterDuelFocus::of([$running, $bye], $bye->getId()));
@@ -159,32 +159,37 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox("Une épingle qui ne désigne aucun duel connu n'empêche pas l'élection")]
     public function testAnUnknownPinDoesNotPreventTheElection(): void
     {
-        $running = $this->duel(3, 'Terrain 1');
+        $running = $this->duel(3, 1);
         $running->start();
 
         self::assertSame($running, MasterDuelFocus::of([$running], Uuid::v7()));
     }
 
-    private function duel(int $round, string $table): Duel
+    private function duel(int $round, int $position): Duel
     {
         return Duel::announce(
-            new Round($this->event, $this->phase, $round),
+            $this->round($round),
             $this->alice,
             $this->bob,
             Uuid::v7(),
-            $table,
+            $position,
             2,
         );
     }
 
     private function bye(int $round): Duel
     {
-        return Duel::bye(new Round($this->event, $this->phase, $round), $this->alice, 2);
+        return Duel::bye($this->round($round), $this->alice, 2);
     }
 
-    private function settled(int $round, string $table): Duel
+    private function round(int $number): Round
     {
-        $duel = $this->duel($round, $table);
+        return new Round($this->event, $this->phase, $number, Uuid::v7());
+    }
+
+    private function settled(int $round, int $position): Duel
+    {
+        $duel = $this->duel($round, $position);
         $duel->start();
         $duel->recordLeg($this->alice);
         $duel->recordLeg($this->alice);

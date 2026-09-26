@@ -17,16 +17,22 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Deux joueurs, un jeu, un terrain (doc/02-base-de-donnees.md §4).
+ * Deux joueurs, le jeu de leur tour, et leur rang dans la file
+ * (doc/02-base-de-donnees.md §4).
  *
- * Le jeu n'est désigné que par son identifiant : `Games` est un autre module,
- * et on ne traverse pas une frontière par une clé étrangère
- * (doc/01-architecture.md §3.4). L'étiquette du terrain est celle que lit le
- * greffier ; le nom du jeu, l'écran le compose.
+ * Le jeu est **copié** du tour à l'annonce (#99), comme `legs_to_win` l'est de
+ * la configuration : les écrans et les marchés le lisent sur le duel, et il
+ * reste juste quand on relit le tour plus tard. Il n'est désigné que par son
+ * identifiant : `Games` est un autre module, et on ne traverse pas une
+ * frontière par une clé étrangère (doc/01-architecture.md §3.4).
  *
- * Un **bye** est un duel comme un autre, sans adversaire ni jeu : le joueur
- * seul d'un effectif impair garde ainsi une ligne dans son tour, et l'écran
- * « ton duel » a quelque chose à lui dire.
+ * `position` est l'ordre de passage sur le terrain du jeu, de 1 à n : les
+ * duels d'un tour s'enchaînent, ils ne se jouent plus en même temps. Elle
+ * n'est pas opposable — le greffier saisit dans l'ordre qu'il veut.
+ *
+ * Un **bye** est un duel comme un autre, sans adversaire, sans jeu, sans
+ * position : le joueur seul d'un effectif impair garde ainsi une ligne dans
+ * son tour, et l'écran « ton duel » a quelque chose à lui dire.
  *
  * `legs_to_win` est **copié** de la configuration à l'annonce : le duel reste
  * juste même si l'édition change de format en cours de route.
@@ -62,8 +68,9 @@ class Duel
     #[ORM\Column(name: 'game_id', type: UuidType::NAME, nullable: true)]
     private ?Uuid $gameId;
 
-    #[ORM\Column(name: 'table_label', length: 20, nullable: true)]
-    private ?string $tableLabel;
+    /** Le rang du duel dans la file du tour ; null pour un exempt, qui ne passe pas. */
+    #[ORM\Column(name: 'position', type: Types::SMALLINT, nullable: true)]
+    private ?int $position;
 
     #[ORM\Column(length: 16, enumType: DuelStatus::class)]
     private DuelStatus $status;
@@ -115,9 +122,10 @@ class Duel
 
     /**
      * Le commissaire a-t-il demandé que ce duel se rejoue ? C'est une
-     * **intention**, pas une mécanique : la paire et le jeu redeviennent
-     * appariables de toute façon, puisque l'historique ignore les duels
-     * annulés. Le drapeau existe pour que les écrans le disent aux joueurs.
+     * **intention**, pas une mécanique : rien ne recrée un duel, et le jeu du
+     * tour reste consommé (#99). La paire, elle, redevient appariable, puisque
+     * l'historique ignore les duels annulés. Le drapeau existe pour que les
+     * écrans le disent aux joueurs.
      */
     #[ORM\Column(name: 'cancel_replay', options: ['default' => false])]
     private bool $cancelReplay = false;
@@ -134,7 +142,7 @@ class Duel
         Participant $participantA,
         ?Participant $participantB,
         ?Uuid $gameId,
-        ?string $tableLabel,
+        ?int $position,
         DuelStatus $status,
         int $legsToWin,
         array $relaxations = [],
@@ -153,7 +161,7 @@ class Duel
         $this->participantA = $participantA;
         $this->participantB = $participantB;
         $this->gameId = $gameId;
-        $this->tableLabel = $tableLabel;
+        $this->position = $position;
         $this->status = $status;
         $this->legsToWin = $legsToWin;
         $this->relaxations = $relaxations;
@@ -162,8 +170,8 @@ class Duel
     }
 
     /**
-     * Le duel tel que `PublishRound` le pose : annoncé, terrain attribué,
-     * marché sur le point d'ouvrir.
+     * Le duel tel que `PublishRound` le pose : annoncé, rang de passage
+     * attribué, marché sur le point d'ouvrir.
      *
      * @param list<string> $relaxations
      */
@@ -172,11 +180,11 @@ class Duel
         Participant $participantA,
         Participant $participantB,
         Uuid $gameId,
-        string $tableLabel,
+        int $position,
         int $legsToWin,
         array $relaxations = [],
     ): self {
-        return new self($round, $participantA, $participantB, $gameId, $tableLabel, DuelStatus::Announced, $legsToWin, $relaxations);
+        return new self($round, $participantA, $participantB, $gameId, $position, DuelStatus::Announced, $legsToWin, $relaxations);
     }
 
     /** L'exempt d'un effectif impair : ni adversaire, ni jeu, ni marché. */
@@ -215,9 +223,9 @@ class Duel
         return $this->gameId;
     }
 
-    public function getTableLabel(): ?string
+    public function getPosition(): ?int
     {
-        return $this->tableLabel;
+        return $this->position;
     }
 
     public function getStatus(): DuelStatus

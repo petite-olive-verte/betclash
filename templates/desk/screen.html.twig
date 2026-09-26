@@ -52,7 +52,7 @@
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                         <input type="hidden" name="duel" value="{{ duel.duelId }}">
                         <span class="row__nickname">{{ duel.playerA }} — {{ duel.playerB }}</span>
-                        <span class="row__role">{{ duel.table ?? 'sans terrain' }} · {{ duel.status.label }}</span>
+                        <span class="row__role">{% if duel.position %}Passage {{ duel.position }} · {% endif %}{{ duel.status.label }}</span>
                         <button class="button{{ duel.duelId == pinned ? '' : ' button--quiet' }}" type="submit">Suivre ce duel</button>
                     </form>
                 {% endif %}

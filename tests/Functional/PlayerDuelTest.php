@@ -16,6 +16,7 @@ use App\Module\Duels\Service\RecordLeg;
 use App\Module\Duels\Service\UndoLastLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -36,6 +37,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlayerDuelTest extends WebTestCase
 {
+    use ChoosesTheGameOfTheRound;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -87,14 +90,13 @@ final class PlayerDuelTest extends WebTestCase
         self::assertSelectorNotExists('.focus__eyebrow');
     }
 
-    #[TestDox("Le tour publié pose l'adversaire, le jeu et le terrain")]
-    public function testThePublishedRoundLaysDownTheOpponentTheGameAndTheTable(): void
+    #[TestDox("Le tour publié pose l'adversaire, le jeu et le rang de passage")]
+    public function testThePublishedRoundLaysDownTheOpponentTheGameAndThePosition(): void
     {
         $this->joins('Alice');
         $this->joins('Bob');
         $duel = $this->publish()->getDuels()[0];
         $game = $this->gameOf($duel);
-        $table = (string) $duel->getTableLabel();
 
         $this->opens('Alice');
 
@@ -102,7 +104,7 @@ final class PlayerDuelTest extends WebTestCase
         self::assertSelectorTextContains('.focus__eyebrow', 'Tour 1');
         self::assertSelectorTextContains('.focus__opponent', 'Bob');
         self::assertSelectorTextContains('.focus__game', $game);
-        self::assertSelectorTextContains('.focus__table', $table);
+        self::assertSelectorTextContains('.focus__table', 'Passage '.$duel->getPosition());
     }
 
     #[TestDox('Chaque joueur voit son propre adversaire')]
@@ -248,7 +250,7 @@ final class PlayerDuelTest extends WebTestCase
     private function publish(): Round
     {
         $event = $this->event();
-        $preview = self::getContainer()->get(GenerateRound::class)($event);
+        $preview = self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event));
 
         return self::getContainer()->get(PublishRound::class)($event, $preview);
     }

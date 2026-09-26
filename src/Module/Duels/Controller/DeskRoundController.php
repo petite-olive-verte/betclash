@@ -12,15 +12,15 @@ use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
-use App\Shared\Config\BetclashConfig;
+use App\Module\Duels\Service\UnplayedGames;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * Le desk du commissaire, réduit à ce que MVP-13 lui doit : la liste des
- * tours, le bouton qui en compose un, et l'aperçu qu'il publie
- * (artboard « Desk · Générer le tour »).
+ * tours, le formulaire qui en compose un — sur le jeu qu'il choisit (#99) — et
+ * l'aperçu qu'il publie (artboard « Desk · Générer le tour »).
  *
  * L'aperçu ne s'écrit pas en base : il vit dans la session du desk, entre le
  * geste qui le compose et celui qui le publie. Un tour qu'on n'a pas publié
@@ -36,7 +36,7 @@ final class DeskRoundController extends DeskController
         private readonly RoundRepository $rounds,
         private readonly GenerateRound $generateRound,
         private readonly PublishRound $publishRound,
-        private readonly BetclashConfig $config,
+        private readonly UnplayedGames $unplayedGames,
     ) {
         parent::__construct($events);
     }
@@ -56,7 +56,7 @@ final class DeskRoundController extends DeskController
             }
 
             try {
-                $preview = ($this->generateRound)($event);
+                $preview = ($this->generateRound)($event, $request->getPayload()->getString('game'));
             } catch (InvalidRound|PairingImpossible $refusal) {
                 // Un refus d'apparier est une situation de salle — pas assez
                 // de joueurs, catalogue trop court — pas un incident : son
@@ -116,15 +116,19 @@ final class DeskRoundController extends DeskController
     }
 
     /**
-     * La liste des tours, dans tous ses états. Un refus la re-rend avec son
-     * message, en 422.
+     * La liste des tours, dans tous ses états, et les jeux qu'il reste à jouer
+     * — un tour se joue à un jeu, donc c'est cette liste qui dit combien de
+     * tours restent. Un refus la re-rend avec son message, en 422.
      */
     private function page(Request $request, Event $event, ?string $error = null): Response
     {
         return $this->render('desk/rounds.html.twig', [
             'event' => $event,
             'rounds' => $this->rounds->of($event),
-            'total' => $this->config->duels->rounds,
+            'unplayed' => $this->unplayedGames->of($event),
+            // Ce qui empêche de générer, dit avec les mots du refus : l'écran
+            // ne réécrit pas de son côté ce que la garde sait déjà dire.
+            'obstacle' => $this->unplayedGames->obstacle($event),
             'preview' => $this->stored($request, $event),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
@@ -137,9 +141,15 @@ final class DeskRoundController extends DeskController
         return $preview instanceof RoundPreview ? $preview : null;
     }
 
-    /** Un aperçu par partie : deux évènements ne se marchent pas dessus. */
+    /**
+     * Un aperçu par partie : deux évènements ne se marchent pas dessus.
+     *
+     * Le nom porte sa version : un aperçu sérialisé avant #99 n'a pas de jeu, et
+     * le relire jetterait une erreur sur une propriété non initialisée. Changer
+     * de nom le laisse mourir dans la session plutôt qu'au visage du desk.
+     */
     private function slot(Event $event): string
     {
-        return 'duels.preview.'.$event->getId()->toRfc4122();
+        return 'duels.preview.game.'.$event->getId()->toRfc4122();
     }
 }

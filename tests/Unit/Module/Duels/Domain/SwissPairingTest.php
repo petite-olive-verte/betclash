@@ -5,36 +5,45 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Duels\Domain;
 
 use App\Module\Duels\Domain\Exception\InvalidPairingInput;
-use App\Module\Duels\Domain\Exception\PairingImpossible;
 use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\PairingInput;
-use App\Module\Duels\Domain\Relaxation;
 use App\Module\Duels\Domain\Standing;
 use App\Module\Duels\Domain\SwissPairing;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * L'appariement suisse à double contrainte (doc/08-appariement-suisse.md) :
- * niveau proche, jamais le même adversaire, jamais le même jeu, capacité des
- * terrains respectée — ou relaxation déclarée.
+ * L'appariement suisse (doc/08-appariement-suisse.md) : niveau proche, jamais
+ * le même adversaire, un bye au plus par joueur — ou relaxation déclarée.
+ *
+ * Depuis MVP-13b (#99), l'appariement ne choisit **que les adversaires** : le
+ * jeu est celui du tour, choisi par le desk. Ce qu'il pose en plus, c'est
+ * l'ordre de passage des duels sur le terrain.
  */
 final class SwissPairingTest extends TestCase
 {
     #[TestDox('Un tour apparie tout le monde, chacun une seule fois')]
     public function testARoundPairsEveryoneExactlyOnce(): void
     {
-        $pairing = SwissPairing::pair(new PairingInput(self::standings(8), self::catalogue(4)));
+        $pairing = SwissPairing::pair(new PairingInput(self::standings(8)));
 
         self::assertCount(4, $pairing->duels);
         self::assertNull($pairing->bye);
         self::assertSame(self::players(8), self::pairedPlayers($pairing->duels));
     }
 
+    #[TestDox('Les duels d\'un tour passent dans l\'ordre, numérotés de un à n')]
+    public function testTheDuelsOfARoundAreNumberedFromOneToN(): void
+    {
+        $pairing = SwissPairing::pair(new PairingInput(self::standings(8)));
+
+        self::assertSame([1, 2, 3, 4], \array_map(static fn (PairedDuel $duel): int => $duel->position, $pairing->duels));
+    }
+
     #[TestDox('Sans contrainte à relâcher, le tour ne signale rien')]
     public function testARoundWithNothingToRelaxWarnsAboutNothing(): void
     {
-        $pairing = SwissPairing::pair(new PairingInput(self::standings(8), self::catalogue(4)));
+        $pairing = SwissPairing::pair(new PairingInput(self::standings(8)));
 
         self::assertTrue($pairing->isClean());
         self::assertSame([], $pairing->warnings);
@@ -52,7 +61,7 @@ final class SwissPairingTest extends TestCase
             new Standing('eva', 0),
         ];
 
-        $pairing = SwissPairing::pair(new PairingInput($standings, self::catalogue(4)));
+        $pairing = SwissPairing::pair(new PairingInput($standings));
 
         self::assertSame('eva', $pairing->bye);
         self::assertCount(2, $pairing->duels);
@@ -70,7 +79,7 @@ final class SwissPairingTest extends TestCase
             new Standing('eva', 0),
         ];
 
-        $pairing = SwissPairing::pair(new PairingInput($standings, self::catalogue(4), pastByes: ['eva']));
+        $pairing = SwissPairing::pair(new PairingInput($standings, pastByes: ['eva']));
 
         self::assertSame('david', $pairing->bye);
     }
@@ -80,11 +89,7 @@ final class SwissPairingTest extends TestCase
     {
         $standings = [new Standing('alice', 4), new Standing('bob', 4), new Standing('chloe', 0)];
 
-        $pairing = SwissPairing::pair(new PairingInput(
-            $standings,
-            self::catalogue(4),
-            pastByes: ['alice', 'bob', 'chloe'],
-        ));
+        $pairing = SwissPairing::pair(new PairingInput($standings, pastByes: ['alice', 'bob', 'chloe']));
 
         self::assertSame('chloe', $pairing->bye);
         self::assertFalse($pairing->isClean());
@@ -101,53 +106,12 @@ final class SwissPairingTest extends TestCase
             new Standing('david', 3),
         ];
 
-        $pairing = SwissPairing::pair(new PairingInput($standings, self::catalogue(4)));
+        $pairing = SwissPairing::pair(new PairingInput($standings));
 
         self::assertSame([['alice', 'bob'], ['chloe', 'david']], \array_map(
             static fn (PairedDuel $duel): array => [$duel->a, $duel->b],
             $pairing->duels,
         ));
-    }
-
-    #[TestDox('Un jeu ne prend pas plus de duels qu\'il n\'a de terrains')]
-    public function testAGameTakesNoMoreDuelsThanItHasTables(): void
-    {
-        $pairing = SwissPairing::pair(new PairingInput(self::standings(12), ['g01' => 2, 'g02' => 2, 'g03' => 2]));
-
-        $usage = [];
-        foreach ($pairing->duels as $duel) {
-            $usage[$duel->gameId] = ($usage[$duel->gameId] ?? 0) + 1;
-        }
-
-        \ksort($usage);
-
-        self::assertCount(6, $pairing->duels);
-        self::assertSame(['g01' => 2, 'g02' => 2, 'g03' => 2], $usage);
-    }
-
-    #[TestDox('Les terrains d\'un jeu sont numérotés de un à sa capacité')]
-    public function testTheTablesOfAGameAreNumberedFromOneToItsCapacity(): void
-    {
-        $pairing = SwissPairing::pair(new PairingInput(self::standings(12), ['g01' => 2, 'g02' => 2, 'g03' => 2]));
-
-        $tables = [];
-        foreach ($pairing->duels as $duel) {
-            $tables[$duel->gameId][] = $duel->table;
-        }
-
-        foreach ($tables as $numbers) {
-            \sort($numbers);
-            self::assertSame([1, 2], $numbers);
-        }
-    }
-
-    #[TestDox('Les duels se répartissent sur les jeux les moins occupés')]
-    public function testDuelsSpreadOverTheLeastBusyGames(): void
-    {
-        $pairing = SwissPairing::pair(new PairingInput(self::standings(8), self::catalogue(4, 4)));
-
-        self::assertSame([1, 1, 1, 1], \array_map(static fn (PairedDuel $duel): int => $duel->table, $pairing->duels));
-        self::assertCount(4, \array_unique(\array_map(static fn (PairedDuel $duel): string => $duel->gameId, $pairing->duels)));
     }
 
     #[TestDox('Un adversaire déjà rencontré est évité')]
@@ -162,7 +126,6 @@ final class SwissPairingTest extends TestCase
 
         $pairing = SwissPairing::pair(new PairingInput(
             $standings,
-            self::catalogue(4),
             pastOpponents: ['alice' => ['bob'], 'bob' => ['alice'], 'chloe' => ['david'], 'david' => ['chloe']],
         ));
 
@@ -172,56 +135,11 @@ final class SwissPairingTest extends TestCase
         self::assertTrue($pairing->isClean());
     }
 
-    #[TestDox('Un jeu déjà joué par l\'un des deux est évité')]
-    public function testAGameAlreadyPlayedByEitherPlayerIsAvoided(): void
-    {
-        $pairing = SwissPairing::pair(new PairingInput(
-            self::standings(4),
-            self::catalogue(4),
-            pastGames: ['p01' => ['g01', 'g02'], 'p02' => ['g03'], 'p03' => ['g01'], 'p04' => ['g02']],
-        ));
-
-        foreach ($pairing->duels as $duel) {
-            self::assertSame([], $duel->relaxations);
-        }
-    }
-
-    #[TestDox('Un catalogue trop court fait relâcher le jeu, et le dit')]
-    public function testATooShortCatalogueRelaxesTheGameAndSaysSo(): void
-    {
-        // Deux joueurs, deux jeux, les deux déjà joués par l'un d'eux : il faut
-        // relâcher le premier cran, mais pas le rematch.
-        $pairing = SwissPairing::pair(new PairingInput(
-            [new Standing('alice', 4), new Standing('bob', 0)],
-            ['g01' => 1, 'g02' => 1],
-            pastGames: ['alice' => ['g01', 'g02']],
-        ));
-
-        self::assertCount(1, $pairing->duels);
-        self::assertTrue($pairing->duels[0]->has(Relaxation::GamePlayedByOne));
-        self::assertFalse($pairing->duels[0]->isRematch());
-        self::assertSame(['1 duel sur un jeu déjà joué par l\'un des deux'], $pairing->warnings);
-    }
-
-    #[TestDox('Le jeu déjà joué par les deux ne vient qu\'après celui joué par un seul')]
-    public function testTheGamePlayedByBothOnlyComesAfterTheOnePlayedByOne(): void
-    {
-        $pairing = SwissPairing::pair(new PairingInput(
-            [new Standing('alice', 4), new Standing('bob', 0)],
-            ['g01' => 1],
-            pastGames: ['alice' => ['g01'], 'bob' => ['g01']],
-        ));
-
-        self::assertTrue($pairing->duels[0]->has(Relaxation::GamePlayedByBoth));
-        self::assertSame(['1 duel sur un jeu déjà joué par les deux'], $pairing->warnings);
-    }
-
     #[TestDox('Un rematch est le dernier recours, et il est marqué')]
     public function testARematchIsTheLastResortAndItIsFlagged(): void
     {
         $pairing = SwissPairing::pair(new PairingInput(
             [new Standing('alice', 4), new Standing('bob', 0)],
-            ['g01' => 1],
             pastOpponents: ['alice' => ['bob'], 'bob' => ['alice']],
         ));
 
@@ -229,20 +147,11 @@ final class SwissPairingTest extends TestCase
         self::assertSame(['1 duel entre joueurs qui se sont déjà rencontrés'], $pairing->warnings);
     }
 
-    #[TestDox('Moins de terrains que de duels : l\'échec est explicite')]
-    public function testFewerTablesThanDuelsFailsLoudly(): void
-    {
-        $this->expectException(PairingImpossible::class);
-        $this->expectExceptionMessage('il en manque 2');
-
-        SwissPairing::pair(new PairingInput(self::standings(8), ['g01' => 1, 'g02' => 1]));
-    }
-
     #[TestDox('Le même seed rend le même tour')]
     public function testTheSameSeedYieldsTheSameRound(): void
     {
-        $first = SwissPairing::pair(new PairingInput(self::standings(24), self::catalogue(8, 2), seed: 4242));
-        $second = SwissPairing::pair(new PairingInput(self::standings(24), self::catalogue(8, 2), seed: 4242));
+        $first = SwissPairing::pair(new PairingInput(self::standings(24), seed: 4242));
+        $second = SwissPairing::pair(new PairingInput(self::standings(24), seed: 4242));
 
         self::assertEquals($first, $second);
     }
@@ -250,8 +159,8 @@ final class SwissPairingTest extends TestCase
     #[TestDox('Deux seeds différents ne rendent pas le même tour')]
     public function testTwoDifferentSeedsDoNotYieldTheSameRound(): void
     {
-        $first = SwissPairing::pair(new PairingInput(self::standings(24), self::catalogue(8, 2), seed: 1));
-        $second = SwissPairing::pair(new PairingInput(self::standings(24), self::catalogue(8, 2), seed: 2));
+        $first = SwissPairing::pair(new PairingInput(self::standings(24), seed: 1));
+        $second = SwissPairing::pair(new PairingInput(self::standings(24), seed: 2));
 
         self::assertNotEquals($first, $second);
     }
@@ -261,29 +170,13 @@ final class SwissPairingTest extends TestCase
     {
         $this->expectException(InvalidPairingInput::class);
 
-        new PairingInput([new Standing('alice'), new Standing('alice')], self::catalogue(2));
-    }
-
-    #[TestDox('Un catalogue vide est refusé')]
-    public function testAnEmptyCatalogueIsRefused(): void
-    {
-        $this->expectException(InvalidPairingInput::class);
-
-        new PairingInput(self::standings(4), []);
-    }
-
-    #[TestDox('Un jeu sans terrain est refusé')]
-    public function testAGameWithoutATableIsRefused(): void
-    {
-        $this->expectException(InvalidPairingInput::class);
-
-        new PairingInput(self::standings(4), ['g01' => 0]);
+        new PairingInput([new Standing('alice'), new Standing('alice')]);
     }
 
     #[TestDox('Quarante joueurs sont appariés en moins de 200 ms')]
     public function testFortyPlayersArePairedInUnderTwoHundredMilliseconds(): void
     {
-        $input = new PairingInput(self::standings(40), self::catalogue(8, 3), seed: 7);
+        $input = new PairingInput(self::standings(40), seed: 7);
 
         $started = \hrtime(true);
         $pairing = SwissPairing::pair($input);
@@ -308,17 +201,6 @@ final class SwissPairingTest extends TestCase
         }
 
         return $players;
-    }
-
-    /** @return array<string, int> */
-    private static function catalogue(int $games, int $tables = 4): array
-    {
-        $catalogue = [];
-        for ($i = 1; $i <= $games; ++$i) {
-            $catalogue[\sprintf('g%02d', $i)] = $tables;
-        }
-
-        return $catalogue;
     }
 
     /**

@@ -67,7 +67,7 @@ final class ApproveGameCommand extends Command
             ->addOption('victoire', null, InputOption::VALUE_REQUIRED, 'La condition de victoire', 'Le meilleur score.')
             ->addOption('format', null, InputOption::VALUE_REQUIRED, 'duel, team ou both', GameFormat::Duel->value)
             ->addOption('duree', null, InputOption::VALUE_REQUIRED, 'La durée d\'une manche, en minutes', '6')
-            ->addOption('tables', null, InputOption::VALUE_REQUIRED, 'Le nombre de duels qu\'il porte en même temps', '1');
+        ;
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -143,7 +143,6 @@ final class ApproveGameCommand extends Command
                 self::text($input->getOption('victoire')),
                 $format,
                 self::number($input->getOption('duree')),
-                self::number($input->getOption('tables')),
                 $sponsor,
             );
             $this->entityManager->persist($game);
