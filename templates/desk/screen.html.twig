@@ -61,6 +61,7 @@
             {% endfor %}
         </section>
 
+        <a class="button button--quiet" href="{{ path('desk_ceremony', {code: event.joinCode}) }}">Cérémonie</a>
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
     </main>
 {% endblock %}

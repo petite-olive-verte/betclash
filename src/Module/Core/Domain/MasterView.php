@@ -20,8 +20,11 @@ namespace App\Module\Core\Domain;
  *
  * `match` est le match d'équipe du dimanche, la vue phare de l'après-midi
  * (MVP-22). doc/07-temps-reel.md §6 ne l'énumère pas ; le plan MVP la demande,
- * et le MVP gagne — l'enum grandit ticket par ticket, comme le montre la
- * cérémonie, qui manque encore et arrive avec MVP-24 (#25).
+ * et le MVP gagne.
+ *
+ * `ceremony` ferme la marche (MVP-24) : c'est la dernière chose que le
+ * vidéoprojecteur montre, et doc/07-temps-reel.md §6 l'énumère bien parmi les
+ * vues portées par le canal `state`.
  */
 enum MasterView: string
 {
@@ -31,6 +34,7 @@ enum MasterView: string
     case Ranking = 'ranking';
     case Draft = 'draft';
     case TeamMatch = 'match';
+    case Ceremony = 'ceremony';
 
     /** Ce que le desk lit sur son bouton. */
     public function label(): string
@@ -42,6 +46,7 @@ enum MasterView: string
             self::Ranking => 'Le classement',
             self::Draft => 'Les équipes',
             self::TeamMatch => 'Le match d\'équipe',
+            self::Ceremony => 'La cérémonie',
         };
     }
 
@@ -55,6 +60,7 @@ enum MasterView: string
             self::Ranking => 'Les dix premiers au classement individuel.',
             self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
+            self::Ceremony => 'Les titres, révélés un par un depuis le desk.',
         };
     }
 }

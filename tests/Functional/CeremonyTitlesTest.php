@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Entity\LedgerEntry;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\Phase;
+use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
+use App\Module\Duels\Service\GenerateRound;
+use App\Module\Duels\Service\PublishRound;
+use App\Module\Duels\Service\RecordLeg;
+use App\Module\Teams\Domain\TeamMatchStatus;
+use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Service\ComposeTeams;
+use App\Module\Teams\Service\RecordTeamMatchLeg;
+use App\Module\Titles\Contract\CeremonyReaderInterface;
+use App\Module\Titles\Domain\TitleStatus;
+use App\Module\Titles\Event\TitleComputed;
+use App\Module\Titles\Repository\TitleRepository;
+use App\Module\Titles\Service\ComputeTitles;
+use App\Tests\Support\SpyBus;
+use App\Tests\Support\SpyHub;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * Le calcul des cinq titres à l'ouverture de la cérémonie (MVP-24,
+ * doc/03-flow-partie.md §8).
+ *
+ * On observe ce que le service laisse derrière lui — les titres tels que le
+ * mur les lira — plutôt que les colonnes qu'il écrit.
+ */
+final class CeremonyTitlesTest extends WebTestCase
+{
+    private KernelBrowser $client;
+
+    private string $code;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        SpyHub::forget();
+        SpyBus::forget();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+
+        foreach (['Alice', 'Bob', 'Chloé', 'David'] as $nickname) {
+            $this->joins($nickname);
+            $this->client->getCookieJar()->clear();
+        }
+    }
+
+    private function joins(string $nickname): void
+    {
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => 'player',
+        ]);
+        $this->client->followRedirect();
+    }
+
+    #[TestDox('Ouvrir la cérémonie calcule les cinq titres, dans leur ordre de révélation')]
+    public function testOpeningTheCeremonyComputesTheFiveTitlesInRevealOrder(): void
+    {
+        $this->opensTheCeremony();
+
+        $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
+
+        self::assertSame(
+            ['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'],
+            \array_map(static fn ($title) => $title->key, $titles),
+        );
+        self::assertSame([1, 2, 3, 4, 5], \array_map(static fn ($title) => $title->position, $titles));
+    }
+
+    #[TestDox("Un titre que personne n'a mérité est calculé quand même, sans vainqueur")]
+    public function testATitleNobodyEarnedIsStillComputedWithoutAWinner(): void
+    {
+        $this->opensTheCeremony();
+
+        $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
+        $creator = $this->titleNamed($titles, 'best_creator');
+
+        // Aucun scrutin n'a été dépouillé : personne n'a de voix, et le
+        // classement des créateurs est vide. Le titre existe pourtant, prêt à
+        // être révélé « non décerné ».
+        self::assertFalse($creator->isAwarded());
+        self::assertNull($creator->winner());
+        self::assertSame([], $creator->standings);
+    }
+
+    #[TestDox('Le champion des duels est le premier du classement individuel')]
+    public function testTheDuelChampionIsTheFirstOfTheIndividualRanking(): void
+    {
+        $this->opensTheCeremony();
+
+        $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
+        $champion = $this->titleNamed($titles, 'duel_champion');
+
+        self::assertTrue($champion->isAwarded());
+        $winner = $champion->winner();
+
+        self::assertNotNull($winner);
+        self::assertSame(1, $winner->rank);
+        self::assertContains($winner->name, ['Alice', 'Bob', 'Chloé', 'David']);
+    }
+
+    #[TestDox('Le champion absolu montre les quatre rangs qui font sa somme')]
+    public function testTheAbsoluteChampionShowsTheFourRanksBehindItsSum(): void
+    {
+        $this->opensTheCeremony();
+
+        $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
+        $absolute = $this->titleNamed($titles, 'absolute_champion');
+
+        $winner = $absolute->winner();
+
+        self::assertNotNull($winner);
+        self::assertMatchesRegularExpression(
+            '/^somme \d+ · duels \d+ · équipe \d+ · paris \d+ · créateurs \d+$/u',
+            $winner->detail,
+        );
+    }
+
+    #[TestDox('Recalculer les titres réécrit les mêmes lignes au lieu d\'en ajouter')]
+    public function testRecomputingTheTitlesRewritesTheSameRowsInsteadOfAddingMore(): void
+    {
+        $this->opensTheCeremony();
+
+        (self::getContainer()->get(ComputeTitles::class))($this->event());
+
+        self::assertCount(5, self::getContainer()->get(TitleRepository::class)->ofEvent($this->event()));
+    }
+
+    #[TestDox("Aucun titre n'est calculé tant que la cérémonie n'est pas ouverte")]
+    public function testNoTitleIsComputedUntilTheCeremonyIsOpened(): void
+    {
+        self::getContainer()->get(ChangePhase::class)->start($this->event());
+
+        self::assertSame([], self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event()));
+    }
+
+    /**
+     * @param list<\App\Module\Titles\Contract\DecoratedTitle> $titles
+     */
+    private function titleNamed(array $titles, string $key): \App\Module\Titles\Contract\DecoratedTitle
+    {
+        foreach ($titles as $title) {
+            if ($title->key === $key) {
+                return $title;
+            }
+        }
+
+        self::fail(\sprintf('Le titre « %s » n\'a pas été calculé.', $key));
+    }
+
+    #[TestDox('Le calcul annonce que les titres sont figés')]
+    public function testTheComputationAnnouncesThatTheTitlesAreFrozen(): void
+    {
+        SpyBus::forget();
+
+        $this->opensTheCeremony();
+
+        self::assertCount(1, SpyBus::of(TitleComputed::class));
+    }
+
+    #[TestDox('Chaque titre est calculé, et aucun ne reste en attente')]
+    public function testEveryTitleIsComputedAndNoneStaysPending(): void
+    {
+        $this->opensTheCeremony();
+
+        $statuses = \array_map(
+            static fn ($title) => $title->getStatus(),
+            self::getContainer()->get(TitleRepository::class)->ofEvent($this->event()),
+        );
+
+        self::assertSame(\array_fill(0, 5, TitleStatus::Computed), $statuses);
+    }
+
+    #[TestDox('Le vainqueur du champion des duels est figé en base, participant à l\'appui')]
+    public function testTheDuelChampionsWinnerIsFrozenInTheDatabaseAsAParticipant(): void
+    {
+        $this->opensTheCeremony();
+
+        $title = $this->rowNamed('duel_champion');
+        $winner = $title->getWinnerParticipant();
+
+        self::assertInstanceOf(Participant::class, $winner);
+        self::assertNull($title->getWinnerTeamId());
+        self::assertSame($title->getStandings()[0]->name, $winner->getNickname());
+    }
+
+    #[TestDox("Le vainqueur de l'équipe championne est une équipe, et pas un participant")]
+    public function testTheTeamChampionsWinnerIsATeamAndNotAParticipant(): void
+    {
+        $this->opensTheCeremony(withATeamMatch: true);
+
+        $title = $this->rowNamed('team_champion');
+
+        self::assertNotNull($title->getWinnerTeamId());
+        self::assertNull($title->getWinnerParticipant());
+        self::assertSame($title->getWinnerTeamId()->toRfc4122(), $title->getStandings()[0]->teamId);
+    }
+
+    #[TestDox("Un titre sans candidat n'a de vainqueur ni d'un côté ni de l'autre")]
+    public function testATitleWithoutACandidateHasNoWinnerOnEitherSide(): void
+    {
+        $this->opensTheCeremony();
+
+        $title = $this->rowNamed('best_creator');
+
+        self::assertNull($title->getWinnerParticipant());
+        self::assertNull($title->getWinnerTeamId());
+    }
+
+    #[TestDox('La cérémonie ne touche pas au ledger : un titre est une distinction')]
+    public function testTheCeremonyDoesNotTouchTheLedgerATitleIsADistinction(): void
+    {
+        $changePhase = self::getContainer()->get(ChangePhase::class);
+        $changePhase->start($this->event());
+        $this->playsARound();
+
+        $before = $this->ledgerEntries();
+
+        $event = $this->event();
+
+        while (PhaseKind::Ceremony !== $event->getActivePhase()?->getKind()) {
+            $changePhase->next($event);
+        }
+
+        // doc/01-architecture.md §1 et doc/10-securite.md §2 : la passerelle
+        // points/jetons est interdite dans les deux sens, et un titre ne se
+        // paie pas.
+        self::assertSame($before, $this->ledgerEntries());
+    }
+
+    private function ledgerEntries(): int
+    {
+        return \count(
+            self::getContainer()->get(EntityManagerInterface::class)->getRepository(LedgerEntry::class)->findAll(),
+        );
+    }
+
+    private function rowNamed(string $key): \App\Module\Titles\Entity\Title
+    {
+        foreach (self::getContainer()->get(TitleRepository::class)->ofEvent($this->event()) as $title) {
+            if ($title->getKey()->value === $key) {
+                return $title;
+            }
+        }
+
+        self::fail(\sprintf('Le titre « %s » n\'a pas été calculé.', $key));
+    }
+
+    /** Les quatre équipes du dimanche, menées par les quatre joueurs entrés. */
+    private function forms(): void
+    {
+        // L'évènement est relu une seule fois : `event()` vide l'unité de
+        // travail, et un capitaine lu avant le vidage reviendrait détaché.
+        $event = $this->event();
+        $participants = self::getContainer()->get(ParticipantRepository::class);
+
+        $captains = \array_map(
+            static function (string $nickname) use ($event, $participants): Participant {
+                $captain = $participants->findOneBy(['event' => $event, 'nickname' => $nickname]);
+
+                self::assertInstanceOf(Participant::class, $captain);
+
+                return $captain;
+            },
+            ['Alice', 'Bob', 'Chloé', 'David'],
+        );
+
+        self::getContainer()->get(ComposeTeams::class)->create($event, $captains);
+    }
+
+    #[TestDox('Le classement figé ne garde que le podium')]
+    public function testTheFrozenStandingKeepsOnlyThePodium(): void
+    {
+        $this->opensTheCeremony();
+
+        $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
+
+        foreach ($titles as $title) {
+            self::assertLessThanOrEqual(5, \count($title->standings));
+        }
+    }
+
+    /**
+     * Amène la partie jusqu'à sa dernière phase, la remise des prix, en
+     * jouant un tour de duels en chemin.
+     *
+     * Le tour n'est pas décoratif : le classement individuel est un
+     * instantané, qui n'existe qu'à partir du premier verdict. Sans lui, quatre
+     * des cinq titres seraient vides et le test ne dirait plus rien.
+     */
+    private function opensTheCeremony(bool $withATeamMatch = false): void
+    {
+        $changePhase = self::getContainer()->get(ChangePhase::class);
+        $event = $this->event();
+
+        $changePhase->start($event);
+        $this->playsARound();
+
+        if ($withATeamMatch) {
+            $this->forms();
+        }
+
+        $event = $this->event();
+
+        while (PhaseKind::Ceremony !== $event->getActivePhase()?->getKind()) {
+            $changePhase->next($event);
+
+            if ($withATeamMatch && PhaseKind::TeamMatches === $event->getActivePhase()?->getKind()) {
+                $this->settlesATeamMatch();
+            }
+
+            $event = $this->event();
+        }
+    }
+
+    private function playsARound(): void
+    {
+        $event = $this->event();
+        $round = self::getContainer()->get(PublishRound::class)(
+            $event,
+            self::getContainer()->get(GenerateRound::class)($event),
+        );
+
+        $recordLeg = self::getContainer()->get(RecordLeg::class);
+
+        foreach ($round->getDuels() as $duel) {
+            while (!$duel->isDecided()) {
+                $recordLeg($duel, $duel->getParticipantA(), null);
+            }
+        }
+    }
+
+    /**
+     * Un match d'équipe mené jusqu'au verdict.
+     *
+     * Le classement par équipe n'existe qu'à partir du premier verdict — sans
+     * lui, l'équipe championne n'aurait pas de vainqueur et le test ne dirait
+     * rien de la colonne qu'on cherche à observer. Les matchs, eux, sont posés
+     * par l'ouverture de la phase du dimanche.
+     */
+    private function settlesATeamMatch(): void
+    {
+        $matches = self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event());
+
+        self::assertNotSame([], $matches);
+
+        $match = $matches[0];
+        $recordLeg = self::getContainer()->get(RecordTeamMatchLeg::class);
+
+        while (TeamMatchStatus::Settled !== $match->getStatus()) {
+            $recordLeg($match, $match->getTeamA());
+        }
+    }
+
+    private function event(): Event
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy([]);
+
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+}

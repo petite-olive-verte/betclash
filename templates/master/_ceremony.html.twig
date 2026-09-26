@@ -1,0 +1,70 @@
+{# Artboard « Maître · Cérémonie » (doc/14-design-brief.md §6.5). Le titre en
+   cours en grand, son podium, et le nom de celui qui vient — entre deux
+   révélations la salle doit savoir ce qu'elle attend.
+
+   Pas de chorégraphie 3e → 2e → 1er : doc/13-tickets.md §1 la coupe, un appui
+   découvre un titre entier. Le podium sort donc d'un coup.
+
+   Le classement affiché est celui **figé** au calcul, jamais relu depuis les
+   quatre classements : un score corrigé après la révélation ne doit pas
+   réécrire un titre déjà décerné. #}
+<main class="master master--ceremony">
+    {% if current is null %}
+        <header class="master-grid__head">
+            <h1 class="master-grid__title">Remise des prix</h1>
+        </header>
+
+        {% if next %}
+            <p class="master-ceremony__next">{{ next.label }}</p>
+        {% else %}
+            <p class="master-empty">Les titres arrivent.</p>
+        {% endif %}
+    {% else %}
+        <header class="master-ceremony__head">
+            <p class="master-ceremony__eyebrow">Titre {{ current.position }} sur {{ titles|length }}</p>
+            <h1 class="master-ceremony__title">{{ current.label }}</h1>
+        </header>
+
+        {% if current.isAwarded %}
+            <ol class="master-ranking master-ceremony__podium">
+                {% for row in current.standings %}
+                    <li class="master-rank master-ceremony__standing{{ row.rank <= 3 ? ' master-rank--podium' }}"
+                        data-title="{{ current.key }}">
+                        <span class="master-rank__rank tnum">{{ row.rank }}</span>
+                        {% if row.avatar %}
+                            <span class="master-rank__avatar">{{ avatar_glyph(row.avatar) }}</span>
+                        {% endif %}
+                        <span class="master-rank__name">{{ row.name }}</span>
+                        <span class="master-rank__points tnum">{{ row.detail }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            {# Un titre que personne n'a mérité se révèle quand même : le sauter
+               ferait croire à une panne, et la salle compte les titres. #}
+            <p class="master-ceremony__empty">Non décerné cette année.</p>
+        {% endif %}
+
+        {# Le palmarès de la soirée, sous le titre en cours : la salle compte
+           les titres et se souvient de qui a eu quoi. Le titre en cours n'y
+           figure pas, il est déjà en grand au-dessus. #}
+        {% if past is not empty %}
+            <ol class="master-ceremony__done">
+                {% for title in past %}
+                    <li class="master-ceremony__past">
+                        <span class="master-ceremony__past-label">{{ title.label }}</span>
+                        <span class="master-ceremony__past-winner">
+                            {{- title.isAwarded ? title.winner.name : 'Non décerné' -}}
+                        </span>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% endif %}
+
+        {% if next %}
+            <footer class="master-ceremony__footer">
+                <p class="master-ceremony__next">{{ next.label }}</p>
+            </footer>
+        {% endif %}
+    {% endif %}
+</main>
