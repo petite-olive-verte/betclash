@@ -1,0 +1,450 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Domain\LedgerKind;
+use App\Module\Betting\Entity\LedgerEntry;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Repository\LedgerEntryRepository;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
+use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Domain\GameStatus;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+/**
+ * L'onglet « Les jeux » du desk (MVP-23b, #98).
+ *
+ * Le catalogue se fait avant le lancement, au desk, sans terminal. On regarde
+ * ce que le commissaire obtient en appuyant, ce qu'on lui refuse, et ce que le
+ * parrain touche au livre de comptes.
+ */
+final class DeskGamesTest extends WebTestCase
+{
+    private const string PASSWORD = 'change-moi';
+
+    private const array ROSTER = ['Alice', 'Bob', 'Chloé'];
+
+    private KernelBrowser $client;
+
+    private string $code;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+
+        foreach (self::ROSTER as $nickname) {
+            $this->joins($nickname);
+        }
+
+        $this->joins('Olive');
+        $this->takesTheDesk();
+    }
+
+    #[TestDox("Un joueur sans le mot de passe n'atteint pas les jeux")]
+    public function testAPlayerWithoutThePasswordDoesNotReachTheGames(): void
+    {
+        $this->joins('Curieuse');
+
+        $this->client->request('GET', $this->games());
+
+        self::assertResponseRedirects('/e/'.$this->code.'/staff');
+    }
+
+    #[TestDox('La page liste le catalogue de la partie')]
+    public function testThePageListsTheCatalogueOfTheEvent(): void
+    {
+        $this->client->request('GET', $this->games());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'Mölkky');
+        self::assertSelectorExists('button:contains("Ajouter au catalogue")');
+    }
+
+    #[TestDox('Une fois la partie lancée, la page ne propose plus d\'ajouter')]
+    public function testOnceTheEventIsRunningThePageNoLongerOffersToAdd(): void
+    {
+        $this->starts();
+
+        $this->client->request('GET', $this->games());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('button:contains("Ajouter au catalogue")');
+        self::assertSelectorTextContains('body', 'La partie est lancée');
+        // Le catalogue reste lisible : c'est ce qu'on va jouer.
+        self::assertSelectorTextContains('body', 'Mölkky');
+    }
+
+    #[TestDox("Les compteurs disent ce que le catalogue offre et ce qu'il faudra par tour")]
+    public function testTheCountersSayWhatTheCatalogueOffersAndWhatEachRoundWillNeed(): void
+    {
+        // Un spectateur de plus : il parie et vote, mais ne joue pas. Il ne
+        // change donc pas le nombre de terrains qu'un tour demande.
+        $this->joins('Suzanne', 'spectator');
+        $this->takesTheDesk();
+
+        $this->client->request('GET', $this->games());
+
+        // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`,
+        // tous jouables en duel, et 15 terrains en tout.
+        self::assertSelectorTextContains('.card__note', '8 jeux en duel');
+        self::assertSelectorTextContains('.card__note', '15 terrains');
+        // Trois joueurs plus Olive font quatre, donc deux duels par tour. Les
+        // quatre joueurs, pas les cinq participants : c'est le même effectif
+        // des deux côtés de la phrase, sinon elle ne se referme pas.
+        self::assertSelectorTextContains('.card__note', 'il en faudra 2 par tour à 4 joueurs');
+    }
+
+    #[TestDox('Le desk des tours mène aux jeux')]
+    public function testTheRoundsDeskLeadsToTheGames(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('a[href="'.$this->games().'"]');
+    }
+
+    #[TestDox("L'ajout sans parrain met le jeu au catalogue, sans rien écrire au livre")]
+    public function testAddingWithoutASponsorPutsTheGameInTheCatalogueWithoutTouchingTheLedger(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon']);
+
+        self::assertResponseRedirects($this->games());
+
+        $game = $this->game('Ricochets de bouchon');
+        self::assertSame(GameStatus::Approved, $game->getStatus());
+        self::assertNull($game->getSponsor());
+        self::assertSame(GameFormat::Duel, $game->getFormat());
+        self::assertSame(6, $game->getLegDurationMin());
+        self::assertSame(0, $this->ledgerEntries());
+    }
+
+    #[TestDox("L'ajout avec parrain le crédite de 10 jetons, une seule fois")]
+    public function testAddingWithASponsorCreditsTenTokensOnlyOnce(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+
+        self::assertResponseRedirects($this->games());
+        self::assertSame('Chloé', $this->game('Ricochets de bouchon')->getSponsor()?->getNickname());
+        self::assertSame(10, $this->rewardOf('Chloé'));
+
+        // Resoumettre le même nom est refusé, et rien ne s'ajoute au livre.
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'est déjà au catalogue');
+        self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox("Un jeu de l'organisateur peut être parrainé par un spectateur")]
+    public function testAGameCanBeSponsoredByASpectator(): void
+    {
+        $this->joins('Suzanne', 'spectator');
+        $this->takesTheDesk();
+
+        $this->adds(['name' => 'Palet sur table', 'sponsor' => $this->participant('Suzanne')->getId()->toRfc4122()]);
+
+        self::assertResponseRedirects($this->games());
+        self::assertSame(10, $this->rewardOf('Suzanne'));
+    }
+
+    #[TestDox('Un champ vide, une durée mal tapée ou un nom trop long sont refusés sans rien créer')]
+    public function testAnEmptyFieldAnUnusableDurationOrATooLongNameAreRefused(): void
+    {
+        $this->adds(['name' => '']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'besoin d\'un nom');
+
+        $this->adds(['name' => \str_repeat('a', 61)]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'tient en 60 caractères');
+
+        $this->adds(['name' => 'Palet breton bis', 'material' => '']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'condition de victoire se remplissent');
+
+        $this->adds(['name' => 'Palet breton bis', 'duration' => 'six']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'au moins 1');
+
+        $this->adds(['name' => 'Palet breton bis', 'duration' => '0']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'au moins 1');
+
+        self::assertNull(self::getContainer()->get(GameRepository::class)
+            ->named($this->event(), 'Palet breton bis'));
+    }
+
+    #[TestDox('La saisie refusée est rendue au commissaire, pas reprise')]
+    public function testTheRefusedDraftIsHandedBackToTheCommissioner(): void
+    {
+        $this->adds(['name' => 'Palet breton bis', 'duration' => 'six', 'rules' => 'On lance très fort.']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('Palet breton bis', $this->client->getCrawler()->filter('input[name="name"]')->attr('value'));
+        self::assertSame('On lance très fort.', $this->client->getCrawler()->filter('textarea[name="rules"]')->text());
+    }
+
+    #[TestDox('Retirer un jeu le sort du catalogue et laisse la prime au parrain')]
+    public function testRetiringAGameTakesItOutOfTheCatalogueAndLeavesTheRewardWithItsSponsor(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+
+        $this->retires('Ricochets de bouchon');
+
+        self::assertResponseRedirects($this->games());
+        self::assertSame(GameStatus::Retired, $this->game('Ricochets de bouchon')->getStatus());
+
+        // Sorti du catalogue, donc de l'appariement et de la portée des
+        // scrutins, qui lisent tous les deux les seuls jeux retenus.
+        self::assertNotContains(
+            'Ricochets de bouchon',
+            \array_map(
+                static fn (Game $game): string => $game->getName(),
+                self::getContainer()->get(GameRepository::class)->catalogue($this->event()),
+            ),
+        );
+
+        // Le livre est append-only : la prime versée ne se reprend pas.
+        self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox('Le nom d\'un jeu retiré renvoie vers la liste des retirés, pas vers un mur')]
+    public function testTheNameOfARetiredGamePointsBackAtTheRetiredList(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon']);
+        $this->retires('Ricochets de bouchon');
+
+        $this->adds(['name' => 'Ricochets de bouchon']);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'a été retiré');
+        self::assertSelectorTextContains('.field__error', 'Remets-le au catalogue');
+    }
+
+    #[TestDox('Remettre un jeu retiré le rend au catalogue sans repayer son parrain')]
+    public function testRestoringARetiredGameReturnsItToTheCatalogueWithoutPayingItsSponsorTwice(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+        $this->retires('Ricochets de bouchon');
+
+        $this->restores('Ricochets de bouchon');
+
+        self::assertResponseRedirects($this->games());
+
+        $game = $this->game('Ricochets de bouchon');
+        self::assertSame(GameStatus::Approved, $game->getStatus());
+        // Le parrain lui revient : `approve()` recopie le proposeur, qui n'a
+        // jamais bougé.
+        self::assertSame('Chloé', $game->getSponsor()?->getNickname());
+
+        // La clé d'idempotence porte l'identifiant du jeu, et la ligne n'a
+        // jamais disparu : l'annonce repart, la prime ne double pas.
+        self::assertSame(10, $this->rewardOf('Chloé'));
+        self::assertSame(1, $this->ledgerEntries());
+    }
+
+    #[TestDox('Une fois la partie lancée, on ne retire plus et on ne remet plus')]
+    public function testOnceTheEventIsRunningNothingIsRetiredOrRestored(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon']);
+        $this->retires('Ricochets de bouchon');
+
+        // Le jeton est pris avant le lancement : une fois la partie lancée, la
+        // page ne montre plus ni « Retirer » ni « Remettre », et c'est bien ce
+        // qu'on veut. Reste à vérifier que la règle tient aussi quand l'envoi
+        // arrive quand même — d'un onglet resté ouvert, par exemple.
+        $this->client->request('GET', $this->games());
+        $token = $this->token();
+        $molkky = $this->game('Mölkky')->getId()->toRfc4122();
+        $retired = $this->game('Ricochets de bouchon')->getId()->toRfc4122();
+
+        $this->starts();
+
+        $this->client->request('POST', $this->games().'/retire', ['_csrf_token' => $token, 'game' => $molkky]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'La partie est lancée');
+        self::assertSame(GameStatus::Approved, $this->game('Mölkky')->getStatus());
+
+        $this->client->request('POST', $this->games().'/restore', ['_csrf_token' => $token, 'game' => $retired]);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'La partie est lancée');
+        self::assertSame(GameStatus::Retired, $this->game('Ricochets de bouchon')->getStatus());
+    }
+
+    #[TestDox("Une fois la partie lancée, l'ajout est refusé même en postant le formulaire")]
+    public function testOnceTheEventIsRunningAddingIsRefusedEvenByPostingTheForm(): void
+    {
+        $this->client->request('GET', $this->games());
+        $this->starts();
+
+        $this->client->request('POST', $this->games().'/add', [
+            '_csrf_token' => $this->token(),
+            'name' => 'Ricochets de bouchon',
+            'material' => 'Des bouchons.',
+            'rules' => 'On lance.',
+            'win' => 'Le plus près.',
+            'format' => 'duel',
+            'duration' => '6',
+            'sponsor' => '',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'La partie est lancée');
+        self::assertNull(self::getContainer()->get(GameRepository::class)
+            ->named($this->event(), 'Ricochets de bouchon'));
+    }
+
+    /**
+     * Le geste du commissaire : remplir le formulaire et appuyer. Les champs
+     * non cités prennent une valeur qui passe, pour que chaque test ne parle
+     * que de ce qu'il vérifie.
+     *
+     * @param array<string, string> $fields
+     */
+    private function adds(array $fields): void
+    {
+        $this->client->request('GET', $this->games());
+        $this->client->submitForm('Ajouter au catalogue', $fields + [
+            'name' => 'Ricochets de bouchon',
+            'material' => 'Des bouchons et une planche.',
+            'rules' => 'Chacun lance trois bouchons.',
+            'win' => 'Le plus près du bord.',
+            'format' => 'duel',
+            'duration' => '6',
+            'sponsor' => '',
+        ]);
+    }
+
+    /** Le bouton « Retirer » de la ligne de ce jeu. */
+    private function retires(string $name): void
+    {
+        $this->client->request('GET', $this->games());
+        $this->client->submitForm('Retirer '.$name);
+    }
+
+    private function restores(string $name): void
+    {
+        $this->client->request('GET', $this->games());
+        $this->client->submitForm('Remettre '.$name);
+    }
+
+    /**
+     * Le jeton de la page, pour les envois que le navigateur de test ne peut
+     * pas faire — poster un formulaire que la page ne montre plus.
+     */
+    private function token(): string
+    {
+        return $this->client->getCrawler()->filter('input[name="_csrf_token"]')->first()->attr('value') ?? '';
+    }
+
+    private function game(string $name): Game
+    {
+        $game = self::getContainer()->get(GameRepository::class)->named($this->event(), $name);
+        self::assertInstanceOf(Game::class, $game);
+
+        return $game;
+    }
+
+    /** Ce que ce participant a touché en primes de validation de jeu. */
+    private function rewardOf(string $nickname): int
+    {
+        $paid = 0;
+
+        foreach ($this->approvalEntries() as $entry) {
+            if ($entry->getParticipant()?->getNickname() === $nickname) {
+                $paid += $entry->getAmount();
+            }
+        }
+
+        return $paid;
+    }
+
+    private function ledgerEntries(): int
+    {
+        return \count($this->approvalEntries());
+    }
+
+    /** @return list<LedgerEntry> */
+    private function approvalEntries(): array
+    {
+        /** @var list<LedgerEntry> $entries */
+        $entries = self::getContainer()->get(LedgerEntryRepository::class)
+            ->findBy(['kind' => LedgerKind::GameApproved]);
+
+        return $entries;
+    }
+
+    /** Lance la partie : la première phase du programme devient active. */
+    private function starts(): void
+    {
+        self::getContainer()->get(ChangePhase::class)->start($this->event());
+    }
+
+    private function event(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['joinCode' => $this->code]);
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+
+    private function participant(string $nickname): Participant
+    {
+        $participant = self::getContainer()->get(ParticipantRepository::class)
+            ->findOneBy(['event' => $this->event(), 'nickname' => $nickname]);
+        self::assertInstanceOf(Participant::class, $participant);
+
+        return $participant;
+    }
+
+    private function games(): string
+    {
+        return '/e/'.$this->code.'/desk/games';
+    }
+
+    private function takesTheDesk(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/staff');
+        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
+    }
+
+    private function joins(string $nickname, string $role = 'player'): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => $role,
+        ]);
+        $this->client->followRedirect();
+    }
+}

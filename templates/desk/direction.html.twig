@@ -104,6 +104,7 @@
         </section>
         {# Le desk, c'est l'écran des tours : générer et publier s'y font
            déjà (MVP-13), et la Direction y ramène. #}
+        <a class="button button--quiet" href="{{ path('desk_games', {code: event.joinCode}) }}">Les jeux</a>
         <a class="button button--quiet" href="{{ path('desk_ceremony', {code: event.joinCode}) }}">Cérémonie</a>
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">‹ Le desk — générer et publier un tour</a>
     </main>

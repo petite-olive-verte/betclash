@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
@@ -77,6 +79,18 @@ final class ApproveGameCommand extends Command
 
         if (!$event instanceof Event) {
             $io->error(\sprintf('Aucune partie ouverte sous le code « %s ».', $code));
+
+            return Command::FAILURE;
+        }
+
+        // Le catalogue est figé au lancement (#98). La garde vit dans
+        // `ApproveGame`, mais on la pré-vérifie ici : plus bas, le jeu est
+        // `persist()` puis `flush()` **avant** l'appel au service, et laisser
+        // l'exception remonter de là écrirait une ligne `proposed` que rien ne
+        // rattrape — un jeu fantôme dont `uniq_game_game_name` retiendrait le
+        // nom pour toujours.
+        if (EventStatus::Open !== $event->getStatus()) {
+            $io->error(GameRefused::catalogueClosed($event->getStatus())->getMessage());
 
             return Command::FAILURE;
         }

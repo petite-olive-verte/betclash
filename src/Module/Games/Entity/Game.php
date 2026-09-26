@@ -178,6 +178,20 @@ class Game
         $this->reviewedAt = new \DateTimeImmutable();
     }
 
+    /**
+     * Sorti du catalogue : ni apparié, ni soumis au vote (MVP-23b, #98).
+     *
+     * Un statut, jamais une suppression. La ligne porte la clé d'idempotence de
+     * la prime déjà versée à son parrain — le livre est append-only, et rien ne
+     * se reprend —, et `game_vote.game_id` la référence. Retirer se défait par
+     * `approve()`, qui ne repaie pas.
+     */
+    public function retire(): void
+    {
+        $this->status = GameStatus::Retired;
+        $this->reviewedAt = new \DateTimeImmutable();
+    }
+
     public function reject(): void
     {
         $this->status = GameStatus::Rejected;

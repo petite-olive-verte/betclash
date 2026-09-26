@@ -13,6 +13,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
@@ -139,6 +140,27 @@ final class ApproveGameCommandTest extends KernelTestCase
         $game = $this->game('Ricochets de bouchon');
         self::assertSame('team', $game->getFormat()->value);
         self::assertSame(GameStatus::Approved, $game->getStatus());
+    }
+
+    #[TestDox('Une fois la partie lancée, la commande refuse sans laisser de jeu en base')]
+    public function testOnceTheEventIsRunningTheCommandRefusesWithoutLeavingAGameBehind(): void
+    {
+        $this->player('Malo');
+        self::getContainer()->get(ChangePhase::class)->start($this->event);
+
+        $tester = $this->approves(['name' => 'Ricochets de bouchon', 'parrain' => 'Chloé']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('La partie est lancée', $tester->getDisplay());
+
+        // Le refus vient **avant** toute écriture. La commande persiste et
+        // flushe le jeu avant d'appeler le service : une garde qui n'aurait
+        // vécu que dans le service aurait laissé ici une ligne `proposed`,
+        // dans aucune liste du desk, dont le nom resterait pris à jamais par
+        // `uniq_game_game_name` (#98).
+        self::assertNull(self::getContainer()->get(GameRepository::class)
+            ->findOneBy(['event' => $this->event, 'name' => 'Ricochets de bouchon']));
+        self::assertSame(0, $this->rewardOf('Chloé'));
     }
 
     /**

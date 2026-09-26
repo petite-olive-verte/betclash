@@ -14,4 +14,16 @@ enum EventStatus: string
     case Running = 'running';
     case Finished = 'finished';
     case Archived = 'archived';
+
+    /** Ce que le commissaire lit d'une partie, jamais la valeur de l'enum. */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Draft => 'en préparation',
+            self::Open => 'ouverte',
+            self::Running => 'lancée',
+            self::Finished => 'terminée',
+            self::Archived => 'archivée',
+        };
+    }
 }

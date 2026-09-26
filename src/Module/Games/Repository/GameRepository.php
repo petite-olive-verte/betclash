@@ -38,6 +38,59 @@ final class GameRepository extends ServiceEntityRepository
     }
 
     /**
+     * Tout le catalogue retenu, tous formats confondus — ce que le desk lit
+     * avant le lancement (MVP-23b, #98).
+     *
+     * @return list<Game>
+     */
+    public function catalogue(Event $event): array
+    {
+        return $this->approvedIn($event, GameFormat::cases());
+    }
+
+    /**
+     * Les jeux que le desk a sortis du catalogue. Ils gardent leur nom, que
+     * `uniq_game_game_name` réserve : c'est de cette liste qu'on les remet
+     * (MVP-23b, #98).
+     *
+     * @return list<Game>
+     */
+    public function retired(Event $event): array
+    {
+        return $this->ofStatus($event, GameStatus::Retired);
+    }
+
+    /**
+     * Le jeu de ce nom, **quel que soit son statut**.
+     *
+     * Tous les statuts, parce que c'est `uniq_game_game_name` que ça sert à
+     * devancer : chercher parmi les seuls jeux retenus laisserait la violation
+     * d'unicité remonter de Postgres pour un nom tenu par un jeu retiré.
+     */
+    public function named(Event $event, string $name): ?Game
+    {
+        return $this->findOneBy(['event' => $event, 'name' => $name]);
+    }
+
+    /**
+     * @return list<Game>
+     */
+    private function ofStatus(Event $event, GameStatus $status): array
+    {
+        /** @var list<Game> $games */
+        $games = $this->createQueryBuilder('g')
+            ->andWhere('g.event = :event')
+            ->andWhere('g.status = :status')
+            ->setParameter('event', $event)
+            ->setParameter('status', $status)
+            ->orderBy('g.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $games;
+    }
+
+    /**
      * Les jeux retenus au catalogue parmi ces formats. C'est par là que passe
      * la portée d'un scrutin, qui n'a pas un format mais une liste (MVP-23).
      *
