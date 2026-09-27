@@ -171,8 +171,11 @@ final class MasterRealtimeTest extends WebTestCase
     #[TestDox('Le verdict repousse le mur une fois le classement écrit')]
     public function testTheVerdictPushesTheWallOnceTheRankingIsWritten(): void
     {
-        $this->project();
         $duel = $this->playedDuelOf($this->publishARound());
+        // Le coup d'envoi emmène le mur sur le duel (#97) : c'est après lui que
+        // le commissaire remet le classement, sinon son choix ne tiendrait pas.
+        self::getContainer()->get(RecordLeg::class)($duel, $duel->getParticipantA(), null);
+        $this->project();
         SpyHub::forget();
 
         $this->settle($duel);

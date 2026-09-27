@@ -8,8 +8,10 @@ namespace App\Module\Core\Domain;
  * Ce que le vidéoprojecteur montre à la salle (MVP-18,
  * doc/07-temps-reel.md §6, doc/14-design-brief.md §2).
  *
- * Le mur n'a aucune interaction : il ne choisit pas sa vue, il l'obéit. Le
- * commissaire la pose depuis l'onglet « Écran » de son desk, et elle est
+ * Le mur n'a aucune interaction : il ne choisit pas sa vue, il l'obéit. Deux
+ * mains la posent — le commissaire, depuis l'onglet « Écran » de son desk, et
+ * la partie elle-même, quand un moment du programme s'ouvre (MVP-18b,
+ * ADR-020) ; le choix du commissaire tient jusqu'au moment suivant. Elle est
  * portée par la partie — pas par le téléphone qui l'a choisie, sans quoi un
  * vidéoprojecteur qui redémarre repartirait sur le lobby au milieu du tour 3.
  *

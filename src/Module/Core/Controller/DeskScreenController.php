@@ -25,9 +25,14 @@ use Symfony\Component\Uid\Uuid;
  * vidéoprojecteur est un autre navigateur, et il doit retrouver le réglage
  * après un redémarrage.
  *
+ * Ce n'est plus le seul chemin : depuis MVP-18b, quatre moments de la partie
+ * posent la vue tout seuls (`Core\EventListener\OnMomentOpened`, ADR-020). Ce
+ * qu'on choisit ici s'applique tout de suite et tient jusqu'au moment suivant —
+ * y compris l'épingle, que le coup d'envoi d'un duel défait.
+ *
  * Le mode auto de doc/07-temps-reel.md §6 — alterner duel, marché et
- * classement toutes les N secondes — n'est pas dans le ticket : le
- * commissaire choisit explicitement.
+ * classement toutes les N secondes — n'est pas dans le ticket : l'alternance
+ * temporisée reste coupée.
  *
  * Il vit dans Core parce que la vue est une donnée de `Core\Entity\Event` ;
  * la liste des duels épinglables lui vient d'un contrat de Duels

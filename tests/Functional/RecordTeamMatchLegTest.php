@@ -197,6 +197,12 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le mur se repeint sur la manche saisie, puis une seconde fois sur le classement')]
     public function testTheWallRepaintsOnTheRecordedLegThenAgainOnTheRanking(): void
     {
+        // Le mur est déjà sur le match, comme le suivi automatique l'y met au
+        // coup d'envoi (#97) : sans ça, la première manche poserait *aussi* la
+        // vue, et compterait pour deux.
+        $this->event->project(\App\Module\Core\Domain\MasterView::TeamMatch);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
         SpyHub::forget();
 
         // Une manche ordinaire ne fait bouger que le score : une repeinte.

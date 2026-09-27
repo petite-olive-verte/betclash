@@ -148,6 +148,21 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ---
 
+## ADR-020 — Le mur suit la partie, piloté par les faits ; le choix du commissaire tient jusqu'au fait suivant
+
+**Contexte.** À la partie de test du 26 septembre 2026, un duel se jouait et le vidéoprojecteur montrait encore le lobby (#97). Depuis MVP-18, la vue du mur ne bouge que si le commissaire la pose depuis l'onglet « Écran » de son desk, et personne n'y a pensé : la salle n'a rien vu du match. Le jour de l'Olympiade, le commissaire a les phases, les tours, la saisie et les litiges sur les bras ; le mur ne peut pas dépendre de ce qu'il pense à cliquer. `doc/07-temps-reel.md` §6 prévoyait bien un suivi automatique, mais sous la forme d'un **mode** qu'on active et qui alterne les vues toutes les N secondes.
+
+**Décision.** Quatre arbitrages.
+
+1. **Piloté par les faits, pas par une horloge.** Quatre moments du programme posent la vue : un tour publié met la grille, le coup d'envoi d'un duel met le duel, la naissance des équipes met les équipes, le coup d'envoi d'un match d'équipe met le match. L'alternance temporisée du §6 reste coupée : elle demande un client qui compte le temps, et rien dans le MVP n'en a besoin. Le changement passe par le chemin du desk — la vue est écrite sur la partie, donc un vidéoprojecteur qui redémarre la retrouve, puis annoncée par `MasterScreenChanged` (doc/01-architecture.md §4.2).
+2. **Le choix du commissaire tient jusqu'au fait suivant**, et il n'y a pas d'interrupteur « mur manuel ». Les quatre faits sont rares et c'est lui qui les provoque en saisissant au desk. Un écouteur qui ne change rien ne pousse rien : quinze coups d'envoi dans un tour ne republient pas quinze fois une vue que `OnRoomMoved` rafraîchit déjà sur chaque manche.
+3. **Le coup d'envoi d'un duel défait l'épingle.** L'épingle est un choix manuel, posée depuis le même onglet, et elle tient donc jusqu'au fait suivant comme les autres. La garder collante laisserait le mur basculer tout seul, à chaque duel suivant, sur un duel **réglé** épinglé une heure plus tôt : la règle d'élection honore une épingle tant que le duel est projetable, et un duel réglé l'est. Le fait n'est qu'un déclencheur, pas un argument : `MasterDuelFocus` élit le duel projeté, inchangé depuis MVP-18. Conséquence acceptée : si un duel du tour n démarre pendant qu'un duel du tour n+1 tourne, le mur montre celui du tour n+1 — sa clé de tri prend l'état, puis le tour le plus récent, puis l'ordre de passage. ADR-018 permet ce chevauchement « sans garde ni avertissement », et ce fix ne le resserre pas.
+4. **Un fait neuf pour la naissance des équipes.** `TeamsComposed` dit deux choses — les équipes posées, ou un joueur affecté — et sert à repeindre le mur. Le prendre pour déclencheur ferait repartir le mur sur les équipes quand le commissaire sort un absent à 15 h, en plein match. Teams lève donc `TeamsFormed` à la seule pose, comme Duels lève `DuelStarted` en plus de `LegRecorded`. Aucune garde de phase n'apparaît : ADR-015 veut que le commissaire puisse corriger le dimanche matin.
+
+**Conséquences.** `doc/07-temps-reel.md` §6 garde son intention et perd son mécanisme ; les docblocks qui affirmaient « le commissaire pose la vue, lui seul » disent maintenant ce que fait le code. Ce qui reste à cliquer : le lobby, le classement entre deux tours, la fenêtre de paris du dimanche entre l'annonce des matchs et la première manche — `TeamMatchAnnounced` serait le cinquième déclencheur —, le scrutin, qui n'a aucune vue de mur, et la cérémonie, que MVP-24 fait piloter titre par titre. **Le code d'entrée disparaît du mur après le premier tour publié** : `doc/05-flow-invitation.md` §7 en fait le seul support du code, §4 laisse `allow_late_join` à `true`, et seule la vue `lobby` le rend. Le commissaire le reprojette, mais le coup d'envoi suivant le lui reprend. Deux remèdes si la répétition générale (#28) montre que ça gêne : un bandeau permanent portant le code dans l'enveloppe du mur, ou l'interrupteur. Enfin l'onglet « Écran » du desk n'est pas abonné à `state` : après une bascule automatique il est en retard d'une vue jusqu'au prochain chargement.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

@@ -67,4 +67,10 @@ test('Le commissaire génère un tour, le relit, puis le publie', async ({
   await expect(page.locator('.row', { hasText: `Tour ${number}` })).toContainText('Publié')
   // L'aperçu consommé, le desk propose le suivant.
   await expect(page.getByRole('button', { name: `Générer le tour ${number + 1}` })).toBeVisible()
+  // La vue du mur vit sur la partie, que toute la suite partage : depuis
+  // MVP-18b, publier un tour l'emmène ailleurs sans qu'on le demande. On
+  // la repose sur le lobby, comme `master-screen` le fait déjà, sinon le cas du
+  // lobby maître trouverait un mur qu'il n'a pas réglé.
+  await page.goto(`/e/${joinCode}/desk/screen`)
+  await page.getByRole('button', { name: 'Le lobby' }).click()
 })

@@ -25,8 +25,9 @@ use Symfony\Component\Routing\Attribute\Route;
  *
  * L'écran est en lecture seule : aucune route d'écriture n'accepte ce jeton,
  * et il n'a pas un bouton (doc/14-design-brief.md §5.2). **Il ne choisit pas
- * non plus sa vue** : il obéit à celle que le commissaire a posée depuis son
- * desk, et qui vit sur la partie. Une seule route les rend toutes — ce qui
+ * non plus sa vue** : il obéit à celle qui vit sur la partie, que le
+ * commissaire l'ait posée depuis son desk ou qu'un moment du programme l'y ait
+ * mise tout seul (MVP-18b, ADR-020). Une seule route les rend toutes — ce qui
  * garantit qu'un vidéoprojecteur rallumé retrouve exactement ce qu'il
  * montrait.
  */

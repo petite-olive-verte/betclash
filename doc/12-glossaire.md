@@ -60,8 +60,8 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Rejoindre / Entrer** | route `join`, `/j/{code}` | Le formulaire d'entrée : pseudo, avatar, « je joue » ou « je regarde ». |
 | **Écran joueur** | route `player` | (voir plus haut) le téléphone. |
 | **Écran maître** | route `master` | (voir plus haut) l'écran projeté. |
-| **Vue du mur** | `MasterView`, `core_event.master_view` | Ce que l'écran maître projette : `lobby`, `round`, `duel`, `ranking`, `draft`, `match` — et la cérémonie plus tard. Portée par la partie, choisie depuis le desk, jamais par le mur lui-même. |
-| **Duel épinglé** | `core_event.master_focus_duel_id` | Le duel que le commissaire demande à la vue « duel ». Une épingle qui ne désigne plus un duel projetable laisse la place, sans qu'on la défasse. |
+| **Vue du mur** | `MasterView`, `core_event.master_view` | Ce que l'écran maître projette : `lobby`, `round`, `duel`, `ranking`, `draft`, `match` — et la cérémonie plus tard. Portée par la partie, jamais par le mur lui-même : le desk la pose, et un moment du programme aussi (ADR-020). |
+| **Duel épinglé** | `core_event.master_focus_duel_id` | Le duel que le commissaire demande à la vue « duel ». Une épingle qui ne désigne plus un duel projetable laisse la place, sans qu'on la défasse ; le coup d'envoi du duel suivant, lui, la défait (ADR-020). |
 | **Duel projeté** | `ProjectedDuel`, `MasterDuelFocus` | Le duel qui prend le mur : en cours d'abord, puis annoncé, puis le dernier verdict. Ni l'exempt ni l'annulé — il n'y a rien à y montrer. |
 | **Match du moment** | `TeamMatchFocus`, `ProjectedTeamMatch`, `PlayerTeamMatch` | Le match d'équipe que la salle regarde, le même pour le mur et pour les téléphones : en cours d'abord, puis le prochain à jouer, puis le dernier joué ; jamais l'annulé. |
 | **Tête de l'écran joueur** | `PlayerFocus` | Laquelle des deux cartes prend le haut du téléphone : le dimanche, le match chasse le verdict du duel de la veille, mais pas un duel annoncé ou en cours. |
@@ -93,6 +93,8 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Rang d'équipe** | `Team.seed` | Le numéro de la case du formulaire, de 1 à `teams.count`. Il ordonne les colonnes du mur, et rien d'autre. Les cases arrivant pré-remplies dans l'ordre du classement, il le suit tant que le commissaire ne les réordonne pas. |
 | **Équipe composée** | `ComposedTeam`, `TeamPlayer` | Ce qu'un écran lit d'une équipe sans entrer dans Teams : identifiant, nom, capitaine, rang, membres — le capitaine en tête, porteur de la mention « cap. ». |
 | **Composition** | `TeamsComposed` | Le fait que les équipes ont bougé : posées, ou un joueur affecté. C'est lui qui fait repeindre le mur. |
+| **Moment du programme** | `OnMomentOpened` | L'un des quatre faits qui posent la vue du mur tout seuls : un tour publié, le coup d'envoi d'un duel, la naissance des équipes, le coup d'envoi d'un match d'équipe (ADR-020). Rien à voir avec le registre « moment », qui est un ton visuel. |
+| **Naissance des équipes** | `TeamsFormed` | Le fait que les équipes viennent d'être posées, une fois par partie. C'est lui qui fait **changer** le mur de vue ; `TeamsComposed` ne fait que le repeindre (ADR-020). |
 | **Draft** | `Draft`, `DraftPick` | Constitution des équipes par choix successifs des capitaines, en serpentin, devant tout le monde. **Coupé du MVP** : il se tient à voix haute et le commissaire saisit au desk (doc/13-tickets.md §2, ADR-015). |
 | **Round robin** | `RoundRobin` | Chaque équipe affronte toutes les autres. Ordonné par la **méthode du cercle**, pour que chacune joue à intervalles réguliers (doc/03-flow-partie.md §6). |
 | **Appariement d'équipes** | `TeamPairing` | Un match tel que le round robin le propose : deux équipes et son rang dans l'ordre de passage. |

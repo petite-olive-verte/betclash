@@ -95,4 +95,10 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await page.getByRole('link', { name: 'Duel suivant' }).click()
   await page.getByRole('link', { name: /^Terminés/ }).click()
   await expect(page.locator('.row__state--settled').first()).toBeVisible()
+  // La vue du mur vit sur la partie, que toute la suite partage : depuis
+  // MVP-18b, saisir la première manche l'emmène ailleurs sans qu'on le demande. On
+  // la repose sur le lobby, comme `master-screen` le fait déjà, sinon le cas du
+  // lobby maître trouverait un mur qu'il n'a pas réglé.
+  await page.goto(`/e/${joinCode}/desk/screen`)
+  await page.getByRole('button', { name: 'Le lobby' }).click()
 })
