@@ -61,17 +61,29 @@
                   {{ stimulus_controller('stake') }}>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
 
+                {# On parie sur quelqu'un, on ne parie pas sur les deux : dès
+                   qu'un camp est tenu, les autres se verrouillent ici — sur le
+                   bulletin, jamais sur le tableau des cotes, que Mercure
+                   repousse tel quel à toute la salle (MVP-10b). Le camp coché
+                   est décidé par le contrôleur. #}
                 <fieldset class="slip__camps">
                     <legend class="card__eyebrow">Ta sélection</legend>
                     {% for row in board.rows %}
+                        {% set locked = not commitment.allows(row.outcomeId) %}
                         <input class="segment__radio" type="radio" name="outcome" id="camp-{{ row.outcomeId }}"
-                               value="{{ row.outcomeId }}"{{ selected == row.outcomeId or (selected is null and loop.first) ? ' checked' }}>
+                               value="{{ row.outcomeId }}"{{ checked == row.outcomeId ? ' checked' }}{{ locked ? ' disabled' }}>
                         <label class="segment__choice" for="camp-{{ row.outcomeId }}">
                             {{ row.label }}
                             <span class="tnum segment__odds">{{ row.hasOdds ? row.decimal|number_format(2, ',', ' ') : '—' }}</span>
                         </label>
                     {% endfor %}
                 </fieldset>
+
+                {# Le camp tenu, dit avant l'essai. Quand la montrer est au
+                   contrôleur : l'écran ne décide pas de la nature d'un refus. #}
+                {% if campNotice %}
+                    <p class="slip__locked">{{ campNotice }}</p>
+                {% endif %}
 
                 <div class="slip__amount">
                     <input class="slip__input tnum" type="number" inputmode="numeric" name="amount" min="1"

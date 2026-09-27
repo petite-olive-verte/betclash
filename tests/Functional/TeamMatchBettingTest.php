@@ -113,6 +113,19 @@ final class TeamMatchBettingTest extends WebTestCase
         self::assertSame(10, $bet);
     }
 
+    #[TestDox('Le public choisit une équipe et s\'y tient')]
+    public function testTheCrowdPicksOneTeamAndSticksWithIt(): void
+    {
+        $this->bets('Sonia', 'Équipe Alice', 10);
+
+        // La garde du camp ne regarde pas le sujet du marché : deux équipes
+        // valent deux joueurs, on n'en soutient qu'une (MVP-10b).
+        $this->expectException(BetRefused::class);
+        $this->expectExceptionMessage('Tu as déjà misé sur Équipe Alice. Retire ta mise pour changer de camp.');
+
+        $this->bets('Sonia', 'Équipe Zoé', 10);
+    }
+
     #[TestDox('La page du marché grise les tuiles du membre avant qu\'il essaie')]
     public function testTheMarketPageGreysTheMemberTilesBeforeTheyTry(): void
     {

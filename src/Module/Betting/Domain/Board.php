@@ -64,6 +64,28 @@ final readonly class Board
         return $this->odds->payout($outcomeId, $stake);
     }
 
+    /** Ce camp est-il de ce tableau ? — la question que `row()` pose en levant. */
+    public function has(string $outcomeId): bool
+    {
+        foreach ($this->rows as $row) {
+            if ($row->outcomeId === $outcomeId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Le premier camp du tableau, celui que le bulletin coche à défaut d'autre
+     * raison. `fromOdds()` refuse un tableau sans camp, mais le parcours des
+     * lignes reste caché ici plutôt que chez l'appelant.
+     */
+    public function firstCamp(): ?string
+    {
+        return ($this->rows[0] ?? null)?->outcomeId;
+    }
+
     public function row(string $outcomeId): BoardRow
     {
         foreach ($this->rows as $row) {

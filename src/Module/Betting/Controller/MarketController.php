@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Betting\Controller;
 
+use App\Module\Betting\Domain\Board;
+use App\Module\Betting\Domain\CampCommitment;
 use App\Module\Betting\Domain\Exception\BetRefused;
 use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Bet;
@@ -141,6 +143,7 @@ final class MarketController extends AbstractController
         $board = $this->board->of($market);
         $allowance = $this->placeBet->allowance($market, $me);
         $mine = $this->roster->involves($market, $me);
+        $commitment = $this->placeBet->commitment($market, $me);
 
         return $this->render('market/market.html.twig', [
             'event' => $event,
@@ -153,15 +156,44 @@ final class MarketController extends AbstractController
             // ne mise ni pour ni contre lui-même : les tuiles se grisent avant
             // qu'il n'essaie (doc/06-paris-et-cotes.md §5).
             'mine' => $mine,
+            // Le camp déjà tenu, s'il y en a un : les autres se verrouillent
+            // avant que le parieur n'essaie (MVP-10b).
+            'commitment' => $commitment,
+            'checked' => $this->checkedCamp($board, $commitment, $selected),
+            // La phrase du camp tenu, sauf quand le refus affiché la dit déjà :
+            // la même deux fois et le parieur croirait avoir mal lu. Un refus
+            // d'une autre nature — le plafond, la poche vide — ne l'efface pas,
+            // c'est elle qui explique le camp verrouillé.
+            'campNotice' => $commitment->isEmpty() || $error === $commitment->advice() ? null : $commitment->advice(),
             // Le sujet, pour que la page nomme ce qu'elle montre : « ton
             // propre duel » sur un match du dimanche parlerait d'autre chose.
             'teamMatch' => SubjectType::TeamMatch === $market->getSubjectType(),
             'bets' => $this->bets->of($market, $me),
             'error' => $error,
             'amount' => $amount,
-            'selected' => $selected,
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $me->getId()),
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    /**
+     * Le camp que le bulletin présente coché : la saisie rejouée si elle est
+     * encore jouable, sinon le camp déjà tenu, sinon le premier du tableau.
+     *
+     * Ce détour n'est pas décoratif. Un bouton radio désactivé n'est pas envoyé
+     * par le navigateur : cocher le camp verrouillé — celui que le parieur vient
+     * de tenter — ferait une soumission sans camp du tout, et il s'entendrait
+     * répondre « choisis un camp » alors qu'il venait d'en choisir un (MVP-10b).
+     */
+    private function checkedCamp(Board $board, CampCommitment $commitment, ?string $selected): ?string
+    {
+        // Le camp rejoué doit d'abord être un camp de **ce** tableau : la règle
+        // du camp tenu ne juge pas ce qu'elle ne connaît pas, et un `outcome`
+        // inconnu laisserait le bulletin sans aucun camp coché.
+        if (null !== $selected && $board->has($selected) && $commitment->allows($selected)) {
+            return $selected;
+        }
+
+        return $commitment->soleCamp() ?? $board->firstCamp();
     }
 
     /**
