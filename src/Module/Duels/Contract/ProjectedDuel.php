@@ -14,7 +14,7 @@ use App\Module\Duels\Domain\DuelStatus;
  * salle, pas un point de vue. Les deux camps y sont à égalité, côte à côte,
  * et c'est le verdict qui départage en dorant l'un des deux.
  *
- * Il porte l'identifiant de chaque joueur, ce que `GridDuel` ne fait pas :
+ * Il porte l'identifiant de chaque joueur, pour une raison qui lui est propre :
  * l'écran maître pose leur rang sous leur avatar — « 1re · 16 pts » — et il
  * lui faut de quoi les retrouver dans le classement, que Core compose depuis
  * un autre contrat.

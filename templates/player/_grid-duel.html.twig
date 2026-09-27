@@ -7,8 +7,13 @@
    marché sait se rendre dans tous ses états, et c'est là qu'on relit ce que la
    salle avait misé. Un exempt n'en a pas, un duel annulé avant l'ouverture non
    plus — ceux-là ne sont pas des liens. #}
+{# Sa propre carte l'invite à regarder, pas à miser : on ne parie pas sur son
+   propre duel, et lui proposer l'action que Betting refuserait la lui ferait
+   découvrir en la heurtant (`GridDuel::involves()`, #95). Le libellé ne dépend
+   pas de l'état de son duel — un état futur ne doit pas rouvrir le défaut. #}
 {% set market = markets[duel.duelId] ?? null %}
 {% set clickable = market is not null %}
+{% set mine = duel.involves(me) %}
 
 <{{ clickable ? 'a' : 'div' }}
     class="grid-duel{{ duel.status.value == 'cancelled' ? ' grid-duel--cancelled' }}"
@@ -39,6 +44,6 @@
     {% endif %}
 
     {% if clickable %}
-        <span class="grid-duel__cta">{{ duel.status.value == 'announced' ? 'Parier sur ce duel' : 'Voir le marché' }} →</span>
+        <span class="grid-duel__cta">{{ duel.status.value == 'announced' and not mine ? 'Parier sur ce duel' : 'Voir le marché' }} →</span>
     {% endif %}
 </{{ clickable ? 'a' : 'div' }}>

@@ -78,8 +78,10 @@ final readonly class RoundGridReader implements RoundGridReaderInterface
             static fn (Duel $duel): GridDuel => new GridDuel(
                 $duel->getId()->toRfc4122(),
                 $duel->getStatus(),
+                $duel->getParticipantA()->getId()->toRfc4122(),
                 $duel->getParticipantA()->getNickname(),
                 $duel->getParticipantA()->getAvatar(),
+                $duel->getParticipantB()?->getId()->toRfc4122(),
                 $duel->getParticipantB()?->getNickname(),
                 $duel->getParticipantB()?->getAvatar(),
                 $duel->getPosition(),
