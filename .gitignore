@@ -37,3 +37,6 @@
 
 # Verrou local de Claude Code, propre à chaque machine.
 /.claude/scheduled_tasks.lock
+
+# Les sauvegardes de production, écrites par le service « backup ».
+/backups/

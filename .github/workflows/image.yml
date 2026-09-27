@@ -1,0 +1,70 @@
+# La construction de l'image de production, vérifiée sur les deux
+# architectures (MVP-25, #26).
+#
+# `ci.yml` juge le code ; ce workflow-ci juge l'image, et seulement quand un
+# fichier qui la compose bouge — un build arm64 sous QEMU est lent, il n'a rien
+# à faire sur une pull request qui ne touche qu'à du PHP.
+#
+# Rien n'est poussé nulle part : le déploiement par la CI est coupé jusqu'après
+# l'Olympiade (doc/13-tickets.md). Le seul verdict cherché ici est « l'image se
+# construit », dont la cible réelle est arm64 (VM Oracle Ampere A1) et le repli
+# amd64 (VPS classique).
+name: Image
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'docker/prod/**'
+      - 'compose.prod.yaml'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'importmap.php'
+      - '.dockerignore'
+      - '.github/workflows/image.yml'
+  pull_request:
+    # Dupliqué à dessein : GitHub Actions ne suit pas les ancres YAML.
+    paths:
+      - 'docker/prod/**'
+      - 'compose.prod.yaml'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'importmap.php'
+      - '.dockerignore'
+      - '.github/workflows/image.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Construction ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      # L'émulation ne sert qu'à arm64 : amd64 est l'architecture du runner.
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.platform == 'linux/arm64'
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/prod/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}

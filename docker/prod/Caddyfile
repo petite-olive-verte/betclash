@@ -1,0 +1,39 @@
+# Caddy tel que FrankenPHP l'embarque en production (MVP-25, #26).
+#
+# Un SEUL bloc de site, à plusieurs adresses — et c'est la décision importante
+# de ce fichier. La directive `mercure` est un handler : chaque occurrence
+# instancie son propre hub, avec son propre registre d'abonnés. Deux blocs (un
+# public, un pour la boucle interne) donneraient deux hubs disjoints : les
+# téléphones s'abonneraient à l'un, PHP publierait dans l'autre, et plus aucun
+# flux n'arriverait — sans la moindre erreur nulle part.
+#
+# `SERVER_NAME` porte donc toute la liste d'adresses, par exemple
+# « betclash.app, localhost:80 » : le nom public, qui obtient son certificat
+# tout seul, et la boucle locale par laquelle PHP publie et par laquelle le
+# healthcheck du conteneur interroge l'application.
+
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	frankenphp
+
+	order mercure after encode
+	order php_server before file_server
+}
+
+{$SERVER_NAME:localhost} {
+	root * /app/public
+
+	encode zstd br gzip
+
+	# Le hub Mercure est servi par le même processus, donc sur la même origine
+	# que l'application : le cookie d'abonnement suit sans CORS
+	# (doc/07-temps-reel.md §4). Les deux clés valent MERCURE_JWT_SECRET côté
+	# Symfony ; `betclash:prod:check` refuse de démarrer si elles divergent.
+	mercure {
+		publisher_jwt {env.MERCURE_PUBLISHER_JWT_KEY}
+		subscriber_jwt {env.MERCURE_SUBSCRIBER_JWT_KEY}
+	}
+
+	php_server
+}

@@ -1,0 +1,105 @@
+# Pile de production (MVP-25, #26) : FrankenPHP — Caddy, TLS automatique et le
+# hub Mercure dans le même processus —, PostgreSQL 16, et un service qui
+# sauvegarde la base toutes les 15 minutes.
+#
+#   cp compose.prod.env.dist prod.env && $EDITOR prod.env
+#   docker compose -f compose.prod.yaml --env-file prod.env up -d --build
+#
+# Le fichier d'environnement est passé à `--env-file`, jamais posé en `.env`
+# dans le dépôt : `SERVER_NAME` est lue par Caddy au démarrage du conteneur,
+# bien avant que PHP ne boote, donc aucun mécanisme dotenv de Symfony ne peut
+# la porter. Les variables sont déclarées `${… :?}` : Compose refuse de
+# démarrer tant qu'elles ne sont pas renseignées.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/prod/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?à renseigner dans prod.env}
+      APP_SECRET: ${APP_SECRET:?à renseigner dans prod.env}
+      BETCLASH_STAFF_PASSWORD: ${BETCLASH_STAFF_PASSWORD:?à renseigner dans prod.env}
+      BETCLASH_MASTER_TOKEN: ${BETCLASH_MASTER_TOKEN:?à renseigner dans prod.env}
+      DATABASE_URL: 'postgresql://betclash:${POSTGRES_PASSWORD:?à renseigner dans prod.env}@database:5432/betclash?serverVersion=16&charset=utf8'
+      DEFAULT_URI: ${PUBLIC_ORIGIN:?à renseigner dans prod.env}
+      # Le hub tourne dans ce conteneur : PHP publie par la boucle locale, le
+      # téléphone s'abonne sur l'origine publique. Même hub, deux chemins.
+      MERCURE_URL: 'http://localhost/.well-known/mercure'
+      MERCURE_PUBLIC_URL: '${PUBLIC_ORIGIN:?à renseigner dans prod.env}/.well-known/mercure'
+      MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
+    volumes:
+      # Les certificats Let's Encrypt vivent ici : sans ce volume, chaque
+      # redémarrage en redemanderait un, et le quota hebdomadaire tomberait
+      # pile pendant le gel de déploiement.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      # La route d'accueil, faute de `/health` : elle arrive avec MVP-28 (#29),
+      # et c'est elle qu'il faudra viser ici.
+      test: ['CMD-SHELL', 'curl -fsS http://localhost/ >/dev/null']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Aucun port publié : la base ne se joint que depuis la pile.
+    environment:
+      POSTGRES_DB: betclash
+      POSTGRES_USER: betclash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?à renseigner dans prod.env}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U betclash -d betclash']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # Les dumps appartiennent à l'utilisateur de la machine, pas à root : on
+    # doit pouvoir les copier hors de la VM sans `sudo`.
+    user: '${BACKUP_UID:-1000}:${BACKUP_GID:-1000}'
+    environment:
+      PGHOST: database
+      PGUSER: betclash
+      PGPASSWORD: ${POSTGRES_PASSWORD:?à renseigner dans prod.env}
+      PGDATABASE: betclash
+    volumes:
+      # Un répertoire de la machine, pas un volume nommé : on veut pouvoir le
+      # lire et l'emporter sans passer par Docker.
+      - ./backups:/backups
+      - ./docker/prod/backup.sh:/usr/local/bin/betclash-backup:ro
+    entrypoint: ['/bin/sh', '/usr/local/bin/betclash-backup']
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      # Une sauvegarde qui s'arrête doit se voir dans `docker compose ps`. Le
+      # seuil est de 20 minutes (docker/prod/backup.sh dumpe toutes les 15) :
+      # l'intervalle est court et sans reprise, sinon Docker n'annoncerait
+      # `unhealthy` qu'une demi-heure après le dernier dump réussi.
+      test: ['CMD-SHELL', "find /backups -name 'betclash-*.dump' -mmin -20 | grep -q ."]
+      interval: 1m
+      timeout: 10s
+      retries: 1
+      start_period: 2m
+
+volumes:
+  database_data:
+  caddy_data:
+  caddy_config:
