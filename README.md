@@ -74,6 +74,39 @@ un binaire précis.
 Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et
 Stimulus sont servis depuis `assets/`.
 
+## Tester une partie à plusieurs
+
+```bash
+make playtest                       # 3 fenêtres joueurs + la fenêtre du commissaire
+make playtest joueurs=5 stade=tour1 # 5 joueurs, partie lancée et tour 1 publié
+make playtest-clean                 # supprime les profils Chrome de var/playtest/
+```
+
+La cible monte une **partie de test jetable, à côté de l'Olympiade** — même programme,
+même catalogue, son propre code — inscrit un « Arbitre » spectateur, puis ouvre les
+fenêtres Chrome : une par joueur, au format téléphone, plus celle du commissaire avec
+l'onglet de reprise d'Arbitre et l'onglet écran maître. Chaque fenêtre a **son propre
+profil Chrome** : trois onglets d'un même Chrome partagent le cookie de session, et on y
+verrait trois fois le même joueur.
+
+Deux gestes restent à la main, parce que ce sont eux qu'on veut tester : **inscrire les
+joueurs** dans chaque fenêtre, et **prendre le desk** en donnant `BETCLASH_STAFF_PASSWORD`
+sur la page Staff. Avec `stade=lancee` ou `stade=tour1`, le script attend que les joueurs
+soient entrés (« 2/3 joueurs… ») avant de lancer la partie ; un spectateur ne compte pas
+dans l'appariement, et le message le rappelle.
+
+Le lien de reprise d'Arbitre vaut **dix minutes et un seul usage** : c'est l'onglet à
+confirmer en premier. Passé ce délai, relancez `make playtest` — une partie de test est
+jetable, et la précédente reste en base sans gêner.
+
+Sous le capot, deux commandes et un script : `betclash:playtest` crée la partie et imprime
+les URL, `betclash:playtest:avance` attend l'effectif puis lance, et `bin/playtest` ouvre
+les fenêtres. Le script tourne **sur le Mac**, jamais dans le conteneur : il reçoit la
+console à appeler par `PLAYTEST_CONSOLE`, que `make` remplit avec le runner détecté.
+`PLAYTEST_DRY_RUN=1 bin/playtest` imprime les commandes `open` au lieu de les lancer, sans
+rien écrire sur le disque, et `PLAYTEST_CHROME` dit où trouver Chrome — sans lui, le script
+l'annonce, imprime les URL et la commande d'avancée à lancer à la main.
+
 ## Qualité
 
 Trois outils, dans cet ordre — c'est aussi celui de la CI (`.github/workflows/ci.yml`) :

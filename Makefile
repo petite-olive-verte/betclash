@@ -151,6 +151,18 @@ check: cs stan test ## Ce que la CI dira, avant de pousser : style, types, tests
 e2e: ## Playwright sur Chromium — ici et jamais en CI (doc/09-ci-cd.md §5)
 	npm run e2e
 
+# Une partie de test à plusieurs : make playtest joueurs=3 stade=lobby|lancee|tour1
+joueurs ?= 3
+stade   ?= lobby
+
+.PHONY: playtest
+playtest: $(STACK) ## Partie de test + fenêtres Chrome : make playtest joueurs=3 stade=tour1
+	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest $(joueurs) $(stade)
+
+.PHONY: playtest-clean
+playtest-clean: ## Supprime les profils Chrome des parties de test (var/playtest/)
+	rm -rf var/playtest
+
 ##@ Divers
 
 .PHONY: console

@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+#
+# Monte une partie de test et ouvre les fenêtres qui vont avec (MVP-27b, #118).
+#
+#   bin/playtest [joueurs] [stade]      — 3 joueurs, stade « lobby » par défaut
+#
+# Il tourne sur le Mac, **jamais dans le conteneur** : PHP y vit, mais aucune
+# fenêtre Chrome ne s'y ouvre. Les commandes PHP passent donc par
+# PLAYTEST_CONSOLE, que « make playtest » remplit avec le runner détecté par le
+# Makefile (host ou docker).
+#
+# Deux autres variables, pour le rendre vérifiable sans Mac :
+#   PLAYTEST_DRY_RUN=1   imprime les commandes « open » au lieu de les lancer,
+#                        et n'écrit rien sur le disque
+#   PLAYTEST_CHROME=…    où trouver Chrome, pour exercer la branche « absent »
+#
+# Chaque fenêtre a son propre profil Chrome : trois onglets d'un même Chrome
+# partagent le cookie de session, et on y verrait trois fois le même joueur.
+
+set -euo pipefail
+
+players="${1:-3}"
+stage="${2:-lobby}"
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+console="${PLAYTEST_CONSOLE:-docker compose exec -T app php bin/console}"
+chrome="${PLAYTEST_CHROME:-/Applications/Google Chrome.app}"
+dry_run="${PLAYTEST_DRY_RUN:-0}"
+
+code=""
+join_url=""
+arbitre_url=""
+master_url=""
+staff_url=""
+desk_url=""
+direction_url=""
+
+# Le contrat « CLE=valeur » se lit ligne à ligne, jamais par « eval » : l'URL
+# de reprise porte quatre paramètres, donc des « & » qu'un eval enverrait en
+# tâche de fond. La valeur est tout ce qui suit le premier « = ».
+# shellcheck disable=SC2086
+output=$($console betclash:playtest --format=shell)
+
+while IFS='=' read -r key value; do
+  case "$key" in
+    CODE) code="$value" ;;
+    JOIN_URL) join_url="$value" ;;
+    ARBITRE_URL) arbitre_url="$value" ;;
+    MASTER_URL) master_url="$value" ;;
+    STAFF_URL) staff_url="$value" ;;
+    DESK_URL) desk_url="$value" ;;
+    DIRECTION_URL) direction_url="$value" ;;
+  esac
+done <<< "$output"
+
+if [ -z "$code" ]; then
+  echo "La commande betclash:playtest n'a pas rendu de code de partie."
+  exit 1
+fi
+
+# Le rappel de fin, le même dans les deux chemins : Chrome ou pas, le testeur
+# repart avec ses URL et l'étape qui reste à sa charge.
+summary() {
+  echo
+  echo "La partie « $code » est ouverte."
+  echo "  Joueurs       $join_url"
+  echo "  Arbitre       $arbitre_url"
+  echo "  Écran maître  $master_url"
+  echo "  Staff         $staff_url"
+  echo "  Desk          $desk_url"
+  echo "  Direction     $direction_url"
+  echo
+  echo "Il reste une étape, à la main, dans la fenêtre du commissaire :"
+  echo "  1. confirmer la reprise de place d'Arbitre — le lien ne vaut que dix minutes ;"
+  echo "  2. aller sur $staff_url et donner le mot de passe de BETCLASH_STAFF_PASSWORD."
+}
+
+advance() {
+  # shellcheck disable=SC2086
+  $console betclash:playtest:avance "$code" --stade="$stage" --joueurs="$players"
+}
+
+if [ "$dry_run" != "1" ] && [ ! -d "$chrome" ]; then
+  echo "Google Chrome n'est pas dans $chrome : ouvre les fenêtres toi-même."
+  summary
+
+  if [ "$stage" != "lobby" ]; then
+    echo
+    echo "Puis, les joueurs entrés, fais avancer la partie :"
+    echo "  $console betclash:playtest:avance $code --stade=$stage --joueurs=$players"
+  fi
+
+  exit 0
+fi
+
+# Chrome démarre par launchd, qui n'hérite pas du répertoire courant : les
+# profils se donnent en chemin absolu.
+profiles="$root/var/playtest/$code"
+[ "$dry_run" = "1" ] || mkdir -p "$profiles"
+
+# Le mode à blanc imprime **la** commande, pas une paraphrase : les drapeaux
+# sont posés une fois, et les deux chemins lisent la même liste.
+open_window() {
+  profile="$1"
+  size="$2"
+  position="$3"
+  shift 3
+
+  set -- \
+    --user-data-dir="$profile" \
+    --no-first-run \
+    --no-default-browser-check \
+    --window-size="$size" \
+    --window-position="$position" \
+    "$@"
+
+  if [ "$dry_run" = "1" ]; then
+    # Chaque argument est cité : la ligne imprimée doit être rejouable telle
+    # quelle, et l'URL de reprise porte des « & ». Aucune de ces valeurs ne
+    # contient d'apostrophe — ni un code de partie, ni une URL.
+    quoted=""
+
+    for argument in "$@"; do
+      quoted="$quoted '$argument'"
+    done
+
+    echo "open -na \"Google Chrome\" --args$quoted"
+  else
+    open -na "Google Chrome" --args "$@"
+  fi
+}
+
+# Le commissaire en premier : son lien de reprise ne vaut que dix minutes, et
+# l'attente des joueurs peut en durer autant.
+open_window "$profiles/commissaire" "1280,900" "0,0" "$arbitre_url" "$master_url"
+
+number=1
+while [ "$number" -le "$players" ]; do
+  # Côte à côte, au format téléphone.
+  open_window "$profiles/joueur$number" "400,860" "$(( (number - 1) * 420 )),60" "$join_url"
+  number=$(( number + 1 ))
+done
+
+# L'avancée peut échouer — l'effectif n'est pas au rendez-vous — et les fenêtres
+# sont déjà ouvertes : le résumé s'imprime quand même, et le code de sortie suit.
+status=0
+
+if [ "$stage" != "lobby" ]; then
+  advance || status=$?
+fi
+
+summary
+exit "$status"
