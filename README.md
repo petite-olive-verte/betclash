@@ -126,6 +126,97 @@ La suite `unit` ne touche ni au noyau ni à la base ; la suite `functional` a be
 Postgres, sur la base `betclash_test` — `compose.yaml` ne crée que `betclash`, d'où le
 `make db-test` que `make dev` et `make test` déclenchent pour vous.
 
+## Mise en production
+
+La cible est **une seule machine** : FrankenPHP y sert l'application, obtient son
+certificat TLS et fait tourner le hub Mercure dans le même processus, à côté d'un
+PostgreSQL 16 et d'un service qui sauvegarde la base toutes les 15 minutes
+([ADR-009](doc/11-decisions.md)). L'image est construite pour **arm64** — une VM Oracle
+Cloud Always Free, Ampere A1 — et pour amd64, si un VPS classique doit prendre le relais.
+
+### Avant le premier déploiement, à la main
+
+1. Une VM avec une IP publique fixe, et **les ports 80 et 443 ouverts** — sur Oracle, la
+   security list *et* l'`iptables` de l'image Ubuntu, qui ne laisse passer que 22.
+2. Le nom de domaine du QR (`betclash.app`, [doc/05](doc/05-flow-invitation.md) §2) pointé
+   sur cette IP. Sans DNS résolu, Let's Encrypt refuse le certificat.
+3. Docker et le plugin Compose installés, et le dépôt cloné sur la machine.
+
+### Déployer
+
+```bash
+mkdir -p backups
+cp compose.prod.env.dist prod.env && $EDITOR prod.env   # tous les secrets, aucun vide
+docker compose -f compose.prod.yaml --env-file prod.env up -d --build
+```
+
+`prod.env` est lu par **Docker Compose**, pas par Symfony : `SERVER_NAME` est prise par
+Caddy avant même que PHP ne démarre, et un `.env.prod.local` serait cuit dans l'image, donc
+inéditable depuis la machine. Compose refuse de démarrer tant qu'une variable est vide.
+
+Au démarrage, le conteneur lance `betclash:prod:check` puis les migrations Doctrine, et ne
+sert **rien** si un secret vaut encore la valeur d'exemple du dépôt, si `APP_ENV` n'est pas
+`prod`, si les trois clés Mercure divergent ou si les assets n'ont pas été compilés dans
+l'image. La vérification est rejouable à tout moment :
+
+```bash
+docker compose -f compose.prod.yaml --env-file prod.env exec app php bin/console betclash:prod:check
+```
+
+Mettre à jour, c'est reconstruire : `up -d --build` refait l'image et rejoue les migrations.
+Pendant un évènement, les migrations doivent rester **additives** ([doc/09](doc/09-ci-cd.md)
+§3), et les déploiements sont gelés 48 h avant.
+
+### Si le certificat n'arrive pas
+
+`docker compose logs app` montre Caddy boucler sur l'obtention du certificat. Le repli tient
+en deux lignes de `prod.env`, **sans reconstruire l'image** :
+
+```
+SERVER_NAME=:80
+PUBLIC_ORIGIN=http://<l-ip-publique>
+```
+
+puis `up -d`. On sert alors en clair : `betclash:prod:check` le signale, le cookie de session
+part sans `Secure` ([doc/10](doc/10-securite.md) §1), et c'est à corriger dès que le DNS suit.
+
+### Sauvegardes
+
+Le service `backup` écrit un `pg_dump -Fc` dans `./backups` toutes les 15 minutes et ne garde
+que les 192 derniers fichiers, soit 48 h. Un dump qui échoue ne laisse **aucun** fichier, crie
+dans `docker compose logs backup`, et le service passe `unhealthy` dès que le plus récent a
+plus de 20 minutes — `docker compose ps` suffit à le voir.
+
+Les fichiers appartiennent à `BACKUP_UID:BACKUP_GID` (1000:1000 par défaut, le premier
+utilisateur d'une VM Ubuntu) : ils se copient sans `sudo`. **Emporter une copie hors de la
+machine reste un geste à faire** ([doc/09](doc/09-ci-cd.md) §4) — un `scp` depuis un poste de
+la salle suffit, et c'est la seule protection contre la perte de la VM elle-même.
+
+### Restaurer
+
+Séquence jouée telle quelle, l'application arrêtée d'abord — sinon `dropdb` bute sur les
+connexions ouvertes :
+
+```bash
+docker compose -f compose.prod.yaml --env-file prod.env stop app backup
+docker compose -f compose.prod.yaml --env-file prod.env exec -T database \
+    dropdb -U betclash --force betclash
+docker compose -f compose.prod.yaml --env-file prod.env exec -T database \
+    createdb -U betclash betclash
+docker compose -f compose.prod.yaml --env-file prod.env exec -T database \
+    pg_restore -U betclash -d betclash < backups/<le-dump-choisi>.dump
+docker compose -f compose.prod.yaml --env-file prod.env start app backup
+```
+
+On recrée la base, on ne restaure **pas** par-dessus : `pg_restore --data-only` bute sur les
+clés primaires, et vider d'abord est impossible — le trigger append-only du ledger refuse
+`TRUNCATE` ([doc/02](doc/02-base-de-donnees.md) §7).
+
+Ce que la restauration coûte : les téléphones gardent leur cookie et retrouvent leur session,
+**sauf** ceux entrés dans le quart d'heure perdu. Ceux-là devront rejoindre à nouveau, ce qui
+crée un nouveau participant recrédité de 100 jetons ; le rattachement propre attend les
+commandes de secours de MVP-26.
+
 ## Développement
 
 Les tickets du [plan MVP](doc/13-tickets.md) sont ouverts en

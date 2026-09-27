@@ -1,0 +1,26 @@
+# Ce qui n'a rien à faire dans l'image de production : l'étape de build
+# reconstruit `vendor/`, `assets/vendor/` et `public/assets/`.
+.git
+.github
+.sandcastle
+.claude
+.phpunit.cache
+.phpstan-cache
+node_modules
+vendor
+assets/vendor
+public/assets
+var
+design
+doc
+tests
+playwright.config.ts
+package.json
+package-lock.json
+compose.yaml
+compose.prod.yaml
+compose.prod.env.dist
+Makefile
+README.md
+.env.local
+.env.*.local
