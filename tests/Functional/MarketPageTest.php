@@ -250,6 +250,91 @@ final class MarketPageTest extends WebTestCase
         self::assertSame(90, $this->balance('Chloé'));
     }
 
+    #[TestDox('Avant toute mise, les deux camps sont offerts')]
+    public function testBeforeAnyStakeBothCampsAreOffered(): void
+    {
+        $crawler = $this->client->request('GET', $this->url());
+
+        self::assertCount(0, $crawler->filter('.slip__camps .segment__radio[disabled]'));
+        self::assertSelectorNotExists('.slip__locked');
+    }
+
+    #[TestDox("Une fois un camp tenu, l'autre est verrouillé sur le bulletin")]
+    public function testOnceACampIsBackedTheOtherIsLockedOnTheSlip(): void
+    {
+        $this->client->request('GET', $this->url());
+        $this->client->submitForm('Miser', ['outcome' => $this->outcomeId('Alice'), 'amount' => 10]);
+        $crawler = $this->client->followRedirect();
+
+        // Le camp tenu arrive coché — c'est le seul qu'elle peut jouer — et
+        // l'autre est hors d'atteinte avant qu'elle n'essaie (MVP-10b).
+        self::assertNotNull($crawler->filter('#camp-'.$this->outcomeId('Alice'))->attr('checked'));
+        self::assertNotNull($crawler->filter('#camp-'.$this->outcomeId('Bob'))->attr('disabled'));
+        self::assertNull($crawler->filter('#camp-'.$this->outcomeId('Alice'))->attr('disabled'));
+        self::assertSelectorTextContains('.slip__locked', 'Tu as déjà misé sur Alice. Retire ta mise pour changer de camp.');
+    }
+
+    #[TestDox("Le camp interdit posté malgré l'écran est refusé, et la page garde le bon camp coché")]
+    public function testTheForbiddenCampPostedAnywayIsRefused(): void
+    {
+        $this->client->request('GET', $this->url());
+        $this->client->submitForm('Miser', ['outcome' => $this->outcomeId('Alice'), 'amount' => 10]);
+        $crawler = $this->client->followRedirect();
+
+        // Le navigateur n'envoie pas un champ désactivé : ce chemin-là ne
+        // s'atteint qu'à la main, et c'est bien pour lui que la garde existe.
+        $this->client->request('POST', $this->url().'/bet', [
+            'outcome' => $this->outcomeId('Bob'),
+            'amount' => 5,
+            '_csrf_token' => $crawler->filter('.slip input[name="_csrf_token"]')->attr('value'),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.slip__error', 'Tu as déjà misé sur Alice');
+        self::assertSame(90, $this->balance('Chloé'));
+
+        // La saisie rejouée désigne un camp verrouillé : la page ne la coche
+        // pas, sinon la soumission suivante ne porterait plus aucun camp.
+        $refused = $this->client->getCrawler();
+        self::assertNotNull($refused->filter('#camp-'.$this->outcomeId('Alice'))->attr('checked'));
+        self::assertNull($refused->filter('#camp-'.$this->outcomeId('Bob'))->attr('checked'));
+    }
+
+    #[TestDox("Un refus d'une autre nature ne fait pas disparaître le camp tenu")]
+    public function testARefusalOfAnotherKindDoesNotHideTheBackedCamp(): void
+    {
+        $this->client->request('GET', $this->url());
+        $this->client->submitForm('Miser', ['outcome' => $this->outcomeId('Alice'), 'amount' => 10]);
+        $this->client->followRedirect();
+
+        // Au-delà du plafond : le refus parle d'argent, et le camp tenu reste
+        // dit — c'est lui qui explique pourquoi Bob est verrouillé.
+        $this->client->submitForm('Miser', ['outcome' => $this->outcomeId('Alice'), 'amount' => 50]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.slip__error', 'plafond');
+        self::assertSelectorTextContains('.slip__locked', 'Tu as déjà misé sur Alice');
+    }
+
+    #[TestDox("Un camp qui n'est pas du marché ne coche rien de travers")]
+    public function testACampThatIsNotOfThisMarketChecksNothingSideways(): void
+    {
+        $crawler = $this->client->request('GET', $this->url());
+
+        $this->client->request('POST', $this->url().'/bet', [
+            'outcome' => Uuid::v7()->toRfc4122(),
+            'amount' => 10,
+            '_csrf_token' => $crawler->filter('.slip input[name="_csrf_token"]')->attr('value'),
+        ]);
+
+        self::assertSelectorTextContains('.slip__error', 'Choisis un camp');
+
+        // La saisie rejouée ne désigne aucun camp du tableau : le bulletin
+        // revient sur le premier, pas sur rien du tout.
+        $refused = $this->client->getCrawler();
+        self::assertNotNull($refused->filter('#camp-'.$this->outcomeId('Alice'))->attr('checked'));
+    }
+
     #[TestDox('Un joueur du duel voit les cotes mais pas le formulaire')]
     public function testAPlayerOfTheDuelSeesTheOddsButNotTheForm(): void
     {

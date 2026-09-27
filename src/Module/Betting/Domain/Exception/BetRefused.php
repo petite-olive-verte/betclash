@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Betting\Domain\Exception;
 
+use App\Module\Betting\Domain\CampCommitment;
+
 /**
  * Un refus opposé au parieur, et sa raison en français
  * (doc/06-paris-et-cotes.md §5).
@@ -35,6 +37,19 @@ final class BetRefused extends \RuntimeException
         return new self(0 === $remaining
             ? 'Tu as atteint ton plafond sur ce marché.'
             : \sprintf('Ton plafond sur ce marché ne laisse plus que %d jeton%s.', $remaining, $remaining > 1 ? 's' : ''));
+    }
+
+    /**
+     * `CampAlreadyBacked` (doc/06-paris-et-cotes.md §5, MVP-10b). On parie sur
+     * quelqu'un, on ne parie pas sur les deux.
+     *
+     * Le message est celui que le bulletin affichait déjà avant l'essai : il
+     * vient du camp tenu, pas d'ici, pour que l'écran et la garde disent la
+     * même chose.
+     */
+    public static function campAlreadyBacked(CampCommitment $commitment): self
+    {
+        return new self($commitment->advice());
     }
 
     public static function ownDuel(): self

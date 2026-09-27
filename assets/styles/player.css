@@ -97,6 +97,13 @@
   color:var(--text);
   font-weight:700;
 }
+/* Le camp qu'on ne peut plus prendre : le radio est invisible, c'est donc son
+   libellé qui doit porter le refus — sinon « désactivé » ne se voit pas. */
+.segment__radio:disabled + .segment__choice{
+  opacity:.45;
+  cursor:not-allowed;
+  pointer-events:none;
+}
 
 .button{
   min-height:52px;
@@ -407,6 +414,9 @@
 
 .slip__line{display:flex; justify-content:space-between; gap:var(--sp-3); margin:0; font-size:var(--text-sm); color:var(--text-muted)}
 .slip__line-value{color:var(--text)}
+/* Le camp déjà tenu, dit avant l'essai : une précision, pas un échec — donc le
+   registre discret de `.slip__line`, pas le lavis d'erreur. */
+.slip__locked{margin:0; font-size:var(--text-sm); color:var(--text-muted)}
 .slip__error{
   margin:0;
   padding:var(--sp-3);

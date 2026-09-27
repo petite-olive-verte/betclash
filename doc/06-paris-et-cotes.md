@@ -118,6 +118,7 @@ Gardes, toutes testées :
 | Plafond : `Σ mises actives du joueur sur ce marché + amount ≤ floor(solde_de_référence × max_stake_ratio)` | `StakeCapExceeded` | `max_stake_ratio` (0,20) |
 | Pas sur son propre duel (participant ∈ {a, b}) | `OwnDuel` | `forbid_own_duel` |
 | Pas sur le match de son équipe (membre de a ou b) | `OwnTeamMatch` | `forbid_own_team_match` |
+| Un seul camp par marché : aucune mise active sur un **autre** camp (renforcer le sien reste permis ; retirer rend la main — ADR-019) | `CampAlreadyBacked` | — |
 | Participant `active` | `ParticipantInactive` | — |
 | Module actif, évènement `running` | `BettingUnavailable` | — |
 

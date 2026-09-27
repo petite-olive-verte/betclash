@@ -78,6 +78,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Amorce** | `house_seed` | Jetons de la maison posés sur chaque camp à l'ouverture (+5/+5) pour qu'il y ait toujours une cote. |
 | **Boost** | `house_boost` | Jetons de la maison ajoutés par le commissaire sur un camp délaissé. |
 | **Plafond** | `max_stake_ratio` | Part maximale de sa cagnotte misable sur un marché (20 %). |
+| **Camp tenu** | `CampCommitment` | Le camp sur lequel un parieur a encore au moins une mise. Tant qu'il en tient un, les autres camps de ce marché lui sont fermés : on parie sur quelqu'un, pas sur les deux. |
 | **Fermeture / Coup d'envoi** | `MarketClosed` | Moment où les mises ne sont plus acceptées : la première manche. |
 | **Règlement** | `Settlement`, `MarketSettled` | Distribution de la cagnotte aux gagnants, arrondie au jeton supérieur. |
 | **Remboursement / Annulation** | `MarketVoided` | Toutes les mises rendues : égalité, forfait, blessure, match arrangé. |

@@ -58,7 +58,7 @@ Un ticket = un commit ou deux. Ordre = dépendances. Les tailles sont en heures.
 | MVP-07 | `LedgerEntry` append-only (trigger anti-UPDATE/DELETE), `Wallet::balance()`, clé d'idempotence ; +100 à l'entrée | 1,5 |
 | MVP-08 | `Odds` + `Settlement` en domaine pur, **tests unitaires** sur l'exemple Alice/Bob et les propriétés d'arrondi | 1,5 |
 | MVP-09 | `Market`, `Outcome`, `Bet` ; `OpenMarket` (amorce +5/+5), `CloseMarket`, `SettleMarket`, `VoidMarket` (depuis open/closed ; le cas « après règlement » passe par la commande console) | 2 |
-| MVP-10 | `PlaceBet` transactionnel : `FOR UPDATE`, plafond 20 % sur la somme des mises du marché, pas son duel, solde, marché ouvert ; `WithdrawBet` | 2 |
+| MVP-10 | `PlaceBet` transactionnel : `FOR UPDATE`, plafond 20 % sur la somme des mises du marché, un seul camp par marché (MVP-10b), pas son duel, solde, marché ouvert ; `WithdrawBet` | 2 |
 | MVP-11 | Page marché joueur : deux tuiles de camp, cote + part + barre, formulaire de mise (5 · 10 · max), mes mises avec « retirer » ; Turbo Stream sur `market/{id}` ; Stimulus `odds` (flèche + pulsation) | 2 |
 
 ### Jour 3 — Duels

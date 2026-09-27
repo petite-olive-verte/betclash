@@ -381,6 +381,8 @@ Le total misé par camp **n'est pas stocké** : `SELECT outcome_id, SUM(amount) 
 
 Index `(market_id, status)`, `(participant_id, event_id)`. Un participant peut avoir **plusieurs mises** sur un même marché (il en ajoute) ; le plafond s'applique à la somme de ses mises actives sur ce marché.
 
+Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient Alice ne mise plus sur Bob tant qu'il ne l'a pas retirée (ADR-019). **Pas de contrainte SQL** — un index unique partiel sur `(market_id, participant_id)` filtré `status = 'active'` interdirait aussi de renforcer son camp, ce que la règle autorise. L'invariant tient dans `PlaceBet`, sous le `FOR UPDATE` de la ligne participant, et par ses tests.
+
 ### `bet_feed_item` — le fil du marché
 
 `id, event_id, kind enum (big_bet · upset · payout · boost · market_open · market_close), payload jsonb, created_at`. Table de présentation, purgeable. Alimentée par `Betting\Realtime\FeedProjector`.

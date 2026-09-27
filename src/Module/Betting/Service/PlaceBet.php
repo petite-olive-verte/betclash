@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Betting\Service;
 
+use App\Module\Betting\Domain\CampCommitment;
 use App\Module\Betting\Domain\Exception\BetRefused;
 use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
@@ -62,7 +63,7 @@ final readonly class PlaceBet
                 // sous sa protection, sinon on décide sur un solde périmé.
                 $entityManager->lock($participant, LockMode::PESSIMISTIC_WRITE);
 
-                $this->refuseUnlessAllowed($participant, $market, $amount);
+                $this->refuseUnlessAllowed($participant, $outcome, $amount);
 
                 $odds = $this->pools->odds($market);
 
@@ -113,13 +114,32 @@ final readonly class PlaceBet
     }
 
     /**
+     * Le camp que ce parieur tient sur ce marché — le verrouillage du bulletin,
+     * et la garde que la transaction revérifie sous verrou (MVP-10b).
+     *
+     * Même forme qu'`allowance()`, et pour la même raison : le repository rend
+     * des lignes, le domaine en fait une règle, et l'écran comme la transaction
+     * lisent cette règle-là — jamais deux calculs qui pourraient différer.
+     */
+    public function commitment(Market $market, Participant $participant): CampCommitment
+    {
+        return CampCommitment::fromCamps($this->bets->activeCampsOf($market, $participant));
+    }
+
+    /**
      * Les gardes, dans l'ordre où elles ont du sens pour celui qui les lit :
      * es-tu encore là, le guichet est-il ouvert, ta mise a-t-elle une forme,
-     * est-ce ton duel — ou le match de ton équipe —, as-tu les jetons, et
-     * enfin le plafond.
+     * est-ce ton duel — ou le match de ton équipe —, est-ce bien ton camp,
+     * as-tu les jetons, et enfin le plafond.
+     *
+     * Le camp passe avant l'argent, et ce n'est pas un détail : à plafond
+     * épuisé, deux refus s'appliquent, et c'est celui du camp qui dit quoi
+     * faire — retirer sa mise rouvre l'autre camp **et** rend la marge.
      */
-    private function refuseUnlessAllowed(Participant $participant, Market $market, int $amount): void
+    private function refuseUnlessAllowed(Participant $participant, Outcome $outcome, int $amount): void
     {
+        $market = $outcome->getMarket();
+
         if (ParticipantStatus::Active !== $participant->getStatus()) {
             throw BetRefused::participantInactive();
         }
@@ -134,6 +154,12 @@ final readonly class PlaceBet
 
         if ($this->roster->involves($market, $participant)) {
             throw SubjectType::TeamMatch === $market->getSubjectType() ? BetRefused::ownTeamMatch() : BetRefused::ownDuel();
+        }
+
+        $commitment = $this->commitment($market, $participant);
+
+        if (!$commitment->allows($outcome->getId()->toRfc4122())) {
+            throw BetRefused::campAlreadyBacked($commitment);
         }
 
         $allowance = $this->allowance($market, $participant);

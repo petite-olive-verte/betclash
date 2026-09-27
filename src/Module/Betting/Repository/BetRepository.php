@@ -43,6 +43,46 @@ final class BetRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les camps que ce parieur tient encore sur ce marché — un par camp où il a
+     * au moins une mise active (doc/06-paris-et-cotes.md §5, MVP-10b).
+     *
+     * Pendant de `activeStakeOf()` : même clause, une projection par camp
+     * plutôt qu'une somme. Le plafond demande « combien », la règle du camp
+     * demande « sur qui » — et une mise retirée ne tient plus rien, donc elle
+     * ne compte ici pas plus que là.
+     *
+     * Le libellé part avec la projection : c'est lui que le refus montre au
+     * parieur, et le relire ensuite ferait une requête de plus par camp.
+     *
+     * @return array<string, array{label: string, bets: int}> identifiant du camp => son libellé et le nombre de mises encore posées dessus
+     */
+    public function activeCampsOf(Market $market, Participant $participant): array
+    {
+        $rows = $this->createQueryBuilder('b')
+            ->select('o.id AS id', 'o.label AS label', 'COUNT(b.id) AS bets')
+            ->join('b.outcome', 'o')
+            ->andWhere('b.market = :market')
+            ->andWhere('b.participant = :participant')
+            ->andWhere('b.status = :active')
+            ->setParameter('market', $market)
+            ->setParameter('participant', $participant)
+            ->setParameter('active', BetStatus::Active)
+            ->groupBy('o.id')
+            ->addGroupBy('o.label')
+            ->orderBy('o.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        $camps = [];
+
+        foreach ($rows as $row) {
+            $camps[$row['id']->toRfc4122()] = ['label' => $row['label'], 'bets' => $row['bets']];
+        }
+
+        return $camps;
+    }
+
+    /**
      * Ce qu'un parieur a posé sur un marché, retraits et règlements compris —
      * la section « mes mises » de la page marché (MVP-11).
      *

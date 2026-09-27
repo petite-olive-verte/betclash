@@ -20,6 +20,7 @@ use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Event\BetPlaced;
 use App\Module\Betting\Event\BetWithdrawn;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Repository\BetRepository;
 use App\Module\Betting\Service\CloseMarket;
 use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\MarketPools;
@@ -156,6 +157,92 @@ final class PlaceBetTest extends KernelTestCase
         self::assertSame(0, $this->allowance($second, 'Chloé'));
     }
 
+    #[TestDox("L'autre camp se ferme dès qu'on en tient un")]
+    public function testTheOtherCampClosesAsSoonAsOneIsBacked(): void
+    {
+        $market = $this->open();
+
+        $this->place('Chloé', $this->outcome($market, 'Alice'), 10);
+
+        $this->expectException(BetRefused::class);
+        $this->expectExceptionMessage('Tu as déjà misé sur Alice. Retire ta mise pour changer de camp.');
+
+        $this->place('Chloé', $this->outcome($market, 'Bob'), 10);
+    }
+
+    #[TestDox('Renforcer son camp reste permis, sous plafond')]
+    public function testReinforcingOnesOwnCampStaysAllowed(): void
+    {
+        $market = $this->open();
+        $onAlice = $this->outcome($market, 'Alice');
+
+        $this->place('Chloé', $onAlice, 10);
+        $this->place('Chloé', $onAlice, 5);
+
+        self::assertSame(100 - 15, $this->balance('Chloé'));
+        self::assertSame(5, $this->allowance($market, 'Chloé'));
+
+        // Trois mises sur le même camp : le refus de l'autre camp accorde son
+        // pluriel sur le nombre de mises, pas sur le nombre de camps.
+        $this->place('Chloé', $onAlice, 5);
+
+        $this->expectException(BetRefused::class);
+        $this->expectExceptionMessage('Retire tes mises pour changer de camp.');
+
+        $this->place('Chloé', $this->outcome($market, 'Bob'), 1);
+    }
+
+    #[TestDox('Le camp tenu se compte marché par marché')]
+    public function testTheBackedCampIsCountedMarketByMarket(): void
+    {
+        $first = $this->open();
+        $second = $this->open();
+
+        $this->place('Chloé', $this->outcome($first, 'Alice'), 10);
+        $bet = $this->place('Chloé', $this->outcome($second, 'Bob'), 10);
+
+        // Choisir Alice sur un duel n'engage rien sur le duel voisin.
+        self::assertSame(BetStatus::Active, $bet->getStatus());
+        self::assertSame(100 - 20, $this->balance('Chloé'));
+    }
+
+    #[TestDox('Une mise refusée ne laisse aucune trace au livre de comptes')]
+    public function testARefusedBetLeavesNoTraceInTheLedger(): void
+    {
+        $market = $this->open();
+
+        $this->place('Chloé', $this->outcome($market, 'Alice'), 10);
+
+        try {
+            $this->place('Chloé', $this->outcome($market, 'Bob'), 10);
+            self::fail('La mise sur l\'autre camp aurait dû être refusée.');
+        } catch (BetRefused) {
+        }
+
+        // La garde refuse avant d'écrire : ni débit, ni ligne de mise.
+        self::assertSame(100 - 10, $this->balance('Chloé'));
+        self::assertCount(1, $this->entries(LedgerKind::BetStake));
+        self::assertCount(1, self::getContainer()->get(BetRepository::class)->actives($market));
+    }
+
+    #[TestDox('Le plafond épuisé ne masque pas le refus du camp')]
+    public function testAnExhaustedCapDoesNotMaskTheCampRefusal(): void
+    {
+        $market = $this->open();
+
+        $this->place('Chloé', $this->outcome($market, 'Alice'), 20);
+
+        self::assertSame(0, $this->allowance($market, 'Chloé'));
+
+        // À plafond épuisé, deux refus s'appliquent. C'est celui du camp qui
+        // sort : retirer sa mise rend aussi la marge, donc c'est le seul des
+        // deux messages qui dit quoi faire.
+        $this->expectException(BetRefused::class);
+        $this->expectExceptionMessage('Tu as déjà misé sur Alice');
+
+        $this->place('Chloé', $this->outcome($market, 'Bob'), 1);
+    }
+
     #[TestDox('On ne parie pas sur son propre duel')]
     public function testNobodyBetsOnTheirOwnDuel(): void
     {
@@ -259,6 +346,8 @@ final class PlaceBetTest extends KernelTestCase
         $this->withdraw($bet, 'Chloé');
 
         self::assertSame(20, $this->allowance($market, 'Chloé'));
+        // Et c'est aussi ce qui rend la main sur le camp : une mise retirée ne
+        // tient plus rien, donc l'autre camp se rouvre (MVP-10b).
         self::assertSame(20, $this->place('Chloé', $this->outcome($market, 'Bob'), 20)->getAmount());
     }
 

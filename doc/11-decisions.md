@@ -133,6 +133,21 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ---
 
+## ADR-019 — Un parieur ne tient qu'un camp par marché, et la règle passe avant l'argent
+
+**Contexte.** La partie de test du 26 septembre 2026 a montré qu'on pouvait miser sur **les deux** camps d'un même duel (#94) : le plafond compte la somme des mises actives sur un marché (ADR-005) sans jamais regarder sur quel camp elles portent. Se couvrir des deux côtés vide le marché du seul geste qu'il demande — choisir.
+
+**Décision.** Quatre arbitrages.
+
+1. **Un seul camp, pas une seule mise.** Renforcer son camp reste permis dans la limite du plafond ; c'est **l'autre** camp qui se ferme. La règle s'énonce « aucun autre camp tenu », formulation qui répond juste aussi bien pour zéro camp tenu que pour deux — un état qu'aucun chemin de l'application ne produit plus, où plus rien ne se pose et où seul un retrait ramène vers la règle. La lecture concurrente (« une seule mise par marché, point ») a été écartée : elle rendrait le plafond, son bouton « max » et sa ligne d'écran sans objet, pour un gain de jeu nul.
+2. **Changer d'avis passe par le retrait**, tant que le marché est ouvert : une mise `withdrawn` ne tient plus de camp. Rien de neuf — c'est « modifier = retirer + reposer » (doc/06 §6).
+3. **Le camp passe avant l'argent** dans l'ordre des gardes de `PlaceBet` : à plafond épuisé, deux refus s'appliquent, et c'est celui du camp qui dit quoi faire, puisque retirer sa mise rouvre l'autre camp **et** rend la marge. Ce qui passe avant lui ne se discute pas — es-tu encore là, le guichet est-il ouvert, ta mise a-t-elle une forme, est-ce ton propre duel : des faits, pas des choix.
+4. **Pas de contrainte en base.** « Un seul camp » n'a pas de forme d'unicité : un index unique partiel interdirait de renforcer son camp, et l'exprimer demanderait un trigger. L'invariant tient dans `PlaceBet`, sous le `FOR UPDATE` de la ligne participant — le même verrou que le plafond et que `WithdrawBet`, donc deux téléphones du même parieur ne peuvent pas s'y glisser.
+
+**Conséquences.** ADR-005 ne bouge pas : ni le solde de référence, ni le plafond, ni ce qui reste à miser. La phrase montrée au parieur vit dans le domaine, une seule fois, et sert les deux surfaces — le bulletin la dit avant l'essai, le refus la répète après. Les marchés annexes (`exact_score`, `margin`, `best_player`, doc/06 §9) devront qualifier la règle le jour où ils s'ouvriront : sur quatre camps, « un seul camp » est une autre promesse produit. Les paires posées avant la garde ne sont pas migrées : il n'existe pas de données déployées, et le règlement reste juste sur un parieur présent des deux côtés — il gagne d'un côté, perd de l'autre.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |
