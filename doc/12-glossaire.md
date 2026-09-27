@@ -22,6 +22,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Phase** | `Phase` | Tranche du programme (« Samedi — duels »), typée par ce qu'elle déclenche : `duels`, `draft`, `team_matches`, `vote`, `ceremony`. Une seule active à la fois. |
 | **Lancement de la partie** | `Launch`, `Event::isRunning()`, `ChangePhase::start()` | Le passage `open → running`, qui ouvre tout ce qui touche aux points et aux jetons (doc/03-flow-partie.md §1). `Launch::obstacle()` rend la phrase qu'un desk oppose tant que ce geste n'a pas eu lieu, en nommant le geste qu'on allait faire ; le refus opposé au parieur est `BetRefused::bettingUnavailable()`, écrit pour un autre lecteur (#96). |
 | **Code de partie** | `join_code` | 6 caractères affichés sur l'écran maître pour rejoindre. |
+| **Partie de test** | `Playtest`, `betclash:playtest` | Un évènement jetable monté à côté de l'édition, pour une répétition : même programme et même catalogue, son propre slug daté et son propre code. Son commissaire y entre sous le pseudo « Arbitre », en spectateur, et `bin/playtest` ouvre les fenêtres qui vont avec (MVP-27b). |
 | **Lobby** | topic `lobby` | La salle d'attente avant le lancement : liste vivante des participants. |
 | **Participant** | `Participant` | Une personne dans **un** évènement : pseudo, avatar, rôle. Porte les points et les jetons. |
 | **Compte** | `User` | Identité persistante optionnelle, rattachée à 0..n participants. Obligatoire pour l'organisateur. |

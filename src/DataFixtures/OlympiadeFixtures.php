@@ -111,13 +111,19 @@ final readonly class OlympiadeFixtures
 
     /**
      * Crée l'évènement, son programme et son catalogue, puis ouvre le lobby.
+     *
+     * Le slug et le nom sont facultatifs : sans eux, c'est l'édition de
+     * `config/betclash.yaml` qui naît, et `betclash:seed` ne change pas. Les
+     * passer donne le **même programme et le même catalogue** sous une autre
+     * identité — c'est ce dont une partie de test a besoin pour coexister avec
+     * l'Olympiade, que `uniq_core_event_slug` protège (MVP-27b, #118).
      */
-    public function load(): Event
+    public function load(?string $slug = null, ?string $name = null): Event
     {
         $event = new Event(
-            $this->config->event->name,
+            $name ?? $this->config->event->name,
             $this->config->event->edition,
-            $this->config->event->slug,
+            $slug ?? $this->config->event->slug,
             $this->config->event->timezone,
             $this->config->event->startsAt,
             $this->config->event->endsAt,
