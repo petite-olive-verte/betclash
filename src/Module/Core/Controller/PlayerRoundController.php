@@ -59,6 +59,9 @@ final class PlayerRoundController extends AbstractController
         return $this->render('player/round.html.twig', [
             'event' => $event,
             'identity' => $identity,
+            // Qui lit, pour que la carte de son propre duel ne l'invite pas à
+            // miser dessus (`GridDuel::involves()`, #95).
+            'me' => $identity->participantId->toRfc4122(),
             'rounds' => $rounds,
             // L'adresse du marché de chaque duel, quand il en a un : une ligne
             // sans marché ne devient pas un lien mort (récit 4).
