@@ -128,17 +128,28 @@ final readonly class PlaceBet
 
     /**
      * Les gardes, dans l'ordre où elles ont du sens pour celui qui les lit :
-     * es-tu encore là, le guichet est-il ouvert, ta mise a-t-elle une forme,
+     * la partie est-elle lancée, es-tu encore là, le guichet est-il ouvert,
+     * ta mise a-t-elle une forme,
      * est-ce ton duel — ou le match de ton équipe —, est-ce bien ton camp,
      * as-tu les jetons, et enfin le plafond.
      *
      * Le camp passe avant l'argent, et ce n'est pas un détail : à plafond
      * épuisé, deux refus s'appliquent, et c'est celui du camp qui dit quoi
      * faire — retirer sa mise rouvre l'autre camp **et** rend la marge.
+     *
+     * La partie passe avant tout le reste (MVP-19b, #96) : tant qu'elle n'est
+     * pas lancée, rien de ce qui touche aux jetons n'existe, et le guichet,
+     * le camp ou le plafond n'ont rien à dire de plus.
      */
     private function refuseUnlessAllowed(Participant $participant, Outcome $outcome, int $amount): void
     {
         $market = $outcome->getMarket();
+
+        $event = $market->getEvent();
+
+        if (!$event->isRunning()) {
+            throw BetRefused::bettingUnavailable($event->getStatus());
+        }
 
         if (ParticipantStatus::Active !== $participant->getStatus()) {
             throw BetRefused::participantInactive();

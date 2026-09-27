@@ -27,6 +27,7 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -44,6 +45,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class WithdrawParticipantTest extends KernelTestCase
 {
     use ChoosesTheGameOfTheRound;
+
+    use StartsTheGame;
 
     private Event $event;
 
@@ -69,6 +72,10 @@ final class WithdrawParticipantTest extends KernelTestCase
         foreach (['Alice', 'Bob', 'Chloé', 'David'] as $nickname) {
             $this->players[$nickname] = $this->player($nickname);
         }
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // il n'y a ni tour ni marché (MVP-19b, #96).
+        self::startTheGame($this->event);
     }
 
     #[TestDox('Un joueur en forfait quitte l\'appariement')]

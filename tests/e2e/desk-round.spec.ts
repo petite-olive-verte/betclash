@@ -1,4 +1,4 @@
-import { expect, fillJoinForm, resetRateLimits, test } from './betclash'
+import { expect, fillJoinForm, resetRateLimits, startTheGame, test } from './betclash'
 
 /**
  * Le desk du commissaire : choisir le jeu du tour, le générer, le relire, le
@@ -40,6 +40,11 @@ test('Le commissaire génère un tour, le relit, puis le publie', async ({
   // Promu, le lien du lobby mène désormais au desk.
   await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
   await expect(page).toHaveURL(`/e/${joinCode}/desk`)
+
+  // Sans partie lancée, le desk ne génère rien (#96). Ce qu'il affiche alors se
+  // vérifie dans `BeforeTheStartTest` : ici on ne fait que le geste, et il est
+  // idempotent — un réessai retrouve la partie déjà lancée.
+  await startTheGame(page, joinCode)
 
   // Le numéro n'est pas figé : une reprise du cas repart du tour suivant.
   const generate = page.getByRole('button', { name: /Générer le tour \d+/ })

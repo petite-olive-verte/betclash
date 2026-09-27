@@ -39,6 +39,9 @@ const serverEnv = {
   MERCURE_PUBLIC_URL: `${baseURL}/.well-known/mercure`,
 }
 
+/** Les cas qui ont besoin d'une partie lancée, et eux seuls. */
+const LAUNCHED = ['desk-round.spec.ts', 'desk-scoring.spec.ts', 'master-screen.spec.ts']
+
 export default defineConfig({
   testDir: 'tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
@@ -62,7 +65,34 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
 
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  /**
+   * Deux projets, et un seul navigateur : Chromium, le seul de l'image. Ce
+   * qui les sépare, c'est le **moment** de la partie qu'ils décrivent.
+   *
+   * La suite partage une seule base et une seule partie, semée par
+   * `globalSetup`. Depuis #96 elle a donc un avant et un après : une partie
+   * lancée fait entrer tout arrivant comme spectateur
+   * (doc/05-flow-invitation.md §4), donc un cas qui la lance rendrait faux,
+   * sans le dire, « on entre en joueur » et le lobby maître. `salle` passe
+   * d'abord, `partie` en dépend et suit.
+   *
+   * Seul `partie` est énuméré, et `salle` prend tout le reste : un cas neuf
+   * tombe donc dans la salle plutôt que dans aucun projet — il tournerait
+   * sinon nulle part, sans que rien ne le dise.
+   */
+  projects: [
+    {
+      name: 'salle',
+      testIgnore: LAUNCHED,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'partie',
+      testMatch: LAUNCHED,
+      dependencies: ['salle'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+  ],
 
   webServer: {
     // Symfony CLI garde trace du dernier serveur lancé pour ce dossier : sans

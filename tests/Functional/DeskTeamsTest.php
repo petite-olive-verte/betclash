@@ -18,6 +18,7 @@ use App\Module\Duels\Entity\RankingSnapshot;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -34,6 +35,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskTeamsTest extends WebTestCase
 {
+    use StartsTheGame;
+
     private const string PASSWORD = 'change-moi';
 
     /** Les joueurs entrés dans la partie, dans l'ordre où ils arrivent. */
@@ -67,6 +70,13 @@ final class DeskTeamsTest extends WebTestCase
         }
 
         $this->joins('Olive');
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // le desk des équipes n'a rien à générer du tout (MVP-19b, #96). Ce
+        // qu'il dit avant le lancement, c'est `BeforeTheStartTest` qui le
+        // regarde.
+        self::startTheGameOf($this->code);
+
         $this->takesTheDesk();
     }
 
@@ -465,7 +475,10 @@ final class DeskTeamsTest extends WebTestCase
     {
         $event = $this->event();
         $phases = self::getContainer()->get(ChangePhase::class);
-        $phases->start($event);
+
+        // La partie est déjà lancée depuis la mise en place (#96) : ici on ne
+        // fait que dérouler le programme jusqu'au dimanche.
+        self::startTheGame($event);
 
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);

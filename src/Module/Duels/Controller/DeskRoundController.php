@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Controller;
 
+use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Domain\Exception\InvalidRound;
@@ -76,7 +77,10 @@ final class DeskRoundController extends DeskController
         return $this->onDesk($code, function (Event $event) use ($request): Response {
             $preview = $this->stored($request, $event);
 
-            if (!$preview instanceof RoundPreview) {
+            // Un aperçu composé avant le lancement survivrait en session : le
+            // montrer offrirait un « Publier » qui échouerait (#96). La liste
+            // des tours, elle, dit ce qui manque.
+            if (!$preview instanceof RoundPreview || !$event->isRunning()) {
                 return $this->redirectToRoute('desk', ['code' => $event->getJoinCode()->value]);
             }
 
@@ -128,10 +132,31 @@ final class DeskRoundController extends DeskController
             'unplayed' => $this->unplayedGames->of($event),
             // Ce qui empêche de générer, dit avec les mots du refus : l'écran
             // ne réécrit pas de son côté ce que la garde sait déjà dire.
-            'obstacle' => $this->unplayedGames->obstacle($event),
+            'obstacle' => $this->obstacle($event),
+            // Le chemin de sortie n'existe que pour une partie qu'on peut
+            // encore lancer : une partie finie ne se relance pas, et le desk
+            // ne doit pas montrer un bouton qui n'a plus d'objet (#96). La
+            // distinction vient de `Launch`, comme la phrase.
+            'launchable' => Launch::launchable($event->getStatus()),
             'preview' => $this->stored($request, $event),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    /**
+     * Ce qui empêche de générer un tour, dans l'ordre où le commissaire doit
+     * l'apprendre.
+     *
+     * La partie non lancée passe avant le catalogue, et avant la reprise d'un
+     * aperçu (MVP-19b, #96) : c'est la seule des trois situations qui explique
+     * aussi pourquoi les deux autres n'ont pas de sens, et le catalogue se
+     * remplit de toute façon avant le lancement (ADR-017). L'ordre inverse
+     * enverrait ajouter un jeu alors que le vrai geste est de lancer.
+     */
+    private function obstacle(Event $event): ?string
+    {
+        return Launch::obstacle($event->getStatus(), GenerateRound::GESTURE)
+            ?? $this->unplayedGames->obstacle($event);
     }
 
     private function stored(Request $request, Event $event): ?RoundPreview

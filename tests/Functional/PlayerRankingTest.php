@@ -31,6 +31,7 @@ use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\CastVote;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -51,6 +52,8 @@ use Symfony\Component\Uid\Uuid;
 final class PlayerRankingTest extends WebTestCase
 {
     use ChoosesTheGameOfTheRound;
+
+    use StartsTheGame;
 
     private KernelBrowser $client;
 
@@ -290,6 +293,10 @@ final class PlayerRankingTest extends WebTestCase
     private function settleADuel(): void
     {
         $event = $this->participant('Alice')->getEvent();
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // il n'y a ni tour ni marché (MVP-19b, #96).
+        self::startTheGame($event);
         $round = self::getContainer()->get(PublishRound::class)(
             $event,
             self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
@@ -304,6 +311,9 @@ final class PlayerRankingTest extends WebTestCase
 
     private function bets(string $bettor, string $on, int $amount): void
     {
+        // Aucun guichet n'ouvre avant le lancement (MVP-19b, #96).
+        self::startTheGame($this->participant($on)->getEvent());
+
         $market = self::getContainer()->get(OpenMarket::class)(
             $this->participant($on)->getEvent(),
             SubjectType::Duel,

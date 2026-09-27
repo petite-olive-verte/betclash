@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Service;
 
+use App\Module\Core\Domain\Launch;
 use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
@@ -34,11 +35,17 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * l'amorce de la maison. Un bye n'annonce rien — sans adversaire, il n'y a
  * pas de camp adverse, donc pas de cote.
  *
+ * Rien avant le lancement : un aperçu vit en session entre le geste qui le
+ * compose et celui qui le publie, et rien n'empêchait jusqu'ici qu'il y soit
+ * entré avant que la partie ne soit lancée (MVP-19b, #96).
+ *
  * Tout est écrit dans une transaction : un tour à moitié publié laisserait des
  * joueurs sans duel et des marchés sans sujet.
  */
 final readonly class PublishRound
 {
+    public const string GESTURE = 'de publier un tour';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private RoundRepository $rounds,
@@ -51,6 +58,12 @@ final readonly class PublishRound
 
     public function __invoke(Event $event, RoundPreview $preview): Round
     {
+        $obstacle = Launch::obstacle($event->getStatus(), self::GESTURE);
+
+        if (null !== $obstacle) {
+            throw new InvalidRound($obstacle);
+        }
+
         if ($this->rounds->lastNumber($event) >= $preview->number) {
             throw new InvalidRound(\sprintf('Le tour %d est déjà publié. Régénère l\'aperçu.', $preview->number));
         }
@@ -123,7 +136,10 @@ final readonly class PublishRound
      *
      * Une phase seulement `pending`, en revanche, laisse publier : on ne
      * refuse que ce qui est certainement faux, et non un commissaire qui a
-     * simplement pris de l'avance sur son programme.
+     * simplement pris de l'avance sur son programme. Le préalable a changé
+     * depuis #96 : la partie, elle, doit être lancée, et c'est une garde en
+     * amont qui le vérifie — donc « pris de l'avance » veut désormais dire
+     * « sur une partie en cours », et non « sur une partie qui dort ».
      */
     private function duelsPhase(Event $event): Phase
     {

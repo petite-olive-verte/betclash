@@ -137,6 +137,18 @@ class Event
         return $this->status;
     }
 
+    /**
+     * La partie est-elle lancée ?
+     *
+     * La question que trois modules posent avant d'écrire quoi que ce soit qui
+     * touche aux points ou aux jetons (MVP-19b, #96), et que le desk pose avant
+     * d'afficher un formulaire. `Core\Domain\Launch` en tire la phrase.
+     */
+    public function isRunning(): bool
+    {
+        return EventStatus::Running === $this->status;
+    }
+
     public function getStartsAt(): \DateTimeImmutable
     {
         return $this->startsAt;

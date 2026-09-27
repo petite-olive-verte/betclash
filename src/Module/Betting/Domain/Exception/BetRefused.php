@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Betting\Domain\Exception;
 
 use App\Module\Betting\Domain\CampCommitment;
+use App\Module\Core\Domain\EventStatus;
 
 /**
  * Un refus opposé au parieur, et sa raison en français
@@ -17,6 +18,27 @@ use App\Module\Betting\Domain\CampCommitment;
  */
 final class BetRefused extends \RuntimeException
 {
+    /**
+     * `BettingUnavailable` (doc/06-paris-et-cotes.md §5, MVP-19b, #96). Rien
+     * qui touche aux jetons n'existe avant le lancement de la partie
+     * (doc/03-flow-partie.md §1).
+     *
+     * Le message ne vient pas de `Core\Domain\Launch`, qui parle au desk : un
+     * parieur ne lance pas la partie, et « lance-la depuis la direction » ne
+     * lui dirait rien. Il lit l'attente, pas la consigne.
+     *
+     * Le nom est celui du tableau du §5, qui écrit « Module actif, évènement
+     * `running` ». Seule la seconde moitié est vraie ici : rien dans le MVP ne
+     * désactive Betting, et `PlaceBet` ne lit nulle part l'activation des
+     * modules. Le nom laisse la place à la première moitié, le jour venu.
+     */
+    public static function bettingUnavailable(EventStatus $status): self
+    {
+        return new self(EventStatus::Open === $status
+            ? 'Les paris ouvriront avec la partie.'
+            : \sprintf('La partie est %s : on ne mise plus.', $status->label()));
+    }
+
     public static function marketClosed(): self
     {
         return new self('Le guichet est fermé : le duel a commencé.');

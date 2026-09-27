@@ -30,7 +30,16 @@
             {% endfor %}
         </div>
 
-        {% if preview %}
+        {% if not event.running %}
+            {# La partie n'est pas lancée : ni aperçu ni formulaire n'ont de
+               sens tant qu'elle dort, et le geste qui débloque est ailleurs
+               (MVP-19b, #96). La phrase vient de la garde ; le lien, lui, est
+               de la navigation. #}
+            <p class="card__note push">{{ obstacle }}</p>
+            {% if launchable %}
+                <a class="button" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie</a>
+            {% endif %}
+        {% elseif preview %}
             <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
                 Reprendre l'aperçu du tour {{ preview.number }}
             </a>
