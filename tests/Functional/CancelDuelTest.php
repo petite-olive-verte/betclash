@@ -30,6 +30,7 @@ use App\Module\Duels\Service\CancelDuel;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Tests\Support\SpyBus;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -46,6 +47,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class CancelDuelTest extends KernelTestCase
 {
+    use StartsTheGame;
+
     private Event $event;
 
     private Participant $alice;
@@ -74,6 +77,11 @@ final class CancelDuelTest extends KernelTestCase
         $this->alice = $this->player('Alice');
         $this->bob = $this->player('Bob');
         $this->chloe = $this->player('Chloé');
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // il n'y a ni duel ni marché (MVP-19b, #96).
+        self::startTheGame($this->event);
+
         $this->duel = $this->announce();
 
         SpyBus::forget();

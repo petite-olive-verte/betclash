@@ -1,4 +1,4 @@
-import { expect, fillJoinForm, resetRateLimits, test } from './betclash'
+import { expect, fillJoinForm, resetRateLimits, startTheGame, test } from './betclash'
 
 /**
  * Le desk du greffier : trouver son duel dans la liste, taper les manches,
@@ -39,6 +39,10 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await page.fill('#password', PASSWORD)
   await page.getByRole('button', { name: 'Prendre le desk' }).click()
   await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+
+  // La partie est peut-être déjà lancée par un cas précédent : le geste est
+  // idempotent, et sans lui il n'y aurait pas de tour à générer (#96).
+  await startTheGame(page, joinCode)
 
   // Un tour à saisir, d'abord : c'est le geste du commissaire (MVP-13).
   const generate = page.getByRole('button', { name: /Générer le tour \d+/ })

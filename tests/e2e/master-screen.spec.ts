@@ -1,4 +1,4 @@
-import { expect, fillJoinForm, resetRateLimits, test } from './betclash'
+import { expect, fillJoinForm, resetRateLimits, startTheGame, test } from './betclash'
 
 /**
  * L'écran maître au-delà du lobby (MVP-18) : le commissaire choisit une vue
@@ -44,6 +44,10 @@ test("Le commissaire pose la grille au mur, et le mur la montre", async ({
   await page.fill('#password', PASSWORD)
   await page.getByRole('button', { name: 'Prendre le desk' }).click()
   await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+
+  // La partie est peut-être déjà lancée par un cas précédent : le geste est
+  // idempotent, et sans lui il n'y aurait pas de tour à générer (#96).
+  await startTheGame(page, joinCode)
 
   const generate = page.getByRole('button', { name: /Générer le tour \d+/ })
   const number = Number(/\d+/.exec((await generate.textContent()) ?? '')?.[0])

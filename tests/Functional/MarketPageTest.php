@@ -16,6 +16,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Entity\Participant;
 use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -36,6 +37,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class MarketPageTest extends WebTestCase
 {
+    use StartsTheGame;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -68,6 +71,9 @@ final class MarketPageTest extends WebTestCase
 
         // Le téléphone qui reste en main pour toute la suite est celui de Chloé.
         $this->joins('Chloé');
+
+        // Aucun guichet n'ouvre avant le lancement (MVP-19b, #96).
+        self::startTheGameOf($this->code);
 
         $this->marketId = $this->open('Alice', 'Bob');
     }

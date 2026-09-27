@@ -44,6 +44,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final readonly class GenerateTeamMatches
 {
+    public const string GESTURE = 'de poser les matchs d\'équipe';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private TeamRepository $teams,
@@ -59,6 +61,15 @@ final readonly class GenerateTeamMatches
      */
     public function __invoke(Event $event): array
     {
+        // Redondante avec la garde de phase — aucune phase n'est active tant
+        // que la partie n'est pas lancée — et gardée telle quelle (MVP-19b,
+        // #96). Poser le round robin ouvre six marchés d'un coup : la
+        // déduction à deux pas ne suffit pas pour un geste de cette portée, et
+        // c'est exactement ce que le 26 septembre a coûté.
+        if (!$event->isRunning()) {
+            return [];
+        }
+
         $phase = $this->teamMatchesPhase($event);
 
         if (!$phase instanceof Phase || $this->matches->phaseHasMatches($phase)) {

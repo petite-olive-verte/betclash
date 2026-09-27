@@ -10,6 +10,7 @@ use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Tests\Support\SpyHub;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -27,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskScoringTest extends WebTestCase
 {
+    use StartsTheGame;
+
     private const string PASSWORD = 'change-moi';
 
     private KernelBrowser $client;
@@ -59,6 +62,11 @@ final class DeskScoringTest extends WebTestCase
 
         // Le téléphone qui reste en main est celui du greffier.
         $this->joins('David');
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // il n'y a ni tour ni duel à saisir (MVP-19b, #96).
+        self::startTheGameOf($this->code);
+
         $this->takesTheDesk();
         $this->publishes();
     }

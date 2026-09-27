@@ -15,6 +15,7 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -34,6 +35,8 @@ use Symfony\Component\Uid\Uuid;
 final class DeskRoundTest extends WebTestCase
 {
     use ChoosesTheGameOfTheRound;
+
+    use StartsTheGame;
 
     private const string PASSWORD = 'change-moi';
 
@@ -67,6 +70,11 @@ final class DeskRoundTest extends WebTestCase
 
         // Le téléphone qui reste en main est celui du commissaire.
         $this->joins('David');
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // aucun tour ne se génère (MVP-19b, #96). Ce que le desk montre avant
+        // le lancement, c'est `BeforeTheStartTest` qui le regarde.
+        self::startTheGameOf($this->code);
     }
 
     #[TestDox("Un téléphone qui n'est pas de la partie est renvoyé à l'entrée")]

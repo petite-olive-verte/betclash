@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Service;
 
+use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -28,12 +29,19 @@ use App\Module\Duels\Repository\RoundRepository;
  * week-end — puis appelle le domaine pur et rend un aperçu. C'est le
  * commissaire qui décide ensuite : publier, ou régénérer.
  *
+ * Rien avant le lancement : tant que la partie n'est pas `running`, il n'y a
+ * pas de tour à composer (MVP-19b, #96, doc/03-flow-partie.md §1). La garde
+ * passe en premier, parce qu'une partie non lancée rend sans objet tout ce qui
+ * vient après — le catalogue, l'effectif, le classement.
+ *
  * Le seed est le **numéro du tour**. Deux générations du même tour rendent
  * donc le même appariement tant que rien n'a bougé : le commissaire qui
  * recharge sa page ne voit pas les duels changer sous ses yeux.
  */
 final readonly class GenerateRound
 {
+    public const string GESTURE = 'de générer un tour';
+
     public function __construct(
         private RoundRepository $rounds,
         private DuelRepository $duels,
@@ -44,6 +52,12 @@ final readonly class GenerateRound
 
     public function __invoke(Event $event, string $gameId): RoundPreview
     {
+        $obstacle = Launch::obstacle($event->getStatus(), self::GESTURE);
+
+        if (null !== $obstacle) {
+            throw new InvalidRound($obstacle);
+        }
+
         $number = $this->rounds->lastNumber($event) + 1;
         $game = $this->unplayedGames->refuseUnlessPlayable($event, $gameId);
 

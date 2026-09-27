@@ -13,8 +13,11 @@ use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\LedgerEntryRepository;
 use App\Module\Betting\Repository\MarketRepository;
+use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
@@ -31,12 +34,14 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\CancelDuel;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
+use App\Module\Duels\Service\UnplayedGames;
 use App\Module\Games\Contract\CatalogueEntry;
+use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
-use App\Module\Games\Service\RetireGame;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyBus;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -57,6 +62,7 @@ use Symfony\Component\Uid\Uuid;
 final class RoundTest extends KernelTestCase
 {
     use ChoosesTheGameOfTheRound;
+    use StartsTheGame;
 
     private Event $event;
 
@@ -321,6 +327,9 @@ final class RoundTest extends KernelTestCase
     #[TestDox("On n'apparie pas un tour à un seul joueur")]
     public function testARoundIsNotPairedForASingleplayer(): void
     {
+        // Une partie se lance à deux participants, et n'apparie qu'à deux
+        // **joueurs** : la spectatrice permet le lancement sans peupler le tour.
+        $this->player('Zoé', ParticipantRole::Spectator);
         $this->players('Alice');
 
         $this->expectException(InvalidRound::class);
@@ -356,11 +365,15 @@ final class RoundTest extends KernelTestCase
         $game = self::nextGame($this->event);
         $preview = $this->generate($game->id->toRfc4122());
 
-        // L'aperçu vit en session entre les deux gestes : le desk a retiré le
-        // jeu du catalogue entre-temps.
+        // L'aperçu vit en session entre les deux gestes, et le jeu a quitté le
+        // catalogue entre-temps. Le retrait se pose ici sur l'entité, et non par
+        // `RetireGame` : le catalogue est figé au lancement (ADR-017), donc le
+        // service refuserait. Ce que la garde protège, c'est la publication —
+        // elle ne présume pas de la façon dont le jeu est sorti.
         $retired = self::getContainer()->get(GameRepository::class)->find($game->id);
         self::assertInstanceOf(Game::class, $retired);
-        self::getContainer()->get(RetireGame::class)($retired);
+        $retired->retire();
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
 
         $this->expectException(InvalidRound::class);
         $this->expectExceptionMessage('plus au catalogue');
@@ -409,7 +422,6 @@ final class RoundTest extends KernelTestCase
         // duels annoncés et débiterait l'amorce de la maison sur des marchés
         // qu'aucune clôture ne repasserait jamais annuler.
         $phase = $this->phaseAt(0);
-        $phase->activate();
         $phase->close();
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
@@ -422,11 +434,54 @@ final class RoundTest extends KernelTestCase
     #[TestDox('Une phase de duels seulement à venir laisse publier')]
     public function testADuelsPhaseThatIsMerelyPendingStillLetsYouPublish(): void
     {
-        $this->players('Alice', 'Bob');
+        // Le programme de l'édition 2 ouvre sur les duels : sa phase de duels
+        // est active dès le lancement. Pour voir la permissivité de la garde,
+        // il faut un programme qui commence ailleurs — ici un vote, puis les
+        // duels. Le commissaire a pris de l'avance sur son propre programme,
+        // et on ne refuse que ce qui est certainement faux.
+        $event = $this->otherProgramme();
 
-        // On ne refuse que ce qui est certainement faux : un commissaire qui
-        // n'a pas encore lancé la partie ne doit pas se retrouver bloqué.
-        self::assertCount(1, $this->publish($this->generate())->getDuels());
+        $preview = self::getContainer()->get(GenerateRound::class)(
+            $event,
+            self::getContainer()->get(UnplayedGames::class)->of($event)[0]->id->toRfc4122(),
+        );
+
+        $duels = $event->getPhases()[1];
+
+        self::assertInstanceOf(Phase::class, $duels);
+        self::assertSame(PhaseStatus::Pending, $duels->getStatus());
+        self::assertCount(1, self::getContainer()->get(PublishRound::class)($event, $preview)->getDuels());
+    }
+
+    /**
+     * Une seconde partie, dont le programme n'ouvre pas sur les duels : un vote
+     * d'abord, les duels ensuite. Deux joueurs, un jeu de duel au catalogue,
+     * et la partie lancée — donc sur le vote.
+     */
+    private function otherProgramme(): Event
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        $event = new Event('Olympiade du soir', 'essai', 'olympiade-du-soir', 'Europe/Paris', new \DateTimeImmutable('2026-10-10 10:00'), null, JoinCode::random());
+        $event->open();
+        $entityManager->persist($event);
+
+        $entityManager->persist(new Phase($event, 1, PhaseKind::Vote, 'Le vote d\'abord', new \DateTimeImmutable('2026-10-10 10:00'), ['scope' => 'duel_games']));
+        $entityManager->persist(new Phase($event, 2, PhaseKind::Duels, 'Les duels ensuite', new \DateTimeImmutable('2026-10-10 11:00')));
+
+        $game = new Game($event, 'Le lancer de bouchon', 'un bouchon', 'le plus loin gagne', 'distance', GameFormat::Duel, 5);
+        $game->approve();
+        $entityManager->persist($game);
+
+        foreach (['Ada', 'Blaise'] as $nickname) {
+            $entityManager->persist(new Participant($event, Nickname::fromString($nickname), 'renard', ParticipantRole::Player));
+        }
+
+        $entityManager->flush();
+
+        self::startTheGame($event);
+
+        return $event;
     }
 
     #[TestDox('Une manche se rattache à son duel et à son vainqueur')]
@@ -472,11 +527,21 @@ final class RoundTest extends KernelTestCase
         return self::getContainer()->get(RoundRepository::class)->of($this->event);
     }
 
+    /**
+     * La salle est pleine, et le commissaire lance la partie.
+     *
+     * Les deux gestes tiennent ensemble depuis #96 : un tour n'existe pas
+     * avant le lancement, donc une classe qui parle de tours part d'une partie
+     * lancée. Ce que la garde refuse avant, c'est `BeforeTheStartTest` qui le
+     * regarde.
+     */
     private function players(string ...$nicknames): void
     {
         foreach ($nicknames as $nickname) {
             $this->player($nickname, ParticipantRole::Player);
         }
+
+        self::startTheGame($this->event);
     }
 
     private function player(string $nickname, ParticipantRole $role): Participant

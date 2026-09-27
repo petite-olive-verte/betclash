@@ -50,6 +50,30 @@ export async function fillJoinForm(page: Page, nickname: string, role: Role = 'p
 }
 
 /**
+ * Le commissaire lance la partie depuis la direction — le geste sans lequel
+ * aucun tour ne se génère depuis #96.
+ *
+ * Idempotent : la suite partage une seule partie, et le projet `partie` en
+ * enchaîne plusieurs cas. Le premier lance, les suivants trouvent le bouton
+ * « Passer à la phase suivante » à sa place et ne touchent à rien — passer à
+ * la phase suivante fermerait le samedi.
+ *
+ * Il faut tenir le desk pour y arriver : à appeler après « Prendre le desk ».
+ * Le navigateur en revient sur la liste des tours, là où le cas reprend.
+ */
+export async function startTheGame(page: Page, joinCode: string): Promise<void> {
+  await page.goto(`/e/${joinCode}/desk/direction`)
+
+  const start = page.getByRole('button', { name: 'Lancer la partie' })
+
+  if (0 < (await start.count())) {
+    await start.click()
+  }
+
+  await page.goto(`/e/${joinCode}/desk`)
+}
+
+/**
  * Les essais comptés par adresse IP survivent au cas de test : tous les
  * navigateurs de la suite partagent 127.0.0.1, et le limiteur garde ses jetons
  * cinq minutes. On repart de zéro, pour que l'ordre des cas ne décide de rien.

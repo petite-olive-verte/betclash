@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Controller;
 
 use App\Module\Core\Controller\DeskPage;
+use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -154,6 +155,15 @@ final class DeskTeamsController extends AbstractController
         return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
             if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
                 return $this->page($event, 'Le formulaire a expiré. Recommence.');
+            }
+
+            // La partie non lancée passe avant l'énumération : c'est la seule
+            // des causes qui se corrige ailleurs, et la seule que le service
+            // ne saurait pas distinguer en rendant zéro (MVP-19b, #96).
+            $obstacle = Launch::obstacle($event->getStatus(), GenerateTeamMatches::GESTURE);
+
+            if (null !== $obstacle) {
+                return $this->page($event, $obstacle);
             }
 
             if ([] === ($this->generate)($event)) {

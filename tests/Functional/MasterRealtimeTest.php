@@ -23,6 +23,7 @@ use App\Module\Duels\Service\RecordLeg;
 use App\Shared\Realtime\Topic;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -46,6 +47,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 final class MasterRealtimeTest extends WebTestCase
 {
     use ChoosesTheGameOfTheRound;
+
+    use StartsTheGame;
 
     private KernelBrowser $client;
 
@@ -247,6 +250,10 @@ final class MasterRealtimeTest extends WebTestCase
     private function publishARound(): Round
     {
         $event = $this->event();
+
+        // La salle est au complet : le commissaire lance la partie, sans quoi
+        // il n'y a ni tour ni marché (MVP-19b, #96).
+        self::startTheGame($event);
 
         return self::getContainer()->get(PublishRound::class)(
             $event,

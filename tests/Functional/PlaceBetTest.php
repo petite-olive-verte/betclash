@@ -34,6 +34,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
 use App\Tests\Support\SpyBus;
+use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -51,6 +52,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlaceBetTest extends KernelTestCase
 {
+    use StartsTheGame;
+
     private Event $event;
 
     /** Les deux joueurs du duel : on ne mise pas sur son propre duel. */
@@ -75,6 +78,10 @@ final class PlaceBetTest extends KernelTestCase
         $this->event = self::getContainer()->get(OlympiadeFixtures::class)->load();
         $this->alice = $this->bettor('Alice');
         $this->bob = $this->bettor('Bob');
+
+        // Sans partie lancée, aucun guichet n'ouvre (MVP-19b, #96) : tout ce
+        // qui suit se joue sur une partie en cours, comme le samedi.
+        self::startTheGame($this->event);
 
         SpyBus::forget();
     }
