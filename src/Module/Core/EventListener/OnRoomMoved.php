@@ -34,6 +34,10 @@ use Symfony\Component\Uid\Uuid;
  * un `EventListener` est en revanche la voie normale — c'est déjà ce que fait
  * `Betting\EventListener\OnDuelStarted` (doc/01-architecture.md §3.4).
  *
+ * Il **rafraîchit** la vue courante, et ne la choisit jamais : décider laquelle
+ * le mur montre est le geste de son frère `OnMomentOpened` (MVP-18b, ADR-020),
+ * sur quatre de ces faits. Deux responsabilités, deux classes.
+ *
  * Des faits **rares**, choisis pour ça. Les cotes bougent des centaines de
  * fois dans un week-end et ont leur propre canal, chirurgical.
  *

@@ -14,6 +14,7 @@ use App\Module\Teams\Domain\Exception\InvalidTeam;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Event\TeamsComposed;
+use App\Module\Teams\Event\TeamsFormed;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Shared\Config\BetclashConfig;
@@ -29,11 +30,11 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * avec leurs capitaines, une fois pour toutes. **Affecter** déplace un joueur
  * d'une équipe à l'autre, ou l'en sort.
  *
- * Le service n'appelle aucun publieur : il dispatche `TeamsComposed`, et la
- * diffusion reste un effet de bord découplé (doc/01-architecture.md §4.2).
- * C'est **son** évènement, pas celui de Core : Teams ignore qu'un mur existe,
- * et `Core\EventListener\OnRoomMoved` traduit le fait pour le
- * vidéoprojecteur (doc/07-temps-reel.md §3).
+ * Le service n'appelle aucun publieur : il dispatche `TeamsComposed` à chaque
+ * geste, et `TeamsFormed` à la pose seule (#97), et la diffusion reste un effet
+ * de bord découplé (doc/01-architecture.md §4.2). Ce sont **ses** évènements,
+ * pas ceux de Core : Teams ignore qu'un mur existe, et les écouteurs de Core
+ * les traduisent pour le vidéoprojecteur (doc/07-temps-reel.md §3).
  *
  * **Aucune garde de phase.** `PublishRound` protège un tour d'une phase close
  * parce qu'un tour porte un `phase_id` ; une équipe porte `event_id` et pas de
@@ -121,6 +122,12 @@ final readonly class ComposeTeams
         }
 
         $this->announce($event);
+
+        // Un second fait, et non un drapeau sur le premier : celui-ci dit la
+        // naissance des camps, et c'est lui qui fait changer le mur de vue
+        // (#97). Après `announce()`, donc après le `flush` : ce qui l'écoute
+        // lit une base déjà écrite (doc/01-architecture.md §4.2).
+        $this->bus->dispatch(new TeamsFormed($event->getId()));
     }
 
     /**
@@ -157,6 +164,7 @@ final readonly class ComposeTeams
         $this->announce($event);
     }
 
+    /** La composition a bougé, et la salle peut l'apprendre. */
     private function announce(Event $event): void
     {
         $this->entityManager->flush();

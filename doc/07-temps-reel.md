@@ -77,6 +77,8 @@ Ordres de grandeur pour l'Olympiade : 30–40 téléphones, 1 écran maître, 2�
 
 L'écran maître est **piloté** par l'état de l'évènement, pas par un humain : `/event/{id}/state` porte `{"view": "lobby" | "round" | "duel" | "draft" | "ranking" | "ceremony", "focus": {...}}`. Le desk a un onglet « Écran » avec des boutons (« montrer le classement », « suivre ce duel », « mode auto »). Le mode auto suit la phase et alterne duel en cours / marché / classement toutes les N secondes.
 
+Le suivi automatique livré n'est pas ce mode auto : il est **piloté par les faits**, pas par une horloge — un tour publié, un coup d'envoi de duel, la naissance des équipes, le coup d'envoi d'un match d'équipe changent la vue, et le choix du commissaire tient jusqu'au fait suivant (ADR-020). L'alternance temporisée reste coupée.
+
 ## 7. Dégradation
 
 Sans Mercure (hub tombé, réseau capricieux) : un contrôleur Stimulus `fallback-refresh` détecte l'absence de messages depuis 60 s alors que l'évènement est `running` et rafraîchit la page toutes les 30 s. Lent, mais l'Olympiade continue. L'écran maître affiche un point discret « hors ligne ».

@@ -162,7 +162,13 @@ class Event
         return $this->masterFocusDuelId;
     }
 
-    /** Le commissaire pose la vue du mur. L'épingle, elle, ne bouge pas. */
+    /**
+     * On pose la vue du mur. L'épingle, elle, ne bouge pas.
+     *
+     * Deux mains appellent : le commissaire, depuis l'onglet « Écran » de son
+     * desk, et la partie elle-même quand un moment du programme s'ouvre
+     * (MVP-18b, ADR-020).
+     */
     public function project(MasterView $view): void
     {
         $this->masterView = $view;
@@ -176,11 +182,27 @@ class Event
      * classement trente secondes puis revenir au duel ne doit pas obliger à
      * réépingler. Une épingle devenue caduque ne coince rien non plus — la
      * règle d'élection ne l'honore que tant que le duel reste projetable.
+     *
+     * Elle ne survit pas au **coup d'envoi** du duel suivant, qui rend la main
+     * à la règle d'élection : c'est un choix manuel, et un choix manuel tient
+     * jusqu'au moment suivant (MVP-18b, ADR-020).
      */
     public function follow(?Uuid $duelId): void
     {
         $this->masterView = MasterView::Duel;
         $this->masterFocusDuelId = $duelId;
+    }
+
+    /** Cette vue-là est-elle déjà celle du mur ? */
+    public function projects(MasterView $view): bool
+    {
+        return $view === $this->masterView;
+    }
+
+    /** Le mur montre-t-il déjà le duel du moment, sans épingle pour le retenir ? */
+    public function followsTheDuelOfTheMoment(): bool
+    {
+        return MasterView::Duel === $this->masterView && null === $this->masterFocusDuelId;
     }
 
     public function getCreatedAt(): \DateTimeImmutable
