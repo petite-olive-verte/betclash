@@ -6,3 +6,21 @@
     topics: topics,
     withCredentials: true,
 }) }}></div>
+
+{# Le filet de secours : un écran qui ne reçoit plus rien pour lui se recharge
+   tout seul (doc/07-temps-reel.md §7, MVP-28). Il n'est émis que sur une
+   partie lancée — le lobby n'en a pas, et une partie terminée rend une page
+   sans filet, donc la boucle s'éteint d'elle-même.
+
+   Le point « hors ligne » est une cible optionnelle : seul l'écran maître le
+   demande, parce que la salle a besoin de savoir que le mur est en retard.
+   Un téléphone, lui, se recharge sans rien dire. #}
+{% if event.isRunning %}
+    <div {{ stimulus_controller('fallback-refresh') }}>
+        {% if offline_dot|default(false) %}
+            <p class="offline" data-fallback-refresh-target="offline" hidden>
+                <span class="offline__dot" aria-hidden="true"></span>hors ligne
+            </p>
+        {% endif %}
+    </div>
+{% endif %}

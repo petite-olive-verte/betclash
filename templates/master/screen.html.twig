@@ -3,7 +3,9 @@
 {% block title %}{{ event.name }} — écran maître{% endblock %}
 
 {% block body %}
-    {{ include('realtime/_subscription.html.twig') }}
+    {# Le mur demande le point « hors ligne » : la salle doit savoir que ce
+       qu'elle lit peut être en retard (doc/07-temps-reel.md §7). #}
+    {{ include('realtime/_subscription.html.twig', { offline_dot: true }) }}
 
     {# Le mur n'a qu'une route et quatre vues : c'est ce qui lui permet de
        retrouver ce qu'il montrait après un redémarrage du vidéoprojecteur, et

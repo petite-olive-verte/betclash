@@ -61,6 +61,20 @@ final class Topic
     }
 
     /**
+     * La seule exception au préfixe : le battement que `/health` publie pour
+     * prouver que le hub accepte encore nos publications (MVP-28, #29). Il ne
+     * parle d'aucune partie, donc il n'en porte aucune.
+     *
+     * Il est privé, comme tout canal hors évènement : aucun jeton
+     * d'abonnement ne le nomme — ils ne délivrent que des canaux préfixés par
+     * l'évènement — donc aucun écran ne peut l'entendre.
+     */
+    public static function health(): string
+    {
+        return '/health';
+    }
+
+    /**
      * Ce qu'un écran de cette partie a le droit d'écouter sans être personne en
      * particulier. Le canal d'un participant n'y est jamais : il s'ajoute au
      * cas par cas, pour son propriétaire seul.
@@ -81,11 +95,13 @@ final class Topic
     /**
      * Un canal privé n'est distribué qu'aux abonnés dont le jeton le nomme :
      * c'est ce qui protège le solde et le ticket d'un joueur des autres
-     * téléphones de la salle.
+     * téléphones de la salle, et ce qui garde le battement de `/health` hors
+     * de portée de tout écran.
      */
     public static function isPrivate(string $topic): bool
     {
-        return 1 === \preg_match('#^/event/[^/]+/participant/[^/]+$#', $topic);
+        return self::health() === $topic
+            || 1 === \preg_match('#^/event/[^/]+/participant/[^/]+$#', $topic);
     }
 
     private static function channel(Uuid $eventId, string $suffix): string
