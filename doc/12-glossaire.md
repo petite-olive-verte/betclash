@@ -41,7 +41,8 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Capitaine** | `Team.captain_id` | Désigné par le classement des duels ; choisit son équipe au draft. |
 | **Écran maître** | `/master` | L'écran projeté : spectacle, lecture seule, piloté par l'état. |
 | **Écran joueur** | `/e/{code}` | Le téléphone : toutes les actions. |
-| **Desk / Tableau de bord** | `/desk` | L'écran du greffier et du commissaire. |
+| **Desk / Tableau de bord** | `/desk` | Tout ce que tiennent le greffier et le commissaire, jamais l'une de ses pages : celle qu'ouvre la racine `/desk` s'appelle « Les tours ». « Tableau de bord » se lit dans les documents, pas à l'écran. |
+| **Section du desk** | `desk/_nav.html.twig` | L'une des parties du desk, toutes au même niveau : les tours, les duels, les litiges, les équipes, les matchs, la cérémonie, l'écran, la direction, les jeux. Le **menu du desk** les montre toutes, dans cet ordre, en pied de chacune d'elles, et d'elles seules : les écrans qu'on atteint dans une section pour y faire un geste n'en ont pas. Les ADR antérieurs à #124 disent « onglet » ; ce mot désigne désormais un filtre à l'intérieur d'une page (« À saisir », « En cours », « Terminés »). |
 | **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche). Pas de capacité en terrains : un tour se joue à un jeu, et ses duels s'y enchaînent (ADR-018). Un jeu ne se joue qu'une fois sur l'évènement, mais il donne plusieurs tours (ADR-022). |
 | **Catalogue** | module `Games` | L'ensemble des jeux proposés, validés ou refusés pour un évènement. |
 | **Jeu retiré** | `GameStatus::Retired`, `RetireGame` | Un jeu que le desk a sorti du catalogue avant le lancement : ni apparié, ni soumis au vote. Un statut, jamais une suppression — il garde son nom, que `uniq_game_game_name` réserve, et se remet au catalogue sans repayer son parrain (ADR-017). |

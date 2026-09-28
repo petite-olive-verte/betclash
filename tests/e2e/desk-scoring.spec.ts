@@ -50,7 +50,7 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await generate.click()
   await page.getByRole('button', { name: `Publier le tour ${number}` }).click()
 
-  await page.getByRole('link', { name: 'Saisir les manches' }).click()
+  await page.getByRole('link', { name: /^Les duels/ }).click()
   await expect(page).toHaveURL(`/e/${joinCode}/desk/scoring`)
 
   // Le duel du tour qu'on vient de publier, avec son rang de passage sous les

@@ -27,7 +27,7 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 final readonly class UnplayedGames
 {
     /** Les deux raisons de ne pas pouvoir générer de tour, écrites pour le desk. */
-    private const string NO_CATALOGUE = 'Aucun jeu de duel n\'est retenu au catalogue : ajoute-en depuis l\'onglet « Les jeux ».';
+    private const string NO_CATALOGUE = 'Aucun jeu de duel n\'est retenu au catalogue : ajoute-en depuis la section « Les jeux ».';
 
     private const string ALL_PLAYED = 'Tous les jeux du catalogue ont été joués : le samedi est terminé.';
 

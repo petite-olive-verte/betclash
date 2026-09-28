@@ -1,13 +1,13 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Saisie — {{ event.name }}{% endblock %}
+{% block title %}Les duels — {{ event.name }}{% endblock %}
 
 {% block body %}
     {# Artboard « Desk · Liste greffier » : le titre et le tour à gauche, les
        trois onglets, puis les duels rangés dans leur ordre de passage. #}
     <main class="screen">
         <header class="lobby__header">
-            <h1 class="header__title">Saisie</h1>
+            <h1 class="header__title">Les duels</h1>
             <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
         </header>
 
@@ -56,8 +56,6 @@
             {% endif %}
         </div>
 
-        <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
-
-        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
+        {{ include('desk/_nav.html.twig', {section: 'duels'}) }}
     </main>
 {% endblock %}

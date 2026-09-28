@@ -93,7 +93,7 @@ final class DeskTeamMatchTest extends WebTestCase
         $crawler = $this->client->request('GET', $this->matchList());
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.header__title', 'Matchs d\'équipe');
+        self::assertSelectorTextContains('.header__title', 'Les matchs');
         self::assertSelectorTextContains('.row__nickname', 'Équipe Alice — Équipe Zoé');
         self::assertStringContainsString('Match 1', $crawler->filter('.row__role')->first()->text());
     }
