@@ -36,6 +36,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: TitleRepository::class)]
 #[ORM\Table(name: 'title_title')]
 #[ORM\UniqueConstraint(name: 'uniq_title_title_cle', columns: ['event_id', 'key'])]
+#[ORM\Index(name: 'idx_title_title_position', columns: ['event_id', 'position'])]
 class Title
 {
     #[ORM\Id]
@@ -65,8 +66,16 @@ class Title
     #[ORM\Column(name: 'winner_team_id', type: 'uuid', nullable: true)]
     private ?Uuid $winnerTeamId = null;
 
-    /** @var list<StandingRow> */
-    #[ORM\Column(type: Types::JSON)]
+    /**
+     * `jsonb`, comme la migration l'a écrit : c'est la base qui fait foi, et le
+     * mapping qui s'aligne. Le déclarer `json` laissait
+     * `doctrine:schema:validate` rouge sur une base migrée, et une migration
+     * qui réécrirait la colonne pour rien n'a rien à faire en production à
+     * trois semaines de l'évènement.
+     *
+     * @var list<StandingRow>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true])]
     private array $standings = [];
 
     #[ORM\Column(name: 'computed_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]

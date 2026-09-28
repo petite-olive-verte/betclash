@@ -1,9 +1,10 @@
-# CI minimale du MVP (doc/13-tickets.md) : style, analyse statique et les deux
-# suites de tests. Le reste du pipeline décrit par doc/09-ci-cd.md §1 (deptrac,
-# tsc + oxlint, `vite build`, Playwright) est coupé jusqu'après l'Olympiade, et
-# le déploiement est le sujet de MVP-25.
+# CI minimale du MVP (doc/13-tickets.md) : style, analyse statique, les deux
+# suites de tests, et les migrations rejouées sur une base vide. Le reste du
+# pipeline décrit par doc/09-ci-cd.md §1 (deptrac, tsc + oxlint, `vite build`,
+# Playwright) est coupé jusqu'après l'Olympiade, et le déploiement est le sujet
+# de MVP-25.
 #
-# Les quatre jobs sont indépendants et tournent en parallèle : aucun n'a besoin
+# Les cinq jobs sont indépendants et tournent en parallèle : aucun n'a besoin
 # du résultat d'un autre, et une PR d'agent doit être jugée vite.
 name: CI
 
@@ -111,3 +112,40 @@ jobs:
       # Les cas de test posent eux-mêmes le schéma (SchemaTool) : la CI n'a que
       # la base vide à fournir.
       - run: vendor/bin/phpunit --testsuite functional
+
+  migrations:
+    name: Migrations (le schéma que la prod aura)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: betclash
+          POSTGRES_PASSWORD: betclash
+          # Base vide, et sans suffixe : hors de l'environnement de test,
+          # `doctrine.yaml` n'en ajoute pas. C'est celle que `.env` vise.
+          POSTGRES_DB: betclash
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U betclash -d betclash"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql
+          coverage: none
+      - uses: ramsey/composer-install@v3
+        with:
+          composer-options: --prefer-dist
+      # Rien d'autre n'exerce jamais les migrations : la suite fonctionnelle
+      # pose son schéma au `SchemaTool`, et la production, elle, est bâtie par
+      # ces fichiers-là. Sans ce job, le schéma déployé peut diverger de celui
+      # que le code attend sans que rien ne rougisse — c'est arrivé à MVP-24
+      # (#28). Ce n'est pas le job de bout en bout que doc/09 §1.1 écarte, c'est
+      # un job de base de données.
+      - run: php bin/console doctrine:migrations:migrate --no-interaction
+      - run: php bin/console doctrine:schema:validate

@@ -1,0 +1,1365 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Contract\BalanceReaderInterface;
+use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\EventRepository;
+use App\Shared\Realtime\Topic;
+use App\Tests\Support\SpyHub;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\DomCrawler\Field\ChoiceFormField;
+use Symfony\Component\DomCrawler\Form;
+use Symfony\Component\DomCrawler\Link;
+use Symfony\Component\Mercure\Update;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * La répétition générale (MVP-27, #28).
+ *
+ * Le week-end entier, joué d'un bloc, par HTTP et par lui seul : les formulaires
+ * et les liens que la salle touche, jamais un service appelé à la main. C'est ce
+ * qui la distingue des cinquante-sept autres fichiers fonctionnels, qui prouvent
+ * chacun un écran ; celui-ci prouve qu'on va de l'entrée du premier téléphone à
+ * la révélation du dernier titre sans se retrouver coincé.
+ *
+ * **Cinq téléphones, cinq bocaux à cookies.** Le desk n'en a pas de plus : c'est
+ * le téléphone d'un des cinq, promu staff par la page Staff (doc/04 §3.3, « le
+ * greffier est un participant à qui on a délégué »). Seul le mur a le sien, avec
+ * son jeton signé (doc/04 §3.1).
+ *
+ * Effectif impair à dessein : le joker est exercé, et le round-robin d'un jeu
+ * donne cinq tours (ADR-022).
+ *
+ * Ce qui reste hors de portée ici : le direct multi-écrans, qui demande un hub
+ * Mercure (doc/09 §5). La répétition à cinq **vrais** téléphones reste à tenir à
+ * la main, et le README en porte la check-list.
+ */
+final class RehearsalTest extends WebTestCase
+{
+    /** Le mot de passe du desk en environnement de test, tapé en clair. */
+    private const string PASSWORD = 'change-moi';
+
+    /** Le jeton du mur, celui de `.env.test`. */
+    private const string MASTER_TOKEN = 'jeton-de-l-ecran-maitre';
+
+    /** La salle, dans l'ordre où elle entre. */
+    private const array ROOM = ['Alice', 'Bob', 'Chloé', 'Diane', 'Ernest'];
+
+    /** Qui tient le desk : un joueur comme les autres, et qui joue aussi. */
+    private const string DESK = 'Alice';
+
+    /** Qui apporte un jeu, et touche donc la prime de parrain. */
+    private const string SPONSOR = 'Ernest';
+
+    /** Le jeu qu'il apporte, celui que la salle élira le samedi soir. */
+    private const string GIFT = 'Ricochets de bouchon';
+
+    private KernelBrowser $client;
+
+    private string $code;
+
+    /** @var array<string, array<Cookie>> */
+    private array $phones = [];
+
+    /**
+     * Le camp que chaque téléphone a misé, par pseudo : c'est lui qui dit si le
+     * règlement devait le payer.
+     *
+     * @var array<string, string>
+     */
+    private array $backed = [];
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        SpyHub::forget();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        foreach (LedgerGuard::install() as $sql) {
+            $entityManager->getConnection()->executeStatement($sql);
+        }
+
+        $this->code = self::getContainer()->get(OlympiadeFixtures::class)->load()->getJoinCode()->value;
+
+        self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
+    }
+
+    #[TestDox('Les cinq téléphones entrent, le desk se prend depuis l\'un d\'eux, et la partie se lance')]
+    public function testTheFivePhonesEnterTheDeskIsTakenFromOneOfThemAndTheGameStarts(): void
+    {
+        $this->everyoneEnters();
+
+        // Chacun arrive avec sa cagnotte, et son propre écran la lui montre :
+        // c'est bien cinq téléphones, et non cinq fois le dernier.
+        foreach (self::ROOM as $nickname) {
+            $this->on($nickname);
+            $this->client->request('GET', $this->url());
+
+            self::assertResponseIsSuccessful();
+            self::assertSelectorTextContains('.wallet', '100', $nickname.' n\'a pas sa cagnotte.');
+        }
+
+        // Le mur se remplit pendant qu'ils entrent : cinq arrivées, cinq
+        // publications sur le canal du lobby. Ce que le hub porte, pas ce que
+        // l'écran repeint — ça, il faut un hub et deux téléphones (doc/09 §5).
+        self::assertCount(5, $this->carriedOn(Topic::lobby($this->event()->getId())), 'Le lobby ne suit pas les arrivées.');
+
+        $this->takesTheDesk();
+
+        // Un joueur a apporté un jeu : le desk l'inscrit au catalogue avant le
+        // lancement, et son parrain touche sa prime (ADR-017, `game_approved`).
+        $this->addsAGame(self::SPONSOR);
+
+        self::assertSame(110, $this->balanceOf(self::SPONSOR), self::SPONSOR.' n\'a pas touché sa prime de parrain.');
+
+        $crawler = $this->client->request('GET', $this->url('/desk/direction'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('La partie n\'est pas lancée', $crawler->filter('.screen')->text());
+
+        $this->client->submitForm('Lancer la partie');
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Samedi — duels', $crawler->filter('.screen')->text());
+
+        // La cagnotte de chacun au coup d'envoi : tout ce qui suit s'y mesure.
+        $purse = $this->purses();
+
+        $game = $this->publishesARound(1);
+
+        // Cinq joueurs : deux duels et un joker. La file du greffier ne porte
+        // que ce qui se saisit — un joker ne se saisit pas (ADR-022) — et il se
+        // relit dans l'onglet des rencontres finies, à son passage.
+        $crawler = $this->client->request('GET', $this->url('/desk/scoring'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', '2 à saisir');
+        self::assertStringNotContainsString('Joker', $crawler->filter('.list')->text());
+
+        $crawler = $this->client->request('GET', $this->url('/desk/scoring?tab=done'));
+
+        self::assertStringContainsString('Joker', $crawler->filter('.list')->text());
+
+        // Le tour est annoncé à toute la salle, chacun sur son téléphone, et
+        // chacun sait quand il joue et contre qui.
+        foreach (self::ROOM as $nickname) {
+            $this->on($nickname);
+            $crawler = $this->client->request('GET', $this->url('/round'));
+
+            self::assertResponseIsSuccessful();
+            self::assertStringContainsString('Tour 1 · ', $crawler->filter('.grid-round__title')->text());
+            self::assertCount(3, $crawler->filter('.grid-duel'), $nickname.' ne voit pas les trois lignes du tour.');
+
+            $this->readsHisOwnDuel($nickname);
+        }
+
+        // Le commissaire sort du desk par la porte, et non par l'URL : c'est le
+        // lien que #125 a posé, et il doit rester cliquable — il a son duel à
+        // jouer entre deux saisies (récit 26).
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk'));
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->click($crawler->selectLink('Revenir à la partie')->link());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('#ton-duel');
+
+        // Toute la salle mise, chacun sur un duel où il ne joue pas. Le
+        // commissaire y va depuis le même téléphone : tenir le desk ne le sort
+        // pas de la partie (#125).
+        foreach (self::ROOM as $nickname) {
+            $this->bets($nickname, 10);
+
+            self::assertSame($purse[$nickname] - 10, $this->balanceOf($nickname), $nickname.' n\'a pas été débité de sa mise.');
+        }
+
+        $winners = $this->scoresEveryDuel();
+
+        self::assertCount(2, $winners, 'Le tour n\'a pas rendu ses deux verdicts.');
+
+        // Chacun relit sa journée sur son téléphone : le duel gagné et ses
+        // points, la mise payée ou perdue, et le solde qui en découle.
+        foreach (self::ROOM as $nickname) {
+            $this->on($nickname);
+            $crawler = $this->client->request('GET', $this->url('/me'));
+
+            self::assertResponseIsSuccessful();
+
+            $wonADuel = \in_array($nickname, $winners, true);
+            $backedAWinner = \in_array($this->backed[$nickname], $winners, true);
+
+            if ($wonADuel) {
+                // Deux manches à zéro : quatre points au barème, et la prime de
+                // terrain (`duels.points`, `rewards.duel_won`).
+                self::assertStringContainsString('gagné 2–0 · +4 pts', $crawler->filter('#me-duels')->text());
+            }
+
+            self::assertStringContainsString(
+                $backedAWinner ? 'gagnée · +' : 'perdue',
+                $crawler->filter('#me-bets')->text(),
+                $nickname.' ne lit pas le sort de sa mise.',
+            );
+
+            // Un pari gagné rend une somme que le mutuel décide : on vérifie
+            // qu'elle est arrivée, pas combien. Le reste est au jeton près.
+            if ($backedAWinner) {
+                self::assertGreaterThan($purse[$nickname] - 10, $this->balanceOf($nickname), $nickname.' a misé sur le vainqueur sans être payé.');
+                continue;
+            }
+
+            self::assertSame(
+                $purse[$nickname] - ($wonADuel ? 0 : 10),
+                $this->balanceOf($nickname),
+                $nickname.' a misé sur le perdant : sa mise ne revient pas.',
+            );
+        }
+
+        // Chacun de ceux qui ont joué a reçu sa rencontre sur son canal privé :
+        // le ticket et le solde d'un joueur ne passent pas par un canal que
+        // toute la salle écoute (doc/07 §2).
+        $joker = $this->jokerOf(1);
+
+        foreach (self::ROOM as $nickname) {
+            if ($nickname === $joker) {
+                continue;
+            }
+
+            self::assertNotSame(
+                [],
+                $this->carriedOn(Topic::participant($this->event()->getId(), $this->participant($nickname)->getId())),
+                $nickname.' n\'a rien reçu sur son canal privé.',
+            );
+        }
+
+        // Le classement s'ouvre au premier verdict, et il porte tout l'effectif :
+        // le joker y est, à zéro point — il ne compte pour rien (ADR-022).
+        $crawler = $this->client->request('GET', $this->url('/rankings'));
+
+        self::assertResponseIsSuccessful();
+
+        $standings = $this->standingsOf($crawler);
+
+        self::assertCount(5, $standings);
+
+        foreach (self::ROOM as $nickname) {
+            self::assertSame(
+                \in_array($nickname, $winners, true) ? '4' : '0',
+                $standings[$nickname],
+                $nickname.' n\'a pas les points de sa journée.',
+            );
+        }
+
+        // Un téléphone s'éteint : le commissaire lui redonne un lien, et son
+        // porteur retrouve sa journée entière.
+        $this->recoversAPhone(self::ROOM[1]);
+
+        // Le round-robin continue sur le même jeu, et le joker change de
+        // joueur : le cercle en donne exactement un par joueur et par jeu.
+        self::assertSame($game, $this->publishesARound(2), 'Le tour 2 a changé de jeu avant la fin du round-robin.');
+        self::assertNotSame($this->jokerOf(1), $this->jokerOf(2), 'Le même joueur est joker deux tours de suite.');
+
+        self::assertCount(2, $this->scoresEveryDuel());
+
+        // Il est dix-neuf heures : le commissaire publie un tour de plus, la
+        // salle mise dessus, et il clôt quand même le samedi. C'est la sortie
+        // réelle de la phase (doc/13 §1), et elle rembourse.
+        $this->publishesARound(3);
+
+        $before = [];
+
+        foreach (self::ROOM as $nickname) {
+            $before[$nickname] = $this->balanceOf($nickname);
+
+            $this->bets($nickname, 10);
+
+            self::assertSame($before[$nickname] - 10, $this->balanceOf($nickname));
+        }
+
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/direction'));
+
+        self::assertResponseIsSuccessful();
+
+        // Ce que la clôture emporte, dit avant d'appuyer (doc/03 §2).
+        $hint = $crawler->filter('.card__hint')->text();
+
+        self::assertStringContainsString('2 rencontres non jouées', $hint);
+        self::assertStringContainsString('2 marchés remboursés', $hint);
+
+        $this->client->submitForm('Passer à la phase suivante');
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('Samedi soir — meilleur jeu de duel', $crawler->filter('.screen')->text());
+
+        // Les mises du tour avorté sont rendues, au jeton près.
+        foreach (self::ROOM as $nickname) {
+            self::assertSame($before[$nickname], $this->balanceOf($nickname), $nickname.' n\'a pas été remboursé.');
+        }
+
+        // Et la grille le dit à la salle, plutôt que de laisser un tour en
+        // suspens : les duels du tour 3 sont annulés.
+        $this->on(self::ROOM[0]);
+        $crawler = $this->client->request('GET', $this->url('/round'));
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(2, $crawler->filter('#round-3 .grid-duel--cancelled'));
+
+        // Samedi soir, le scrutin : chacun classe trois jeux, et le jeu apporté
+        // par son parrain passe premier sur tous les bulletins.
+        foreach (self::ROOM as $nickname) {
+            $this->votes($nickname);
+        }
+
+        $sponsored = $this->balanceOf(self::SPONSOR);
+
+        $this->changesPhase('Samedi soir — draft');
+
+        // Le dépouillement tombe à la clôture, et le parrain du jeu élu touche
+        // sa prime (`rewards.best_game`).
+        self::assertSame($sponsored + 50, $this->balanceOf(self::SPONSOR), 'Le parrain du jeu élu n\'a pas été payé.');
+
+        $this->on(self::ROOM[1]);
+        $crawler = $this->client->request('GET', $this->url('/rankings'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString(self::SPONSOR, $crawler->filter('#ranking-creator')->text());
+
+        // Le draft s'est dit à voix haute : le commissaire saisit les équipes,
+        // capitaines proposés depuis le classement, puis répartit le reste.
+        $this->composesTheTeams();
+
+        // Dimanche matin : le round robin des équipes se pose tout seul à
+        // l'activation de la phase — quatre équipes, donc six matchs.
+        $this->changesPhase("Dimanche — matchs d'équipe");
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/matches'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', '6 à saisir');
+
+        // Le public mise sur le match qui passe, et les membres des deux camps
+        // ne se le voient pas proposer : l'invitation tombe exactement sur ceux
+        // qui ne jouent pas (récits 19 et 20).
+        $playing = $this->campsOfTheNextMatch();
+        $public = [];
+
+        foreach (self::ROOM as $nickname) {
+            $invited = $this->betsOnTheMatch($nickname);
+
+            self::assertSame(
+                !\in_array($nickname, $playing, true),
+                $invited,
+                $invited
+                    ? $nickname.' est invité à miser sur le match de son équipe.'
+                    : $nickname.' n\'est d\'aucun des deux camps et n\'est pas invité à miser.',
+            );
+
+            if ($invited) {
+                $public[] = $nickname;
+            }
+        }
+
+        self::assertGreaterThanOrEqual(2, \count($public), 'Le match ne trouve pas deux parieurs éligibles.');
+
+        $before = $this->purses();
+        $champions = $this->settlesTheFirstMatch();
+
+        // La prime va à chaque membre de l'équipe gagnante (`team_match_won`).
+        foreach ($champions as $champion) {
+            self::assertSame(
+                $before[$champion] + 10,
+                $this->balanceOf($champion),
+                $champion.' n\'a pas touché la prime de son équipe.',
+            );
+        }
+
+        // Le classement par équipe s'ouvre au premier match réglé.
+        $this->on(self::ROOM[2]);
+        $crawler = $this->client->request('GET', $this->url('/rankings'));
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(4, $crawler->filter('#ranking-teams .ranking__row'));
+
+        // Dimanche soir : les cinq matchs qui restent ne se joueront pas, et le
+        // commissaire le sait avant d'appuyer.
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/direction'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('5 rencontres non jouées', $crawler->filter('.card__hint')->text());
+
+        // Second scrutin : le jeu apporté est « les deux », donc des deux
+        // scrutins, et il peut gagner les deux.
+        $this->changesPhase("Dimanche — meilleur jeu d'équipe");
+
+        foreach (self::ROOM as $nickname) {
+            $this->votes($nickname);
+        }
+
+        $sponsored = $this->balanceOf(self::SPONSOR);
+
+        $this->changesPhase('Dimanche soir — remise des prix');
+
+        self::assertSame($sponsored + 50, $this->balanceOf(self::SPONSOR), 'Le jeu élu du dimanche n\'a pas payé son parrain.');
+
+        $this->revealsEveryTitle();
+    }
+
+    /**
+     * Le geste du commissaire : générer le tour, lire l'aperçu, publier.
+     *
+     * Le jeu ne se choisit qu'au premier tour d'un round-robin ; ensuite le
+     * desk n'a plus de liste, seulement le tour suivant à générer (ADR-022).
+     *
+     * Rend le jeu que l'aperçu annonce : à cinq joueurs, les cinq tours d'un
+     * round-robin le portent tous, et c'est ce que la traversée vérifie.
+     */
+    private function publishesARound(int $number): string
+    {
+        $this->onTheDesk();
+
+        $state = Topic::state($this->event()->getId());
+        $announced = $this->carriedOn($state);
+
+        $crawler = $this->client->request('GET', $this->url('/desk'));
+
+        self::assertResponseIsSuccessful();
+
+        $form = $crawler->selectButton('Générer le tour '.$number)->form();
+        $chosen = $this->choosesTheGame($crawler, $form);
+
+        $this->client->submit($form);
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__title', 'Tour '.$number.' — aperçu');
+
+        // « tour k sur K » : cinq joueurs, donc cinq tours par jeu (ADR-022).
+        $meta = $crawler->filter('.header__meta')->text();
+
+        self::assertStringContainsString(\sprintf('tour %d sur 5', $number), $meta);
+
+        $this->client->submitForm('Publier le tour '.$number);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        // Le tour publié bascule le mur sur la grille, sans que le commissaire
+        // y pense (#97) : la vue part sur le canal de la partie.
+        $this->assertTheHubCarried($state, $announced, 'Le tour '.$number.' n\'a rien annoncé sur le canal de la partie.');
+
+        $game = \trim(\explode(' · ', $meta)[0]);
+
+        if (null !== $chosen) {
+            self::assertSame($chosen, $game, 'Le tour ne porte pas le jeu que le desk a choisi.');
+        }
+
+        return $game;
+    }
+
+    /**
+     * Le jeu du tour, choisi par le desk — et rendu, pour qu'on vérifie que le
+     * tour publié est bien celui-là (récit 4).
+     *
+     * La liste n'est là qu'au premier tour d'un cercle : ensuite le round-robin
+     * se poursuit sur le même jeu, sans rien redemander (ADR-022, récit 11).
+     * Rend `null` ce tour-là, puisqu'il n'y a rien à choisir.
+     */
+    private function choosesTheGame(Crawler $crawler, Form $form): ?string
+    {
+        $options = $crawler->filter('select[name="game"] option');
+
+        if (0 === $options->count()) {
+            self::assertFalse($form->has('game'), 'Le desk demande un jeu sans en proposer aucun.');
+
+            return null;
+        }
+
+        // Le dernier de la liste, et non le premier : la première option est
+        // celle qu'un navigateur enverrait tout seul, et l'assertion qui suit
+        // passerait même si le desk ignorait le champ.
+        $last = $options->last();
+
+        self::assertGreaterThan(1, $options->count(), 'Le desk ne propose qu\'un jeu : le choix ne prouve rien.');
+
+        $form->setValues(['game' => (string) $last->attr('value')]);
+
+        return \trim($last->text());
+    }
+
+    /**
+     * Le greffier saisit tous les duels qui attendent, dans l'ordre de la file,
+     * et rend le vainqueur de chacun.
+     *
+     * La liste est relue à chaque tour de boucle : un duel réglé quitte l'onglet
+     * « à saisir », et c'est cette sortie qui fait terminer la boucle.
+     *
+     * @return list<string>
+     */
+    private function scoresEveryDuel(): array
+    {
+        $this->onTheDesk();
+
+        $winners = [];
+
+        // Bornée par l'effectif : cinq joueurs donnent deux duels et un joker,
+        // et un duel réglé quitte la file. La borne est là pour qu'une file qui
+        // ne se viderait pas fasse rougir la suite au lieu de la faire pendre.
+        for ($settled = 0; $settled <= \count(self::ROOM); ++$settled) {
+            $crawler = $this->client->request('GET', $this->url('/desk/scoring'));
+
+            self::assertResponseIsSuccessful();
+
+            $queue = $crawler->filter('.list a.row--tap');
+
+            if (0 === $queue->count()) {
+                return $winners;
+            }
+
+            $winners[] = $this->settles($queue->first()->link());
+        }
+
+        self::fail('La file du greffier ne se vide pas.');
+    }
+
+    /**
+     * Un duel mené jusqu'au verdict, le premier camp l'emportant chaque fois.
+     */
+    private function settles(Link $link): string
+    {
+        $ranking = Topic::ranking($this->event()->getId());
+        $recomputed = $this->carriedOn($ranking);
+
+        $crawler = $this->client->click($link);
+
+        self::assertResponseIsSuccessful();
+
+        // Rien n'est attendu sur `duel/{id}` : le canal est ouvert à l'abonnement
+        // (doc/07 §2) mais aucun publieur n'y écrit dans le MVP — le score va au
+        // canal privé de chaque joueur et à celui de la partie pour le mur.
+        $winner = $this->leadsToTheVerdict($crawler, 'Confirmer le résultat');
+
+        // Un duel réglé recalcule le classement, et le classement se pousse :
+        // les téléphones ouverts dessus n'ont pas à recharger.
+        $this->assertTheHubCarried($ranking, $recomputed, 'Le verdict n\'a pas rafraîchi le classement.');
+
+        return $winner;
+    }
+
+    /**
+     * La rencontre menée manche après manche jusqu'au verdict, le premier camp
+     * l'emportant chaque fois. Rend le nom du vainqueur.
+     *
+     * Duel ou match d'équipe, c'est le même écran et la même boucle — le
+     * greffier n'en apprend qu'un (récit 21). Seul le bouton de la manche
+     * décisive change de libellé : un match engage une prime par joueur, et il
+     * le dit.
+     *
+     * Deux chemins, et la traversée passe par les deux : une manche ordinaire
+     * part d'un pouce, la manche décisive passe d'abord par l'écran qui dit ce
+     * qu'elle engage.
+     */
+    private function leadsToTheVerdict(Crawler $crawler, string $confirm): string
+    {
+        $winner = \trim($crawler->filter('.tally__name--a')->text());
+
+        // Bornée par le format : deux manches à gagner, donc jamais plus de
+        // deux tours pour le camp qui les prend toutes.
+        for ($leg = 0; $leg < 3; ++$leg) {
+            $tap = $crawler->filter('.tap')->first();
+
+            if (0 === $tap->count()) {
+                break;
+            }
+
+            if ('a' === $tap->nodeName()) {
+                $crawler = $this->client->click($tap->link());
+
+                self::assertResponseIsSuccessful();
+                self::assertSelectorTextContains('.verdict__who', $winner.' gagne');
+
+                $this->client->submitForm($confirm);
+            } else {
+                $this->client->submit($crawler->filter('.taps__form')->first()->form());
+            }
+
+            $crawler = $this->client->followRedirect();
+
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertStringContainsString($winner.' gagne', $crawler->filter('.card')->text());
+
+        return $winner;
+    }
+
+    /**
+     * Miser depuis un téléphone, sur un duel où son porteur ne joue pas.
+     *
+     * La grille du tour est le seul chemin employé : c'est elle qui invite à
+     * parier, et elle n'invite jamais sur le duel du lecteur (#95).
+     */
+    private function bets(string $nickname, int $amount): void
+    {
+        $this->on($nickname);
+        $crawler = $this->client->request('GET', $this->url('/round'));
+
+        self::assertResponseIsSuccessful();
+
+        $invitations = $crawler->filter('a.grid-duel')
+            ->reduce(static fn (Crawler $card): bool => \str_contains($card->text(), 'Parier sur ce duel'));
+
+        self::assertGreaterThan(0, $invitations->count(), $nickname.' n\'est invité à parier sur aucun duel.');
+
+        // Et sa propre ligne ne l'invite pas : on ne parie pas sur son duel
+        // (récit 7, #95). Sans cette assertion, la disparition du garde-fou
+        // laisserait la traversée verte — c'est le premier duel venu qu'elle
+        // prend ensuite.
+        $his = $crawler->filter('.grid-duel')->reduce(
+            static fn (Crawler $card): bool => \str_contains($card->text(), $nickname),
+        );
+
+        self::assertGreaterThan(0, $his->count(), $nickname.' ne se trouve pas dans la grille.');
+        self::assertStringNotContainsString(
+            'Parier sur ce duel',
+            $his->text(),
+            $nickname.' est invité à parier sur son propre duel.',
+        );
+
+        $crawler = $this->client->click($invitations->first()->link());
+
+        self::assertResponseIsSuccessful();
+
+        $market = Topic::market($this->event()->getId(), $this->lastSegmentOfTheUrl());
+        $moved = $this->carriedOn($market);
+
+        $camps = $crawler->filter('.slip__camps input.segment__radio:not([disabled])');
+
+        self::assertGreaterThan(0, $camps->count(), $nickname.' ne se voit proposer aucun camp.');
+
+        $camp = (string) $camps->first()->attr('value');
+
+        $this->client->submitForm('Miser', ['outcome' => $camp, 'amount' => (string) $amount]);
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.mine', 'sur');
+
+        // Une mise de plus déplace la cote de toute la salle : le marché le dit
+        // sur son propre canal, et pas sur celui de la partie.
+        $this->assertTheHubCarried($market, $moved, 'La mise de '.$nickname.' n\'a pas bougé le marché.');
+
+        // Sur quel camp il a misé : le règlement du duel s'apprécie là-dessus,
+        // et le libellé d'un camp de duel est le pseudo du joueur. La cote est
+        // imbriquée dans la même étiquette, et elle n'est pas le camp.
+        $label = $crawler->filter('label[for="camp-'.$camp.'"]');
+
+        $this->backed[$nickname] = \trim(\str_replace($label->filter('.segment__odds')->text(), '', $label->text()));
+    }
+
+    /**
+     * Voter, depuis un téléphone : le jeu apporté d'abord, puis deux autres.
+     *
+     * Le bulletin est celui de l'écran — trois listes déroulantes et un bouton,
+     * les Live Components étant coupés (doc/13 §1). Le parrain, lui, ne trouve
+     * pas son jeu sur son propre bulletin : on ne vote pas pour soi.
+     */
+    private function votes(string $nickname): void
+    {
+        $this->on($nickname);
+        $crawler = $this->client->request('GET', $this->url('/vote'));
+
+        self::assertResponseIsSuccessful();
+
+        $games = [];
+
+        foreach ($crawler->filter('#vote-first option') as $option) {
+            $node = new Crawler($option);
+            $value = (string) $node->attr('value');
+
+            if ('' !== $value) {
+                $games[\trim($node->text())] = $value;
+            }
+        }
+
+        self::assertSame(
+            self::SPONSOR !== $nickname,
+            isset($games[self::GIFT]),
+            self::SPONSOR === $nickname
+                ? 'Le parrain se voit proposer son propre jeu.'
+                : $nickname.' ne se voit pas proposer '.self::GIFT.'.',
+        );
+
+        // Le jeu apporté passe premier partout où il est proposé : il gagnera
+        // le scrutin sur les seules voix des autres.
+        $order = \array_keys($games);
+
+        if (self::SPONSOR !== $nickname) {
+            $order = \array_merge([self::GIFT], \array_diff($order, [self::GIFT]));
+        }
+
+        self::assertGreaterThanOrEqual(3, \count($order), 'Le scrutin ne propose pas trois jeux.');
+
+        $this->client->submitForm('Enregistrer mon vote', [
+            'first' => $games[$order[0]],
+            'second' => $games[$order[1]],
+            'third' => $games[$order[2]],
+        ]);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+    }
+
+    /**
+     * Les cinq titres, révélés un par un depuis le desk, et le mur qui suit.
+     *
+     * Ils sont calculés à l'ouverture de la remise des prix : le desk n'a plus
+     * qu'un bouton, appuyé cinq fois (MVP-24).
+     */
+    private function revealsEveryTitle(): void
+    {
+        $this->onTheDesk();
+
+        // Le mur ne bascule pas seul sur la cérémonie : ADR-020
+        // (doc/11-decisions.md) range ce moment parmi les quatre qui restent à
+        // cliquer, et MVP-24 le fait piloter titre par titre. Le commissaire le
+        // projette donc lui-même, depuis l'onglet « Écran » — et la check-list
+        // du README lui rappelle ce geste, le seul de la soirée qu'aucun fait
+        // de domaine ne déclenche.
+        $this->client->request('GET', $this->url('/desk/screen'));
+        $this->client->submitForm(MasterView::Ceremony->label());
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        $crawler = $this->client->request('GET', $this->url('/desk/ceremony'));
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(5, $crawler->filter('.board-section .row'));
+
+        $revealed = [];
+
+        while (1 === $crawler->filter('.desk-ceremony__next')->count()) {
+            $revealed[] = \trim($crawler->filter('.desk-ceremony__next')->text());
+
+            $this->client->submitForm('Révéler le titre suivant');
+            $crawler = $this->client->followRedirect();
+
+            self::assertResponseIsSuccessful();
+        }
+
+        self::assertCount(5, $revealed, 'La cérémonie n\'a pas décerné les cinq titres.');
+        self::assertSelectorTextContains('.desk-ceremony__done', 'Tous les titres sont décernés.');
+
+        // Le mur montre le dernier titre découvert, en grand. Il a son propre
+        // bocal — vide de toute session, et le jeton signé pour seule clé.
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', $this->url('/master?t='.self::MASTER_TOKEN));
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.master-ceremony__title', $revealed[4]);
+        self::assertSelectorTextContains('.master-ceremony__eyebrow', 'Titre 5 sur 5');
+    }
+
+    /**
+     * Les joueurs des deux camps du premier match de la file : ceux-là misent
+     * sur les autres matchs, jamais sur le leur.
+     *
+     * @return list<string>
+     */
+    private function campsOfTheNextMatch(): array
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/matches'));
+
+        self::assertResponseIsSuccessful();
+
+        $camps = \explode(' — ', \trim($crawler->filter('.list a.row--tap')->first()->filter('.row__nickname')->text()));
+
+        self::assertCount(2, $camps, 'La file des matchs ne nomme pas deux camps.');
+
+        return \array_merge($this->membersOf($camps[0]), $this->membersOf($camps[1]));
+    }
+
+    /**
+     * Miser sur le match du dimanche, si l'écran le propose : un membre des
+     * deux camps n'y est pas invité (MVP-21). Rend vrai si la mise est passée.
+     */
+    private function betsOnTheMatch(string $nickname): bool
+    {
+        $this->on($nickname);
+        $crawler = $this->client->request('GET', $this->url());
+
+        self::assertResponseIsSuccessful();
+
+        $invitation = $crawler->filter('#ton-match a.button')->reduce(
+            static fn (Crawler $button): bool => \str_contains($button->text(), 'Parie sur ce match'),
+        );
+
+        if (0 === $invitation->count()) {
+            return false;
+        }
+
+        $crawler = $this->client->click($invitation->link());
+
+        self::assertResponseIsSuccessful();
+
+        $camps = $crawler->filter('.slip__camps input.segment__radio:not([disabled])');
+
+        self::assertGreaterThan(0, $camps->count(), $nickname.' ne se voit proposer aucun camp sur le match.');
+
+        $this->client->submitForm('Miser', ['outcome' => (string) $camps->first()->attr('value'), 'amount' => '5']);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        return true;
+    }
+
+    /**
+     * Le greffier mène le premier match au verdict, le premier camp l'emportant.
+     *
+     * Rend les pseudos des membres de l'équipe gagnante : c'est à eux que la
+     * prime revient, un par un.
+     *
+     * @return list<string>
+     */
+    private function settlesTheFirstMatch(): array
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/matches'));
+
+        self::assertResponseIsSuccessful();
+
+        $crawler = $this->client->click($crawler->filter('.list a.row--tap')->first()->link());
+
+        self::assertResponseIsSuccessful();
+
+        // Le bouton de la manche décisive nomme le vainqueur et son score : on
+        // le désigne par ce qu'il a de stable.
+        return $this->membersOf($this->leadsToTheVerdict($crawler, 'Confirmer ·'));
+    }
+
+    /**
+     * Les pseudos d'une équipe, lus sur l'écran des équipes du desk.
+     *
+     * @return list<string>
+     */
+    private function membersOf(string $team): array
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/teams'));
+
+        self::assertResponseIsSuccessful();
+
+        $members = [];
+        $rows = $crawler->filter('.list form');
+
+        for ($index = 0; $index < $rows->count(); ++$index) {
+            $row = $rows->eq($index);
+            $chosen = $row->filter('option[value="'.$this->chosenTeam($row->filter('button')->form()).'"]');
+
+            if (1 === $chosen->count() && $team === \trim($chosen->text())) {
+                // Le pseudo est précédé du glyphe de l'avatar : il n'en fait
+                // pas partie.
+                $members[] = \trim((string) \preg_replace('/^\S+\s+/u', '', $row->filter('.row__nickname')->text()));
+            }
+        }
+
+        self::assertNotSame([], $members, 'L\'équipe '.$team.' n\'a aucun membre.');
+
+        return $members;
+    }
+
+    /**
+     * Les quatre équipes et leurs capitaines, puis la répartition du reste.
+     *
+     * Les capitaines proposés viennent du classement : le commissaire les
+     * valide tels quels, ce que la salle fait quand le draft a suivi le rang.
+     */
+    private function composesTheTeams(): void
+    {
+        $this->onTheDesk();
+        $ranked = $this->individualRanking();
+        $crawler = $this->client->request('GET', $this->url('/desk/teams'));
+
+        self::assertResponseIsSuccessful();
+
+        // Les capitaines sont proposés depuis le classement, du premier au
+        // dernier : le commissaire valide ce que la salle a déjà décidé, sans
+        // retaper le draft fait à voix haute (récit 17).
+        self::assertSame(
+            \array_slice($ranked, 0, 4),
+            $this->proposedCaptains($crawler),
+            'Les capitaines proposés ne suivent pas le classement.',
+        );
+
+        $this->client->submit($crawler->selectButton('Former les 4 équipes')->form());
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        // Cinq joueurs pour quatre équipes : il en reste un à placer.
+        self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.card__note')->text());
+
+        $this->client->submit($this->assignmentOfTheUnassigned($crawler));
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('0 joueur encore sans équipe', $crawler->filter('.card__note')->text());
+
+        // Une équipe à deux, trois à un seul : c'est l'effectif d'une
+        // répétition à cinq, et la traversée le constate plutôt que de le taire.
+        $sizes = $crawler->filter('.list .row__role')->each(static fn (Crawler $row): string => \trim($row->text()));
+
+        self::assertCount(4, $sizes);
+        self::assertCount(1, \array_filter($sizes, static fn (string $size): bool => \str_starts_with($size, '2 joueurs')));
+    }
+
+    /**
+     * L'équipe que la liste déroulante d'une ligne porte, vide si le joueur
+     * n'en a pas encore.
+     *
+     * `Form::get()` rend un champ ou un tableau de champs, selon le nom : une
+     * liste simple n'est jamais qu'un champ, et il faut le dire pour que
+     * l'analyse tienne.
+     */
+    private function chosenTeam(Form $form): string
+    {
+        $field = $form->get('team');
+
+        self::assertInstanceOf(ChoiceFormField::class, $field);
+
+        $chosen = $field->getValue();
+
+        self::assertIsString($chosen);
+
+        return $chosen;
+    }
+
+    /**
+     * Les capitaines que le desk propose, dans l'ordre des équipes : l'option
+     * retenue de chaque liste déroulante, débarrassée de son glyphe d'avatar.
+     *
+     * @return list<string>
+     */
+    private function proposedCaptains(Crawler $crawler): array
+    {
+        $captains = $crawler->filter('select[name="captains[]"] option[selected]')->each(
+            static fn (Crawler $option): string => \trim((string) \preg_replace('/^\S+\s+/u', '', $option->text())),
+        );
+
+        self::assertCount(4, $captains, 'Le desk ne propose pas quatre capitaines.');
+
+        return $captains;
+    }
+
+    /**
+     * Les pseudos du classement individuel, du premier au dernier.
+     *
+     * @return list<string>
+     */
+    private function individualRanking(): array
+    {
+        $crawler = $this->client->request('GET', $this->url('/rankings'));
+
+        self::assertResponseIsSuccessful();
+
+        return \array_keys($this->standingsOf($crawler));
+    }
+
+    /**
+     * Le formulaire du joueur qu'aucune équipe ne porte, prêt à être posté vers
+     * la première équipe : une liste laissée sur « sans équipe » est la seule
+     * marque qu'il reste quelqu'un à placer.
+     */
+    private function assignmentOfTheUnassigned(Crawler $crawler): Form
+    {
+        $rows = $crawler->filter('.list form');
+
+        for ($index = 0; $index < $rows->count(); ++$index) {
+            $form = $rows->eq($index)->filter('button')->form();
+
+            if ('' !== $this->chosenTeam($form)) {
+                continue;
+            }
+
+            $teams = $crawler->filter('.list form select[name="team"] option')->reduce(
+                static fn (Crawler $option): bool => '' !== (string) $option->attr('value'),
+            );
+
+            self::assertGreaterThan(0, $teams->count(), 'Aucune équipe où placer le joueur restant.');
+
+            $form->setValues(['team' => (string) $teams->first()->attr('value')]);
+
+            return $form;
+        }
+
+        self::fail('Tous les joueurs ont déjà une équipe : il n\'y a rien à répartir.');
+    }
+
+    /**
+     * Le commissaire ferme la phase en cours et ouvre la suivante, en assumant
+     * ce que la clôture emporte.
+     */
+    private function changesPhase(string $following): void
+    {
+        $this->onTheDesk();
+        $this->client->request('GET', $this->url('/desk/direction'));
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->submitForm('Passer à la phase suivante');
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString($following, $crawler->filter('.screen')->text());
+
+        // Rien n'est attendu sur le canal de la partie : changer de phase n'est
+        // pas un moment du programme. Ce sont le tour publié, les équipes
+        // formées et les coups d'envoi qui bougent le mur (ADR-020), et la
+        // traversée les vérifie là où ils tombent. Un téléphone resté sur
+        // l'écran de la phase close ne l'apprend donc pas tout seul — c'est ce
+        // que le rechargement de secours de #29 doit rattraper.
+    }
+
+    /**
+     * Le joueur que l'effectif impair laisse sans adversaire, à ce tour-ci.
+     *
+     * Il se lit dans l'onglet des rencontres finies du greffier : un joker naît
+     * dans son état terminal, il n'attend aucune saisie (ADR-022).
+     */
+    private function jokerOf(int $round): string
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/scoring?tab=done'));
+
+        self::assertResponseIsSuccessful();
+
+        $jokers = $crawler->filter('.list .row--duel')->reduce(
+            static fn (Crawler $row): bool => \str_contains($row->filter('.row__role')->text(), \sprintf('Tour %d · joker', $round)),
+        );
+
+        self::assertCount(1, $jokers, \sprintf('Le tour %d n\'a pas exactement un joker.', $round));
+
+        return \trim($jokers->filter('.row__nickname')->text());
+    }
+
+    /**
+     * Le classement individuel tel que le tableau l'affiche : pseudo → points.
+     *
+     * @return array<string, string>
+     */
+    private function standingsOf(Crawler $crawler): array
+    {
+        $standings = [];
+
+        foreach ($crawler->filter('#ranking-individual .ranking__row') as $row) {
+            $cells = new Crawler($row);
+
+            $standings[\trim($cells->filter('th')->text())] = \trim($cells->filter('td')->eq(1)->text());
+        }
+
+        return $standings;
+    }
+
+    /**
+     * Un joueur a perdu sa session — batterie à plat, onglet fermé — et le
+     * commissaire lui redonne un lien depuis le desk (MVP-19, doc/05 §7).
+     *
+     * Ce qu'on vérifie n'est pas la forme de l'URL, que `RecoveryLinkTest`
+     * couvre déjà, mais qu'un téléphone repart avec **sa** journée : les mêmes
+     * jetons, le même duel, les mêmes mises.
+     */
+    private function recoversAPhone(string $nickname): void
+    {
+        $this->on($nickname);
+        $crawler = $this->client->request('GET', $this->url('/me'));
+
+        self::assertResponseIsSuccessful();
+
+        $balance = $this->balanceOf($nickname);
+        $duels = $crawler->filter('#me-duels')->text();
+        $bets = $crawler->filter('#me-bets')->text();
+
+        $this->onTheDesk();
+        $this->client->request('GET', $this->url('/desk/direction'));
+
+        self::assertResponseIsSuccessful();
+
+        $crawler = $this->client->submitForm('Nouveau lien pour '.$nickname);
+
+        self::assertResponseIsSuccessful();
+
+        $link = (string) $crawler->filter('.recovery__qr')->attr('data-recovery-url');
+
+        self::assertNotSame('', $link, 'Le desk n\'a pas donné de lien de reprise.');
+
+        // Le téléphone repart nu : plus un cookie, et ce lien pour seule clé.
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', $link);
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->submitForm('Reprendre ma place');
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        // La reprise a ouvert une autre session : c'est elle, désormais, qui
+        // fait de ce bocal le téléphone de ce joueur.
+        $this->phones[$nickname] = $this->client->getCookieJar()->all();
+
+        $crawler = $this->client->request('GET', $this->url('/me'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSame($balance, $this->balanceOf($nickname), $nickname.' a perdu ses jetons en reprenant sa place.');
+        self::assertSame($duels, $crawler->filter('#me-duels')->text(), $nickname.' ne retrouve pas son duel.');
+        self::assertSame($bets, $crawler->filter('#me-bets')->text(), $nickname.' ne retrouve pas ses mises.');
+    }
+
+    /**
+     * Ce que le téléphone dit à son porteur de sa propre rencontre : contre
+     * qui, et à quel rang de passage (récit 5).
+     *
+     * Le joueur que l'effectif impair laisse seul n'a pas d'adversaire — son
+     * écran le dit avec des mots, plutôt que de ne rien montrer (ADR-022).
+     */
+    private function readsHisOwnDuel(string $nickname): void
+    {
+        $crawler = $this->client->request('GET', $this->url());
+
+        self::assertResponseIsSuccessful();
+
+        $focus = $crawler->filter('#ton-duel');
+
+        self::assertCount(1, $focus, $nickname.' n\'a pas d\'écran « ton duel ».');
+
+        if (\str_contains($focus->text(), 'joker')) {
+            return;
+        }
+
+        $opponent = \trim($focus->filter('.focus__opponent')->text());
+
+        self::assertContains($opponent, self::ROOM, $nickname.' ne lit pas le nom de son adversaire.');
+        self::assertNotSame($nickname, $opponent, $nickname.' est apparié avec lui-même.');
+        self::assertMatchesRegularExpression(
+            '/Passage \d/',
+            $focus->filter('.focus__where')->text(),
+            $nickname.' ne sait pas quand il passe.',
+        );
+    }
+
+    /**
+     * Ce que le hub a porté sur un canal depuis le début de la traversée, dans
+     * l'ordre des publications.
+     *
+     * L'espion accumule d'un bout à l'autre — il n'y a qu'un cas de test —, on
+     * le prend donc deux fois, avant et après le geste.
+     *
+     * @return list<string>
+     */
+    private function carriedOn(string $topic): array
+    {
+        return \array_map(static fn (Update $update): string => $update->getData(), SpyHub::on($topic));
+    }
+
+    /**
+     * Le geste a publié sur ce canal, et ce qui est parti est bien un fragment
+     * à poser sur un écran.
+     *
+     * On lit la charge utile, et pas seulement le compte : un canal qui
+     * publierait du vide passerait un compteur sans rien repeindre.
+     *
+     * @param list<string> $before ce que `carriedOn()` rendait avant le geste
+     */
+    private function assertTheHubCarried(string $topic, array $before, string $message): void
+    {
+        $after = $this->carriedOn($topic);
+
+        self::assertGreaterThan(\count($before), \count($after), $message);
+        self::assertStringContainsString('<turbo-stream', (string) \end($after), $message);
+    }
+
+    /**
+     * L'identifiant que porte l'URL de la page ouverte — celui du marché sur le
+     * bulletin, celui du duel sur la saisie.
+     *
+     * C'est la seule façon de nommer leur canal Mercure sans aller le chercher
+     * en base, et la page l'affiche déjà : le lire ici ne triche pas.
+     */
+    private function lastSegmentOfTheUrl(): Uuid
+    {
+        $path = \parse_url($this->client->getRequest()->getUri(), \PHP_URL_PATH);
+
+        self::assertIsString($path);
+
+        return Uuid::fromString(\basename($path));
+    }
+
+    /** Le solde d'un participant, tel que le livre de comptes le somme. */
+    private function balanceOf(string $nickname): int
+    {
+        return self::getContainer()->get(BalanceReaderInterface::class)->balance($this->participant($nickname));
+    }
+
+    private function participant(string $nickname): Participant
+    {
+        $participant = self::getContainer()->get(EntityManagerInterface::class)
+            ->getRepository(Participant::class)
+            ->findOneBy(['nicknameKey' => Nickname::fromString($nickname)->key]);
+
+        self::assertInstanceOf(Participant::class, $participant);
+
+        return $participant;
+    }
+
+    /** Les cinq entrent, chacun sur son téléphone. */
+    private function everyoneEnters(): void
+    {
+        foreach (self::ROOM as $nickname) {
+            $this->joins($nickname);
+        }
+    }
+
+    /**
+     * Rejoindre par le formulaire, puis garder les cookies de ce téléphone :
+     * c'est eux, et rien d'autre, qui font un joueur reconnu d'une requête à
+     * l'autre.
+     */
+    private function joins(string $nickname): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/j/'.$this->code);
+        $this->client->submitForm('Entrer dans la partie', [
+            'nickname' => $nickname,
+            'avatar' => 'renard',
+            'role' => 'player',
+        ]);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        $this->phones[$nickname] = $this->client->getCookieJar()->all();
+    }
+
+    /**
+     * Reprendre le téléphone de quelqu'un : on repose ses cookies dans le
+     * bocal, et la requête suivante est la sienne.
+     */
+    private function on(string $nickname): void
+    {
+        $jar = $this->client->getCookieJar();
+        $jar->clear();
+
+        foreach ($this->phones[$nickname] as $cookie) {
+            $jar->set($cookie);
+        }
+    }
+
+    /**
+     * Le desk se gagne sur le téléphone du commissaire, par le mot de passe.
+     * Le drapeau staff vit sur sa session : le bocal ne change pas, mais ses
+     * requêtes suivantes ouvrent le desk.
+     */
+    private function takesTheDesk(): void
+    {
+        $this->on(self::DESK);
+        $this->client->request('GET', $this->url('/staff'));
+        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        // La promotion a réécrit la session : on garde le bocal à jour, sans
+        // quoi un retour sur ce téléphone perdrait le desk.
+        $this->phones[self::DESK] = $this->client->getCookieJar()->all();
+    }
+
+    /**
+     * Le desk inscrit au catalogue le jeu qu'un joueur a apporté.
+     *
+     * Format « les deux » : il sera des deux scrutins, celui du samedi soir
+     * comme celui du dimanche (`VoteScope`).
+     */
+    private function addsAGame(string $sponsor): void
+    {
+        $this->onTheDesk();
+        $this->client->request('GET', $this->url('/desk/games'));
+
+        self::assertResponseIsSuccessful();
+
+        $this->client->submitForm('Ajouter au catalogue', [
+            'name' => self::GIFT,
+            'sponsor' => $this->participant($sponsor)->getId()->toRfc4122(),
+            'material' => 'Un bouchon de liège, une planche inclinée, six pions.',
+            'rules' => "Chacun lance son bouchon depuis la ligne.\nUn ricochet vaut double.",
+            'win' => 'Le plus de pions touchés en six lancers.',
+            'format' => 'both',
+            'duration' => '5',
+        ]);
+        $crawler = $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString(self::GIFT, $crawler->filter('.list')->text());
+    }
+
+    /**
+     * La cagnotte de chacun, à cet instant.
+     *
+     * @return array<string, int>
+     */
+    private function purses(): array
+    {
+        $purses = [];
+
+        foreach (self::ROOM as $nickname) {
+            $purses[$nickname] = $this->balanceOf($nickname);
+        }
+
+        return $purses;
+    }
+
+    /** Revenir sur le téléphone qui tient le desk. */
+    private function onTheDesk(): void
+    {
+        $this->on(self::DESK);
+    }
+
+    private function url(string $path = ''): string
+    {
+        return '/e/'.$this->code.$path;
+    }
+
+    private function event(): Event
+    {
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['joinCode' => $this->code]);
+
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+}
