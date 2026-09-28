@@ -233,6 +233,26 @@ class Market
         return $this->status->acceptsBets();
     }
 
+    /**
+     * Le guichet admet-il une mise posée à cette heure ? Ouvert, il admet
+     * tout ; fermé, il n'admet que ce qui est arrivé **jusqu'à** sa fermeture
+     * (doc/06-paris-et-cotes.md §5).
+     *
+     * L'égalité passe, et ce n'est pas un détail : les deux horodatages sont
+     * écrits à la seconde, donc une mise honnête posée deux cents
+     * millisecondes avant la fermeture porte la même heure qu'elle. À cette
+     * précision-là, la frontière doit pencher du côté qui ne dépossède
+     * personne.
+     *
+     * Ce que ce guichet arbitre n'est pas la course entre la pose et la
+     * fermeture — c'est le verrou qui la tient, chez `Service\PlaceBet` et
+     * `Service\CloseMarket`. C'est un filet, tendu sous le règlement.
+     */
+    public function admits(\DateTimeImmutable $placedAt): bool
+    {
+        return null === $this->closedAt || $placedAt <= $this->closedAt;
+    }
+
     /** Le coup d'envoi : la première manche fige les cotes. */
     public function close(): void
     {

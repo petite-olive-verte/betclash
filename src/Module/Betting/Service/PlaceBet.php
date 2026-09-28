@@ -33,8 +33,13 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * - un verrou `FOR UPDATE` sur la ligne du parieur, pris en premier. Il
  *   sérialise **toutes** ses écritures — mise, retrait, gain — donc deux
  *   doigts sur deux téléphones ne peuvent pas dépenser le même jeton.
- * - pas de verrou sur le marché : trente parieurs s'y bousculeraient pour
- *   rien. Une mise qui arrive après la fermeture est remboursée, pas réglée.
+ * - la relecture du marché **dans** la transaction, que le diagramme de doc/06
+ *   §5 prescrit entre le verrou du parieur et les gardes, et qu'on prend sous
+ *   un verrou **partagé** : sans lui elle lirait « ouvert » juste avant que la
+ *   fermeture s'engage, et la mise s'insérerait sur un marché fermé (#130).
+ *   Partagé, donc trente parieurs ne s'attendent pas entre eux ; seule la
+ *   fermeture attend, et c'est la sérialisation qu'on cherche. La prose du
+ *   même §5 refuse tout verrou ici ; ADR-024 la supplante sur ce point.
  * - solde et mises déjà posées lus **dans** la transaction, jamais avant.
  *
  * Les refus sortent en `BetRefused` : ce sont des règles du jeu, avec un
@@ -59,9 +64,14 @@ final readonly class PlaceBet
 
         $bet = $this->entityManager->wrapInTransaction(
             function (EntityManagerInterface $entityManager) use ($participant, $outcome, $market, $amount): Bet {
-                // Le verrou d'abord : tout ce qu'on lit ensuite doit être lu
-                // sous sa protection, sinon on décide sur un solde périmé.
+                // Les verrous d'abord : tout ce qu'on lit ensuite doit être lu
+                // sous leur protection, sinon on décide sur un solde ou un
+                // guichet périmés. Le parieur puis le marché, jamais l'inverse
+                // — c'est l'ordre que tiennent aussi le règlement et
+                // l'annulation, qui écrivent au livre avant de toucher au
+                // marché, et c'est ce qui interdit l'interblocage.
                 $entityManager->lock($participant, LockMode::PESSIMISTIC_WRITE);
+                $entityManager->refresh($market, LockMode::PESSIMISTIC_READ);
 
                 $this->refuseUnlessAllowed($participant, $outcome, $amount);
 

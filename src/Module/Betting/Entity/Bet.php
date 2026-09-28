@@ -165,6 +165,20 @@ class Bet
         return $this->settledAt;
     }
 
+    /**
+     * Cette mise pèse-t-elle dans la cagnotte du camp, donc dans la cote ?
+     * Il y faut deux choses : qu'elle soit encore posée, et que le guichet
+     * l'ait admise (doc/06-paris-et-cotes.md §5).
+     *
+     * Une mise arrivée après la fermeture n'est dans la cagnotte de personne :
+     * elle ne déplace aucune cote, et le règlement la rend au lieu de la
+     * régler (#130).
+     */
+    public function countsInPool(): bool
+    {
+        return $this->status->countsInPool() && $this->market->admits($this->placedAt);
+    }
+
     /** Ce que le domaine pur manipule pour calculer les gains. */
     public function toPlacedBet(): PlacedBet
     {

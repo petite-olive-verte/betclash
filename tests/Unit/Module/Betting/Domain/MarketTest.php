@@ -46,6 +46,33 @@ final class MarketTest extends TestCase
         self::assertFalse($market->acceptsBets());
     }
 
+    #[TestDox('Un guichet ouvert admet une mise posée à toute heure')]
+    public function testAnOpenCounterAdmitsABetPlacedAtAnyTime(): void
+    {
+        $market = $this->market();
+
+        self::assertTrue($market->admits(new \DateTimeImmutable('2026-10-10 14:00:00')));
+        self::assertTrue($market->admits(new \DateTimeImmutable('2999-01-01 00:00:00')));
+    }
+
+    #[TestDox("Un guichet fermé admet ce qui est arrivé jusqu'à sa fermeture, pas après")]
+    public function testAClosedCounterAdmitsWhatCameUpToItsClosingAndNoLater(): void
+    {
+        $market = $this->market();
+        $market->close();
+
+        $closedAt = $market->getClosedAt();
+
+        self::assertNotNull($closedAt);
+        self::assertTrue($market->admits($closedAt->modify('-1 second')));
+
+        // La frontière penche du côté qui ne dépossède personne : les deux
+        // horodatages sont écrits à la seconde, et rembourser une mise honnête
+        // de la même seconde serait une injustice visible.
+        self::assertTrue($market->admits($closedAt));
+        self::assertFalse($market->admits($closedAt->modify('+1 second')));
+    }
+
     #[TestDox('Un marché déjà fermé ne se referme pas')]
     public function testAnAlreadyClosedMarketDoesNotCloseAgain(): void
     {
