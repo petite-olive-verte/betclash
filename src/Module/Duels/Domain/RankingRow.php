@@ -22,6 +22,8 @@ final readonly class RankingRow
         public int $legsFor,
         public int $legsAgainst,
         public int $buchholz,
+        /** Les points retirés par le commissaire, négatifs, déjà déduits de `points` (MVP-26). */
+        public int $penalty = 0,
     ) {
     }
 

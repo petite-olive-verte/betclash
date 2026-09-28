@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Service;
 
+use App\Module\Admin\Contract\PenaltyReaderInterface;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -38,6 +39,7 @@ final readonly class RecomputeRanking
         private ParticipantRepository $participants,
         private DuelRepository $duels,
         private RankingSnapshotRepository $snapshots,
+        private PenaltyReaderInterface $penalties,
         private MessageBusInterface $bus,
     ) {
     }
@@ -47,7 +49,11 @@ final readonly class RecomputeRanking
         $this->entityManager->wrapInTransaction(function () use ($event): void {
             $outcomes = $this->duels->outcomes($event);
             $classified = $this->classified($event, $outcomes);
-            $ranking = IndividualRanking::of(\array_keys($classified), $outcomes);
+            $ranking = IndividualRanking::of(
+                \array_keys($classified),
+                $outcomes,
+                $this->penalties->pointsByParticipant($event),
+            );
 
             $known = [];
 

@@ -122,6 +122,32 @@ final class BetRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les mises qui étaient encore dans la cagnotte au règlement — gagnées ou
+     * perdues —, dans l'ordre où elles sont tombées.
+     *
+     * C'est ce que « toutes les mises » de doc/06-paris-et-cotes.md §7 désigne
+     * pour une annulation après coup : les retirées, elles, ont quitté la
+     * cagnotte avant le coup d'envoi et ont déjà été recréditées ; les rendre
+     * une seconde fois paierait deux fois.
+     *
+     * @return list<Bet>
+     */
+    public function settled(Market $market): array
+    {
+        /** @var list<Bet> $bets */
+        $bets = $this->createQueryBuilder('b')
+            ->andWhere('b.market = :market')
+            ->andWhere('b.status IN (:settled)')
+            ->setParameter('market', $market)
+            ->setParameter('settled', [BetStatus::Won, BetStatus::Lost])
+            ->orderBy('b.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $bets;
+    }
+
+    /**
      * Les mises réellement posées sur ces marchés — tout sauf les retraits —
      * de la plus récente à la plus ancienne, groupées par marché (MVP-18).
      *

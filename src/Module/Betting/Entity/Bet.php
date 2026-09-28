@@ -204,6 +204,28 @@ class Bet
     }
 
     /**
+     * L'annulation **après** règlement : la mise, gagnée ou perdue, est rendue
+     * (doc/06-paris-et-cotes.md §7, MVP-26).
+     *
+     * C'est un geste distinct de `refund()`, et non un assouplissement de sa
+     * garde : celle-ci empêche un règlement rejoué de repayer, et cette
+     * raison-là vaut toujours. Ici le marché vient d'être annulé, et le gain
+     * a été repris juste avant par une écriture de reprise.
+     *
+     * Une mise retirée avant le coup d'envoi n'est pas concernée : elle a
+     * quitté la cagnotte de son plein gré et a déjà été recréditée.
+     */
+    public function reimburse(): void
+    {
+        if (!\in_array($this->status, [BetStatus::Won, BetStatus::Lost], true)) {
+            throw new InvalidBet(\sprintf('Une mise « %s » n\'est pas à reprendre : seule une mise réglée se rend après coup.', $this->status->value));
+        }
+
+        $this->status = BetStatus::Refunded;
+        $this->settledAt = new \DateTimeImmutable();
+    }
+
+    /**
      * Une mise ne sort de la cagnotte qu'une fois : c'est ce qui empêche un
      * règlement rejoué de recréditer un gain déjà versé.
      */

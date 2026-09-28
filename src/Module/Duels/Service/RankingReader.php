@@ -36,6 +36,7 @@ final readonly class RankingReader implements RankingReaderInterface
                 $snapshot->getLosses(),
                 $snapshot->getLegsDiff(),
                 $snapshot->getBuchholz(),
+                $snapshot->getPenalty(),
             ),
             $this->snapshots->individual($event),
         );

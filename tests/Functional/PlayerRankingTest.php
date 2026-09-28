@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Admin\Service\ApplyPenalty;
 use App\Module\Betting\Domain\MarketKind;
 use App\Module\Betting\Domain\OutcomeDraft;
 use App\Module\Betting\Domain\SubjectType;
@@ -99,6 +100,22 @@ final class PlayerRankingTest extends WebTestCase
         self::assertSelectorExists('#ranking-individual');
         self::assertSelectorTextContains('#ranking-individual', 'Alice');
         self::assertSelectorTextContains('#ranking-individual', 'Bob');
+    }
+
+    #[TestDox('Une pénalité se lit à côté des points, et pas seulement dans le total')]
+    public function testAPenaltyIsReadNextToThePointsNotOnlyInTheTotal(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->settleADuel();
+        $this->penalises('Alice');
+
+        $this->opens('Alice');
+
+        // Alice gagne 2–0, soit 4 points ; la sanction lui en reprend 3, et
+        // la salle doit voir les deux nombres — un « 1 » seul n'explique rien
+        // (doc/12-glossaire.md : la pénalité est publique).
+        self::assertSelectorTextContains('#ranking-individual', '−3');
     }
 
     #[TestDox('Un spectateur qui a parié figure au classement des parieurs')]
@@ -277,6 +294,20 @@ final class PlayerRankingTest extends WebTestCase
         if ($close) {
             $phases->next($event);
         }
+    }
+
+    /** La sanction de référence du commissaire, posée par le service réel. */
+    private function penalises(string $nickname): void
+    {
+        $participant = $this->participant($nickname);
+
+        self::getContainer()->get(ApplyPenalty::class)(
+            $participant,
+            -3,
+            0,
+            'Match arrangé.',
+            $participant,
+        );
     }
 
     private function freshEvent(): Event

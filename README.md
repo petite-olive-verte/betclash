@@ -214,8 +214,35 @@ clés primaires, et vider d'abord est impossible — le trigger append-only du l
 
 Ce que la restauration coûte : les téléphones gardent leur cookie et retrouvent leur session,
 **sauf** ceux entrés dans le quart d'heure perdu. Ceux-là devront rejoindre à nouveau, ce qui
-crée un nouveau participant recrédité de 100 jetons ; le rattachement propre attend les
-commandes de secours de MVP-26.
+crée un nouveau participant recrédité de 100 jetons. Le rattachement d'un compte à l'autre
+n'existe pas dans le MVP ; ce qui existe, c'est `betclash:ledger:adjust`, de quoi remettre
+les deux cagnottes d'aplomb à la main (voir ci-dessous).
+
+### Commandes de secours
+
+Quatre commandes pour ce qu'aucun écran ne sait défaire (MVP-26). Elles s'adressent à qui a
+accès au serveur, pas au desk : ce sont des manœuvres rares, et on ne les met pas au bout
+d'un bouton posé sur un bar.
+
+```bash
+# Annuler un duel — même réglé : reprend les gains des parieurs, rend les mises,
+# reprend le gain de terrain du vainqueur, sort le duel du classement.
+bin/console betclash:duel:cancel <code> <id-du-duel> --motif="Match arrangé." [--rejouer]
+
+# Sanctionner : −3 points par défaut (la sanction de référence de l'édition),
+# et des jetons si besoin. Motif et signature obligatoires.
+bin/console betclash:penalty <code> <pseudo> --motif="…" --par=<pseudo> [--points=3] [--jetons=25]
+
+# Corriger une cagnotte : une ligne de plus au livre, jamais une ligne réécrite.
+bin/console betclash:ledger:adjust <code> <pseudo> <montant> --motif="…" --par=<pseudo>
+
+# Emporter la partie : JSON complet, sans les sessions. Quel que soit son statut.
+bin/console betclash:export <code> [--sortie=partie.json]
+```
+
+L'identifiant du duel est celui que porte l'URL du desk. `betclash:duel:cancel` est
+**relançable** : si elle s'arrête entre l'annulation et le remboursement, la rejouer finit le
+travail sans rien reprendre deux fois.
 
 ## Développement
 

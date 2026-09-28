@@ -30,6 +30,8 @@ final class LedgerKindTest extends TestCase
         yield 'amorce de la maison' => [LedgerKind::HouseSeed, -1];
         yield 'pénalité' => [LedgerKind::PenaltyTokens, -1];
         yield 'ajustement manuel' => [LedgerKind::ManualAdjustment, 0];
+        yield 'gain de pari repris' => [LedgerKind::PayoutClawback, -1];
+        yield 'gain de terrain repris' => [LedgerKind::RewardClawback, -1];
     }
 
     #[DataProvider('movements')]
@@ -51,6 +53,13 @@ final class LedgerKindTest extends TestCase
             [LedgerKind::HouseSeed, LedgerKind::HouseBoost, LedgerKind::HouseRounding],
             $house,
         );
+    }
+
+    #[TestDox('Une reprise appartient au joueur, jamais à la maison')]
+    public function testAClawbackBelongsToItsPlayer(): void
+    {
+        self::assertFalse(LedgerKind::PayoutClawback->isHouse());
+        self::assertFalse(LedgerKind::RewardClawback->isHouse());
     }
 
     #[TestDox('La maison ne crédite jamais')]
