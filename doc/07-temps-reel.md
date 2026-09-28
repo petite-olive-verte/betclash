@@ -28,6 +28,8 @@ Tous préfixés par l'évènement. `{id}` est l'UUID de l'évènement (pas le co
 | `/event/{id}/participant/{pid}` | Betting, Duels, Core | **privé** : solde, « ton duel commence », résultat de tes paris, ton tour au draft | Le participant seul |
 | `/event/{id}/desk` | Duels, Admin | **staff** : demandes de reprise de session, duels en attente de saisie | Greffiers, commissaires |
 
+Une seule exception au préfixe : `/health`, le battement que la route de surveillance publie pour prouver que le hub accepte encore nos publications (MVP-28). Il ne parle d'aucune partie, aucun jeton d'abonnement ne le nomme, et il est **privé** à ce titre — un canal hors évènement n'est jamais public.
+
 Les topics `participant/*` et `desk` sont **privés** (publiés avec `private: true`) ; les autres sont publics à l'intérieur de l'évènement mais nécessitent quand même un cookie d'abonnement (pas d'écoute anonyme d'un évènement dont on n'a pas le code).
 
 ## 3. Du domaine à Mercure

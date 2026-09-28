@@ -38,12 +38,15 @@ final class TopicTest extends TestCase
         self::assertSame($prefix.'/participant/'.$duel->toRfc4122(), Topic::participant($this->event, $duel));
     }
 
-    #[TestDox("Seul le canal d'un participant est privé")]
-    public function testOnlyAParticipantsChannelIsPrivate(): void
+    #[TestDox("Le canal d'un participant est privé, celui de la santé aussi")]
+    public function testAParticipantsChannelIsPrivateAndSoIsTheHealthOne(): void
     {
         $participant = Uuid::v7();
 
         self::assertTrue(Topic::isPrivate(Topic::participant($this->event, $participant)));
+        // Hors évènement, donc privé : aucun jeton d'abonnement ne le nomme,
+        // et le battement de `/health` n'atteint aucun écran (MVP-28, #29).
+        self::assertTrue(Topic::isPrivate(Topic::health()));
         self::assertFalse(Topic::isPrivate(Topic::lobby($this->event)));
         self::assertFalse(Topic::isPrivate(Topic::duel($this->event, $participant)));
     }

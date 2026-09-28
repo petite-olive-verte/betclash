@@ -11,6 +11,11 @@ import { defineConfig, devices } from '@playwright/test'
  * se fait qu'en cliquant un label. Ce qu'elle ne couvre pas : le temps réel.
  * Il n'y a pas de hub Mercure ici (voir `MERCURE_PUBLIC_URL` plus bas), et la
  * couverture du direct reste celle des tests fonctionnels et de `SpyHub`.
+ *
+ * Une exception depuis MVP-28 : le filet de secours est le comportement **hors**
+ * hub — l'écran qui ne reçoit plus rien se recharge tout seul. L'absence de hub
+ * le rend observable sans rien simuler, donc c'est le seul morceau du temps réel
+ * que cette suite puisse voir.
  */
 
 // Le port de la suite n'est pas celui de `make up` : les deux doivent pouvoir
@@ -40,7 +45,12 @@ const serverEnv = {
 }
 
 /** Les cas qui ont besoin d'une partie lancée, et eux seuls. */
-const LAUNCHED = ['desk-round.spec.ts', 'desk-scoring.spec.ts', 'master-screen.spec.ts']
+const LAUNCHED = [
+  'desk-round.spec.ts',
+  'desk-scoring.spec.ts',
+  'fallback-refresh.spec.ts',
+  'master-screen.spec.ts',
+]
 
 export default defineConfig({
   testDir: 'tests/e2e',

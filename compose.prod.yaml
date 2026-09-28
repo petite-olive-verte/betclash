@@ -44,9 +44,15 @@ services:
       database:
         condition: service_healthy
     healthcheck:
-      # La route d'accueil, faute de `/health` : elle arrive avec MVP-28 (#29),
-      # et c'est elle qu'il faudra viser ici.
-      test: ['CMD-SHELL', 'curl -fsS http://localhost/ >/dev/null']
+      # `/health` (MVP-28) : la base et le hub, pas seulement Caddy debout — la
+      # page d'accueil répondait 200 avec une base morte et un hub muet.
+      #
+      # Ce qu'un `unhealthy` déclenche : **rien**. Aucun service n'attend la
+      # santé de l'application, `restart: unless-stopped` n'agit pas dessus, et
+      # le MVP n'a ni orchestrateur ni déploiement continu. C'est un état
+      # lisible dans `docker compose ps` le jour J, et la cible du smoke test
+      # de doc/09-ci-cd.md §3.4 — pas un automatisme.
+      test: ['CMD-SHELL', 'curl -fsS http://localhost/health >/dev/null']
       interval: 30s
       timeout: 5s
       retries: 3

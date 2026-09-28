@@ -1042,8 +1042,9 @@ final class RehearsalTest extends WebTestCase
         // pas un moment du programme. Ce sont le tour publié, les équipes
         // formées et les coups d'envoi qui bougent le mur (ADR-020), et la
         // traversée les vérifie là où ils tombent. Un téléphone resté sur
-        // l'écran de la phase close ne l'apprend donc pas tout seul — c'est ce
-        // que le rechargement de secours de #29 doit rattraper.
+        // l'écran de la phase close ne l'apprend donc pas tout seul : c'est le
+        // filet de secours qui le rattrape, en rechargeant l'écran resté muet
+        // (MVP-28, #29).
     }
 
     /**

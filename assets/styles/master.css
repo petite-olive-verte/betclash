@@ -577,3 +577,28 @@
    l'écran d'attente entre deux révélations est sobre (§6.5). */
 .master-ceremony__footer{margin-top:auto}
 .master-ceremony__next{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text-muted); margin:0}
+
+/* Le point « hors ligne » du filet de secours (MVP-28, doc/07-temps-reel.md
+   §7). Seul le mur le demande : la salle doit savoir que ce qu'elle lit peut
+   être en retard, sans que ça prenne le pas sur le moment. D'où le retrait —
+   un coin, l'encre sourde, et le rouge réservé au seul point. */
+.offline{
+  position:fixed;
+  right:var(--sp-6);
+  bottom:var(--sp-6);
+  margin:0;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  font-size:var(--text-sm);
+  color:var(--text-muted);
+}
+/* Sans ça, le `display:flex` ci-dessus l'emporterait sur l'attribut `hidden`
+   du navigateur et le point serait visible hub vivant. */
+.offline[hidden]{display:none}
+.offline__dot{
+  width:10px;
+  height:10px;
+  border-radius:var(--radius-pill);
+  background:var(--error);
+}
