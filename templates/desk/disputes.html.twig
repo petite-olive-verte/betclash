@@ -57,5 +57,7 @@
             </section>
         {% endif %}
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">‹ Le desk</a>
+
+        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
     </main>
 {% endblock %}

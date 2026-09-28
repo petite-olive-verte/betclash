@@ -17,5 +17,9 @@
             {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
             <button class="button" type="submit">Prendre le desk</button>
         </form>
+
+        {# La porte du desk laisse repartir : un joueur qui appuie par curiosité
+           ne reste pas enfermé sur un mot de passe qu'il n'a pas (#125). #}
+        {{ include('desk/_exit.html.twig', {code: code}) }}
     </main>
 {% endblock %}
