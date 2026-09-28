@@ -107,6 +107,56 @@ console à appeler par `PLAYTEST_CONSOLE`, que `make` remplit avec le runner dé
 rien écrire sur le disque, et `PLAYTEST_CHROME` dit où trouver Chrome — sans lui, le script
 l'annonce, imprime les URL et la commande d'avancée à lancer à la main.
 
+### La répétition générale, à cinq vrais téléphones
+
+`tests/Functional/RehearsalTest.php` rejoue le week-end entier à chaque `make test` :
+entrée, tours, mises, saisie, clôture du samedi, votes, équipes, match, cérémonie. Il dit
+qu'aucun geste ne manque entre deux phases. Ce qu'il ne peut pas dire, c'est si ça **se
+joue** : le lobby qui se remplit sous les yeux, la cote qui bouge sur le téléphone d'à
+côté, l'écran qui se fige quand le hub se tait. Ça demande cinq téléphones, un
+vidéoprojecteur et un vrai hub Mercure — c'est cette check-list, et elle se tient à la
+main.
+
+Avant de commencer : `make playtest joueurs=5`, le mur ouvert sur le vidéoprojecteur, les
+cinq téléphones sur le réseau de la salle. Comptez une heure.
+
+| # | Qui | Écran | Le geste | Ce qu'on regarde |
+|---|---|---|---|---|
+| 1 | les 5 | téléphone | scanner le QR du mur, pseudo + avatar, entrer | le mur ajoute chaque arrivant **sans qu'on recharge** |
+| 2 | commissaire | son téléphone | page Staff, mot de passe, « Prendre le desk » | il garde sa partie : le bouton de retour vers le jeu est là |
+| 3 | commissaire | desk · Les jeux | ajouter un jeu apporté par un joueur | le parrain voit +10 sur son solde |
+| 4 | commissaire | desk · Direction | « Lancer la partie » | les cinq téléphones basculent sur le samedi |
+| 5 | commissaire | desk · Les tours | générer le tour 1, lire l'aperçu, publier | le mur passe à la grille tout seul ; « tour 1 sur 5 » |
+| 6 | les 5 | téléphone | lire « ton duel » | chacun a son adversaire et son rang de passage ; un seul est joker |
+| 7 | les 4 non-joueurs | téléphone | miser 10 sur un duel | on ne peut pas miser sur le sien ; la cote bouge **sur les autres téléphones** |
+| 8 | greffier | desk · Saisie | saisir les manches du duel qui passe | le mur suit le score ; le marché se ferme au coup d'envoi |
+| 9 | les 5 | téléphone | regarder le solde et « Moi » | gains crédités au verdict, classement à jour |
+| 10 | commissaire | desk · Les tours | générer et publier le tour 2 | même jeu, pas de liste à rechoisir ; le joker a changé de joueur |
+| 11 | greffier | desk · Saisie | mener le tour 2 au bout | — |
+| 12 | commissaire | desk · Les tours | publier le tour 3, et **ne pas le jouer** | la salle mise dessus |
+| 13 | commissaire | desk · Direction | lire l'avertissement, puis clôturer le samedi | « 2 rencontres non jouées, 2 marchés remboursés » ; les mises reviennent au jeton près |
+| 14 | les 5 | téléphone | classer trois jeux | on ne vote pas pour le sien |
+| 15 | commissaire | desk · Direction | clôturer le scrutin | le dépouillement tombe ; le parrain élu touche +50 |
+| 16 | commissaire | desk · Équipes | « Former les équipes », puis placer les restants | les capitaines viennent du classement ; « 0 joueur encore sans équipe » |
+| 17 | commissaire | desk · Direction | ouvrir la phase des matchs | le round robin est déjà généré, rien à calculer |
+| 18 | les non-joueurs | téléphone | miser sur le match qui passe | les membres des deux camps ne sont pas invités |
+| 19 | greffier | desk · Matchs | saisir les manches | même écran que les duels ; chaque vainqueur touche sa prime |
+| 20 | les 5 | téléphone | second scrutin, puis clôture | le parrain du jeu élu du dimanche est payé |
+| 21 | commissaire | desk · Écran | projeter « La cérémonie » | **le seul geste que rien ne déclenche** : sans lui, le mur reste sur le match |
+| 22 | commissaire | desk · Cérémonie | « Révéler le titre suivant », cinq fois | un titre par appui, en grand sur le mur, et le palmarès dessous |
+| 23 | un joueur | téléphone | vider ses cookies, redemander un lien au desk | il retrouve son duel, ses mises et ses jetons |
+
+À surveiller pendant tout ça, et c'est ce que la traversée automatisée ne voit pas :
+**un écran qui cesse de bouger**. Le direct passe par Mercure ; si un téléphone décroche,
+notez à quel moment et rechargez-le — c'est ce que #29 (le rechargement de secours) doit
+rattraper.
+
+Une réserve, à connaître avant de monter le dimanche : `teams.count` vaut 4 dans
+`config/betclash.yaml`, donc **cinq joueurs font une équipe à deux et trois à un seul**, et
+deux parieurs éligibles sur la moitié des matchs. Ça suffit à vérifier l'enchaînement, pas
+l'équilibre. Pour répéter le dimanche pour de vrai, il faut huit téléphones — ou baisser
+`teams.count` à 2 le temps de la répétition.
+
 ## Qualité
 
 Trois outils, dans cet ordre — c'est aussi celui de la CI (`.github/workflows/ci.yml`) :
