@@ -36,10 +36,11 @@
             {# La partie n'est pas lancée : ni aperçu ni formulaire n'ont de
                sens tant qu'elle dort, et le geste qui débloque est ailleurs
                (MVP-19b, #96). La phrase vient de la garde ; le lien, lui, est
-               de la navigation. #}
+               de la navigation, et il en porte la marque : un bouton fait, un
+               lien mène (#124). #}
             <p class="card__note push">{{ obstacle }}</p>
             {% if launchable %}
-                <a class="button" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie</a>
+                <a class="desk-link" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie, dans Direction ›</a>
             {% endif %}
         {% elseif preview %}
             <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
@@ -84,14 +85,6 @@
             <p class="card__note push">{{ obstacle }}</p>
         {% endif %}
 
-        <a class="button button--quiet" href="{{ path('desk_scoring', {code: event.joinCode}) }}">Saisir les manches</a>
-        <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
-        <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
-        <a class="button button--quiet" href="{{ path('desk_ceremony', {code: event.joinCode}) }}">Cérémonie</a>
-        <a class="button button--quiet" href="{{ path('desk_disputes', {code: event.joinCode}) }}">Litiges</a>
-        <a class="button button--quiet" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
-        <a class="button button--quiet" href="{{ path('desk_games', {code: event.joinCode}) }}">Les jeux</a>
-
-        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
+        {{ include('desk/_nav.html.twig', {section: 'rounds'}) }}
     </main>
 {% endblock %}

@@ -9,8 +9,10 @@
    desk, qui porte la même sortie, n'a pas d'évènement en portée.
 
    Pas de chevron : ce n'est pas un fil d'Ariane mais un changement d'écran
-   (doc/04-flow-utilisateurs.md §5), et deux pages du desk portent déjà un
-   « ‹ Le desk » en pied. Le libellé se prend sur le bouton qu'il inverse,
-   « Ouvrir le desk ». Distinguer une navigation d'une action dans ce pied est
-   le travail de #124. #}
-<a class="button button--quiet" href="{{ path('player', {code: code}) }}">Revenir à la partie</a>
+   (doc/04-flow-utilisateurs.md §5). Le libellé se prend sur le bouton qu'il
+   inverse, « Ouvrir le desk ».
+
+   Un lien, pas un bouton : la sortie n'écrit rien et ne change aucun rôle
+   (#124). Sur les sections, c'est le menu qui l'inclut, sous sa grille ; la
+   porte du desk, qui n'a pas de menu, l'inclut seule. #}
+<a class="desk-link desk-link--exit" href="{{ path('player', {code: code}) }}">Revenir à la partie</a>

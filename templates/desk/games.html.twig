@@ -157,14 +157,9 @@
                 <p class="card__note">
                     La partie est lancée : le catalogue ne bouge plus. C'est ce qu'on joue.
                 </p>
-                <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
             </section>
         {% endif %}
 
-        <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
-        <a class="button button--quiet" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
-        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
-
-        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
+        {{ include('desk/_nav.html.twig', {section: 'games'}) }}
     </main>
 {% endblock %}

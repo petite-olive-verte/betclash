@@ -187,15 +187,10 @@
 }
 
 .schedule__row{
-  display:flex;
-  align-items:baseline;
-  justify-content:space-between;
-  gap:var(--sp-4);
   margin:0;
   font-size:var(--text-sm);
   line-height:var(--lh-snug);
 }
-.schedule__time{color:var(--text-muted); white-space:nowrap}
 
 .lobby__header{display:flex; align-items:baseline; justify-content:space-between}
 .lobby__header .lobby-count{font-size:var(--text-xs); color:var(--text-muted)}

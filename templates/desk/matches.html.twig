@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Matchs d'équipe — {{ event.name }}{% endblock %}
+{% block title %}Les matchs — {{ event.name }}{% endblock %}
 
 {% block body %}
     {# Même forme que « Desk · Liste greffier » : les trois onglets, puis les
@@ -8,7 +8,7 @@
        la fois, et c'est ce numéro que le commissaire annonce à voix haute. #}
     <main class="screen">
         <header class="lobby__header">
-            <h1 class="header__title">Matchs d'équipe</h1>
+            <h1 class="header__title">Les matchs</h1>
             <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
         </header>
 
@@ -45,7 +45,7 @@
             {% if shown == 0 %}
                 <p class="list__empty">
                     {%- if matches is empty -%}
-                        Aucun match d'équipe. Le round robin se pose à l'activation de la phase du dimanche, ou depuis l'onglet des équipes.
+                        Aucun match d'équipe. Le round robin se pose à l'activation de la phase du dimanche, ou depuis la section des équipes.
                     {%- else -%}
                         Rien dans cet onglet.
                     {%- endif -%}
@@ -53,9 +53,6 @@
             {% endif %}
         </div>
 
-        <a class="button button--quiet push" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
-        <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
-
-        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
+        {{ include('desk/_nav.html.twig', {section: 'matches'}) }}
     </main>
 {% endblock %}

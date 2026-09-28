@@ -442,8 +442,8 @@ final class DeskTeamsTest extends WebTestCase
         self::assertSelectorTextContains('.field__error', 'n\'est pas ouverte');
     }
 
-    #[TestDox('Une fois le dimanche ouvert, le bouton mène à la saisie des matchs')]
-    public function testOnceSundayIsOpenTheButtonLeadsToTheMatchScoring(): void
+    #[TestDox('Une fois le dimanche ouvert, un lien mène à la saisie des matchs')]
+    public function testOnceSundayIsOpenALinkLeadsToTheMatchScoring(): void
     {
         $this->forms('Alice', 'Bob', 'Chloé', 'David');
         $this->opensTheTeamMatchesPhase();
@@ -452,7 +452,7 @@ final class DeskTeamsTest extends WebTestCase
         // plus un bouton qui poserait le round robin une seconde fois.
         $this->client->request('GET', $this->teams());
 
-        self::assertSelectorExists('a:contains("Saisir les matchs")');
+        self::assertSelectorExists('a:contains("Saisir les manches, dans Les matchs ›")');
         self::assertSelectorNotExists('button:contains("Générer les matchs")');
     }
 

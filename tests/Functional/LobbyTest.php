@@ -148,6 +148,20 @@ final class LobbyTest extends WebTestCase
         self::assertSelectorTextContains('.schedule', 'Samedi — duels');
     }
 
+    #[TestDox('Le programme nomme ses phases sans leur donner d\'heure')]
+    public function testTheScheduleNamesItsPhasesWithoutATime(): void
+    {
+        $this->joins('Bob');
+
+        // « Samedi soir — meilleur jeu de duel » est prévue à 18 h 30 dans
+        // l'édition : l'heure est bien là, et l'écran ne la dit pas.
+        self::assertSelectorTextContains('.schedule', 'Samedi soir — meilleur jeu de duel');
+        self::assertDoesNotMatchRegularExpression(
+            '/\d{1,2}\s?h\s?\d{2}/',
+            $this->client->getCrawler()->filter('.schedule')->text(''),
+        );
+    }
+
     #[TestDox("L'écran joueur liste les autres sans se compter deux fois")]
     public function testThePlayerScreenListsTheOthersWithoutCountingItselfTwice(): void
     {
