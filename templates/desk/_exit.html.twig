@@ -1,0 +1,16 @@
+{# La sortie du desk (#125). Celui qui tient le desk est un participant comme
+   les autres — il joue, il mise, il vote (doc/04-flow-utilisateurs.md §2) : il
+   doit pouvoir revenir à sa partie entre deux saisies.
+
+   Elle vit dans un partiel plutôt que dans `base.html.twig` : le mur étend le
+   même gabarit, et il n'a pas un bouton (doc/14-design-brief.md §5.2).
+
+   Le `JoinCode` est passé en paramètre, et non lu dans `event` : la porte du
+   desk, qui porte la même sortie, n'a pas d'évènement en portée.
+
+   Pas de chevron : ce n'est pas un fil d'Ariane mais un changement d'écran
+   (doc/04-flow-utilisateurs.md §5), et deux pages du desk portent déjà un
+   « ‹ Le desk » en pied. Le libellé se prend sur le bouton qu'il inverse,
+   « Ouvrir le desk ». Distinguer une navigation d'une action dans ce pied est
+   le travail de #124. #}
+<a class="button button--quiet" href="{{ path('player', {code: code}) }}">Revenir à la partie</a>

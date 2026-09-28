@@ -91,5 +91,7 @@
         <a class="button button--quiet" href="{{ path('desk_disputes', {code: event.joinCode}) }}">Litiges</a>
         <a class="button button--quiet" href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>
         <a class="button button--quiet" href="{{ path('desk_games', {code: event.joinCode}) }}">Les jeux</a>
+
+        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
     </main>
 {% endblock %}

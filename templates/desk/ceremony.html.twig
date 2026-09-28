@@ -60,5 +60,7 @@
         <a class="button button--quiet" href="{{ path('desk_screen', {code: event.joinCode}) }}">L'écran</a>
         <a class="button button--quiet" href="{{ path('desk_direction', {code: event.joinCode}) }}">Direction</a>
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">Les tours</a>
+
+        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
     </main>
 {% endblock %}

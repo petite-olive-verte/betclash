@@ -107,5 +107,7 @@
         <a class="button button--quiet" href="{{ path('desk_games', {code: event.joinCode}) }}">Les jeux</a>
         <a class="button button--quiet" href="{{ path('desk_ceremony', {code: event.joinCode}) }}">Cérémonie</a>
         <a class="button button--quiet" href="{{ path('desk', {code: event.joinCode}) }}">‹ Le desk — générer et publier un tour</a>
+
+        {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
     </main>
 {% endblock %}
