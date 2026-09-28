@@ -28,11 +28,13 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * l'apprend (doc/03-flow-partie.md §4).
  *
  * Le jeu du tour est copié sur chaque duel, et le rang de passage de
- * l'appariement devient la position du duel (#99).
+ * l'appariement devient la position du duel (#99). Plusieurs tours partagent le
+ * même jeu, le temps de son round-robin (#123) : c'est `RoundRobinProgramme` qui
+ * dit si l'aperçu tombe encore juste.
  *
  * C'est ici, et nulle part ailleurs, qu'un duel naît. Chacun part `announced`
  * et emporte son `DuelAnnounced` : Betting l'écoute et ouvre le marché, avec
- * l'amorce de la maison. Un bye n'annonce rien — sans adversaire, il n'y a
+ * l'amorce de la maison. Un joker n'annonce rien — sans adversaire, il n'y a
  * pas de camp adverse, donc pas de cote.
  *
  * Rien avant le lancement : un aperçu vit en session entre le geste qui le
@@ -50,7 +52,7 @@ final readonly class PublishRound
         private EntityManagerInterface $entityManager,
         private RoundRepository $rounds,
         private ParticipantRepository $participants,
-        private UnplayedGames $unplayedGames,
+        private RoundRobinProgramme $programme,
         private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
@@ -68,9 +70,10 @@ final readonly class PublishRound
             throw new InvalidRound(\sprintf('Le tour %d est déjà publié. Régénère l\'aperçu.', $preview->number));
         }
 
-        // L'aperçu a vécu en session entre les deux gestes : le jeu a pu servir
-        // ailleurs, ou quitter le catalogue, depuis qu'on l'a choisi (#99).
-        $this->unplayedGames->refuseUnlessPlayable($event, $preview->game->id->toRfc4122());
+        // L'aperçu a vécu en session entre les deux gestes : le jeu a pu quitter
+        // le catalogue, ou son round-robin s'achever, depuis qu'on l'a choisi
+        // (#99, #123).
+        $this->programme->stepFor($event, $preview->game->id->toRfc4122());
 
         $phase = $this->duelsPhase($event);
         $legsToWin = $this->config->duels->legsToWin;
@@ -83,6 +86,20 @@ final readonly class PublishRound
                 $entityManager->persist($round);
 
                 foreach ($preview->pairing->duels as $paired) {
+                    // Le joker prend sa place dans la file comme les autres : il
+                    // n'a qu'un camp, donc pas de marché, et rien à saisir.
+                    if (null === $paired->b) {
+                        $entityManager->persist(Duel::joker(
+                            $round,
+                            $this->playerOf($players, $paired->a),
+                            $gameId,
+                            $paired->position,
+                            $legsToWin,
+                        ));
+
+                        continue;
+                    }
+
                     $entityManager->persist(Duel::announce(
                         $round,
                         $this->playerOf($players, $paired->a),
@@ -92,10 +109,6 @@ final readonly class PublishRound
                         $legsToWin,
                         \array_map(static fn (Relaxation $relaxation): string => $relaxation->value, $paired->relaxations),
                     ));
-                }
-
-                if (null !== $preview->pairing->bye) {
-                    $entityManager->persist(Duel::bye($round, $this->playerOf($players, $preview->pairing->bye), $legsToWin));
                 }
 
                 $entityManager->flush();

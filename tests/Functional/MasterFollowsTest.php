@@ -26,7 +26,6 @@ use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\ComposeTeams;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -50,8 +49,6 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class MasterFollowsTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -220,7 +217,7 @@ final class MasterFollowsTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
     }
 
@@ -339,7 +336,7 @@ final class MasterFollowsTest extends WebTestCase
         $duels = [];
 
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye()) {
+            if (!$duel->isJoker()) {
                 $duels[] = $duel;
             }
         }

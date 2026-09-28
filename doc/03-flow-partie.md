@@ -23,7 +23,7 @@ stateDiagram-v2
 | `finished` | Consulter, rattacher son compte | Toute écriture métier |
 | `archived` | Lecture seule, sessions révoquées | — |
 
-Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : le nombre de tours **est** le nombre de jeux `approved` de format duel/both — un tour par jeu (ADR-018) — et c'est l'onglet « Les jeux » du desk qui l'affiche avant le lancement, là où le commissaire peut encore en ajouter un. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc ce compte-là ne bouge plus après.
+Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, pas les tours (ADR-022). Chaque jeu donne autant de tours qu'il en faut pour que chacun affronte tous les autres dessus — N−1 à effectif pair, N à effectif impair — et c'est l'onglet « Les jeux » du desk qui annonce, avant le lancement, les tours par jeu et le total au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux ne bouge plus après.
 
 ## 2. Phases et programme
 
@@ -31,7 +31,7 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
-| 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : un tour par jeu de duel au catalogue, générés un par un par le desk |
+| 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu, son round-robin donne plusieurs tours, générés un par un |
 | 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux `format IN (duel, both)` joués |
 | 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
 | 4 | Dimanche — matchs d'équipe | `team_matches` | Teams génère le round robin, calcule la rotation |
@@ -70,19 +70,22 @@ stateDiagram-v2
     betting_open --> cancelled : forfait avant le début
     announced --> cancelled
     settled --> cancelled : commissaire annule après coup<br/>(rare — rembourse + inverse ledger)
-    announced --> bye : joueur seul (effectif impair)
+    [*] --> joker : joueur seul (effectif impair)
     settled --> [*]
     cancelled --> [*]
-    bye --> [*]
+    joker --> [*]
 ```
 
-Remarque : `betting_open` est un état du **duel** piloté par un autre module. Pour rester dans la règle « pas d'appel direct », Duels expose la transition `openBetting` que `Betting\OnDuelAnnounced` déclenche en dispatchant la commande `Duels\Command\MarkBettingOpen` sur le bus — ou plus simplement, l'écran lit l'état du marché. **Décision** : le duel n'a pas d'état `betting_open` ; c'est le **marché** qui a un état, et l'écran joueur compose `duel.status + market.status`. L'état est gardé dans le diagramme pour la lisibilité produit ; en base `duel_duel.status ∈ {announced, running, settled, cancelled, bye}`.
+Remarque : `betting_open` est un état du **duel** piloté par un autre module. Pour rester dans la règle « pas d'appel direct », Duels expose la transition `openBetting` que `Betting\OnDuelAnnounced` déclenche en dispatchant la commande `Duels\Command\MarkBettingOpen` sur le bus — ou plus simplement, l'écran lit l'état du marché. **Décision** : le duel n'a pas d'état `betting_open` ; c'est le **marché** qui a un état, et l'écran joueur compose `duel.status + market.status`. L'état est gardé dans le diagramme pour la lisibilité produit ; en base `duel_duel.status ∈ {announced, running, settled, cancelled, joker}`.
+
+Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il est posé par `PublishRound` pour le joueur que l'effectif impair laisse sans adversaire — pas de repos, il joue son passage — et il ne compte pour rien : aucune manche ne s'y saisit, donc aucun verdict, aucun point, aucun jeton, aucun marché (ADR-022).
 
 ### 3.1 Qui déclenche quoi
 
 | Transition | Acteur | Service | Évènement émis |
 |---|---|---|---|
 | → `announced` | Commissaire (« publier le tour ») | `Duels\Service\PublishRound` | `RoundPublished`, `DuelAnnounced` × n |
+| → `joker` | Commissaire (« publier le tour »), effectif impair | `Duels\Service\PublishRound` | `RoundPublished` seul — sans adversaire, il n'y a rien à annoncer |
 | → `running` | Greffier (première manche, ou bouton « démarrer ») | `Duels\Service\StartDuel` | `DuelStarted` → Betting ferme le marché |
 | manche saisie | Greffier | `Duels\Service\RecordLeg` | `LegRecorded` (interne) |
 | → `settled` | automatique quand `max(score) = legs_to_win` | `Duels\Service\SettleDuel` | `DuelSettled(winner, loser, 2-1…)` |
@@ -95,14 +98,12 @@ Remarque : `betting_open` est un état du **duel** piloté par un autre module. 
 
 ## 4. Un tour de duels, de bout en bout
 
-**Un tour = un jeu.** Tout le monde joue au même jeu, chacun une fois contre un adversaire, et les duels du tour **s'enchaînent** sur le terrain de ce jeu, dans l'ordre de la grille. Au tour suivant, le desk choisit un autre jeu ; il y a autant de tours que de jeux de duel au catalogue, et le samedi s'arrête quand il n'en reste aucun (ADR-018).
+**Un tour = un jeu, un jeu = plusieurs tours.** Tout le monde joue au même jeu, chacun une fois contre un adversaire, et les duels du tour **s'enchaînent** sur le terrain de ce jeu, dans l'ordre de la grille. On reste sur ce jeu tant que son **round-robin** n'est pas allé au bout — autant de tours qu'il en faut pour que chaque joueur ait affronté tous les autres dessus — et c'est seulement là que le desk en annonce un autre (ADR-022). Le samedi s'arrête quand le catalogue est épuisé, ou quand le commissaire clôt la phase.
 
 ```mermaid
 flowchart TD
-    A[Commissaire : « Générer le tour n »<br/>+ le jeu du tour, parmi ceux pas encore joués] --> B[SwissPairing.pair<br/>classement · historique adversaires · byes]
-    B --> C{Appariement complet ?}
-    C -- non --> C2[Écran : relaxations listées,<br/>régénération possible] --> B
-    C -- oui --> D[Aperçu : le jeu du tour,<br/>et ses duels dans leur ordre de passage]
+    A[Commissaire : « Générer le tour n »<br/>jeu imposé si un round-robin est en cours,<br/>sinon choisi parmi ceux pas encore joués] --> B[PlayerRoundRobin.round<br/>effectif du moment · rang du tour dans le jeu]
+    B --> D[Aperçu : « le jeu · tour k sur K »,<br/>ses duels dans leur ordre de passage,<br/>jokers et revanches déclarés]
     D --> E[« Publier »<br/>tour → jeu, duels → announced]
     E --> F[Betting : marchés winner ouverts<br/>+ amorce maison, sur tous les duels du tour]
     F --> G[Écran maître : « Tour n · le jeu »<br/>Écran joueur : « ton duel », marché des autres]
@@ -111,12 +112,12 @@ flowchart TD
     I --> J[DuelSettled → points, +10 jetons,<br/>règlement du marché, classement]
     J --> K{Tous les duels du tour settled/cancelled ?}
     K -- non --> H
-    K -- oui --> L[Tour closed · « Générer le tour n+1 » sur un autre jeu]
+    K -- oui --> L[Tour closed · « Générer le tour n+1 »<br/>sur le même jeu tant que son round-robin dure]
 ```
 
 La **fenêtre de paris** vient de la file : les marchés des duels qui attendent leur passage sont ouverts, et la salle parie sur eux pendant que le premier se joue. C'est le cœur de l'expérience, et il tient désormais à l'intérieur du tour.
 
-Deux tours peuvent malgré tout se **chevaucher** : rien n'interdit au commissaire de générer le tour n+1 avant la fin du n, et l'algorithme apparie alors sur le **classement provisoire** — un choix assumé, documenté dans [08-appariement-suisse.md](08-appariement-suisse.md) §6, dont la recommandation par défaut est d'attendre la fin du tour. Deux tours ouverts veulent dire deux jeux en salle : c'est au commissaire d'en décider, l'application ne le refuse pas.
+Deux tours peuvent malgré tout se **chevaucher** : rien n'interdit au commissaire de publier le tour n+1 avant la fin du n. Le round-robin se recalcule alors sur l'**effectif du moment**, pas sur un classement — donc rien ne bouge sous les yeux du commissaire parce qu'un verdict vient de tomber (voir [08-appariement-suisse.md](08-appariement-suisse.md) §6). Ce qui est refusé, ce n'est pas le chevauchement de deux **tours**, c'est l'entrelacement de deux **jeux** : tant que le round-robin courant n'est pas publié jusqu'au bout, le desk n'a pas de jeu à choisir.
 
 ## 5. Le draft
 

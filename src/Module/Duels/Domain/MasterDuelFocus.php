@@ -14,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
  * regarde les duels d'**un joueur**, celle-ci ceux de **la salle**. Deux
  * différences en découlent.
  *
- * D'abord les **exclusions**. Un exempt a sa place sur le téléphone de celui
+ * D'abord les **exclusions**. Un joker a sa place sur le téléphone de celui
  * qui n'a rien à jouer — « pas de duel ce tour-ci » est une information pour
  * lui — mais rien à faire sur un mur : ni adversaire, ni score, ni marché, ni
  * cote. Un duel annulé n'a rien à projeter non plus. L'éligibilité est donc
@@ -69,7 +69,7 @@ final class MasterDuelFocus
 
     /**
      * Ce qu'un mur sait montrer : deux joueurs face à face, un score, un
-     * marché. L'exempt et l'annulé n'en ont aucun.
+     * marché. Le joker et l'annulé n'en ont aucun.
      */
     private static function isProjectable(Duel $duel): bool
     {
@@ -95,7 +95,7 @@ final class MasterDuelFocus
             // Le tour le plus récent d'abord : la comparaison est croissante,
             // donc c'est son opposé qui trie.
             -$duel->getRound()->getNumber(),
-            // L'exempt et l'annulé sont écartés plus haut : les duels qui
+            // Le joker et l'annulé sont écartés plus haut : les duels qui
             // arrivent ici ont tous leur rang dans la file.
             $duel->getPosition() ?? \PHP_INT_MAX,
             $duel->getId()->toRfc4122(),
@@ -109,7 +109,7 @@ final class MasterDuelFocus
             DuelStatus::Announced => 1,
             DuelStatus::Settled => 2,
             // Écartés par `isProjectable` : la clé ne les voit jamais.
-            DuelStatus::Bye, DuelStatus::Cancelled => 3,
+            DuelStatus::Joker, DuelStatus::Cancelled => 3,
         };
     }
 }

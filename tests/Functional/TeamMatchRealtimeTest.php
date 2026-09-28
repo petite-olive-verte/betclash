@@ -23,7 +23,6 @@ use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\CancelTeamMatch;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -45,8 +44,6 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class TeamMatchRealtimeTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     private KernelBrowser $client;
 
     private string $code;
@@ -184,7 +181,7 @@ final class TeamMatchRealtimeTest extends WebTestCase
         self::getContainer()->get(ChangePhase::class)->start($this->event());
 
         $event = $this->event();
-        $preview = self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event));
+        $preview = self::getContainer()->get(GenerateRound::class)($event);
         $round = self::getContainer()->get(PublishRound::class)($event, $preview);
 
         foreach ($round->getDuels() as $duel) {

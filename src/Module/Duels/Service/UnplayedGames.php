@@ -14,10 +14,11 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
  * Les jeux qu'il reste à jouer (MVP-13b, #99) : le catalogue des duels, moins
  * ceux qu'un tour porte déjà.
  *
- * Un tour = un jeu, donc le samedi compte autant de tours que le catalogue
- * compte de jeux de duel. Cette liste est à la fois ce que le desk propose au
- * moment de générer et ce qui **refuse** un jeu déjà servi : deux appelants,
- * donc un service, plutôt qu'un calcul recopié dans l'un et dans l'autre.
+ * Un jeu ne se joue qu'une fois, mais il donne **plusieurs** tours depuis
+ * MVP-13c (#123) : le catalogue borne les jeux, pas les tours. Cette liste est
+ * donc ce que le desk propose quand le round-robin courant est terminé, et ce
+ * qui **refuse** un jeu déjà servi ; où en est le round-robin, c'est
+ * `RoundRobinProgramme` qui le dit.
  *
  * Un tour publié consomme son jeu **définitivement**, même si tous ses duels
  * finissent annulés : c'est ce qui rend vraie la limite « autant de tours que
@@ -82,13 +83,21 @@ final readonly class UnplayedGames
      * autre jeu de la liste, ou régénérer l'aperçu. L'obstacle passe avant
      * l'identifiant : quand il ne reste aucun jeu, le jeu demandé n'a plus
      * d'importance.
+     *
+     * `$gameId` nul veut dire « le premier de la liste », celui que le
+     * formulaire du desk propose par défaut : l'appelant qui ne nomme pas de jeu
+     * demande le prochain, il ne demande pas n'importe lequel.
      */
-    public function refuseUnlessPlayable(Event $event, string $gameId): CatalogueEntry
+    public function refuseUnlessPlayable(Event $event, ?string $gameId): CatalogueEntry
     {
         $obstacle = $this->obstacle($event);
 
         if (null !== $obstacle) {
             throw new InvalidRound($obstacle);
+        }
+
+        if (null === $gameId) {
+            return $this->of($event)[0];
         }
 
         foreach ($this->of($event) as $game) {

@@ -11,7 +11,7 @@ use App\Module\Duels\Domain\Exception\InvalidDuel;
  * vainqueur, des manches et des points.
  *
  * Value object pur : les joueurs ne sont que des identifiants, comme dans
- * `Standing`. Le classement n'a pas besoin d'entités pour additionner, et
+ * `RankingRow`. Le classement n'a pas besoin d'entités pour additionner, et
  * `Domain/` n'importe pas Doctrine (doc/01-architecture.md §3.3).
  *
  * La forme est celle du verdict : vainqueur d'abord. Il n'y a pas de duel nul

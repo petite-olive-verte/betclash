@@ -23,7 +23,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * C'est la sœur de `DuelFocus`, et elle ne dit pas la même chose : celle-là
  * regarde les duels d'**un joueur**, celle-ci ceux de **la salle**. Le mur
- * n'a donc pas les mêmes exclusions — un exempt ne se projette pas, faute
+ * n'a donc pas les mêmes exclusions — un joker ne se projette pas, faute
  * d'adversaire, de score et de marché — et il lui faut un ordre **total** :
  * quinze duels se jouent en même temps, et l'écran ne doit pas clignoter
  * entre deux d'entre eux à chaque publication.
@@ -32,9 +32,9 @@ use Symfony\Component\Uid\Uuid;
  * projetable, et élit à sa place dès qu'il ne l'est plus — sans qu'on ait à
  * défaire l'épingle.
  *
- * L'éligibilité est dite **en positif** : annoncé, en cours, réglé. L'exempt
+ * L'éligibilité est dite **en positif** : annoncé, en cours, réglé. Le joker
  * et l'annulé en tombent par la même règle, ce qui permet de vérifier le
- * mécanisme sur l'exempt — le seul des deux qu'on sache construire tant que
+ * mécanisme sur le joker — le seul des deux qu'on sache construire tant que
  * l'annulation d'un duel n'existe pas (MVP-19).
  *
  * Pure : elle ne lit que des duels déjà chargés, et se vérifie sans base.
@@ -90,12 +90,12 @@ final class MasterDuelFocusTest extends TestCase
         self::assertSame($announced, MasterDuelFocus::of([$settled, $announced], null));
     }
 
-    #[TestDox("Un exempt ne se projette pas : il n'a ni adversaire, ni score, ni marché")]
-    public function testAByeIsNeverProjected(): void
+    #[TestDox("Un joker ne se projette pas : il n'a ni adversaire, ni score, ni marché")]
+    public function testAJokerIsNeverProjected(): void
     {
-        $bye = $this->bye(3);
+        $joker = $this->joker(3);
 
-        self::assertNull(MasterDuelFocus::of([$bye], null));
+        self::assertNull(MasterDuelFocus::of([$joker], null));
     }
 
     #[TestDox('À état égal, le tour le plus récent gagne')]
@@ -149,11 +149,11 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('Une épingle qui désigne un duel non projetable laisse la place')]
     public function testAPinOnAnUnprojectableDuelStepsAside(): void
     {
-        $bye = $this->bye(3);
+        $joker = $this->joker(3);
         $running = $this->duel(3, 1);
         $running->start();
 
-        self::assertSame($running, MasterDuelFocus::of([$running, $bye], $bye->getId()));
+        self::assertSame($running, MasterDuelFocus::of([$running, $joker], $joker->getId()));
     }
 
     #[TestDox("Une épingle qui ne désigne aucun duel connu n'empêche pas l'élection")]
@@ -177,9 +177,9 @@ final class MasterDuelFocusTest extends TestCase
         );
     }
 
-    private function bye(int $round): Duel
+    private function joker(int $round): Duel
     {
-        return Duel::bye($this->round($round), $this->alice, 2);
+        return Duel::joker($this->round($round), $this->alice, Uuid::v7(), 1, 2);
     }
 
     private function round(int $number): Round

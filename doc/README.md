@@ -11,7 +11,7 @@
 4. [Flow d'une partie](03-flow-partie.md) — ce qui se passe entre « créer l'évènement » et « remise des prix ».
 5. [Flow des utilisateurs](04-flow-utilisateurs.md) et [Flow d'invitation](05-flow-invitation.md) — qui fait quoi, comment on entre.
 6. [Paris & cotes](06-paris-et-cotes.md) — le cœur du produit, avec les formules.
-7. [Temps réel](07-temps-reel.md) et [Appariement suisse](08-appariement-suisse.md) — les deux risques techniques.
+7. [Temps réel](07-temps-reel.md) et [Round-robin des joueurs](08-appariement-suisse.md) — les deux risques techniques.
 8. [CI/CD](09-ci-cd.md), [Sécurité](10-securite.md).
 9. [Plan MVP](13-tickets.md) — **à lire avant de coder** : ce qu'on construit en 5–6 jours, ce qui attend.
 10. [Brief de design](14-design-brief.md) — autonome, à copier tel quel dans Claude Design.
@@ -33,7 +33,7 @@
 | 0 | Squelette Symfony + CI verte + Docker compose (Postgres, Mercure) | [09-ci-cd.md](09-ci-cd.md) |
 | 1 | Tronc commun : évènement, code de partie, lobby Mercure | [05-flow-invitation.md](05-flow-invitation.md), [07-temps-reel.md](07-temps-reel.md) |
 | 2 | Ledger + marché + cotes en direct (prototype du risque n°1) | [06-paris-et-cotes.md](06-paris-et-cotes.md) |
-| 3 | Duels : machine à états, saisie greffier, appariement suisse | [03-flow-partie.md](03-flow-partie.md), [08-appariement-suisse.md](08-appariement-suisse.md) |
+| 3 | Duels : machine à états, saisie greffier, round-robin des joueurs | [03-flow-partie.md](03-flow-partie.md), [08-appariement-suisse.md](08-appariement-suisse.md) |
 | 4 | Équipes : draft en direct, round robin, rotation public | [03-flow-partie.md](03-flow-partie.md) |
 | 5 | Catalogue, votes, titres, cérémonie | [03-flow-partie.md](03-flow-partie.md) |
 | 6 | Administration, audit, répétition générale | [10-securite.md](10-securite.md) |

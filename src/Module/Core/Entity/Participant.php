@@ -172,11 +172,11 @@ class Participant
      * Forfait : le participant garde ses points, ses jetons et son historique,
      * mais il ne joue plus et ne mise plus.
      *
-     * Ses duels en suspens sont **annulés**, et non transformés en byes malgré
-     * doc/02-base-de-donnees.md §4 et doc/08-appariement-suisse.md §6 : un bye
-     * fabriqué consommerait le bye unique auquel son adversaire a droit et ne
-     * lui rapporterait aucun point. L'adversaire se retrouve sans duel ce
-     * tour-ci — ce qu'est un bye en pratique, sans ses effets de bord (MVP-19).
+     * Ses duels en suspens sont **annulés**, et non transformés en jokers : un
+     * joker fabriqué ne rapporterait aucun point à son adversaire, et le tour
+     * est déjà publié — sa file ne se renumérote pas après coup. L'adversaire
+     * se retrouve sans duel ce tour-ci, et le round-robin suivant se recompose
+     * sans le partant (MVP-19, doc/08-appariement-suisse.md §6).
      */
     public function withdraw(): void
     {

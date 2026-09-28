@@ -22,9 +22,10 @@ use Symfony\Component\Uid\Uuid;
  * (doc/02-base-de-donnees.md §4).
  *
  * Le jeu appartient au **tour** depuis MVP-13b (#99) : tout le monde joue au
- * même, chacun une fois, et le tour suivant en prend un autre. C'est cette
- * colonne qui dit qu'un jeu est consommé, et le desk ne propose que ceux
- * qu'aucun tour ne porte encore.
+ * même, chacun une fois. Plusieurs tours partagent en revanche le même jeu
+ * depuis MVP-13c (#123) — autant qu'il en faut pour que chacun affronte tous
+ * les autres dessus. C'est cette colonne qui dit qu'un jeu est consommé, et le
+ * desk ne propose que ceux qu'aucun tour ne porte encore.
  *
  * Il n'est désigné que par son identifiant : `Games` est un autre module, et on
  * ne traverse pas une frontière par une clé étrangère (doc/01-architecture.md
@@ -36,10 +37,11 @@ use Symfony\Component\Uid\Uuid;
  */
 #[ORM\Entity(repositoryClass: RoundRepository::class)]
 #[ORM\Table(name: 'duel_round')]
+// L'unique du numéro est aussi la garde de course : deux publications
+// simultanées calculent forcément le **même** numéro — le dernier posé plus un —
+// donc l'une des deux le heurte. C'est ce qui tient depuis que l'unique
+// `(event_id, game_id)` a sauté pour laisser plusieurs tours sur un jeu (#123).
 #[ORM\UniqueConstraint(name: 'uniq_duel_round_numero', columns: ['phase_id', 'number'])]
-// Un jeu par partie, et un seul : c'est la base qui l'interdit, parce que deux
-// publications simultanées passeraient toutes les deux la garde de lecture.
-#[ORM\UniqueConstraint(name: 'uniq_duel_round_jeu', columns: ['event_id', 'game_id'])]
 class Round
 {
     #[ORM\Id]
@@ -135,8 +137,8 @@ class Round
      * `OrderBy` Doctrine : une collection fraîchement construite, encore en
      * mémoire, doit sortir comme une collection relue.
      *
-     * L'exempt n'a pas de position : il ne passe sur aucun terrain, et il
-     * ferme la liste.
+     * Un joker a sa position comme les autres : il passe (#123). Les exempts
+     * d'avant, eux, n'en ont pas, et ferment la liste.
      *
      * @return list<Duel>
      */
@@ -193,11 +195,11 @@ class Round
         $this->closedAt = $this->transitionTo(RoundStatus::Closed);
     }
 
-    /** Plus rien à jouer : chaque duel est réglé, annulé, ou était un exempt. */
+    /** Plus rien à jouer : chaque duel est réglé, annulé, ou est un joker. */
     public function isOver(): bool
     {
         foreach ($this->duels as $duel) {
-            if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled, DuelStatus::Bye], true)) {
+            if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled, DuelStatus::Joker], true)) {
                 return false;
             }
         }

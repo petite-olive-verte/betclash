@@ -14,12 +14,11 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 /**
  * Le forfait emporte les duels du joueur qui restent à jouer (MVP-19).
  *
- * Ils sont **annulés**, et l'on ne fabrique aucun bye à l'adversaire : un bye
- * est un duel à part entière, il consommerait le bye unique auquel l'adversaire
- * a droit (doc/08-appariement-suisse.md §4) et ne lui rapporterait aucun point.
- * L'adversaire se retrouve simplement sans duel ce tour-ci — ce qu'est un bye
- * en pratique, sans ses effets de bord. C'est un écart assumé à
- * doc/02-base-de-donnees.md §4 et doc/08 §6, signalé sur l'issue.
+ * Ils sont **annulés**, et l'on ne fabrique aucun joker à l'adversaire : un
+ * joker est un duel à part entière, il ne lui rapporterait aucun point, et le
+ * tour est déjà publié — sa file ne se renumérote pas après coup.
+ * L'adversaire se retrouve simplement sans duel ce tour-ci
+ * (doc/08-appariement-suisse.md §6).
  *
  * Les tours suivants se règlent d'eux-mêmes : l'appariement ne retient que les
  * joueurs `active`.

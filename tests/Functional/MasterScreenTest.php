@@ -21,7 +21,6 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -39,13 +38,11 @@ use Symfony\Component\DomCrawler\Crawler;
  * s'observe la composition de l'écran. Ce qu'on vérifie est ce que la salle
  * lit du fond de la pièce — qui joue, à quelle cote, où en est le score, qui
  * mène — et surtout ce que le mur **n'affiche pas** quand la donnée n'existe
- * pas : une cote inventée sur un marché réglé, un exempt projeté sans
+ * pas : une cote inventée sur un marché réglé, un joker projeté sans
  * adversaire, un classement vide qui ferait croire à une panne.
  */
 final class MasterScreenTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     /** Le jeton de l'écran maître, tel que `.env.test` le pose. */
@@ -95,12 +92,18 @@ final class MasterScreenTest extends WebTestCase
         // Le titre porte le jeu du tour : tout le monde y joue, chacun son
         // tour, et les cartes ne le répètent pas (#99).
         self::assertSelectorTextContains('.master-grid__title', 'Tour 1 · ');
-        // Trois joueurs : un duel et un exempt. Les deux sont sur la grille —
+        // Trois joueurs : un duel et un joker. Les deux sont sur la grille —
         // elle montre la salle, pas seulement ce sur quoi on parie.
         self::assertCount(2, $crawler->filter('.master-card'));
         self::assertSelectorTextContains('.master-grid', 'Alice');
-        self::assertSelectorTextContains('.master-card__game', 'Passage 1');
-        self::assertSelectorTextContains('.master-card--bye .master-card__game', 'Exempt');
+
+        // Le joker passe comme les autres : il porte son rang dans la file et
+        // attend son tour avec les duels annoncés, donc la grille est la file
+        // (#123). C'est son score qui dit qu'il ne compte pour rien.
+        self::assertSame(['Passage 1', 'Passage 2'], $crawler->filter('.master-card__game')->each(
+            static fn (Crawler $card): string => $card->text(),
+        ));
+        self::assertSelectorTextContains('.master-card--joker .master-card__score', 'joker');
     }
 
     #[TestDox('Sans tour publié, la grille le dit plutôt que de projeter le vide')]
@@ -282,7 +285,7 @@ final class MasterScreenTest extends WebTestCase
     private function playedDuelOf(Round $round): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye()) {
+            if (!$duel->isJoker()) {
                 return $duel;
             }
         }
@@ -323,12 +326,12 @@ final class MasterScreenTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
     }
 
     /**
-     * Trois joueurs — donc un duel et un exempt — plus une spectatrice, qui ne
+     * Trois joueurs — donc un duel et un joker — plus une spectatrice, qui ne
      * sera jamais appariée : c'est elle qui parie, quel que soit l'appariement
      * du jour. Personne ne mise sur son propre duel
      * (doc/06-paris-et-cotes.md §5).

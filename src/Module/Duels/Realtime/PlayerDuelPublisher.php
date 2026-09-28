@@ -65,7 +65,7 @@ final readonly class PlayerDuelPublisher
         }
     }
 
-    /** Aux deux joueurs du duel — ou au seul exempt, qui n'a pas d'adversaire. */
+    /** Au seul joueur du joker, qui n'a pas d'adversaire — aux deux sinon. */
     private function push(Duel $duel): void
     {
         foreach ([$duel->getParticipantA(), $duel->getParticipantB()] as $player) {

@@ -191,7 +191,7 @@
   background:var(--surface);
   box-shadow:var(--shadow-card);
 }
-.master-card--bye{opacity:.6}
+.master-card--joker{opacity:.6}
 .master-card__head{
   display:flex;
   align-items:center;

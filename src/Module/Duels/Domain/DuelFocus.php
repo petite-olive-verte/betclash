@@ -18,7 +18,7 @@ use App\Module\Duels\Entity\Duel;
  * 1. **celui qui se joue** — le joueur est debout à la table, rien ne passe
  *    devant ;
  * 2. **celui qui est annoncé** — « ton duel commence, passage 3 » ;
- * 3. **l'exempt** — il n'a rien à jouer ce tour-ci, autant le lui dire ;
+ * 3. **le joker** — il se joue, mais ne compte pour rien, autant le lui dire ;
  * 4. **le dernier verdict** — il reste affiché tant que le tour suivant n'est
  *    pas publié.
  *
@@ -66,7 +66,7 @@ final class DuelFocus
         return match ($status) {
             DuelStatus::Running => 0,
             DuelStatus::Announced => 1,
-            DuelStatus::Bye => 2,
+            DuelStatus::Joker => 2,
             DuelStatus::Settled => 3,
             // Un duel annulé n'a rien à dire au joueur : il attend celui qu'on
             // rejoue (MVP-19). Le dépôt l'écarte avant même d'arriver ici.

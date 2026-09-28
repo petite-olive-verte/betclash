@@ -57,10 +57,10 @@ final readonly class GridDuel
         return $participantId === $this->playerAId || $participantId === $this->playerBId;
     }
 
-    /** Un exempt n'a pas d'adversaire : ni score à montrer, ni marché où miser. */
-    public function isBye(): bool
+    /** Un joker n'a pas d'adversaire : ni score à montrer, ni marché où miser. */
+    public function isJoker(): bool
     {
-        return DuelStatus::Bye === $this->status;
+        return DuelStatus::Joker === $this->status;
     }
 
     /** Le score n'a de sens qu'une fois la première manche jouée. */

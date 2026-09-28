@@ -43,7 +43,7 @@
                 {% for duel in duels %}
                     <p class="me__line tnum">
                         <span class="me__line-what">
-                            T{{ duel.round }} · {{ duel.opponent ? 'vs ' ~ duel.opponent : 'exempt' }}
+                            T{{ duel.round }} · {{ duel.opponent ? 'vs ' ~ duel.opponent : 'joker' }}
                         </span>
                         {% if duel.status.value == 'settled' %}
                             <span class="me__line-value{{ duel.won ? ' me__line-value--won' }}">

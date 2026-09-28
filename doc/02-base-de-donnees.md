@@ -151,7 +151,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | nickname | varchar(24) | UNIQUE (event_id, lower(nickname)) |
 | avatar | varchar(32) | identifiant d'avatar prédéfini |
 | role | enum `player · spectator` | un spectateur parie mais ne joue pas |
-| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels en suspens sont **annulés**, pas transformés en byes (MVP-19 — un bye fabriqué consommerait le bye unique de l'adversaire) |
+| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels en suspens sont **annulés**, pas transformés en jokers (MVP-19 — l'adversaire se retrouve simplement sans duel ce tour-ci, et le round-robin suivant se recompose sans le partant) |
 | joined_at | timestamptz | |
 | last_seen_at | timestamptz | présence dans le lobby |
 | recovery_nonce | varchar(32) nullable | jeton du lien de reprise en cours, effacé dès qu'il a servi (ADR-014) |
@@ -188,13 +188,13 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | id | uuid PK | |
 | event_id, phase_id | uuid | |
 | number | smallint | 1..N, UNIQUE (phase_id, number) |
-| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; **un tour = un jeu** (#99) |
+| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; **un tour = un jeu** (#99), et plusieurs tours partagent le même le temps de son round-robin (#123) |
 | status | enum `pending · published · running · closed` | |
 | published_at, closed_at | | |
 
-Un tour publié **consomme** son jeu : le desk ne propose, pour le tour suivant, que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Il y a donc autant de tours que de jeux, et une annulation ne rend pas le jeu.
+Un tour publié **consomme** son jeu : une fois son round-robin terminé, le desk ne propose plus que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Le catalogue borne donc les **jeux**, pas les tours (#123), et une annulation ne rend pas le jeu.
 
-Contrainte : UNIQUE (event_id, game_id). La garde de lecture donne le message au desk ; l'unique tient la course, deux publications simultanées la passeraient toutes les deux.
+Contrainte : UNIQUE (phase_id, number), et elle seule. L'ancien UNIQUE (event_id, game_id) a sauté sans remplaçant (#123) : il interdisait un deuxième tour sur le même jeu. Un index (event_id, game_id, number) serait décoratif — le numéro est déjà unique par phase, et c'est lui qui tient la course, deux publications simultanées calculant forcément le **même** numéro.
 
 ### `duel_duel`
 
@@ -204,8 +204,8 @@ Contrainte : UNIQUE (event_id, game_id). La garde de lecture donne le message au
 | event_id, round_id | uuid | |
 | participant_a_id, participant_b_id | uuid FK | `a < b` (UUID) pour l'unicité ; CHECK a ≠ b |
 | game_id | uuid | → `game_game`, sans FK inter-module ; **copié du tour** à l'annonce, comme `legs_to_win` l'est de la config |
-| position | smallint nullable | le rang du duel dans la file du tour, 1..n ; null pour un exempt, qui ne passe pas |
-| status | enum `announced · betting_open · running · settled · cancelled · bye` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 |
+| position | smallint nullable | le rang du duel dans la file du tour, 1..n, **joker compris** ; nullable par héritage — les exempts d'avant #123 n'en ont pas, tout duel posé depuis en porte une |
+| status | enum `announced · betting_open · running · settled · cancelled · joker` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 ; `joker` remplace `bye` (#123, migration `UPDATE`) |
 | legs_to_win | smallint | copié de la config à la création (le duel reste juste si la config change) |
 | winner_id | uuid nullable | |
 | score_a, score_b | smallint | manches gagnées |
@@ -216,8 +216,9 @@ Contrainte : UNIQUE (event_id, game_id). La garde de lecture donne le message au
 | version | int | verrou optimiste |
 
 Contraintes :
-- « Jamais deux fois le même adversaire » n'est **pas** une contrainte de base, et n'en a jamais eu : c'est une contrainte de l'appariement, avec relaxation **déclarée** dans la colonne `relaxations` (doc/08-appariement-suisse.md §4). Un index partiel l'interdirait là où le suisse doit pouvoir la relâcher en le disant — un effectif de trois joueurs sur huit tours n'a pas d'autre issue.
-- « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames`, que `GenerateRound` et `PublishRound` interrogent tous les deux : un jeu que porte déjà un tour de la partie est refusé. Elle ne porte plus sur le joueur — tout le monde joue à tout, une fois.
+- « Jamais deux fois le même adversaire **sur un jeu** » n'est **pas** une contrainte de base, et n'en a jamais eu : elle est garantie par construction, le round-robin d'un jeu ne proposant chaque paire qu'une fois (doc/08-appariement-suisse.md §3). Elle ne tombe que si l'effectif change en cours de jeu — forfait, retardataire — et la répétition est alors **déclarée** dans la colonne `relaxations`, jamais silencieuse (§4). D'un jeu au suivant, tout le monde se rencontre de nouveau : c'est le modèle, pas une relaxation.
+- « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames` et `Duels\Service\RoundRobinProgramme`, que `GenerateRound` et `PublishRound` interrogent tous les deux : tant que le round-robin courant n'est pas publié jusqu'au bout, un autre jeu est refusé ; une fois terminé, un jeu que porte déjà un tour l'est aussi.
+- Un **joker** est un duel à `participant_b_id` nul, dans l'état terminal `joker` (#123). Il porte le jeu du tour et sa position : il passe comme les autres, et ne compte pour rien.
 
 ### `duel_leg` — manche
 
@@ -240,7 +241,7 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 | event_id, participant_id | uuid, PK composite |
 | points | int |
 | wins, losses, legs_for, legs_against | int |
-| buchholz | numeric | départage suisse (somme des points des adversaires) |
+| buchholz | numeric | départage (somme des points des adversaires rencontrés) ; un joker n'est pas un adversaire, il n'y entre pas |
 | rank | int |
 | computed_at | timestamptz |
 

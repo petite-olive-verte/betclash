@@ -18,7 +18,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * sujet, et le motif du commissaire voyage avec l'annonce — c'est lui qu'on
  * lit ensuite sur la ligne du livre, à côté du remboursement.
  *
- * Un duel sans marché — un exempt, une partie où l'on ne parie pas — ne fait
+ * Un duel sans marché — un joker, une partie où l'on ne parie pas — ne fait
  * rien. Un marché déjà réglé non plus : `Duel::cancel()` refuse en amont, et
  * `VoidMarket` refuserait ici.
  */

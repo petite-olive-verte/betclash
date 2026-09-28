@@ -21,16 +21,20 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Le desk du commissaire, côté écran (MVP-13, MVP-13b, artboard « Desk ·
- * Générer le tour ») : choisir le jeu du tour, relire, publier — et rien de
- * tout cela sans le mot de passe du desk.
+ * Le desk du commissaire, côté écran (MVP-13, MVP-13b, MVP-13c, artboard
+ * « Desk · Générer le tour ») : choisir le jeu du round-robin, le continuer
+ * tour par tour, relire, publier — et rien de tout cela sans le mot de passe
+ * du desk.
  *
- * Les règles de l'appariement ont leurs tests ailleurs (`SwissPairingTest`,
- * `RoundTest`) : ici, ce sont les gestes de l'écran qu'on regarde.
+ * Les règles du round-robin ont leurs tests ailleurs (`PlayerRoundRobinTest`,
+ * `RoundTest`) : ici, ce sont les gestes de l'écran qu'on regarde, et les deux
+ * régimes du formulaire — choisir un jeu, ou continuer celui qui est en cours
+ * (#123).
  */
 final class DeskRoundTest extends WebTestCase
 {
@@ -108,20 +112,46 @@ final class DeskRoundTest extends WebTestCase
         self::assertSelectorExists('button:contains("Générer le tour 1")');
     }
 
-    #[TestDox('Le formulaire ne propose que les jeux pas encore joués')]
-    public function testTheFormOnlyOffersTheGamesNotPlayedYet(): void
+    #[TestDox('Le round-robin en cours se continue sans rechoisir le jeu')]
+    public function testTheCurrentRoundRobinContinuesWithoutChoosingTheGameAgain(): void
     {
         $this->takesTheDesk();
-        $this->generates();
-        $this->client->submitForm('Publier le tour 1');
-        $this->client->followRedirect();
+        $this->publishes(1);
+
+        // Régime de continuation : il n'y a pas de jeu à choisir, et l'écran dit
+        // où en est le round-robin — « tour 2 sur 3 » (#123).
+        self::assertSelectorNotExists('select[name="game"]');
+        self::assertSelectorTextContains('.header__meta', $this->playedGameName().' : tour 2 sur 3');
+        self::assertSelectorTextContains('.card__note', 'Encore 2 tours avant de changer de jeu');
+        self::assertSelectorExists('button:contains("Générer le tour 2")');
+    }
+
+    #[TestDox('Le dernier tour du round-robin se dit comme tel')]
+    public function testTheLastRoundOfTheRoundRobinSaysSo(): void
+    {
+        $this->takesTheDesk();
+        $this->publishes(1);
+        $this->publishes(2);
+
+        self::assertSelectorTextContains('.header__meta', 'tour 3 sur 3');
+        self::assertSelectorTextContains('.card__note', 'Le dernier : le jeu suivant s\'ouvre après lui.');
+    }
+
+    #[TestDox('Le round-robin terminé, le formulaire ne propose que les jeux pas encore joués')]
+    public function testOnceTheRoundRobinIsOverTheFormOnlyOffersTheGamesNotPlayedYet(): void
+    {
+        $this->takesTheDesk();
+        $this->playsTheWholeRoundRobin();
 
         $options = $this->client->getCrawler()->filter('select[name="game"] option');
 
+        // Quatre joueurs, trois tours sur le jeu : le catalogue perd un jeu, pas
+        // un tour (#123).
         self::assertCount(7, $options);
         self::assertNotContains($this->playedGameName(), $options->each(
-            static fn (\Symfony\Component\DomCrawler\Crawler $option): string => $option->text(),
+            static fn (Crawler $option): string => $option->text(),
         ));
+        self::assertSelectorTextContains('.header__meta', '3 tours publiés · 7 jeux à jouer');
     }
 
     #[TestDox("Générer mène à l'aperçu, sans rien publier")]
@@ -236,27 +266,56 @@ final class DeskRoundTest extends WebTestCase
         self::assertSelectorTextContains('.card__note', 'Aucun jeu de duel n\'est retenu au catalogue');
     }
 
+    #[TestDox("Un autre jeu est refusé tant que le round-robin n'est pas publié, en 422")]
+    public function testAnotherGameIsRefusedUntilTheRoundRobinIsPublished(): void
+    {
+        $this->takesTheDesk();
+        $this->publishes(1);
+
+        // Le deuxième onglet du desk, resté sur l'ancienne liste : il annonce un
+        // autre jeu alors que le round-robin courant n'est pas allé au bout.
+        $this->posts($this->unplayedGameId());
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'n\'est pas terminé');
+        self::assertCount(1, $this->rounds());
+    }
+
+    #[TestDox("Le round-robin fini, générer sans nommer de jeu est refusé plutôt que d'en consommer un")]
+    public function testOnceTheRoundRobinIsOverGeneratingWithoutNamingAGameIsRefused(): void
+    {
+        $this->takesTheDesk();
+        $this->publishes(1);
+
+        // Un onglet resté sur le formulaire de continuation, qui n'a pas de
+        // sélecteur de jeu ; pendant ce temps le premier onglet finit le
+        // round-robin. Le geste rejoué ne doit pas ouvrir un jeu que personne
+        // n'a nommé : un tour publié le consomme définitivement (ADR-018).
+        $token = $this->client->getCrawler()->filter('input[name="_csrf_token"]')->attr('value') ?? '';
+
+        $this->publishes(2);
+        $this->publishes(3);
+
+        $this->client->request('POST', '/e/'.$this->code.'/desk/round', ['_csrf_token' => $token]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'choisis le jeu du tour suivant');
+        self::assertCount(3, $this->rounds());
+    }
+
     #[TestDox('Un jeu déjà joué est refusé avec son motif, en 422')]
     public function testAGameAlreadyPlayedIsRefusedWithItsReason(): void
     {
         $this->takesTheDesk();
-        $this->generates();
-        $this->client->submitForm('Publier le tour 1');
-        $this->client->followRedirect();
+        $this->playsTheWholeRoundRobin();
 
-        // Le deuxième onglet du desk, resté sur l'ancienne liste : il repose le
-        // jeu que le premier vient de jouer.
-        $played = $this->playedGameId();
-        $crawler = $this->client->getCrawler();
-
-        $this->client->request('POST', '/e/'.$this->code.'/desk/round', [
-            '_csrf_token' => $crawler->filter('input[name="_csrf_token"]')->attr('value') ?? '',
-            'game' => $played,
-        ]);
+        // Le round-robin est allé au bout, le desk a de nouveau la main sur le
+        // catalogue — mais pas sur un jeu déjà consommé.
+        $this->posts($this->playedGameId());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'a déjà été joué');
-        self::assertCount(1, $this->rounds());
+        self::assertCount(3, $this->rounds());
     }
 
     #[TestDox("Un jeu qui n'est plus jouable est refusé avec son motif")]
@@ -265,12 +324,7 @@ final class DeskRoundTest extends WebTestCase
         $this->takesTheDesk();
 
         $this->client->request('GET', '/e/'.$this->code.'/desk');
-        $crawler = $this->client->getCrawler();
-
-        $this->client->request('POST', '/e/'.$this->code.'/desk/round', [
-            '_csrf_token' => $crawler->filter('input[name="_csrf_token"]')->attr('value') ?? '',
-            'game' => Uuid::v7()->toRfc4122(),
-        ]);
+        $this->posts(Uuid::v7()->toRfc4122());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'plus au catalogue');
@@ -293,6 +347,48 @@ final class DeskRoundTest extends WebTestCase
         $this->client->request('GET', '/e/'.$this->code.'/desk');
         $this->client->submitForm('Générer le tour 1');
         $this->client->followRedirect();
+    }
+
+    /** Un tour composé puis publié, et l'écran des tours relu derrière. */
+    private function publishes(int $number): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $this->client->submitForm('Générer le tour '.$number);
+        $this->client->followRedirect();
+        $this->client->submitForm('Publier le tour '.$number);
+        $this->client->followRedirect();
+    }
+
+    /**
+     * Le round-robin du premier jeu, publié jusqu'au bout : quatre joueurs, donc
+     * trois tours. C'est là, et pas avant, que le desk retrouve le catalogue.
+     */
+    private function playsTheWholeRoundRobin(): void
+    {
+        foreach ([1, 2, 3] as $number) {
+            $this->publishes($number);
+        }
+    }
+
+    /** Le formulaire du desk, reposté depuis l'écran courant avec son jeton. */
+    private function posts(string $gameId): void
+    {
+        $token = $this->client->getCrawler()->filter('input[name="_csrf_token"]')->attr('value') ?? '';
+
+        $this->client->request('POST', '/e/'.$this->code.'/desk/round', [
+            '_csrf_token' => $token,
+            'game' => $gameId,
+        ]);
+    }
+
+    /** Un jeu du catalogue qu'aucun tour ne porte encore. */
+    private function unplayedGameId(): string
+    {
+        $games = self::unplayedGames($this->event());
+
+        self::assertNotSame([], $games, 'Plus aucun jeu à jouer.');
+
+        return $games[0]->id->toRfc4122();
     }
 
     /** Le premier jeu de la liste : celui que le formulaire propose par défaut. */

@@ -9,34 +9,34 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Domain\Exception\InvalidRound;
-use App\Module\Duels\Domain\IndividualRanking;
-use App\Module\Duels\Domain\PairingInput;
-use App\Module\Duels\Domain\RankingRow;
+use App\Module\Duels\Domain\PlayerRoundRobin;
 use App\Module\Duels\Domain\RoundPreview;
-use App\Module\Duels\Domain\Standing;
-use App\Module\Duels\Domain\SwissPairing;
-use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Repository\RoundRepository;
+use Symfony\Component\Uid\Uuid;
 
 /**
- * Composer le prochain tour sur le jeu que le desk a choisi, sans rien écrire
+ * Composer le prochain tour du round-robin en cours, sans rien écrire
  * (doc/03-flow-partie.md §4).
  *
- * Un tour = un jeu (#99) : le commissaire le choisit parmi ceux qu'on n'a pas
- * encore joués, et tous les duels du tour s'y enchaînent. Le service rassemble
- * ce que l'appariement demande — le classement provisoire, l'historique du
- * week-end — puis appelle le domaine pur et rend un aperçu. C'est le
- * commissaire qui décide ensuite : publier, ou régénérer.
+ * Un jeu donne **plusieurs** tours (MVP-13c, #123) : autant qu'il en faut pour
+ * que chaque joueur affronte tous les autres dessus. Le desk choisit le jeu au
+ * premier tour du round-robin ; les suivants s'y jouent sans qu'il ait à le
+ * redire, et c'est `RoundRobinProgramme` qui tranche lequel des deux régimes
+ * s'applique. Le service rassemble ce que l'appariement demande — l'effectif du
+ * moment, les paires déjà rencontrées sur ce jeu — puis appelle le domaine pur
+ * et rend un aperçu. C'est le commissaire qui décide ensuite : publier, ou
+ * régénérer.
  *
  * Rien avant le lancement : tant que la partie n'est pas `running`, il n'y a
  * pas de tour à composer (MVP-19b, #96, doc/03-flow-partie.md §1). La garde
  * passe en premier, parce qu'une partie non lancée rend sans objet tout ce qui
- * vient après — le catalogue, l'effectif, le classement.
+ * vient après — le catalogue, l'effectif, le round-robin.
  *
- * Le seed est le **numéro du tour**. Deux générations du même tour rendent
- * donc le même appariement tant que rien n'a bougé : le commissaire qui
- * recharge sa page ne voit pas les duels changer sous ses yeux.
+ * Il n'y a plus de seed : le cercle se déroule dans l'ordre d'arrivée des
+ * joueurs, donc deux générations du même tour rendent le même appariement tant
+ * que l'effectif n'a pas bougé. Le commissaire qui recharge sa page ne voit pas
+ * les duels changer sous ses yeux.
  */
 final readonly class GenerateRound
 {
@@ -46,11 +46,11 @@ final readonly class GenerateRound
         private RoundRepository $rounds,
         private DuelRepository $duels,
         private ParticipantRepository $participants,
-        private UnplayedGames $unplayedGames,
+        private RoundRobinProgramme $programme,
     ) {
     }
 
-    public function __invoke(Event $event, string $gameId): RoundPreview
+    public function __invoke(Event $event, ?string $gameId = null): RoundPreview
     {
         $obstacle = Launch::obstacle($event->getStatus(), self::GESTURE);
 
@@ -59,7 +59,7 @@ final readonly class GenerateRound
         }
 
         $number = $this->rounds->lastNumber($event) + 1;
-        $game = $this->unplayedGames->refuseUnlessPlayable($event, $gameId);
+        $step = $this->programme->stepFor($event, $gameId);
 
         $players = $this->participants->players($event);
 
@@ -67,57 +67,34 @@ final readonly class GenerateRound
             throw new InvalidRound(\sprintf('Il faut au moins deux joueurs pour apparier un tour, et il y en a %d.', \count($players)));
         }
 
-        $history = $this->duels->history($event);
-
-        $pairing = SwissPairing::pair(new PairingInput(
-            standings: $this->standings($event, $players),
-            pastOpponents: $this->pastOpponents($history),
-            pastByes: $this->pastByes($history),
-            seed: $number,
-        ));
-
-        return new RoundPreview($number, $game, $pairing, $this->nicknames($players));
-    }
-
-    /**
-     * Le classement provisoire, celui-là même que l'écran maître affiche
-     * (doc/08-appariement-suisse.md §6).
-     *
-     * Il passe par `IndividualRanking`, comme le cache du MVP-15 : une seule
-     * règle de départage pour apparier et pour montrer. Deux implémentations
-     * finiraient par diverger, et l'écart se verrait le jour J — un tour
-     * apparié sur un classement que personne ne lit.
-     *
-     * @param list<Participant> $players
-     *
-     * @return list<Standing>
-     */
-    private function standings(Event $event, array $players): array
-    {
-        $ranking = IndividualRanking::of(
+        $pairing = PlayerRoundRobin::round(
             \array_map(static fn (Participant $player): string => $player->getId()->toRfc4122(), $players),
-            $this->duels->outcomes($event),
+            $step->index,
+            $this->pastOpponentsOn($event, $step->game->id),
         );
 
-        return \array_map(
-            static fn (RankingRow $row): Standing => new Standing($row->participantId, $row->points, $row->buchholz, $row->legsDiff()),
-            $ranking,
-        );
+        return new RoundPreview($number, $step->game, $pairing, $step->number(), $step->total, $this->nicknames($players));
     }
 
     /**
-     * @param list<Duel> $history
+     * Qui s'est déjà rencontré **sur ce jeu**. À effectif constant, le cercle n'y
+     * ramène personne ; c'est après un forfait ou l'arrivée d'un retardataire
+     * qu'une paire peut revenir, et l'appariement la déclare alors plutôt que de
+     * la taire (doc/08-appariement-suisse.md §4).
+     *
+     * Les autres jeux ne comptent pas : tout le monde se rencontre de nouveau au
+     * jeu suivant, c'est le modèle.
      *
      * @return array<string, list<string>>
      */
-    private function pastOpponents(array $history): array
+    private function pastOpponentsOn(Event $event, Uuid $gameId): array
     {
         $opponents = [];
 
-        foreach ($history as $duel) {
+        foreach ($this->duels->history($event) as $duel) {
             $b = $duel->getParticipantB();
 
-            if (!$b instanceof Participant) {
+            if (!$b instanceof Participant || !$duel->getRound()->getGameId()->equals($gameId)) {
                 continue;
             }
 
@@ -129,24 +106,6 @@ final readonly class GenerateRound
         }
 
         return $opponents;
-    }
-
-    /**
-     * @param list<Duel> $history
-     *
-     * @return list<string>
-     */
-    private function pastByes(array $history): array
-    {
-        $byes = [];
-
-        foreach ($history as $duel) {
-            if ($duel->isBye()) {
-                $byes[] = $duel->getParticipantA()->getId()->toRfc4122();
-            }
-        }
-
-        return $byes;
     }
 
     /**

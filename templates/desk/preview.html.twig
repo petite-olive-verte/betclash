@@ -8,9 +8,12 @@
     <main class="screen">
         <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
         <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
-        {# Le jeu du tour, annoncé une fois : tout le monde y joue, chacun son
-           tour (#99). #}
-        <p class="header__meta">{{ preview.game.name }} · {{ preview.pairing.duels|length }} duel{{ preview.pairing.duels|length > 1 ? 's' }} à la suite</p>
+        {# Le jeu du round-robin en cours, annoncé une fois, avec le rang de ce
+           tour dedans : un jeu donne plusieurs tours (#123). #}
+        <p class="header__meta">
+            {{ preview.game.name }} · tour {{ preview.roundInGame }} sur {{ preview.gameRounds }} ·
+            {{ preview.pairing.duels|length }} duel{{ preview.pairing.duels|length > 1 ? 's' }} à la suite
+        </p>
 
         {% for warning in preview.pairing.warnings %}
             <p class="notice">⚠️ {{ warning }}</p>
@@ -20,20 +23,17 @@
             {% for duel in preview.pairing.duels %}
                 <p class="row row--duel">
                     <span class="row__what">
-                        <span class="row__nickname">{{ preview.nicknameOf(duel.a) }} — {{ preview.nicknameOf(duel.b) }}</span><br>
-                        <span class="row__role row__role--under">Passage {{ duel.position }}</span>
+                        {# Le joker est un duel de la file comme les autres : il a
+                           son passage, et il ne compte pour rien (#123). #}
+                        <span class="row__nickname">
+                            {{- preview.nicknameOf(duel.a) }} — {{ duel.isJoker ? 'joker' : preview.nicknameOf(duel.b) -}}
+                        </span><br>
+                        <span class="row__role row__role--under">
+                            Passage {{ duel.position }}{{ duel.isJoker ? ' · ne compte pour rien' }}
+                        </span>
                     </span>
                 </p>
             {% endfor %}
-
-            {% if preview.pairing.bye %}
-                <p class="row row--duel">
-                    <span class="row__what">
-                        <span class="row__nickname">{{ preview.nicknameOf(preview.pairing.bye) }}</span><br>
-                        <span class="row__role row__role--under">Exempt de ce tour</span>
-                    </span>
-                </p>
-            {% endif %}
         </div>
 
         <form class="push" method="post" action="{{ path('desk_round_publish', {code: event.joinCode}) }}">

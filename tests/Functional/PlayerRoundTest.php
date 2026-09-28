@@ -15,7 +15,6 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -37,8 +36,6 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class PlayerRoundTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -84,7 +81,7 @@ final class PlayerRoundTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
-    #[TestDox('La grille porte tous les duels du tour publié, byes compris')]
+    #[TestDox('La grille porte tous les duels du tour publié, jokers compris')]
     public function testTheGridCarriesEveryDuelOfThePublishedRound(): void
     {
         $this->threePlayers();
@@ -111,9 +108,14 @@ final class PlayerRoundTest extends WebTestCase
         $card = $crawler->filter('#round-1 .grid-duel')->first();
 
         // La carte dit où le duel passe dans la file, et ne répète pas le jeu.
+        // Trois joueurs : le joker ouvre la file au passage 1, et la grille le
+        // range à sa place plutôt qu'en fin de liste (#123).
         self::assertStringContainsString('Passage 1', $card->text());
         self::assertStringNotContainsString($game, $card->text());
-        self::assertSame(1, $round->getDuels()[0]->getPosition());
+        self::assertSame([1, 2], \array_map(
+            static fn (Duel $duel): ?int => $duel->getPosition(),
+            $round->getDuels(),
+        ));
     }
 
     #[TestDox("Chaque ligne porte l'état de son duel")]
@@ -125,9 +127,9 @@ final class PlayerRoundTest extends WebTestCase
         $this->opens('Alice');
 
         self::assertSelectorTextContains('#round-1', 'À venir');
-        // L'exempt d'un effectif impair a sa ligne, sous le libellé que le
+        // Le joker d'un effectif impair a sa ligne, sous le libellé que le
         // cycle de vie porte déjà.
-        self::assertSelectorTextContains('#round-1', 'Exempt');
+        self::assertSelectorTextContains('#round-1', 'Joker');
     }
 
     #[TestDox('Une ligne mène au marché de son duel')]
@@ -141,15 +143,15 @@ final class PlayerRoundTest extends WebTestCase
         self::assertSelectorExists('a.grid-duel[href*="/market/"]');
     }
 
-    #[TestDox("Un exempt n'a pas de marché, donc pas de lien mort")]
-    public function testAByeHasNoMarketAndThereforeNoDeadLink(): void
+    #[TestDox("Un joker n'a pas de marché, donc pas de lien mort")]
+    public function testAJokerHasNoMarketAndThereforeNoDeadLink(): void
     {
         $this->threePlayers();
         $this->publishARound();
 
         $this->opens('Alice');
 
-        // Trois joueurs : un duel, qui a son marché, et un exempt qui n'en a
+        // Trois joueurs : un duel, qui a son marché, et un joker qui n'en a
         // pas. Une seule ligne est donc cliquable sur les deux.
         self::assertSelectorCount(2, '.grid-duel');
         self::assertSelectorCount(1, 'a.grid-duel');
@@ -197,7 +199,7 @@ final class PlayerRoundTest extends WebTestCase
 
         $crawler = $this->opens('Alice');
 
-        // Effectif pair : deux duels, chacun son marché, aucun exempt. Alice
+        // Effectif pair : deux duels, chacun son marché, aucun joker. Alice
         // joue dans un seul des deux — sa carte est celle qui porte son pseudo.
         self::assertSelectorCount(2, 'a.grid-duel');
 
@@ -352,7 +354,7 @@ final class PlayerRoundTest extends WebTestCase
 
     /**
      * Les cartes des duels où joue ce pseudo — une par tour où il n'est pas
-     * exempt, deux si l'un de ses duels a été annulé puis rejoué. C'est à
+     * joker, deux si l'un de ses duels a été annulé puis rejoué. C'est à
      * l'appelant de dire combien il en attend.
      */
     private function cardsOf(Crawler $crawler, string $nickname): Crawler
@@ -383,7 +385,7 @@ final class PlayerRoundTest extends WebTestCase
     private function playedDuelOf(Round $round): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye()) {
+            if (!$duel->isJoker()) {
                 return $duel;
             }
         }
@@ -413,7 +415,7 @@ final class PlayerRoundTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
     }
 
@@ -425,7 +427,7 @@ final class PlayerRoundTest extends WebTestCase
     }
 
     /**
-     * Un effectif pair : deux duels, chacun son marché, et pas d'exempt — le
+     * Un effectif pair : deux duels, chacun son marché, et pas de joker — le
      * lecteur joue dans exactement un des deux. C'est ce qui rend lisibles, sur
      * un seul rendu, la carte qui l'implique et celle qui ne l'implique pas.
      */

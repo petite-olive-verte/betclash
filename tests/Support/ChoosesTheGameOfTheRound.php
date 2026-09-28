@@ -9,13 +9,14 @@ use App\Module\Duels\Service\UnplayedGames;
 use App\Module\Games\Contract\CatalogueEntry;
 
 /**
- * De quoi générer un tour depuis MVP-13b (#99) : un tour se joue à **un** jeu,
- * que le desk choisit, donc tout appel à `GenerateRound` doit en nommer un.
+ * De quoi nommer le jeu d'un tour quand le test s'intéresse au choix
+ * (MVP-13b #99, MVP-13c #123).
  *
- * Les tests qui ne s'intéressent pas au choix prennent le premier jeu qui reste
- * — celui que le formulaire du desk proposerait par défaut. Ceux qui
- * s'intéressent au choix, eux, nomment leur jeu : c'est `RoundTest` et
- * `DeskRoundTest`.
+ * Depuis #123, `GenerateRound` sait se passer de jeu : sans lui, il continue le
+ * round-robin en cours, ou ouvre le premier jeu qui reste. Les tests qui ne
+ * regardent pas le catalogue l'appellent donc les mains vides. Ceux qui
+ * regardent lequel est joué, et ce que le desk refuse, nomment leur jeu : c'est
+ * `RoundTest` et `DeskRoundTest`.
  */
 trait ChoosesTheGameOfTheRound
 {

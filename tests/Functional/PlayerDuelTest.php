@@ -16,7 +16,6 @@ use App\Module\Duels\Service\RecordLeg;
 use App\Module\Duels\Service\UndoLastLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Shared\Realtime\Topic;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -38,8 +37,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlayerDuelTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -229,23 +226,25 @@ final class PlayerDuelTest extends WebTestCase
         self::assertSelectorNotExists('.focus__tokens');
     }
 
-    #[TestDox("L'exempt du tour a sa carte à lui")]
-    public function testTheByeOfTheRoundHasItsOwnCard(): void
+    #[TestDox('Le joker du tour a sa carte à lui')]
+    public function testTheJokerOfTheRoundHasItsOwnCard(): void
     {
         $this->joins('Alice');
         $this->joins('Bob');
         $this->joins('Chloé');
 
         $round = $this->publish();
-        $byes = \array_values(\array_filter($round->getDuels(), static fn (Duel $duel): bool => $duel->isBye()));
+        $jokers = \array_values(\array_filter($round->getDuels(), static fn (Duel $duel): bool => $duel->isJoker()));
 
-        self::assertCount(1, $byes);
+        self::assertCount(1, $jokers);
 
-        $exempt = $byes[0]->getParticipantA()->getNickname();
+        $this->opens($jokers[0]->getParticipantA()->getNickname());
 
-        $this->opens($exempt);
-
-        self::assertSelectorTextContains('#ton-duel', 'exempt');
+        // Pas de repos : l'écran dit qu'il joue, et son joker porte son jeu et
+        // son passage comme n'importe quel duel annoncé (#123).
+        self::assertSelectorTextContains('#ton-duel', 'Tu affrontes le joker');
+        self::assertSelectorTextContains('.focus__game', $this->gameOf($jokers[0]));
+        self::assertSelectorTextContains('.focus__table', 'Passage 1');
         self::assertSelectorNotExists('.focus__opponent');
     }
 
@@ -258,7 +257,7 @@ final class PlayerDuelTest extends WebTestCase
         // il n'y a ni tour ni marché (MVP-19b, #96).
         self::startTheGame($event);
 
-        $preview = self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event));
+        $preview = self::getContainer()->get(GenerateRound::class)($event);
 
         return self::getContainer()->get(PublishRound::class)($event, $preview);
     }

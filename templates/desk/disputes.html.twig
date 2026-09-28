@@ -19,7 +19,7 @@
                 <input type="hidden" name="duel" value="{{ duel.id }}">
 
                 <p class="card__title">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</p>
-                <p class="card__eyebrow">{{ duel.position ? 'Passage ' ~ duel.position : 'Exempt' }} · {{ duel.status.label }}</p>
+                <p class="card__eyebrow">{{ duel.position ? 'Passage ' ~ duel.position : '—' }} · {{ duel.status.label }}</p>
 
                 <label class="field">
                     <span class="field__label">Motif — visible de tous</span>

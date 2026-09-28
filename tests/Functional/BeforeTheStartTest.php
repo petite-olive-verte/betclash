@@ -148,6 +148,8 @@ final class BeforeTheStartTest extends WebTestCase
                 $this->bettor($event, 'Bob')->getId()->toRfc4122(),
                 1,
             )]),
+            1,
+            1,
         );
 
         try {
