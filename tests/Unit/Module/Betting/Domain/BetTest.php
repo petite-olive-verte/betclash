@@ -130,6 +130,27 @@ final class BetTest extends TestCase
         self::assertNull($bet->getPayout());
     }
 
+    #[TestDox('Une mise posée avant la fermeture pèse encore dans la cagnotte après elle')]
+    public function testABetPlacedBeforeTheClosingStillWeighsInThePoolAfterIt(): void
+    {
+        $bet = $this->bet(10);
+
+        self::assertTrue($bet->countsInPool());
+
+        $bet->getMarket()->close();
+
+        self::assertTrue($bet->countsInPool());
+    }
+
+    #[TestDox('Une mise retirée ne pèse plus dans la cagnotte')]
+    public function testAWithdrawnBetNoLongerWeighsInThePool(): void
+    {
+        $bet = $this->bet(10);
+        $bet->withdraw();
+
+        self::assertFalse($bet->countsInPool());
+    }
+
     private function bet(int $amount): Bet
     {
         $outcome = $this->outcome();

@@ -83,6 +83,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Plafond** | `max_stake_ratio` | Part maximale de sa cagnotte misable sur un marché (20 %). |
 | **Camp tenu** | `CampCommitment` | Le camp sur lequel un parieur a encore au moins une mise. Tant qu'il en tient un, les autres camps de ce marché lui sont fermés : on parie sur quelqu'un, pas sur les deux. |
 | **Fermeture / Coup d'envoi** | `MarketClosed` | Moment où les mises ne sont plus acceptées : la première manche. |
+| **Mise tardive** | `Market::admits()`, `Bet::countsInPool()` | Une mise arrivée après la fermeture du guichet. Elle n'entre dans la cagnotte d'aucun camp — donc ne déplace aucune cote — et le règlement la **rend** au lieu de la régler, par la même écriture `bet_refund` que l'annulation. Le verrou de la pose la rend impossible ; c'est un filet, et il ne voit qu'à la seconde près (#130, ADR-024). |
 | **Règlement** | `Settlement`, `MarketSettled` | Distribution de la cagnotte aux gagnants, arrondie au jeton supérieur. |
 | **Remboursement / Annulation** | `MarketVoided` | Toutes les mises rendues : égalité, forfait, blessure, match arrangé. |
 | **À rejouer** | `cancel_replay` | Drapeau posé en annulant un duel : une intention annoncée à la salle, affichée à côté du motif. Elle ne recrée aucun duel. |

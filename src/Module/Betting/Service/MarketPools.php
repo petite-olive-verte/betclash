@@ -17,6 +17,11 @@ use Symfony\Component\Uid\Uuid;
  * Rien n'est stocké : une cagnotte est la somme des mises encore posées et de
  * ce que la maison a apporté sur le camp. Une mise retirée en sort du même
  * coup, sans qu'on ait à défaire un compteur.
+ *
+ * Une mise arrivée après la fermeture du guichet n'y entre jamais (#130,
+ * ADR-024). La règle vit sur `Entity\Bet` ; ici on l'applique, et c'est le
+ * seul calcul de cagnotte du module — la cote affichée et celle qui paie en
+ * sortent toutes deux, donc l'écran et la caisse ne peuvent pas diverger.
  */
 final readonly class MarketPools
 {
@@ -44,6 +49,10 @@ final readonly class MarketPools
         }
 
         foreach ($this->bets->actives($market) as $bet) {
+            if (!$bet->countsInPool()) {
+                continue;
+            }
+
             $outcome = $bet->getOutcome()->getId()->toRfc4122();
             $pools[$outcome] = ($pools[$outcome] ?? 0) + $bet->getAmount();
         }

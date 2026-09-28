@@ -46,7 +46,17 @@ final readonly class SettleMarket
                 // Les cotes se lisent **avant** que les mises quittent la
                 // cagnotte : c'est la photo de la fermeture qui paie.
                 $odds = $this->pools->odds($market);
-                $bets = $this->bets->actives($market);
+
+                $bets = [];
+                $late = [];
+
+                foreach ($this->bets->actives($market) as $bet) {
+                    if ($bet->countsInPool()) {
+                        $bets[] = $bet;
+                    } else {
+                        $late[] = $bet;
+                    }
+                }
 
                 $settlement = Settlement::compute(
                     $odds,
@@ -58,6 +68,10 @@ final readonly class SettleMarket
 
                 foreach ($bets as $bet) {
                     $this->settle($bet, $settlement);
+                }
+
+                foreach ($late as $bet) {
+                    $this->refund($bet);
                 }
 
                 $rounding = $settlement->houseRounding();
@@ -86,6 +100,32 @@ final readonly class SettleMarket
             $market->getEvent()->getId(),
             $winner->getId(),
             $paid,
+        ));
+    }
+
+    /**
+     * Une mise arrivée après la fermeture du guichet est **rendue**, jamais
+     * réglée (doc/06-paris-et-cotes.md §5). Elle n'a pesé dans la cagnotte de
+     * personne, donc elle ne gagne ni ne perd : elle repart au complet, par la
+     * même écriture que l'annulation.
+     *
+     * Le verrou de la pose fait que ce chemin ne devrait plus s'ouvrir (#130) ;
+     * il reste tendu parce que le règlement ne peut pas, lui, se permettre de
+     * découvrir une telle mise et de la payer.
+     */
+    private function refund(Bet $bet): void
+    {
+        $bet->refund();
+
+        $this->ledger->append(new LedgerEntry(
+            $bet->getEvent(),
+            $bet->getParticipant(),
+            $bet->getAmount(),
+            LedgerKind::BetRefund,
+            IdempotencyKey::refund($bet->getId()),
+            \sprintf('+%d · remboursé : mise posée après la fermeture du guichet', $bet->getAmount()),
+            ReferenceType::Bet,
+            $bet->getId(),
         ));
     }
 
