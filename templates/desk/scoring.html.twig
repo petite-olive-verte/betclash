@@ -26,13 +26,13 @@
                 {% set bucket = duel.status.value == 'announced' ? 'todo' : (duel.status.value == 'running' ? 'running' : 'done') %}
                 {% if bucket == tab %}
                     {% set shown = shown + 1 %}
-                    {% if duel.status.value == 'bye' %}
+                    {% if duel.status.value == 'joker' %}
                         <p class="row row--duel">
                             <span class="row__what">
                                 <span class="row__nickname">{{ duel.participantA.nickname }}</span><br>
-                                <span class="row__role row__role--under">Tour {{ duel.round.number }} · exempt</span>
+                                <span class="row__role row__role--under">Tour {{ duel.round.number }} · joker</span>
                             </span>
-                            <span class="row__state">Exempt</span>
+                            <span class="row__state">Joker</span>
                         </p>
                     {% else %}
                         <a class="row row--duel row--tap"

@@ -42,17 +42,17 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Écran maître** | `/master` | L'écran projeté : spectacle, lecture seule, piloté par l'état. |
 | **Écran joueur** | `/e/{code}` | Le téléphone : toutes les actions. |
 | **Desk / Tableau de bord** | `/desk` | L'écran du greffier et du commissaire. |
-| **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche). Pas de capacité en terrains : un tour se joue à un jeu, et ses duels s'y enchaînent (ADR-018). |
+| **Jeu** | `Game` | Une épreuve du catalogue (nom, matériel, règle, format duel/équipe/les deux, durée d'une manche). Pas de capacité en terrains : un tour se joue à un jeu, et ses duels s'y enchaînent (ADR-018). Un jeu ne se joue qu'une fois sur l'évènement, mais il donne plusieurs tours (ADR-022). |
 | **Catalogue** | module `Games` | L'ensemble des jeux proposés, validés ou refusés pour un évènement. |
 | **Jeu retiré** | `GameStatus::Retired`, `RetireGame` | Un jeu que le desk a sorti du catalogue avant le lancement : ni apparié, ni soumis au vote. Un statut, jamais une suppression — il garde son nom, que `uniq_game_game_name` réserve, et se remet au catalogue sans repayer son parrain (ADR-017). |
 | **Refus de catalogue** | `GameRefused` | Une règle du catalogue opposée au desk, dont le message est écrit pour être montré tel quel — comme `VoteRefused` l'est au votant. |
-| **Tour** | `Round` | Un jeu, et les duels qui s'y enchaînent : tout le monde joue au même jeu, chacun une fois. Le desk choisit le jeu au moment de générer le tour, et il y a autant de tours que de jeux de duel au catalogue (ADR-018). |
+| **Tour** | `Round` | Un jeu, et les duels qui s'y enchaînent : tout le monde joue au même jeu, chacun une fois. Le desk choisit le jeu au premier tour de son **round-robin** ; les suivants s'y jouent sans qu'il ait à le redire, jusqu'à ce que chacun ait affronté tous les autres dessus (ADR-022). |
 | **Duel** | `Duel` | Un contre un, au jeu du tour, en X manches gagnantes, à son rang dans la file (`position`). Le sujet d'un marché. |
-| **Passage** | `duel_duel.position` | Le rang d'un duel dans la file de son tour, de 1 à n. Les duels d'un tour s'enchaînent sur le terrain du jeu : « Passage 3 » est ce que le joueur et la salle lisent. Un exempt n'en a pas. |
-| **Jeu consommé** | `UnplayedGames` | Un jeu qu'un tour porte déjà : le desk ne le propose plus, et une annulation ne le rend pas. C'est ce qui borne le samedi — autant de tours que de jeux non consommés au départ. |
+| **Passage** | `duel_duel.position` | Le rang d'un duel dans la file de son tour, de 1 à n, **joker compris**. Les duels d'un tour s'enchaînent sur le terrain du jeu : « Passage 3 » est ce que le joueur et la salle lisent. |
+| **Jeu consommé** | `UnplayedGames` | Un jeu qu'un tour porte déjà : le desk ne le propose plus, et une annulation ne le rend pas. C'est ce qui borne le samedi — le catalogue borne les **jeux**, et chaque jeu donne autant de tours que son round-robin en demande. |
 | **Manche** | `Leg` | Une unité de jeu dans un duel ou un match ; la première manche saisie ferme les paris. |
-| **Bye** | `status = bye` | Tour sans adversaire (effectif impair) ; compte comme une victoire. |
-| **Système suisse** | `SwissPairing` | Appariement par niveau, sans élimination, sans rematch. Il ne choisit que les adversaires : le jeu appartient au tour, et l'ordre de passage suit le classement. |
+| **Joker** | `status = joker`, `Duel::joker()` | Le duel du joueur que l'effectif impair laisse sans adversaire. Pas de repos : il prend sa place dans la file, avec son jeu et son passage, et il se joue — mais il ne compte pour rien, ni point, ni jeton, ni marché, ni Buchholz. Il remplace le **bye**, qui exemptait (ADR-022). |
+| **Round-robin (des joueurs)** | `PlayerRoundRobin`, `RoundRobinProgramme`, `RoundRobinStep` | Les tours d'un jeu, déroulés par la méthode du cercle sur l'ordre d'arrivée : chacun affronte tous les autres une fois sur ce jeu. N−1 tours à effectif pair, N à effectif impair. Il remplace le **système suisse** dans le module Duels. `RoundRobinStep` en est l'état lisible — le jeu, le rang du prochain tour dedans, et le total — celui que le desk affiche « tour 2 sur 3 ». |
 | **Buchholz** | `buchholz` | Départage : somme des points des adversaires rencontrés. |
 | **Barème** | `config.duels.points` | Points par résultat : 2–0 → 4, 2–1 → 3, 1–2 → 1, 0–2 → 0. |
 | **Points** | `points` | La monnaie **sportive** : classement individuel et par équipe. Ne s'achète pas avec des jetons. |
@@ -65,7 +65,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Écran maître** | route `master` | (voir plus haut) l'écran projeté. |
 | **Vue du mur** | `MasterView`, `core_event.master_view` | Ce que l'écran maître projette : `lobby`, `round`, `duel`, `ranking`, `draft`, `match` — et la cérémonie plus tard. Portée par la partie, jamais par le mur lui-même : le desk la pose, et un moment du programme aussi (ADR-020). |
 | **Duel épinglé** | `core_event.master_focus_duel_id` | Le duel que le commissaire demande à la vue « duel ». Une épingle qui ne désigne plus un duel projetable laisse la place, sans qu'on la défasse ; le coup d'envoi du duel suivant, lui, la défait (ADR-020). |
-| **Duel projeté** | `ProjectedDuel`, `MasterDuelFocus` | Le duel qui prend le mur : en cours d'abord, puis annoncé, puis le dernier verdict. Ni l'exempt ni l'annulé — il n'y a rien à y montrer. |
+| **Duel projeté** | `ProjectedDuel`, `MasterDuelFocus` | Le duel qui prend le mur : en cours d'abord, puis annoncé, puis le dernier verdict. Ni le joker ni l'annulé — il n'y a rien à y montrer ; le joker reste en revanche dans la grille, à son passage. |
 | **Match du moment** | `TeamMatchFocus`, `ProjectedTeamMatch`, `PlayerTeamMatch` | Le match d'équipe que la salle regarde, le même pour le mur et pour les téléphones : en cours d'abord, puis le prochain à jouer, puis le dernier joué ; jamais l'annulé. |
 | **Tête de l'écran joueur** | `PlayerFocus` | Laquelle des deux cartes prend le haut du téléphone : le dimanche, le match chasse le verdict du duel de la veille, mais pas un duel annoncé ou en cours. |
 | **Arrondi** | `houseRounding` | Les centimes de jeton que le prorata laisse manquer ; la maison les comble. |

@@ -6,8 +6,11 @@ namespace App\Module\Duels\Domain;
 
 /**
  * Le tour proposé par l'appariement (doc/08-appariement-suisse.md §5) : les
- * duels, le bye s'il y en a un, et les avertissements que le commissaire lit
- * avant de publier.
+ * duels dans leur ordre de passage, et les avertissements que le commissaire
+ * lit avant de publier.
+ *
+ * Le joker n'est pas à part : c'est un duel de la liste, à camp B nul, avec sa
+ * position (MVP-13c, #123). L'ancien exempt, lui, vivait hors de la file.
  */
 final readonly class Pairing
 {
@@ -17,7 +20,6 @@ final readonly class Pairing
      */
     public function __construct(
         public array $duels,
-        public ?string $bye = null,
         public array $warnings = [],
     ) {
     }

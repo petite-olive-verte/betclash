@@ -204,15 +204,15 @@ final class DuelTest extends TestCase
         $duel->recordLeg($this->player($duel->getEvent(), 'Chloé'));
     }
 
-    #[TestDox('Un exempt ne se saisit pas')]
-    public function testAByeIsNotRecorded(): void
+    #[TestDox('Un joker ne se saisit pas')]
+    public function testAJokerIsNotRecorded(): void
     {
         $round = $this->round();
-        $bye = Duel::bye($round, $this->player($round->getEvent(), 'Alice'), 2);
+        $joker = Duel::joker($round, $this->player($round->getEvent(), 'Alice'), Uuid::v7(), 1, 2);
 
         $this->expectException(InvalidDuel::class);
 
-        $bye->start();
+        $joker->start();
     }
 
     private function settled(): Duel

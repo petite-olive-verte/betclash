@@ -2,13 +2,18 @@
    dire quelque chose** : réglé ou annulé, la cagnotte n'est plus que l'amorce
    de la maison, et l'instantané n'en rend aucune (doc/06-paris-et-cotes.md §2).
 
-   Un exempt n'a pas de marché du tout : ni cote, ni barre, ni zéro qui
+   Un joker n'a pas de marché du tout : ni cote, ni barre, ni zéro qui
    ressemblerait à une cote. #}
-<article class="master-card{{ duel.isBye ? ' master-card--bye' }}" id="master-card-{{ duel.duelId }}">
+<article class="master-card{{ duel.isJoker ? ' master-card--joker' }}" id="master-card-{{ duel.duelId }}">
     <p class="master-card__head">
         {# Le jeu est celui du tour, annoncé en tête de la grille : la carte
            porte le rang du duel dans la file (#99). #}
-        <span class="master-card__game">{{ duel.isBye ? 'Exempt' : 'Passage ' ~ duel.position }}</span>
+        {# Le passage quand il y en a un ; « Joker » n'est dit que d'un joker,
+           jamais déduit d'une position manquante — `position` est nullable par
+           héritage, un duel d'avant #99 n'en a pas (#123). #}
+        <span class="master-card__game">
+            {{- duel.position ? 'Passage ' ~ duel.position : (duel.isJoker ? 'Joker' : '—') -}}
+        </span>
         <span class="master-card__status">{{ duel.status.label }}</span>
     </p>
 
@@ -18,8 +23,8 @@
             <span class="master-card__name">{{ duel.playerA }}</span>
         </span>
         <span class="master-card__score tnum">
-            {%- if duel.isBye -%}
-                exempt
+            {%- if duel.isJoker -%}
+                joker
             {%- elseif duel.hasScore -%}
                 {{ duel.scoreA }} – {{ duel.scoreB }}
             {%- else -%}
@@ -27,7 +32,7 @@
             {%- endif -%}
         </span>
         <span class="master-card__side master-card__side--right">
-            <span class="master-card__name">{{ duel.playerB ?? '—' }}</span>
+            <span class="master-card__name">{{ duel.playerB ?? 'Joker' }}</span>
             <span class="master-card__avatar">{{ duel.avatarB ? avatar_glyph(duel.avatarB) : '·' }}</span>
         </span>
     </p>

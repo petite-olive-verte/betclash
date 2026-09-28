@@ -2,10 +2,10 @@
    « à venir », « en cours », « terminé », « annulé »).
 
    La ligne est un lien quand le duel a un marché, et une simple carte sinon :
-   un exempt et un duel annulé n'ont nulle part où mener (récit 4). #}
+   un joker et un duel annulé n'ont nulle part où mener (récit 4). #}
 {# Le lien existe dès qu'il y a un marché, même fermé ou réglé : la page
    marché sait se rendre dans tous ses états, et c'est là qu'on relit ce que la
-   salle avait misé. Un exempt n'en a pas, un duel annulé avant l'ouverture non
+   salle avait misé. Un joker n'en a pas, un duel annulé avant l'ouverture non
    plus — ceux-là ne sont pas des liens. #}
 {# Sa propre carte l'invite à regarder, pas à miser : on ne parie pas sur son
    propre duel, et lui proposer l'action que Betting refuserait la lui ferait
@@ -20,18 +20,18 @@
     {%- if clickable %} href="{{ path('market', {code: event.joinCode, id: market}) }}"{% endif %}>
     <span class="grid-duel__top">
         <span class="grid-duel__where">
-            {{- duel.isBye ? 'Exempt' : 'Passage ' ~ duel.position -}}
+            {{- duel.position ? 'Passage ' ~ duel.position : (duel.isJoker ? 'Joker' : '—') -}}
         </span>
         <span class="badge {{ duel.status.value == 'running' ? 'badge--live' : 'badge--quiet' }}">
             {{- duel.status.label -}}
         </span>
     </span>
 
-    {% if duel.isBye %}
+    {% if duel.isJoker %}
         <span class="grid-duel__tally">
             <span class="grid-duel__side">{{ avatar_glyph(duel.avatarA) }} {{ duel.playerA }}</span>
             <span class="grid-duel__score">—</span>
-            <span class="grid-duel__side grid-duel__side--right">pas d'adversaire</span>
+            <span class="grid-duel__side grid-duel__side--right">joker</span>
         </span>
     {% else %}
         <span class="grid-duel__tally">

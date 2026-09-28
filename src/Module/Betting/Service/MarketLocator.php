@@ -17,7 +17,7 @@ use Symfony\Component\Uid\Uuid;
  * Ce que Betting laisse lire de ses marchés au reste de l'application
  * (MVP-17 pour l'adresse, MVP-18 pour l'instantané).
  *
- * Un duel sans marché — un exempt, un duel annulé avant l'ouverture — n'a pas
+ * Un duel sans marché — un joker, un duel annulé avant l'ouverture — n'a pas
  * d'entrée dans les tableaux rendus : c'est ce qui évite le lien mort dans la
  * grille du joueur (récit 4) et la fausse cote sur le mur (récit 16).
  */

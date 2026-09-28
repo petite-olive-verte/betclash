@@ -12,7 +12,7 @@ use Symfony\Component\Uid\Uuid;
  *
  * L'écran maître ne choisit pas : il demande « lequel projeter, sachant que
  * le commissaire a épinglé celui-ci », et Duels répond. La règle d'élection —
- * en cours d'abord, l'exempt et l'annulé jamais, un ordre total pour que le
+ * en cours d'abord, le joker et l'annulé jamais, un ordre total pour que le
  * mur ne clignote pas — vit dans le domaine, où elle se vérifie sans base.
  */
 interface ProjectedDuelReaderInterface

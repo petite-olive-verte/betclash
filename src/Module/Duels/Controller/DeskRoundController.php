@@ -8,11 +8,12 @@ use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Domain\Exception\InvalidRound;
-use App\Module\Duels\Domain\Exception\PairingImpossible;
 use App\Module\Duels\Domain\RoundPreview;
+use App\Module\Duels\Domain\RoundRobinStep;
 use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
+use App\Module\Duels\Service\RoundRobinProgramme;
 use App\Module\Duels\Service\UnplayedGames;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +39,7 @@ final class DeskRoundController extends DeskController
         private readonly GenerateRound $generateRound,
         private readonly PublishRound $publishRound,
         private readonly UnplayedGames $unplayedGames,
+        private readonly RoundRobinProgramme $programme,
     ) {
         parent::__construct($events);
     }
@@ -56,12 +58,24 @@ final class DeskRoundController extends DeskController
                 return $this->page($request, $event, 'Le formulaire a expiré. Recommence.');
             }
 
+            // Pas de jeu dans le formulaire, c'est le régime de continuation :
+            // le programme sait à quoi le tour se joue. Encore faut-il qu'un
+            // round-robin soit en cours — sinon le formulaire posté vient d'un
+            // onglet resté sur l'écran d'avant, et générer ouvrirait un jeu que
+            // personne n'a nommé, définitivement consommé (#123, ADR-018).
+            $chosen = $request->getPayload()->getString('game');
+
+            if ('' === $chosen && !$this->programme->inProgress($event) instanceof RoundRobinStep) {
+                return $this->page($request, $event, 'Le round-robin précédent est terminé : choisis le jeu du tour suivant.');
+            }
+
             try {
-                $preview = ($this->generateRound)($event, $request->getPayload()->getString('game'));
-            } catch (InvalidRound|PairingImpossible $refusal) {
+                $preview = ($this->generateRound)($event, '' === $chosen ? null : $chosen);
+            } catch (InvalidRound $refusal) {
                 // Un refus d'apparier est une situation de salle — pas assez
-                // de joueurs, catalogue trop court — pas un incident : son
-                // message est écrit pour être montré tel quel.
+                // de joueurs, catalogue trop court, round-robin pas terminé —
+                // pas un incident : son message est écrit pour être montré tel
+                // quel.
                 return $this->page($request, $event, $refusal->getMessage());
             }
 
@@ -120,9 +134,10 @@ final class DeskRoundController extends DeskController
     }
 
     /**
-     * La liste des tours, dans tous ses états, et les jeux qu'il reste à jouer
-     * — un tour se joue à un jeu, donc c'est cette liste qui dit combien de
-     * tours restent. Un refus la re-rend avec son message, en 422.
+     * La liste des tours, dans tous ses états, le round-robin en cours s'il y en
+     * a un, et les jeux qu'il reste à jouer. Les deux derniers disent lequel des
+     * deux régimes s'applique : continuer le round-robin courant, ou choisir un
+     * jeu (#123). Un refus re-rend l'écran avec son message, en 422.
      */
     private function page(Request $request, Event $event, ?string $error = null): Response
     {
@@ -130,6 +145,9 @@ final class DeskRoundController extends DeskController
             'event' => $event,
             'rounds' => $this->rounds->of($event),
             'unplayed' => $this->unplayedGames->of($event),
+            // Le round-robin en cours : tant qu'il en reste un tour, le desk n'a
+            // pas de jeu à choisir, il continue.
+            'inProgress' => $this->programme->inProgress($event),
             // Ce qui empêche de générer, dit avec les mots du refus : l'écran
             // ne réécrit pas de son côté ce que la garde sait déjà dire.
             'obstacle' => $this->obstacle($event),
@@ -156,7 +174,7 @@ final class DeskRoundController extends DeskController
     private function obstacle(Event $event): ?string
     {
         return Launch::obstacle($event->getStatus(), GenerateRound::GESTURE)
-            ?? $this->unplayedGames->obstacle($event);
+            ?? $this->programme->obstacle($event);
     }
 
     private function stored(Request $request, Event $event): ?RoundPreview
@@ -169,12 +187,13 @@ final class DeskRoundController extends DeskController
     /**
      * Un aperçu par partie : deux évènements ne se marchent pas dessus.
      *
-     * Le nom porte sa version : un aperçu sérialisé avant #99 n'a pas de jeu, et
-     * le relire jetterait une erreur sur une propriété non initialisée. Changer
-     * de nom le laisse mourir dans la session plutôt qu'au visage du desk.
+     * Le nom porte sa version : un aperçu sérialisé avant #123 n'a pas de rang
+     * dans le round-robin, et le relire jetterait une erreur sur une propriété
+     * non initialisée. Changer de nom le laisse mourir dans la session plutôt
+     * qu'au visage du desk.
      */
     private function slot(Event $event): string
     {
-        return 'duels.preview.game.'.$event->getId()->toRfc4122();
+        return 'duels.preview.roundrobin.'.$event->getId()->toRfc4122();
     }
 }

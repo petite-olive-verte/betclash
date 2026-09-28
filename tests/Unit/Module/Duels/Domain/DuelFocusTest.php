@@ -74,23 +74,23 @@ final class DuelFocusTest extends TestCase
         self::assertSame($running, DuelFocus::of([$announced, $running]));
     }
 
-    #[TestDox('Un duel annoncé passe devant un exempt et devant un verdict')]
-    public function testAnAnnouncedDuelComesBeforeAByeAndBeforeAVerdict(): void
+    #[TestDox('Un duel annoncé passe devant un joker et devant un verdict')]
+    public function testAnAnnouncedDuelComesBeforeAJokerAndBeforeAVerdict(): void
     {
         $settled = $this->settled(2);
-        $bye = $this->bye(3);
+        $joker = $this->joker(3);
         $announced = $this->duel(4);
 
-        self::assertSame($announced, DuelFocus::of([$settled, $bye, $announced]));
+        self::assertSame($announced, DuelFocus::of([$settled, $joker, $announced]));
     }
 
-    #[TestDox('Un exempt passe devant le verdict du tour précédent')]
-    public function testAByeComesBeforeThePreviousRoundVerdict(): void
+    #[TestDox('Un joker passe devant le verdict du tour précédent')]
+    public function testAJokerComesBeforeThePreviousRoundVerdict(): void
     {
         $settled = $this->settled(2);
-        $bye = $this->bye(3);
+        $joker = $this->joker(3);
 
-        self::assertSame($bye, DuelFocus::of([$settled, $bye]));
+        self::assertSame($joker, DuelFocus::of([$settled, $joker]));
     }
 
     #[TestDox("Le dernier verdict reste à l'écran tant qu'aucun tour n'est publié")]
@@ -123,9 +123,9 @@ final class DuelFocusTest extends TestCase
         );
     }
 
-    private function bye(int $round): Duel
+    private function joker(int $round): Duel
     {
-        return Duel::bye($this->round($round), $this->alice, 2);
+        return Duel::joker($this->round($round), $this->alice, Uuid::v7(), 1, 2);
     }
 
     private function round(int $number): Round

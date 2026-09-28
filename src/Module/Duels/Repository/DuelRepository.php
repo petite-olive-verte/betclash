@@ -136,10 +136,10 @@ final class DuelRepository extends ServiceEntityRepository
     }
 
     /**
-     * Tous les duels de l'édition, byes compris, du premier tour au dernier :
-     * c'est l'histoire dont l'appariement a besoin — « jamais deux fois le
-     * même adversaire », « jamais deux fois le même jeu » valent pour le
-     * week-end entier (doc/08-appariement-suisse.md §2).
+     * Tous les duels de l'édition, jokers compris, du premier tour au dernier :
+     * c'est l'histoire dont le round-robin a besoin pour déclarer une revanche
+     * quand l'effectif a changé en cours de jeu
+     * (doc/08-appariement-suisse.md §4).
      *
      * Un duel annulé n'en fait pas partie : il n'a pas eu lieu, la paire et le
      * jeu redeviennent disponibles.
@@ -163,7 +163,7 @@ final class DuelRepository extends ServiceEntityRepository
 
     /**
      * Les duels d'une phase que plus personne ne jouera : ni réglés, ni
-     * annulés, ni exempts. Ce sont ceux que la clôture de la phase emporte
+     * annulés, ni jokers. Ce sont ceux que la clôture de la phase emporte
      * (doc/03-flow-partie.md §2), et ceux que le desk compte avant de
      * demander confirmation.
      *
@@ -212,7 +212,7 @@ final class DuelRepository extends ServiceEntityRepository
      * ne connaît que des identifiants et des nombres
      * (doc/01-architecture.md §3.3).
      *
-     * Un bye n'en est pas — sans adversaire, il n'a ni manches ni points à
+     * Un joker n'en est pas — sans adversaire, il n'a ni manches ni points à
      * donner — et un duel dont le vainqueur manque non plus : ce serait une
      * ligne à moitié écrite, pas un résultat.
      *

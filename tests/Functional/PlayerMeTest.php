@@ -18,7 +18,6 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -39,8 +38,6 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlayerMeTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -152,7 +149,7 @@ final class PlayerMeTest extends WebTestCase
         self::startTheGame($event);
         $round = self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
         $duel = $round->getDuels()[0];
         $recordLeg = self::getContainer()->get(RecordLeg::class);

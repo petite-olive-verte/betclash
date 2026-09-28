@@ -11,7 +11,7 @@ namespace App\Module\Duels\Domain;
  * announced ──▶ running ──▶ settled
  *     │             └──────────┐
  *     ├──────────────────────▶ cancelled ◀── settled (annulation après coup)
- *     └──▶ bye
+ *     └──▶ joker
  * ```
  *
  * `betting_open` n'en fait pas partie, et c'est une décision du §3 : l'état du
@@ -23,10 +23,10 @@ enum DuelStatus: string
     case Running = 'running';
     case Settled = 'settled';
     case Cancelled = 'cancelled';
-    case Bye = 'bye';
+    case Joker = 'joker';
 
     /**
-     * Les duels qui restent à jouer : ni réglés, ni annulés, ni exempts.
+     * Les duels qui restent à jouer : ni réglés, ni annulés, ni jokers.
      *
      * Ce sont ceux qu'une clôture de phase ou un forfait emporte, et ceux que
      * le desk propose d'arrêter. La liste vit ici plutôt que recopiée dans
@@ -55,7 +55,7 @@ enum DuelStatus: string
             // Le match arrangé découvert le dimanche : rare, et par commande
             // console (doc/13-tickets.md §1).
             self::Settled => [self::Cancelled],
-            self::Cancelled, self::Bye => [],
+            self::Cancelled, self::Joker => [],
         };
     }
 
@@ -66,7 +66,7 @@ enum DuelStatus: string
             self::Running => 'En cours',
             self::Settled => 'Terminé',
             self::Cancelled => 'Annulé',
-            self::Bye => 'Exempt',
+            self::Joker => 'Joker',
         };
     }
 }

@@ -24,7 +24,6 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -43,8 +42,6 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class MarketSnapshotTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -93,14 +90,14 @@ final class MarketSnapshotTest extends WebTestCase
         self::assertSame(MarketStatus::Open, $snapshot->status);
     }
 
-    #[TestDox("Un exempt n'a pas d'entrée : rien à projeter, donc pas de cote inventée")]
-    public function testAByeHasNoEntry(): void
+    #[TestDox("Un joker n'a pas d'entrée : rien à projeter, donc pas de cote inventée")]
+    public function testAJokerHasNoEntry(): void
     {
         $round = $this->publishARound();
-        $bye = $this->byeOf($round);
+        $joker = $this->jokerOf($round);
 
         $snapshots = self::getContainer()->get(MarketLocatorInterface::class)
-            ->snapshotsOfDuels($this->event(), [$bye->getId()->toRfc4122()]);
+            ->snapshotsOfDuels($this->event(), [$joker->getId()->toRfc4122()]);
 
         self::assertSame([], $snapshots);
     }
@@ -233,7 +230,7 @@ final class MarketSnapshotTest extends WebTestCase
     private function playedDuelOf(Round $round): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye()) {
+            if (!$duel->isJoker()) {
                 return $duel;
             }
         }
@@ -241,15 +238,15 @@ final class MarketSnapshotTest extends WebTestCase
         self::fail('Le tour n\'a pas de duel joué.');
     }
 
-    private function byeOf(Round $round): Duel
+    private function jokerOf(Round $round): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if ($duel->isBye()) {
+            if ($duel->isJoker()) {
                 return $duel;
             }
         }
 
-        self::fail('Le tour n\'a pas d\'exempt.');
+        self::fail('Le tour n\'a pas de joker.');
     }
 
     private function publishARound(): Round
@@ -262,7 +259,7 @@ final class MarketSnapshotTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
     }
 

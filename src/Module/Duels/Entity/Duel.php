@@ -30,9 +30,10 @@ use Symfony\Component\Uid\Uuid;
  * duels d'un tour s'enchaînent, ils ne se jouent plus en même temps. Elle
  * n'est pas opposable — le greffier saisit dans l'ordre qu'il veut.
  *
- * Un **bye** est un duel comme un autre, sans adversaire, sans jeu, sans
- * position : le joueur seul d'un effectif impair garde ainsi une ligne dans
- * son tour, et l'écran « ton duel » a quelque chose à lui dire.
+ * Un **joker** est un duel comme un autre, au jeu du tour et à son rang dans la
+ * file, mais sans adversaire : le joueur seul d'un effectif impair ne se repose
+ * pas, il joue son passage (MVP-13c, #123). Il ne compte pour rien — aucune
+ * manche ne s'y saisit, donc aucun point, aucun jeton, aucun marché.
  *
  * `legs_to_win` est **copié** de la configuration à l'annonce : le duel reste
  * juste même si l'édition change de format en cours de route.
@@ -59,7 +60,7 @@ class Duel
     #[ORM\JoinColumn(name: 'participant_a_id', nullable: false, onDelete: 'CASCADE')]
     private Participant $participantA;
 
-    /** Null pour un bye : le joueur seul n'a pas d'adversaire. */
+    /** Null pour un joker : le joueur seul n'a pas d'adversaire. */
     #[ORM\ManyToOne(targetEntity: Participant::class)]
     #[ORM\JoinColumn(name: 'participant_b_id', nullable: true, onDelete: 'CASCADE')]
     private ?Participant $participantB;
@@ -68,7 +69,11 @@ class Duel
     #[ORM\Column(name: 'game_id', type: UuidType::NAME, nullable: true)]
     private ?Uuid $gameId;
 
-    /** Le rang du duel dans la file du tour ; null pour un exempt, qui ne passe pas. */
+    /**
+     * Le rang du duel dans la file du tour. Nullable par héritage : les exempts
+     * d'avant #123 n'en ont pas, et tout duel posé depuis en porte une — joker
+     * compris, puisqu'il passe comme les autres.
+     */
     #[ORM\Column(name: 'position', type: Types::SMALLINT, nullable: true)]
     private ?int $position;
 
@@ -187,10 +192,16 @@ class Duel
         return new self($round, $participantA, $participantB, $gameId, $position, DuelStatus::Announced, $legsToWin, $relaxations);
     }
 
-    /** L'exempt d'un effectif impair : ni adversaire, ni jeu, ni marché. */
-    public static function bye(Round $round, Participant $participant, int $legsToWin): self
+    /**
+     * Le joker d'un effectif impair : le jeu du tour et son rang de passage,
+     * mais pas d'adversaire — donc pas de marché, pas de manche, pas de point.
+     *
+     * Il naît dans un état **terminal** : c'est ce qui rend « ne compte pour
+     * rien » structurel plutôt qu'une règle à faire respecter ailleurs.
+     */
+    public static function joker(Round $round, Participant $participant, Uuid $gameId, int $position, int $legsToWin): self
     {
-        return new self($round, $participant, null, null, null, DuelStatus::Bye, $legsToWin);
+        return new self($round, $participant, null, $gameId, $position, DuelStatus::Joker, $legsToWin);
     }
 
     public function getId(): Uuid
@@ -323,9 +334,9 @@ class Duel
         return $this->version;
     }
 
-    public function isBye(): bool
+    public function isJoker(): bool
     {
-        return DuelStatus::Bye === $this->status;
+        return DuelStatus::Joker === $this->status;
     }
 
     /**

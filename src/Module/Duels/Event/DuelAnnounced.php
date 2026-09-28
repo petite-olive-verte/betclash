@@ -14,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
  * un module ne traverse pas la frontière d'un autre, même pour un libellé
  * (doc/01-architecture.md §3.4). Ce sont eux qui deviennent les deux camps.
  *
- * Un bye n'annonce rien : sans adversaire, il n'y a pas de marché.
+ * Un joker n'annonce rien : sans adversaire, il n'y a pas de marché.
  */
 final readonly class DuelAnnounced
 {

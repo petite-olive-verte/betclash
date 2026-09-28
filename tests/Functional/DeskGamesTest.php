@@ -112,12 +112,31 @@ final class DeskGamesTest extends WebTestCase
         $this->client->request('GET', $this->games());
 
         // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`, tous
-        // jouables en duel — donc huit tours, un par jeu (#99).
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
+        // jouables en duel. Quatre joueurs, donc trois tours par jeu — et
+        // vingt-quatre en tout : le catalogue borne les jeux, pas les tours
+        // (#123).
+        self::assertSelectorTextContains('.card__note', '8 jeux en duel · 3 tours par jeu, donc 24 tours en tout');
         // Trois joueurs plus Olive font quatre, donc deux duels par tour. Les
         // quatre joueurs, pas les cinq participants : c'est le même effectif
         // des deux côtés de la phrase, sinon elle ne se referme pas.
         self::assertSelectorTextContains('.card__note', '2 duels par tour à 4 joueurs');
+        // Effectif pair : personne n'a de joker, la phrase n'en parle pas.
+        self::assertSelectorTextNotContains('.card__note', 'joker');
+    }
+
+    #[TestDox('À effectif impair, les compteurs annoncent le joker du tour')]
+    public function testWithAnOddFieldTheCountersAnnounceTheJokerOfTheRound(): void
+    {
+        // Un cinquième joueur : le cercle compte une place vide, donc cinq
+        // tours par jeu, et chaque tour porte un joker en plus de ses deux
+        // duels (#123).
+        $this->joins('Suzanne');
+        $this->takesTheDesk();
+
+        $this->client->request('GET', $this->games());
+
+        self::assertSelectorTextContains('.card__note', '8 jeux en duel · 5 tours par jeu, donc 40 tours en tout');
+        self::assertSelectorTextContains('.card__note', '2 duels et un joker par tour à 5 joueurs');
     }
 
     #[TestDox('Le desk des tours mène aux jeux')]

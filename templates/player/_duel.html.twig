@@ -33,13 +33,22 @@
                 Les points font ton classement. Les jetons font ta cagnotte.<br>
                 Jamais l'inverse.
             </p>
-        {% elseif duel.status.value == 'bye' %}
+        {% elseif duel.status.value == 'joker' %}
             <p class="focus__eyebrow">🎯 Ton duel — Tour {{ duel.round }}</p>
             <div class="card">
-                <p class="card__title">Tu es exempt ce tour-ci.</p>
+                <p class="card__title">Tu affrontes le joker.</p>
                 <p class="card__text">
-                    L'effectif est impair : personne à affronter. Va parier sur les autres.
+                    {# Pas de repos : le joker passe dans la file comme un duel,
+                       et il ne compte pour rien (#123). #}
+                    L'effectif est impair : ce tour-ci, ton duel est un joker.
+                    Tu joues ton passage, et il ne compte ni pour ni contre toi.
                 </p>
+            </div>
+            {# Son jeu et son passage, comme un duel annoncé : c'est ce qui dit
+               au joueur quand monter sur le terrain (#123). #}
+            <div class="card focus__where">
+                <span class="focus__game">🎲 {{ duel.game ?? 'Jeu à confirmer' }}</span>
+                {% if duel.position %}<span class="focus__table">Passage {{ duel.position }}</span>{% endif %}
             </div>
         {% elseif duel.status.value == 'running' %}
             <p class="focus__eyebrow">

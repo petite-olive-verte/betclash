@@ -36,7 +36,7 @@ interface MarketLocatorInterface
     /**
      * L'état complet des marchés de ces duels, pour l'écran maître (MVP-18).
      *
-     * Un duel sans marché — un exempt — n'a pas d'entrée : le mur n'affiche
+     * Un duel sans marché — un joker — n'a pas d'entrée : le mur n'affiche
      * alors ni cote, ni barre, ni bandeau, plutôt qu'un zéro qui ressemble à
      * une cote.
      *

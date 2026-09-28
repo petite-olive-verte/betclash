@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Module\Duels\Domain\Exception\PairingImpossible;
 use App\Module\Duels\Domain\PairedDuel;
-use App\Module\Duels\Domain\SimulationReport;
-use App\Module\Duels\Domain\Standing;
-use App\Module\Duels\Domain\SwissSimulation;
-use App\Shared\Config\BetclashConfig;
+use App\Module\Duels\Domain\Pairing;
+use App\Module\Duels\Domain\PlayerRoundRobin;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,39 +15,33 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
- * Joue une édition sur le papier, sans base ni participant réel, pour choisir
- * les paramètres avant le jour J (doc/08-appariement-suisse.md §7) : combien de
- * tours un effectif donné supporte sans qu'il faille rejouer une paire.
+ * Pose la journée sur le papier, sans base ni participant réel, pour la
+ * dimensionner avant le jour J (doc/08-appariement-suisse.md §7).
  *
- * Elle ne parle plus de jeux ni de terrains : depuis MVP-13b (#99), un tour se
- * joue à un jeu que le desk choisit, et le nombre de tours est le nombre de
- * jeux du catalogue. Ce qui reste à explorer, c'est l'appariement.
+ * Depuis MVP-13c (#123) il n'y a plus de paramètre à explorer : un jeu donne le
+ * round-robin de son effectif, donc N−1 tours à effectif pair, N à effectif
+ * impair, et N(N−1)/2 duels. Elle imprime donc **les tours du jeu** — leurs
+ * passages, leurs jokers — puis l'arithmétique de la journée : le nombre de
+ * duels qu'un jeu demande à la salle est précisément ce qui décide combien de
+ * jeux la journée tient.
  *
- * `--runs` rejoue la même édition sur autant de seeds consécutifs : c'est là
- * qu'on voit si un effectif tient toujours le nombre de tours demandé, ou
- * seulement une fois sur deux.
+ * Il n'y a ni seed ni tirage : le cercle est déterministe, deux appels rendent
+ * le même round-robin.
  */
 #[AsCommand(
     name: 'betclash:simulate',
-    description: "Simule les tours d'une édition et vérifie l'appariement suisse",
+    description: "Pose le round-robin d'un jeu et l'arithmétique de la journée",
 )]
 final class SimulateCommand extends Command
 {
-    public function __construct(private readonly BetclashConfig $config)
-    {
-        parent::__construct();
-    }
-
     protected function configure(): void
     {
         $this
-            ->addOption('players', null, InputOption::VALUE_REQUIRED, 'Nombre de joueurs', '24')
-            // Un tour par jeu : huit, comme le catalogue de l'Olympiade
-            // (doc/13-tickets.md §2). Le nombre vrai se lit au desk, pas ici —
-            // la simulation n'a ni base ni catalogue.
-            ->addOption('rounds', null, InputOption::VALUE_REQUIRED, 'Nombre de tours', '8')
-            ->addOption('seed', null, InputOption::VALUE_REQUIRED, 'Premier seed du tirage', '1')
-            ->addOption('runs', null, InputOption::VALUE_REQUIRED, 'Nombre de seeds consécutifs à jouer', '1')
+            ->addOption('players', null, InputOption::VALUE_REQUIRED, 'Nombre de joueurs', '10')
+            // Le nombre de jeux du catalogue : il ne borne plus les tours, il
+            // borne les jeux (ADR-018 revu par #123). Huit, comme le catalogue
+            // de l'Olympiade (doc/13-tickets.md §2).
+            ->addOption('games', null, InputOption::VALUE_REQUIRED, 'Nombre de jeux de duel au catalogue', '8')
         ;
     }
 
@@ -59,127 +50,66 @@ final class SimulateCommand extends Command
         $io = new SymfonyStyle($input, $output);
 
         $players = self::intOption($input, 'players');
-        $rounds = self::intOption($input, 'rounds');
-        $seed = self::intOption($input, 'seed');
-        $runs = self::intOption($input, 'runs');
+        $games = self::intOption($input, 'games');
 
-        if ($players < 2 || $rounds < 1 || $runs < 1) {
-            $io->error('Chaque paramètre doit être positif, et il faut au moins deux joueurs.');
+        if ($players < 2 || $games < 1) {
+            $io->error('Il faut au moins deux joueurs et un jeu.');
 
             return Command::INVALID;
         }
 
-        $io->title(\sprintf('%d joueurs · %d tours · %d seed(s)', $players, $rounds, $runs));
+        $rounds = PlayerRoundRobin::of(self::field($players));
+        $duels = \count($rounds) * \intdiv($players, 2);
+        $jokers = 0 === $players % 2 ? 0 : \count($rounds);
 
-        $field = self::field($players);
+        $io->title(\sprintf('%d joueurs · %d jeu%s au catalogue', $players, $games, $games > 1 ? 'x' : ''));
 
-        $relaxed = 0;
-        $failed = 0;
-        $violations = [];
-        $slowestMs = 0.0;
-        $last = null;
+        // Le round-robin d'abord : c'est ce qu'on vient voir, et les totaux ne
+        // se lisent qu'une fois qu'on a la journée sous les yeux.
+        $this->detail($io, $rounds);
 
-        for ($run = 0; $run < $runs; ++$run) {
-            $started = \hrtime(true);
-
-            try {
-                $last = SwissSimulation::run($field, $rounds, $seed + $run, $this->config->duels);
-            } catch (PairingImpossible $impossible) {
-                ++$failed;
-                $io->warning(\sprintf('Seed %d : %s', $seed + $run, $impossible->getMessage()));
-
-                continue;
-            }
-
-            $slowestMs = \max($slowestMs, (\hrtime(true) - $started) / 1_000_000);
-
-            if ([] !== $last->relaxationCounts()) {
-                ++$relaxed;
-            }
-
-            foreach ($last->violations as $violation) {
-                $violations[] = \sprintf('Seed %d — %s', $seed + $run, $violation);
-            }
-        }
-
-        if (1 === $runs && null !== $last) {
-            $this->detail($io, $last);
-        }
-
-        $io->section('Bilan');
+        $io->section('Un jeu');
         $io->definitionList(
-            ['Éditions jouées' => \sprintf('%d', $runs - $failed)],
-            ['Sans aucune relaxation' => \sprintf('%d sur %d', $runs - $failed - $relaxed, $runs)],
-            ['Appariements impossibles' => (string) $failed],
-            ['Édition la plus lente' => \sprintf('%.1f ms', $slowestMs)],
+            ['Tours' => (string) \count($rounds)],
+            ['Duels' => (string) $duels],
+            ['Jokers' => \sprintf('%d (un par tour, donc un par joueur)', $jokers)],
         );
 
-        if ([] !== $violations) {
-            $io->error(\sprintf('%d contrainte(s) cassée(s) sans être déclarée(s) :', \count($violations)));
-            $io->listing(\array_slice($violations, 0, 20));
+        $io->section('Le catalogue entier');
+        $io->definitionList(
+            ['Tours' => \sprintf('%d', \count($rounds) * $games)],
+            ['Duels' => \sprintf('%d', $duels * $games)],
+        );
 
-            return Command::FAILURE;
-        }
-
-        if ($failed > 0) {
-            $io->error('L\'appariement n\'aboutit pas : réduis le nombre de tours, ou ajoute des joueurs.');
-
-            return Command::FAILURE;
-        }
-
-        if ($relaxed > 0) {
-            $io->warning(\sprintf('%d édition(s) sur %d ont dû relâcher une contrainte — c\'est dit, mais c\'est serré.', $relaxed, $runs));
-
-            return Command::SUCCESS;
-        }
-
-        $io->success('Toutes les éditions tiennent sans relâcher la moindre contrainte.');
+        $io->success(\sprintf(
+            'Chaque joueur affronte les %d autres une fois par jeu, et les duels d\'un tour s\'enchaînent sur le terrain : c\'est ce chiffre-là qui dit combien de jeux la journée tient.',
+            $players - 1,
+        ));
 
         return Command::SUCCESS;
     }
 
-    /** Le détail tour par tour, quand on n'en joue qu'un seul. */
-    private function detail(SymfonyStyle $io, SimulationReport $report): void
+    /**
+     * Les tours du jeu : qui passe quand, et qui a le joker. C'est le corps de
+     * la commande, pas une option — c'est le round-robin qu'on vient lire.
+     *
+     * @param list<Pairing> $rounds
+     */
+    private function detail(SymfonyStyle $io, array $rounds): void
     {
-        foreach ($report->rounds as $round) {
-            $io->section(\sprintf('Tour %d', $round->number));
+        foreach ($rounds as $index => $round) {
+            $io->section(\sprintf('Tour %d', $index + 1));
             $io->table(
-                ['Passage', 'Duel', 'Écart de rang', 'Relaxations'],
+                ['Passage', 'Duel'],
                 \array_map(
                     static fn (PairedDuel $duel): array => [
                         (string) $duel->position,
-                        \sprintf('%s — %s', $duel->a, $duel->b),
-                        (string) $round->rankDistance($duel),
-                        \implode(', ', \array_map(static fn (\BackedEnum $relaxation): string => $relaxation->value, $duel->relaxations)),
+                        $duel->isJoker() ? \sprintf('%s — joker', $duel->a) : \sprintf('%s — %s', $duel->a, $duel->b),
                     ],
-                    $round->pairing->duels,
+                    $round->duels,
                 ),
             );
-
-            if (null !== $round->pairing->bye) {
-                $io->text(\sprintf('Bye : %s', $round->pairing->bye));
-            }
-
-            foreach ($round->pairing->warnings as $warning) {
-                $io->text(\sprintf('<comment>%s</comment>', $warning));
-            }
         }
-
-        $io->section('Classement final');
-        $io->table(
-            ['Rang', 'Joueur', 'Points', 'Buchholz', 'Manches'],
-            \array_map(
-                static fn (int $index, Standing $standing): array => [
-                    (string) ($index + 1),
-                    $standing->participantId,
-                    (string) $standing->points,
-                    (string) $standing->buchholz,
-                    \sprintf('%+d', $standing->legsDiff),
-                ],
-                \array_keys($report->standings),
-                $report->standings,
-            ),
-        );
     }
 
     /** @return list<string> */

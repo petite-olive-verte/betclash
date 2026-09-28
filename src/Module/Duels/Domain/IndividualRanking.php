@@ -18,10 +18,9 @@ namespace App\Module\Duels\Domain;
  * bouge quand un duel où il n'était pas se règle. Une édition tient en une
  * vingtaine de duels ; il n'y a rien à optimiser ici.
  *
- * Ce qu'il ne compte pas : les byes. doc/08 §1 leur promet des points et une
- * place au Buchholz, mais rien dans le modèle ne les leur donne encore —
- * `Duel::bye()` ne fige aucun point. Le classement s'en tient donc aux duels
- * réglés, comme le classement provisoire de l'appariement avant lui.
+ * Ce qu'il ne compte pas : les jokers. Ils ne rapportent ni point ni place au
+ * Buchholz — `Duel::joker()` naît terminal et ne fige aucun point (ADR-022).
+ * Le classement s'en tient donc aux duels réglés.
  */
 final class IndividualRanking
 {

@@ -21,12 +21,12 @@ use App\Module\Core\Event\ParticipantJoined;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Domain\DuelStatus;
+use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -44,8 +44,6 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class WithdrawParticipantTest extends KernelTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     use StartsTheGame;
 
     private Event $event;
@@ -85,11 +83,16 @@ final class WithdrawParticipantTest extends KernelTestCase
 
         self::assertSame(ParticipantStatus::Withdrawn, $this->players['Bob']->getStatus());
 
-        // Le tour suivant se compose sans lui : trois joueurs, donc un bye.
-        $preview = self::getContainer()->get(GenerateRound::class)($this->event, self::nextGameId($this->event));
+        // Le tour suivant se compose sans lui : trois joueurs, donc un joker,
+        // qui prend sa place dans la file plutôt que de reposer quelqu'un
+        // (#123).
+        $preview = self::getContainer()->get(GenerateRound::class)($this->event);
 
-        self::assertNotNull($preview->pairing->bye);
-        self::assertCount(1, $preview->pairing->duels);
+        self::assertCount(2, $preview->pairing->duels);
+        self::assertSame([true, false], \array_map(
+            static fn (PairedDuel $duel): bool => $duel->isJoker(),
+            $preview->pairing->duels,
+        ));
     }
 
     #[TestDox('Le forfait annule les duels du joueur, avec le motif qui le dit')]
@@ -213,7 +216,7 @@ final class WithdrawParticipantTest extends KernelTestCase
         $this->withdraws($leaving);
 
         // On joue jusqu'à ce que celui qui était son ex æquo gagne un duel : à
-        // trois, les byes tournent, il n'entre pas forcément en piste au tour
+        // trois, les jokers tournent, il n'entre pas forcément en piste au tour
         // suivant. La ligne du forfaitaire, elle, date de la veille — si
         // personne ne la rejoue, elle reste assise sur le rang que l'autre
         // vient de gagner.
@@ -244,7 +247,7 @@ final class WithdrawParticipantTest extends KernelTestCase
     {
         for ($attempt = 0; $attempt < 3; ++$attempt) {
             foreach ($this->publishARound()->getDuels() as $duel) {
-                if ($duel->isBye()) {
+                if ($duel->isJoker()) {
                     continue;
                 }
 
@@ -263,11 +266,11 @@ final class WithdrawParticipantTest extends KernelTestCase
         self::fail(\sprintf('%s n\'a jamais eu de duel à gagner.', $nickname));
     }
 
-    /** L'autre joueur de ce duel — qui en compte deux, n'étant pas un exempt. */
+    /** L'autre joueur de ce duel — qui en compte deux, n'étant pas un joker. */
     private function otherOf(Duel $duel, string $nickname): string
     {
         $opponent = $duel->getParticipantB();
-        self::assertNotNull($opponent, 'Ce duel est un exempt : il n\'a pas de second joueur.');
+        self::assertNotNull($opponent, 'Ce duel est un joker : il n\'a pas de second joueur.');
 
         return $duel->getParticipantA()->getNickname() === $nickname
             ? $opponent->getNickname()
@@ -325,7 +328,7 @@ final class WithdrawParticipantTest extends KernelTestCase
 
     private function duelOfIndex(Round $round, int $index): Duel
     {
-        $played = \array_values(\array_filter($round->getDuels(), static fn (Duel $duel): bool => !$duel->isBye()));
+        $played = \array_values(\array_filter($round->getDuels(), static fn (Duel $duel): bool => !$duel->isJoker()));
 
         self::assertArrayHasKey($index, $played);
 
@@ -369,14 +372,14 @@ final class WithdrawParticipantTest extends KernelTestCase
     {
         return self::getContainer()->get(PublishRound::class)(
             $this->event,
-            self::getContainer()->get(GenerateRound::class)($this->event, self::nextGameId($this->event)),
+            self::getContainer()->get(GenerateRound::class)($this->event),
         );
     }
 
     private function duelOf(Round $round, string $nickname): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye() && $duel->opposes($this->players[$nickname])) {
+            if (!$duel->isJoker() && $duel->opposes($this->players[$nickname])) {
                 return $duel;
             }
         }
@@ -387,7 +390,7 @@ final class WithdrawParticipantTest extends KernelTestCase
     private function duelWithout(Round $round, string $nickname): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye() && !$duel->opposes($this->players[$nickname])) {
+            if (!$duel->isJoker() && !$duel->opposes($this->players[$nickname])) {
                 return $duel;
             }
         }

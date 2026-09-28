@@ -20,7 +20,6 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
-use App\Tests\Support\ChoosesTheGameOfTheRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -37,8 +36,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskDirectionTest extends WebTestCase
 {
-    use ChoosesTheGameOfTheRound;
-
     private const string PASSWORD = 'change-moi';
 
     private KernelBrowser $client;
@@ -308,7 +305,7 @@ final class DeskDirectionTest extends WebTestCase
     private function playedDuelOf(Round $round): Duel
     {
         foreach ($round->getDuels() as $duel) {
-            if (!$duel->isBye()) {
+            if (!$duel->isJoker()) {
                 return $duel;
             }
         }
@@ -322,7 +319,7 @@ final class DeskDirectionTest extends WebTestCase
 
         return self::getContainer()->get(PublishRound::class)(
             $event,
-            self::getContainer()->get(GenerateRound::class)($event, self::nextGameId($event)),
+            self::getContainer()->get(GenerateRound::class)($event),
         );
     }
 

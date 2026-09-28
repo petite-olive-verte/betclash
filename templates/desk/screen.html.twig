@@ -47,7 +47,7 @@
             </form>
 
             {% for duel in duels %}
-                {% if not duel.isBye %}
+                {% if not duel.isJoker %}
                     <form class="row" method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                         <input type="hidden" name="duel" value="{{ duel.duelId }}">
