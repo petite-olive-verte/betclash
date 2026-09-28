@@ -466,6 +466,40 @@ class Duel
             throw new InvalidDuel('Ce duel est réglé : son annulation reprend des gains déjà versés, et passe par la commande console `betclash:duel:cancel` (MVP-26).');
         }
 
+        $this->markCancelled($reason, $replay);
+    }
+
+    /**
+     * L'annulation **après** verdict : le match arrangé découvert au
+     * dépouillement (MVP-26, doc/06-paris-et-cotes.md §7).
+     *
+     * Geste distinct de `cancel()`, et non un assouplissement de sa garde :
+     * celle-ci tient le desk à l'écart d'une manœuvre qui reprend des jetons
+     * déjà versés, et cette raison vaut toujours. Seule la commande console
+     * passe par ici.
+     *
+     * Le vainqueur et les points **restent** posés. Le classement ne lit que
+     * les duels réglés, ils y sont donc inertes ; et la reprise du gain de
+     * terrain a besoin de savoir à qui il avait été versé, y compris quand on
+     * relance la commande après un demi-échec.
+     */
+    public function cancelAfterSettlement(string $reason, bool $replay): void
+    {
+        $reason = \trim($reason);
+
+        if ('' === $reason) {
+            throw new InvalidDuel('Une annulation sans motif ne se justifie pas : dis pourquoi.');
+        }
+
+        if (DuelStatus::Settled !== $this->status) {
+            throw new InvalidDuel(\sprintf('Ce duel est « %s » : il s\'annule comme les autres, sans reprise de gains.', $this->status->value));
+        }
+
+        $this->markCancelled($reason, $replay);
+    }
+
+    private function markCancelled(string $reason, bool $replay): void
+    {
         $this->cancelledAt = $this->transitionTo(DuelStatus::Cancelled);
         $this->cancelReason = \mb_substr($reason, 0, 500);
         $this->cancelReplay = $replay;

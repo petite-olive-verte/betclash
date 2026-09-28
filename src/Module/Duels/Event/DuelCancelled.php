@@ -23,6 +23,12 @@ final readonly class DuelCancelled
         public Uuid $eventId,
         public string $reason,
         public bool $replay,
+        /**
+         * Le vainqueur d'avant, quand le duel était réglé : Betting s'en sert
+         * pour reprendre le gain de terrain (MVP-26). Nul le reste du temps —
+         * un duel arrêté en route n'a versé aucune prime.
+         */
+        public ?Uuid $previousWinnerId = null,
     ) {
     }
 }

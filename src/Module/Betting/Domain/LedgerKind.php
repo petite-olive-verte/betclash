@@ -31,6 +31,20 @@ enum LedgerKind: string
     case ManualAdjustment = 'manual_adjustment';
 
     /**
+     * La reprise d'un gain de pari, quand un duel est annulé après avoir été
+     * réglé (doc/06-paris-et-cotes.md §7, MVP-26).
+     *
+     * §7 demande un `bet_payout` **négatif** ; l'entité refuse un montant
+     * contraire au signe de sa nature, et c'est elle qui a raison : le livre
+     * ne se lit que par sommes, et une nature dont le signe varie rend toute
+     * somme ambiguë. On nomme donc la reprise, on ne signe pas le gain.
+     */
+    case PayoutClawback = 'payout_clawback';
+
+    /** La reprise du gain de terrain du vainqueur, pour un duel qui n'a finalement pas eu lieu. */
+    case RewardClawback = 'reward_clawback';
+
+    /**
      * `1` crédit, `-1` débit, `0` les deux sens — seul l'ajustement manuel du
      * commissaire a ce privilège, et il exige un motif.
      */
@@ -40,7 +54,8 @@ enum LedgerKind: string
             self::StartingTokens, self::DuelWon, self::TeamMatchWon, self::GameApproved,
             self::BestGame, self::BetWithdrawn, self::BetPayout, self::BetRefund => 1,
             self::BetStake, self::HouseSeed, self::HouseBoost,
-            self::HouseRounding, self::PenaltyTokens => -1,
+            self::HouseRounding, self::PenaltyTokens,
+            self::PayoutClawback, self::RewardClawback => -1,
             self::ManualAdjustment => 0,
         };
     }

@@ -91,9 +91,16 @@ final class LedgerEntryRepository extends ServiceEntityRepository
      * Le net des paris de chaque parieur — la matière du classement des
      * parieurs (doc/02-base-de-donnees.md §10).
      *
-     * Quatre natures d'écriture seulement : la mise, le retrait, le gain et
-     * le remboursement. Ni les jetons de départ, ni la prime de duel gagné,
-     * sans quoi le champion des duels serait mécaniquement meilleur parieur.
+     * Quatre natures d'écriture, plus la reprise d'un gain : la mise, le
+     * retrait, le gain, le remboursement, et ce qu'une annulation après coup
+     * retire. Ni les jetons de départ, ni la prime de duel gagné, sans quoi le
+     * champion des duels serait mécaniquement meilleur parieur.
+     *
+     * doc/02-base-de-donnees.md §10 n'en fige que quatre, et c'est un écart
+     * assumé (MVP-26) : §10 suppose un `bet_payout` négatif que l'entité du
+     * livre refuse depuis MVP-07. Sans `payout_clawback` ici, un duel annulé
+     * après règlement laisserait le gain dans le net du parieur — et le titre
+     * du meilleur parieur récompenserait un duel qui n'a pas eu lieu.
      *
      * La maison n'y entre pas : ses écritures n'ont pas de participant, et un
      * groupe sur `NULL` serait une ligne fantôme en tête du classement.
@@ -114,6 +121,7 @@ final class LedgerEntryRepository extends ServiceEntityRepository
                 LedgerKind::BetWithdrawn,
                 LedgerKind::BetPayout,
                 LedgerKind::BetRefund,
+                LedgerKind::PayoutClawback,
             ])
             ->groupBy('l.participant')
             ->getQuery()

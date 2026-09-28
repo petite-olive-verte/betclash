@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Admin\Service\ApplyPenalty;
 use App\Module\Betting\Domain\BetStatus;
 use App\Module\Betting\Domain\Exception\BetRefused;
-use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
 use App\Module\Betting\Domain\MarketKind;
 use App\Module\Betting\Domain\OutcomeDraft;
@@ -22,7 +22,6 @@ use App\Module\Betting\Event\BetWithdrawn;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\BetRepository;
 use App\Module\Betting\Service\CloseMarket;
-use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\MarketPools;
 use App\Module\Betting\Service\OpenMarket;
 use App\Module\Betting\Service\PlaceBet;
@@ -427,19 +426,18 @@ final class PlaceBetTest extends KernelTestCase
         return self::getContainer()->get(PlaceBet::class)->allowance($market, $this->bettor($nickname))->remaining();
     }
 
-    /** Retire des jetons par le livre, comme le fera `betclash:penalty` (MVP-26). */
+    /** Retire des jetons par la pénalité du commissaire (MVP-26, #27). */
     private function penalise(string $nickname, int $amount): void
     {
         $participant = $this->bettor($nickname);
 
-        self::getContainer()->get(Ledger::class)->append(new LedgerEntry(
-            $this->event,
+        self::getContainer()->get(ApplyPenalty::class)(
             $participant,
+            0,
             -$amount,
-            LedgerKind::PenaltyTokens,
-            IdempotencyKey::fromString('penalty:participant:'.$participant->getId()->toRfc4122()),
-            \sprintf('−%d · pénalité', $amount),
-        ));
+            'Jetons retirés par le commissaire.',
+            $participant,
+        );
     }
 
     /**

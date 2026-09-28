@@ -118,6 +118,42 @@ final readonly class IdempotencyKey
         return self::fromString('game_approved:game:'.$gameId->toRfc4122());
     }
 
+    /**
+     * Les jetons qu'une sanction retire. La clé nomme la **sanction**, pas le
+     * sanctionné : deux pénalités sur le même joueur sont deux gestes du
+     * commissaire, et une clé par joueur avalerait la seconde en silence.
+     */
+    public static function penalty(Uuid $penaltyId): self
+    {
+        return self::fromString('penalty:'.$penaltyId->toRfc4122());
+    }
+
+    /**
+     * L'ajustement manuel du commissaire. Sa clé nomme l'écriture elle-même :
+     * il n'y a rien d'autre à quoi la rattacher, et deux ajustements de suite
+     * sont deux décisions distinctes.
+     */
+    public static function manualAdjustment(Uuid $entryId): self
+    {
+        return self::fromString('adjust:'.$entryId->toRfc4122());
+    }
+
+    /**
+     * La reprise du gain d'une mise, à l'annulation d'un duel déjà réglé.
+     * Déterministe : relancer la commande de secours ne reprend pas deux fois
+     * (doc/06-paris-et-cotes.md §7, MVP-26).
+     */
+    public static function payoutClawback(Uuid $betId): self
+    {
+        return self::fromString('payout_clawback:bet:'.$betId->toRfc4122());
+    }
+
+    /** La reprise du gain de terrain du vainqueur, pour le même duel annulé. */
+    public static function rewardClawback(Uuid $duelId): self
+    {
+        return self::fromString('reward_clawback:duel:'.$duelId->toRfc4122());
+    }
+
     /** Les jetons que la maison ajoute pour couvrir les arrondis d'un règlement. */
     public static function houseRounding(Uuid $marketId): self
     {

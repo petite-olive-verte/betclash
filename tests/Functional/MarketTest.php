@@ -6,7 +6,6 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Domain\BetStatus;
-use App\Module\Betting\Domain\Exception\InvalidMarket;
 use App\Module\Betting\Domain\Exception\InvalidMarketTransition;
 use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
@@ -322,8 +321,8 @@ final class MarketTest extends KernelTestCase
         self::assertCount(1, SpyBus::of(MarketVoided::class));
     }
 
-    #[TestDox("Un marché réglé ne s'annule pas par ce chemin")]
-    public function testASettledMarketIsNotVoidedThisWay(): void
+    #[TestDox("Un marché réglé s'annule en reprenant les gains, puis en rendant les mises")]
+    public function testASettledMarketIsVoidedByClawingBackThenRefunding(): void
     {
         $market = $this->open();
         $bob = $this->outcome($market, 'Bob');
@@ -332,10 +331,16 @@ final class MarketTest extends KernelTestCase
         self::getContainer()->get(CloseMarket::class)($market);
         self::getContainer()->get(SettleMarket::class)($market, $bob);
 
-        $this->expectException(InvalidMarket::class);
-        $this->expectExceptionMessageMatches('/commande console/');
+        self::assertGreaterThan(100, $this->balance('Diane'));
 
+        // L'annulation après coup (MVP-26, doc/06-paris-et-cotes.md §7). La
+        // garde qui tenait le desk à l'écart n'a pas disparu : elle vit chez
+        // `Duel::cancel()`, et c'est la commande console qui passe par ici.
         self::getContainer()->get(VoidMarket::class)($market, 'Match arrangé');
+
+        self::assertSame(MarketStatus::Voided, $market->getStatus());
+        self::assertSame(100, $this->balance('Diane'));
+        self::assertCount(1, $this->entries(LedgerKind::PayoutClawback));
     }
 
     private function open(?Uuid $duelId = null): Market

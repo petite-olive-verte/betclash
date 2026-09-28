@@ -10,9 +10,8 @@ namespace App\Module\Duels\Domain;
  *
  * Départage du §6 de doc/08-appariement-suisse.md : **points, puis Buchholz,
  * puis différence de manches**. C'est la seule implémentation de cette règle
- * du dépôt — l'appariement s'en sert aussi, par `GenerateRound`. Deux règles
- * qui divergeraient donneraient un tour apparié sur un classement que
- * personne ne voit à l'écran.
+ * du dépôt, et le seul appelant est `RecomputeRanking` : tout ce qui affiche
+ * ou relit un rang passe par l'instantané qu'il écrit.
  *
  * Le calcul est **complet**, jamais incrémental : le Buchholz d'un joueur
  * bouge quand un duel où il n'était pas se règle. Une édition tient en une
@@ -29,12 +28,13 @@ final class IndividualRanking
     }
 
     /**
-     * @param list<string>      $participantIds les joueurs à classer, dans n'importe quel ordre
-     * @param list<DuelOutcome> $outcomes       les duels réglés de l'édition
+     * @param list<string>       $participantIds les joueurs à classer, dans n'importe quel ordre
+     * @param list<DuelOutcome>  $outcomes       les duels réglés de l'édition
+     * @param array<string, int> $penalties      les points retirés par le commissaire, négatifs
      *
      * @return list<RankingRow> du premier au dernier
      */
-    public static function of(array $participantIds, array $outcomes): array
+    public static function of(array $participantIds, array $outcomes, array $penalties = []): array
     {
         /** @var array<string, int> $points */
         $points = [];
@@ -74,15 +74,22 @@ final class IndividualRanking
                 $buchholz += $points[$opponent] ?? 0;
             }
 
+            // La pénalité se retranche **après** la somme du Buchholz : celui-ci
+            // mesure la force des adversaires croisés (doc/08 §6), et une
+            // sanction disciplinaire n'est pas un résultat de duel — elle n'a
+            // pas à déplacer le rang de joueurs qui n'ont rien fait (MVP-26).
+            $penalty = $penalties[$id] ?? 0;
+
             $rows[] = new RankingRow(
                 $id,
                 0,
-                $points[$id] ?? 0,
+                ($points[$id] ?? 0) + $penalty,
                 $wins[$id] ?? 0,
                 $losses[$id] ?? 0,
                 $legsFor[$id] ?? 0,
                 $legsAgainst[$id] ?? 0,
                 $buchholz,
+                $penalty,
             );
         }
 
@@ -116,7 +123,7 @@ final class IndividualRanking
                 $rank = $index + 1;
             }
 
-            $ranked[] = new RankingRow($row->participantId, $rank, $row->points, $row->wins, $row->losses, $row->legsFor, $row->legsAgainst, $row->buchholz);
+            $ranked[] = new RankingRow($row->participantId, $rank, $row->points, $row->wins, $row->losses, $row->legsFor, $row->legsAgainst, $row->buchholz, $row->penalty);
             $previous = $row;
         }
 

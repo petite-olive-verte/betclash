@@ -62,6 +62,15 @@ class RankingSnapshot
     #[ORM\Column(type: Types::INTEGER)]
     private int $buchholz = 0;
 
+    /**
+     * Les points retirés par le commissaire, négatifs, **déjà déduits** de
+     * `points` (MVP-26). La colonne existe pour que l'écran puisse dire « 4
+     * (−3) » : fondue dans les points, la sanction serait invisible, quand
+     * doc/12-glossaire.md la veut publique.
+     */
+    #[ORM\Column(type: Types::SMALLINT)]
+    private int $penalty = 0;
+
     #[ORM\Column(name: 'computed_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $computedAt;
 
@@ -122,6 +131,11 @@ class RankingSnapshot
         return $this->buchholz;
     }
 
+    public function getPenalty(): int
+    {
+        return $this->penalty;
+    }
+
     public function getComputedAt(): \DateTimeImmutable
     {
         return $this->computedAt;
@@ -140,6 +154,7 @@ class RankingSnapshot
         $this->legsFor = $row->legsFor;
         $this->legsAgainst = $row->legsAgainst;
         $this->buchholz = $row->buchholz;
+        $this->penalty = $row->penalty;
         $this->computedAt = new \DateTimeImmutable();
     }
 }

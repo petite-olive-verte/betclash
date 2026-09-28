@@ -25,6 +25,8 @@ final readonly class RankedPlayer
         public int $losses,
         public int $legsDiff,
         public int $buchholz,
+        /** Les points retirés par le commissaire, négatifs, déjà déduits de `points`. */
+        public int $penalty = 0,
     ) {
     }
 }

@@ -158,17 +158,60 @@ final class IndividualRankingTest extends TestCase
         self::assertEquals($first, $second);
     }
 
+    #[TestDox('Une pénalité retire ses points au sanctionné, et le fait descendre')]
+    public function testAPenaltyTakesItsPointsFromTheSanctionedPlayer(): void
+    {
+        $outcomes = [
+            new DuelOutcome('alice', 'bob', 2, 0, 4, 0),
+            new DuelOutcome('alice', 'chloe', 2, 1, 3, 1),
+            new DuelOutcome('chloe', 'bob', 2, 0, 4, 0),
+        ];
+
+        $ranking = $this->of(['alice', 'bob', 'chloe'], $outcomes, ['alice' => -3]);
+
+        // Alice mène à 7 points ; le match arrangé lui en coûte 3, et Chloé
+        // (4 points) lui passe devant.
+        self::assertSame(4, $ranking['alice']->points);
+        self::assertSame(-3, $ranking['alice']->penalty);
+        self::assertSame(2, $ranking['alice']->rank);
+        self::assertSame(1, $ranking['chloe']->rank);
+    }
+
+    #[TestDox('Une pénalité ne déplace pas le Buchholz de ceux qui ont croisé le sanctionné')]
+    public function testAPenaltyLeavesTheBuchholzOfItsOpponentsAlone(): void
+    {
+        $outcomes = [
+            new DuelOutcome('alice', 'bob', 2, 0, 4, 0),
+            new DuelOutcome('alice', 'chloe', 2, 1, 3, 1),
+        ];
+
+        $sanctioned = $this->of(['alice', 'bob', 'chloe'], $outcomes, ['alice' => -3]);
+        $intact = $this->of(['alice', 'bob', 'chloe'], $outcomes);
+
+        self::assertSame($intact['bob']->buchholz, $sanctioned['bob']->buchholz);
+        self::assertSame($intact['chloe']->buchholz, $sanctioned['chloe']->buchholz);
+    }
+
+    #[TestDox('Sans pénalité, la ligne en porte zéro')]
+    public function testWithoutAPenaltyTheRowCarriesZero(): void
+    {
+        $ranking = IndividualRanking::of(['alice'], []);
+
+        self::assertSame(0, $ranking[0]->penalty);
+    }
+
     /**
-     * @param list<string>      $playerIds
-     * @param list<DuelOutcome> $outcomes
+     * @param list<string>       $playerIds
+     * @param list<DuelOutcome>  $outcomes
+     * @param array<string, int> $penalties
      *
      * @return array<string, RankingRow>
      */
-    private function of(array $playerIds, array $outcomes): array
+    private function of(array $playerIds, array $outcomes, array $penalties = []): array
     {
         $rows = [];
 
-        foreach (IndividualRanking::of($playerIds, $outcomes) as $row) {
+        foreach (IndividualRanking::of($playerIds, $outcomes, $penalties) as $row) {
             $rows[$row->participantId] = $row;
         }
 

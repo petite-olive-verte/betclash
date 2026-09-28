@@ -21,7 +21,12 @@
             <tr class="ranking__row{{ row.rank <= 3 ? ' ranking__row--podium' }}">
                 <td class="tnum">{{ row.rank }}</td>
                 <th scope="row">{{ row.nickname }}</th>
-                <td class="tnum">{{ row.points }}</td>
+                <td class="tnum">{{ row.points }}{% if row.penalty != 0 %}
+                    {# La sanction se lit à côté du total, jamais fondue dedans :
+                       doc/12-glossaire.md la veut « motivée et publique », et le
+                       feed des décisions est coupé du MVP (MVP-26). #}
+                    <span class="ranking__penalty" title="Pénalité du commissaire">−{{ -row.penalty }}</span>
+                {% endif %}</td>
                 <td class="tnum">{{ row.wins }}–{{ row.losses }}</td>
                 <td class="tnum">{{ row.legsDiff > 0 ? '+' }}{{ row.legsDiff }}</td>
                 <td class="tnum">{{ row.buchholz }}</td>
