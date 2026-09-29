@@ -78,6 +78,32 @@ final class PlaytestScriptTest extends TestCase
         }
     }
 
+    #[TestDox('Sans argument, le script ouvre cinq fenêtres de joueurs : six joueurs avec Arbitre')]
+    public function testWithoutArgumentsTheScriptOpensFivePlayerWindows(): void
+    {
+        $opened = $this->opened($this->playtest([]));
+
+        self::assertCount(6, $opened);
+    }
+
+    #[TestDox("Cinq fenêtres tiennent dans la largeur de l'écran, en se chevauchant")]
+    public function testFivePlayerWindowsFitTheWidthOfTheScreen(): void
+    {
+        $opened = $this->opened($this->playtest(['5', 'lobby'], ['PLAYTEST_DRY_RUN' => '1', 'PLAYTEST_LARGEUR' => '1512']));
+
+        // Un écran de 1512 points, des fenêtres de 400 : le pas tombe à 278, et
+        // la dernière s'arrête au bord.
+        self::assertSame([0, 278, 556, 834, 1112], $this->columns(\array_slice($opened, 1)));
+    }
+
+    #[TestDox('Trois fenêtres gardent leur écart : elles tiennent côte à côte')]
+    public function testThreePlayerWindowsStaySideBySide(): void
+    {
+        $opened = $this->opened($this->playtest(['3', 'lobby'], ['PLAYTEST_DRY_RUN' => '1', 'PLAYTEST_LARGEUR' => '1512']));
+
+        self::assertSame([0, 420, 840], $this->columns(\array_slice($opened, 1)));
+    }
+
     #[TestDox("La fenêtre du commissaire s'ouvre en premier, sur le lien Arbitre et sur le mur")]
     public function testTheCommissionersWindowOpensFirstOnTheArbitreLinkAndTheWall(): void
     {
@@ -108,7 +134,10 @@ final class PlaytestScriptTest extends TestCase
 
         self::assertStringContainsString('betclash:playtest:avance '.self::CODE, $calls);
         self::assertStringContainsString('--stade=tour1', $calls);
-        self::assertStringContainsString('--joueurs=3', $calls);
+
+        // Trois fenêtres, et Arbitre : il est joueur, donc déjà compté dans
+        // l'effectif avant que la première fenêtre ne s'inscrive.
+        self::assertStringContainsString('--joueurs=4', $calls);
     }
 
     #[TestDox('Le script rappelle la seule étape manuelle : le mot de passe du desk')]
@@ -154,6 +183,25 @@ final class PlaytestScriptTest extends TestCase
         self::assertStringContainsString('betclash:playtest:avance '.self::CODE, $output);
         self::assertSame([], $this->opened($output));
         self::assertDirectoryDoesNotExist(\dirname(__DIR__, 2).'/var/playtest/'.self::CODE);
+    }
+
+    /**
+     * L'abscisse de chaque fenêtre, dans l'ordre d'ouverture.
+     *
+     * @param list<string> $opened
+     *
+     * @return list<int>
+     */
+    private function columns(array $opened): array
+    {
+        return \array_map(
+            static function (string $line): int {
+                self::assertSame(1, \preg_match('#--window-position=(\d+),#', $line, $matches));
+
+                return (int) $matches[1];
+            },
+            $opened,
+        );
     }
 
     /**
