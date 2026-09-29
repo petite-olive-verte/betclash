@@ -22,10 +22,9 @@ use Symfony\Component\Uid\Uuid;
  * (doc/02-base-de-donnees.md §4).
  *
  * Le jeu appartient au **tour** depuis MVP-13b (#99) : tout le monde joue au
- * même, chacun une fois. Plusieurs tours partagent en revanche le même jeu
- * depuis MVP-13c (#123) — autant qu'il en faut pour que chacun affronte tous
- * les autres dessus. C'est cette colonne qui dit qu'un jeu est consommé, et le
- * desk ne propose que ceux qu'aucun tour ne porte encore.
+ * même, chacun une fois. Et un jeu ne donne qu'**un** tour depuis MVP-13d
+ * (#133) : c'est cette colonne qui dit qu'un jeu est consommé, et le desk ne
+ * propose que ceux qu'aucun tour ne porte encore.
  *
  * Il n'est désigné que par son identifiant : `Games` est un autre module, et on
  * ne traverse pas une frontière par une clé étrangère (doc/01-architecture.md
@@ -39,9 +38,12 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Table(name: 'duel_round')]
 // L'unique du numéro est aussi la garde de course : deux publications
 // simultanées calculent forcément le **même** numéro — le dernier posé plus un —
-// donc l'une des deux le heurte. C'est ce qui tient depuis que l'unique
-// `(event_id, game_id)` a sauté pour laisser plusieurs tours sur un jeu (#123).
+// donc l'une des deux le heurte.
 #[ORM\UniqueConstraint(name: 'uniq_duel_round_numero', columns: ['phase_id', 'number'])]
+// Un jeu, un tour (#133). La règle vit d'abord dans `UnplayedGames`, qui la dit
+// au commissaire avec ses mots ; celui-ci est le filet, pour les deux
+// publications que la lecture ne sépare pas.
+#[ORM\UniqueConstraint(name: 'uniq_duel_round_jeu', columns: ['event_id', 'game_id'])]
 class Round
 {
     #[ORM\Id]

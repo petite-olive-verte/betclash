@@ -9,13 +9,11 @@
         <header class="header">
             <p class="header__brand">Desk</p>
             <h1 class="header__title">Les tours</h1>
-            {# Un jeu donne plusieurs tours (#123) : le catalogue borne les
-               jeux, pas les tours. Le round-robin en cours dit ce qui reste
-               avant de pouvoir annoncer un autre jeu. #}
+            {# Un jeu donne un seul tour (#133) : les jeux qui restent sont les
+               tours qui restent, et il n'y a rien d'autre à annoncer. #}
             <p class="header__meta">
                 {{ rounds|length }} tour{{ rounds|length > 1 ? 's' }} publié{{ rounds|length > 1 ? 's' }} ·
                 {{ unplayed|length }} jeu{{ unplayed|length > 1 ? 'x' }} à jouer
-                {%- if inProgress %} · {{ inProgress.game.name }} : tour {{ inProgress.number }} sur {{ inProgress.total }}{% endif %}
             </p>
         </header>
 
@@ -46,25 +44,9 @@
             <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
                 Reprendre l'aperçu du tour {{ preview.number }}
             </a>
-        {% elseif inProgress %}
-            {# Le round-robin du jeu courant n'est pas fini : il n'y a pas de jeu
-               à choisir, seulement le tour suivant à générer (#123). C'est une
-               fois ces tours publiés que le desk annonce un autre jeu. #}
-            <form class="push" method="post" action="{{ path('desk_round_generate', {code: event.joinCode}) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-
-                <p class="card__note">
-                    {{ inProgress.game.name }} — tour {{ inProgress.number }} sur {{ inProgress.total }}.
-                    {% if inProgress.isLast %}
-                        Le dernier : le jeu suivant s'ouvre après lui.
-                    {% else %}
-                        Encore {{ inProgress.left }} tour{{ inProgress.left > 1 ? 's' }} avant de changer de jeu.
-                    {% endif %}
-                </p>
-
-                <button class="button" type="submit">Générer le tour {{ rounds|length + 1 }}</button>
-            </form>
         {% elseif unplayed is not empty %}
+            {# Un jeu, un tour : le formulaire n'a qu'un état, le choix du jeu
+               parmi ceux qui restent (#133). #}
             <form class="push" method="post" action="{{ path('desk_round_generate', {code: event.joinCode}) }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
 

@@ -20,9 +20,9 @@
 | Déploiement CI → staging → prod, rollback | Un `Dockerfile`, un VPS, `docker compose up -d` à la main. CI = cs + phpstan + phpunit. | v1 |
 | Thème clair/sombre | Joueur clair, maître sombre, point. | v1 |
 
-**Ce qu'on ne coupe pas** : le ledger append-only (c'est trois lignes de plus qu'un `balance` et ça évite le bug qui fâche), le pari mutuel avec `ceil`, le round-robin des joueurs, Mercure, l'interdiction de parier sur son duel, le remboursement en cas d'annulation. C'est le produit.
+**Ce qu'on ne coupe pas** : le ledger append-only (c'est trois lignes de plus qu'un `balance` et ça évite le bug qui fâche), le pari mutuel avec `ceil`, la rotation des adversaires, Mercure, l'interdiction de parier sur son duel, le remboursement en cas d'annulation. C'est le produit.
 
-Le nombre de tours ne se règle pas ici : un tour = un jeu (MVP-13b, ADR-018), et un jeu donne autant de tours que son round-robin en demande — N−1 à effectif pair, N à effectif impair (MVP-13c, ADR-022). Le catalogue borne donc les **jeux**, et c'est la clôture de la phase qui arrête le samedi.
+Le nombre de tours ne se règle pas ici : un tour = un jeu (MVP-13b, ADR-018) et un jeu = un tour (MVP-13d, ADR-025). Le catalogue borne donc les **jeux**, et donc les tours ; c'est lui, ou la clôture de la phase, qui arrête le samedi.
 
 ## 2. Les paramètres de l'édition (`config/betclash.yaml`)
 
@@ -65,7 +65,7 @@ Un ticket = un commit ou deux. Ordre = dépendances. Les tailles sont en heures.
 
 | ID | Ticket | h |
 |---|---|---|
-| MVP-12 | L'appariement d'un tour et sa simulation — réécrit par MVP-13c en `PlayerRoundRobin` (méthode du cercle, joker, relaxations déclarées) + **tests** sans base + `betclash:simulate` | 3 |
+| MVP-12 | L'appariement d'un tour et sa simulation — réécrit par MVP-13c en `PlayerRoundRobin` (méthode du cercle, joker, relaxations déclarées), étalé sur la journée par MVP-13d (un tour par jeu, le cercle qui boucle) + **tests** sans base + `betclash:simulate` | 3 |
 | MVP-13 | `Round`, `Duel`, `Leg` ; `GenerateRound` → aperçu sur le desk → `PublishRound` (`DuelAnnounced` → marché ouvert) | 2 |
 | MVP-14 | Desk greffier : liste dans l'ordre de passage, écran à deux gros boutons, première manche ferme le marché, dernière règle le duel : points selon barème, +10 jetons, règlement du marché, annuler la dernière manche | 2 |
 | MVP-15 | Classement individuel (points, Buchholz, manches) recalculé à chaque `DuelSettled`, topic `ranking` | 1 |

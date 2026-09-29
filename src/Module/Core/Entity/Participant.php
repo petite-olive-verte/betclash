@@ -175,8 +175,8 @@ class Participant
      * Ses duels en suspens sont **annulés**, et non transformés en jokers : un
      * joker fabriqué ne rapporterait aucun point à son adversaire, et le tour
      * est déjà publié — sa file ne se renumérote pas après coup. L'adversaire
-     * se retrouve sans duel ce tour-ci, et le round-robin suivant se recompose
-     * sans le partant (MVP-19, doc/08-appariement-suisse.md §6).
+     * se retrouve sans duel ce tour-ci, et le tour suivant se recompose sans le
+     * partant (MVP-19, doc/08-appariement-suisse.md §6).
      */
     public function withdraw(): void
     {

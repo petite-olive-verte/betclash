@@ -48,6 +48,18 @@ final readonly class PairedDuel
         return \in_array($relaxation, $this->relaxations, true);
     }
 
+    /**
+     * Les relaxations telles que la base et la console les écrivent. La
+     * conversion vit ici, avec la liste, plutôt que recopiée chez chaque
+     * appelant (#133).
+     *
+     * @return list<string>
+     */
+    public function relaxationValues(): array
+    {
+        return \array_map(static fn (Relaxation $relaxation): string => $relaxation->value, $this->relaxations);
+    }
+
     public function opposes(string $participantId): bool
     {
         return $this->a === $participantId || $this->b === $participantId;

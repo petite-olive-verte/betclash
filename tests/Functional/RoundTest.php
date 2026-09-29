@@ -23,6 +23,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidRound;
+use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Domain\RoundStatus;
 use App\Module\Duels\Entity\Duel;
@@ -36,7 +37,6 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\UnplayedGames;
 use App\Module\Games\Contract\CatalogueEntry;
-use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
@@ -51,11 +51,10 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Générer un tour, le publier, et ce que la publication déclenche
- * (MVP-13, MVP-13b, MVP-13c, doc/03-flow-partie.md §4).
+ * (MVP-13, MVP-13b, MVP-13d, doc/03-flow-partie.md §4).
  *
- * Un tour se joue à **un** jeu (#99), et un jeu donne autant de tours qu'il en
- * faut pour que chacun affronte tous les autres dessus (#123) : c'est cette
- * continuation, et ce qu'elle refuse tant qu'elle dure, qu'on regarde ici.
+ * Un tour se joue à **un** jeu (#99), et un jeu ne donne qu'un tour (#133) : le
+ * desk choisit un jeu par tour, et l'adversaire tourne d'un jeu au suivant.
  *
  * Le round-robin lui-même a ses tests unitaires (`PlayerRoundRobinTest`) : ici
  * on regarde ce que la base et le bus en font — les duels posés, les jokers,
@@ -97,10 +96,6 @@ final class RoundTest extends KernelTestCase
         self::assertSame(1, $preview->number);
         self::assertCount(2, $preview->pairing->duels);
         self::assertTrue($preview->pairing->isClean());
-        // Le premier tour du round-robin du jeu, qui en compte trois à quatre
-        // joueurs : c'est ce que le desk lit avant de publier (#123).
-        self::assertSame(1, $preview->roundInGame);
-        self::assertSame(3, $preview->gameRounds);
 
         // Rien n'est publié tant que le commissaire n'a pas tranché.
         self::assertSame([], $this->rounds());
@@ -124,82 +119,94 @@ final class RoundTest extends KernelTestCase
         self::assertSame(self::nextGame($this->event)->name, $preview->game->name);
     }
 
-    #[TestDox('Un jeu donne autant de tours qu\'il faut pour que chacun affronte tous les autres')]
-    public function testAGameGivesAsManyRoundsAsItTakesForEveryoneToMeetEveryoneElse(): void
+    #[TestDox('Chaque jeu donne un tour, et l\'adversaire tourne d\'un jeu au suivant')]
+    public function testEachGameGivesOneRoundAndTheOpponentTurnsFromGameToGame(): void
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David');
 
-        $game = self::nextGame($this->event);
-        $first = $this->publish($this->generate($game->id->toRfc4122()));
-
-        // Les tours suivants se jouent au **même** jeu, sans qu'on le redemande :
-        // le desk n'a plus de jeu à choisir tant que le round-robin dure.
-        $second = $this->publish($this->generate());
-        $third = $this->publish($this->generate());
-
-        self::assertSame([1, 2, 3], \array_map(
-            static fn (Round $round): int => $round->getNumber(),
-            [$first, $second, $third],
-        ));
-
-        foreach ([$first, $second, $third] as $round) {
-            self::assertTrue($round->getGameId()->equals($game->id));
-        }
-
-        // Quatre joueurs : trois tours de deux duels, et chaque paire une fois.
-        $pairs = [];
-
-        foreach ([...$first->getDuels(), ...$second->getDuels(), ...$third->getDuels()] as $duel) {
-            $pair = [$duel->getParticipantA()->getNickname(), $duel->getParticipantB()?->getNickname() ?? ''];
-            \sort($pair);
-            $pairs[] = \implode('|', $pair);
-        }
-
-        self::assertCount(6, $pairs);
-        self::assertSame($pairs, \array_values(\array_unique($pairs)));
-    }
-
-    #[TestDox('Un autre jeu est refusé tant que le round-robin courant n\'est pas publié')]
-    public function testAnotherGameIsRefusedUntilTheCurrentRoundRobinIsPublished(): void
-    {
-        $this->players('Alice', 'Bob', 'Chloé', 'David');
-
-        $started = self::nextGame($this->event);
-        $this->publish($this->generate($started->id->toRfc4122()));
-
-        $others = \array_values(\array_filter(
-            self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event),
-            static fn (CatalogueEntry $game): bool => !$game->id->equals($started->id),
-        ));
-
-        $this->expectException(InvalidRound::class);
-        $this->expectExceptionMessage('n\'est pas terminé');
-
-        $this->generate($others[0]->id->toRfc4122());
-    }
-
-    #[TestDox('Le round-robin terminé, le desk choisit un autre jeu')]
-    public function testOnceTheRoundRobinIsOverTheDeskChoosesAnotherGame(): void
-    {
-        $this->players('Alice', 'Bob', 'Chloé', 'David');
-
-        $first = self::nextGame($this->event);
+        // Quatre joueurs, trois jeux : trois tours en tout, et chaque paire une
+        // fois — la rotation du cercle avance d'un cran d'un jeu au suivant
+        // (#133).
+        $rounds = [];
+        $games = [];
 
         foreach ([1, 2, 3] as $ignored) {
-            $this->publish($this->generate($first->id->toRfc4122()));
+            $game = self::nextGame($this->event);
+            $games[] = $game->id->toRfc4122();
+            $rounds[] = $this->publish($this->generate($game->id->toRfc4122()));
         }
 
-        // Le jeu est consommé : il ne figure plus dans ce qui reste à jouer, et
-        // le tour 4 en prend un autre.
-        self::assertNotContains($first->id->toRfc4122(), \array_map(
-            static fn (CatalogueEntry $game): string => $game->id->toRfc4122(),
-            self::unplayedGames($this->event),
+        self::assertSame([1, 2, 3], \array_map(static fn (Round $round): int => $round->getNumber(), $rounds));
+
+        // Trois jeux distincts : un tour publié consomme le sien.
+        self::assertSame($games, \array_values(\array_unique($games)));
+        self::assertSame($games, \array_map(static fn (Round $round): string => $round->getGameId()->toRfc4122(), $rounds));
+
+        $pairs = [];
+
+        foreach ($rounds as $round) {
+            self::assertCount(2, $round->getDuels());
+
+            foreach ($round->getDuels() as $duel) {
+                $pair = [$duel->getParticipantA()->getNickname(), $duel->getParticipantB()?->getNickname() ?? ''];
+                \sort($pair);
+                $pairs[] = \implode('|', $pair);
+            }
+        }
+
+        // Six paires possibles à quatre joueurs, et chacune une seule fois :
+        // c'est la rotation qui les distribue, un jeu après l'autre.
+        \sort($pairs);
+        self::assertSame(['Alice|Bob', 'Alice|Chloé', 'Alice|David', 'Bob|Chloé', 'Bob|David', 'Chloé|David'], $pairs);
+    }
+
+    #[TestDox('Le catalogue plus long que la rotation : la revanche est permise, et déclarée')]
+    public function testWhenTheCatalogueOutlastsTheRotationTheRematchIsAllowedAndDeclared(): void
+    {
+        $this->players('Alice', 'Bob', 'Chloé', 'David');
+
+        foreach ([1, 2, 3] as $ignored) {
+            $this->publish($this->generate(self::nextGameId($this->event)));
+        }
+
+        // Le cercle de quatre joueurs compte trois tours, et le catalogue en
+        // compte huit : le quatrième jeu rejoue des paires déjà vues. La règle
+        // le permet, l'aperçu le dit (#133).
+        $fourth = $this->generate(self::nextGameId($this->event));
+
+        self::assertFalse($fourth->pairing->isClean());
+        self::assertSame(['rematch' => 2], $fourth->pairing->relaxationCounts());
+        self::assertSame(['2 duels entre joueurs qui se sont déjà rencontrés'], $fourth->pairing->warnings);
+
+        $round = $this->publish($fourth);
+
+        foreach ($round->getDuels() as $duel) {
+            self::assertSame(['rematch'], $duel->getRelaxations());
+        }
+    }
+
+    #[TestDox('Un joueur qui reprend le joker est déclaré au commissaire')]
+    public function testAPlayerTakingTheJokerAgainIsDeclaredToTheCommissioner(): void
+    {
+        $this->players('Alice', 'Bob', 'Chloé');
+
+        // Trois joueurs : le cercle compte trois tours, et chacun tient le joker
+        // une fois. Au quatrième jeu, quelqu'un le reprend (#133).
+        foreach ([1, 2, 3] as $ignored) {
+            $this->publish($this->generate(self::nextGameId($this->event)));
+        }
+
+        $fourth = $this->generate(self::nextGameId($this->event));
+
+        self::assertContains('1 joueur reprend le joker', $fourth->pairing->warnings);
+
+        $joker = \array_values(\array_filter(
+            [...$this->publish($fourth)->getDuels()],
+            static fn (Duel $duel): bool => DuelStatus::Joker === $duel->getStatus(),
         ));
 
-        $fourth = $this->publish($this->generate());
-
-        self::assertSame(4, $fourth->getNumber());
-        self::assertFalse($fourth->getGameId()->equals($first->id));
+        self::assertCount(1, $joker);
+        self::assertSame(['repeated_joker'], $joker[0]->getRelaxations());
     }
 
     #[TestDox('Le desk ne choisit le jeu que parmi ceux qui restent à jouer')]
@@ -374,7 +381,7 @@ final class RoundTest extends KernelTestCase
         self::assertCount(1, self::getContainer()->get(MarketRepository::class)->findAll());
     }
 
-    #[TestDox("Les marchés s'ouvrent tour par tour, pas tout le round-robin d'un coup")]
+    #[TestDox("Les marchés s'ouvrent tour par tour, pas toute la journée d'un coup")]
     public function testTheMarketsOpenRoundByRoundRatherThanAllAtOnce(): void
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David');
@@ -383,7 +390,7 @@ final class RoundTest extends KernelTestCase
 
         // La fenêtre de paris est la file des duels d'**un** tour
         // (doc/03-flow-partie.md §4) : c'est pourquoi la publication reste tour
-        // par tour même si le round-robin est connu d'avance (#123).
+        // par tour même si la rotation est connue d'avance (#133).
         $this->publish($this->generate());
 
         self::assertCount(2, $markets->findAll());
@@ -393,36 +400,79 @@ final class RoundTest extends KernelTestCase
         self::assertCount(4, $markets->findAll());
     }
 
-    #[TestDox('Un forfait peut terminer un jeu par le bas, un retardataire le rouvrir')]
-    public function testAWithdrawalCanEndAGameAndALatecomerCanReopenIt(): void
+    #[TestDox('Un forfait change la taille du cercle, et la paire qui revient est déclarée')]
+    public function testAWithdrawalResizesTheCircleAndARepeatedPairIsDeclared(): void
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David', 'Ève');
 
-        $game = self::nextGame($this->event);
-
-        // Cinq joueurs : le cercle en demande cinq tours. Le desk en publie
-        // quatre.
-        foreach ([1, 2, 3, 4] as $ignored) {
-            $this->publish($this->generate($game->id->toRfc4122()));
+        // Cinq joueurs, cinq jeux : le cercle tourne sans jamais ramener
+        // personne.
+        foreach ([1, 2, 3] as $ignored) {
+            $preview = $this->generate(self::nextGameId($this->event));
+            self::assertTrue($preview->pairing->isClean());
+            $this->publish($preview);
         }
 
-        // Un forfait, et l'effectif tombe à quatre : la cible tombe à trois, que
-        // les quatre tours publiés dépassent. Le jeu est terminé par le bas, et
-        // le desk reprend la main sur le catalogue (#123).
+        // Un forfait, et l'effectif tombe à quatre : le cercle change de taille,
+        // le cran retombe ailleurs, et une paire peut revenir. Elle revient
+        // déclarée (doc/08-appariement-suisse.md §4).
         $this->participant('Ève')->withdraw();
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
-        self::assertFalse($this->generate()->game->id->equals($game->id));
+        // À quatre, le cercle compte trois tours, et le cran en vaut trois : il
+        // retombe sur le premier, celui qui oppose Alice à David et Bob à Chloé.
+        // Le cercle de cinq les avait déjà appariés.
+        $fourth = $this->generate(self::nextGameId($this->event));
 
-        // Un retardataire entre, l'effectif remonte à cinq : la cible repasse à
-        // cinq, et le round-robin du jeu se rouvre là où il s'était arrêté.
+        self::assertSame(
+            [['Alice', 'David'], ['Bob', 'Chloé']],
+            \array_map(
+                static fn (PairedDuel $duel): array => [$fourth->nicknameOf($duel->a), $fourth->nicknameOf($duel->b)],
+                $fourth->pairing->duels,
+            ),
+        );
+        self::assertSame(['rematch' => 2], $fourth->pairing->relaxationCounts());
+
+        // Le tour se publie quand même : la revanche est permise par la règle,
+        // elle n'est simplement jamais silencieuse (#133).
+        foreach ($this->publish($fourth)->getDuels() as $duel) {
+            self::assertSame(['rematch'], $duel->getRelaxations());
+        }
+    }
+
+    #[TestDox('Un retardataire promu joueur entre au cercle du tour suivant')]
+    public function testALatecomerPromotedToPlayerJoinsTheCircleOfTheNextRound(): void
+    {
+        $this->players('Alice', 'Bob', 'Chloé');
+
+        // Trois joueurs : deux duels par tour, dont un joker.
+        $first = $this->publish($this->generate(self::nextGameId($this->event)));
+
+        self::assertCount(2, $first->getDuels());
+
+        // Un retardataire entre, promu joueur : le cercle passe à quatre, donc
+        // deux duels et plus de joker. Il ne rouvre aucun jeu — le tour 1 a
+        // consommé le sien (#133).
         $this->player('Farid', ParticipantRole::Player);
 
-        $preview = $this->generate();
+        $second = $this->publish($this->generate(self::nextGameId($this->event)));
 
-        self::assertTrue($preview->game->id->equals($game->id));
-        self::assertSame(5, $preview->roundInGame);
-        self::assertSame(5, $preview->gameRounds);
+        self::assertCount(2, $second->getDuels());
+        self::assertFalse($second->getGameId()->equals($first->getGameId()));
+
+        $played = [];
+
+        foreach ($second->getDuels() as $duel) {
+            $opponent = $duel->getParticipantB();
+
+            self::assertInstanceOf(Participant::class, $opponent, 'Le tour a gardé un joker alors que l\'effectif est pair.');
+
+            $played[] = $duel->getParticipantA()->getNickname();
+            $played[] = $opponent->getNickname();
+        }
+
+        \sort($played);
+        self::assertSame(['Alice', 'Bob', 'Chloé', 'Farid'], $played);
     }
 
     #[TestDox('Un spectateur ne joue pas')]
@@ -456,16 +506,13 @@ final class RoundTest extends KernelTestCase
     {
         $this->players('Alice', 'Bob', 'Chloé');
 
-        // Le catalogue ne borne plus les tours, il borne les **jeux** (#123) :
-        // huit jeux de duel, trois tours chacun à trois joueurs, donc
-        // vingt-quatre tours — et pas un vingt-cinquième.
+        // Le catalogue borne les jeux, et un jeu donne un tour (#133) : huit
+        // jeux de duel, donc huit tours — et pas un neuvième.
         foreach (self::unplayedGames($this->event) as $game) {
-            foreach ([1, 2, 3] as $ignored) {
-                $this->publish($this->generate($game->id->toRfc4122()));
-            }
+            $this->publish($this->generate($game->id->toRfc4122()));
         }
 
-        self::assertCount(24, $this->rounds());
+        self::assertCount(8, $this->rounds());
         self::assertSame([], self::unplayedGames($this->event));
 
         $this->expectException(InvalidRound::class);
@@ -623,9 +670,8 @@ final class RoundTest extends KernelTestCase
     }
 
     /**
-     * Un tour composé, sans rien écrire : sur le jeu demandé, ou sur celui que
-     * le programme désigne — la continuation du round-robin courant, sinon le
-     * premier jeu qui reste.
+     * Un tour composé, sans rien écrire : sur le jeu demandé, ou sur le premier
+     * de ceux qui restent à jouer.
      */
     private function generate(?string $gameId = null): RoundPreview
     {

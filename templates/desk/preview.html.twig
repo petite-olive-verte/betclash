@@ -8,10 +8,10 @@
     <main class="screen">
         <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
         <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
-        {# Le jeu du round-robin en cours, annoncé une fois, avec le rang de ce
-           tour dedans : un jeu donne plusieurs tours (#123). #}
+        {# Le jeu de ce tour-ci, annoncé une fois : un jeu donne un seul tour
+           (#133), il n'y a pas de rang à dire. #}
         <p class="header__meta">
-            {{ preview.game.name }} · tour {{ preview.roundInGame }} sur {{ preview.gameRounds }} ·
+            {{ preview.game.name }} ·
             {{ preview.pairing.duels|length }} duel{{ preview.pairing.duels|length > 1 ? 's' }} à la suite
         </p>
 

@@ -188,13 +188,13 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | id | uuid PK | |
 | event_id, phase_id | uuid | |
 | number | smallint | 1..N, UNIQUE (phase_id, number) |
-| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; **un tour = un jeu** (#99), et plusieurs tours partagent le même le temps de son round-robin (#123) |
+| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; **un tour = un jeu** (#99), et **un jeu = un tour** (#133), UNIQUE (event_id, game_id) |
 | status | enum `pending · published · running · closed` | |
 | published_at, closed_at | | |
 
-Un tour publié **consomme** son jeu : une fois son round-robin terminé, le desk ne propose plus que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Le catalogue borne donc les **jeux**, pas les tours (#123), et une annulation ne rend pas le jeu.
+Un tour publié **consomme** son jeu : le desk ne propose plus que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Le catalogue borne donc les **jeux**, et donc les tours (#133), et une annulation ne rend pas le jeu.
 
-Contrainte : UNIQUE (phase_id, number), et elle seule. L'ancien UNIQUE (event_id, game_id) a sauté sans remplaçant (#123) : il interdisait un deuxième tour sur le même jeu. Un index (event_id, game_id, number) serait décoratif — le numéro est déjà unique par phase, et c'est lui qui tient la course, deux publications simultanées calculant forcément le **même** numéro.
+Contraintes : UNIQUE (phase_id, number), qui tient la course de deux publications simultanées — elles calculent forcément le **même** numéro, donc l'une des deux le heurte —, et UNIQUE (event_id, game_id), rétabli par #133 après que #123 l'eut fait sauter. Le second est le filet du « un jeu, un tour » ; la règle, elle, se lit dans `UnplayedGames`, qui la dit au commissaire avec ses mots. La migration qui le rétablit **s'arrête** si la base porte encore un jeu à deux tours, hérité de #123 : elle ne peut pas nettoyer d'elle-même, le livre de comptes refusant tout `DELETE` en cascade (ADR-003) et `bet_market` n'ayant pas de FK vers le duel.
 
 ### `duel_duel`
 
@@ -213,12 +213,13 @@ Contrainte : UNIQUE (phase_id, number), et elle seule. L'ancien UNIQUE (event_id
 | started_at, settled_at, cancelled_at | timestamptz | |
 | cancel_reason | text | motif de l'annulation, obligatoire et public |
 | cancel_replay | boolean | « à rejouer » : une intention annoncée à la salle, affichée à côté du motif — elle ne recrée aucun duel |
+| relaxations | json | ce que l'appariement a relâché pour ce duel : `rematch`, `repeated_joker` — une liste, et non un drapeau, pour qu'un cran de plus n'appelle pas de migration (#133) |
 | version | int | verrou optimiste |
 
 Contraintes :
-- « Jamais deux fois le même adversaire **sur un jeu** » n'est **pas** une contrainte de base, et n'en a jamais eu : elle est garantie par construction, le round-robin d'un jeu ne proposant chaque paire qu'une fois (doc/08-appariement-suisse.md §3). Elle ne tombe que si l'effectif change en cours de jeu — forfait, retardataire — et la répétition est alors **déclarée** dans la colonne `relaxations`, jamais silencieuse (§4). D'un jeu au suivant, tout le monde se rencontre de nouveau : c'est le modèle, pas une relaxation.
-- « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames` et `Duels\Service\RoundRobinProgramme`, que `GenerateRound` et `PublishRound` interrogent tous les deux : tant que le round-robin courant n'est pas publié jusqu'au bout, un autre jeu est refusé ; une fois terminé, un jeu que porte déjà un tour l'est aussi.
-- Un **joker** est un duel à `participant_b_id` nul, dans l'état terminal `joker` (#123). Il porte le jeu du tour et sa position : il passe comme les autres, et ne compte pour rien.
+- « Jamais deux fois le même adversaire » n'est **pas** une contrainte de base, et n'en a jamais eu : c'est une **préférence**, que la rotation du cercle sert par construction tant que le catalogue ne la dépasse pas (doc/08-appariement-suisse.md §3). Elle tombe quand le catalogue boucle le cercle, ou quand l'effectif change — forfait, retardataire — et la répétition est alors **déclarée** dans la colonne `relaxations`, jamais silencieuse (§4).
+- « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames`, que `GenerateRound` et `PublishRound` interrogent tous les deux, et l'unique `(event_id, game_id)` la tient en base.
+- Un **joker** est un duel à `participant_b_id` nul, dans l'état terminal `joker` (#123). Il porte le jeu du tour et sa position : il passe comme les autres, et ne compte pour rien. Il porte aussi ses relaxations : un catalogue plus long que le cercle le fait reprendre à quelqu'un, et cette reprise se déclare (#133).
 
 ### `duel_leg` — manche
 

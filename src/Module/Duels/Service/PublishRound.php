@@ -12,7 +12,6 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Domain\Exception\InvalidRound;
-use App\Module\Duels\Domain\Relaxation;
 use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
@@ -28,9 +27,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * l'apprend (doc/03-flow-partie.md §4).
  *
  * Le jeu du tour est copié sur chaque duel, et le rang de passage de
- * l'appariement devient la position du duel (#99). Plusieurs tours partagent le
- * même jeu, le temps de son round-robin (#123) : c'est `RoundRobinProgramme` qui
- * dit si l'aperçu tombe encore juste.
+ * l'appariement devient la position du duel (#99). Un jeu ne porte qu'un tour
+ * (#133) : c'est `UnplayedGames` qui dit si l'aperçu tombe encore juste.
  *
  * C'est ici, et nulle part ailleurs, qu'un duel naît. Chacun part `announced`
  * et emporte son `DuelAnnounced` : Betting l'écoute et ouvre le marché, avec
@@ -52,7 +50,7 @@ final readonly class PublishRound
         private EntityManagerInterface $entityManager,
         private RoundRepository $rounds,
         private ParticipantRepository $participants,
-        private RoundRobinProgramme $programme,
+        private UnplayedGames $unplayedGames,
         private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
@@ -71,9 +69,9 @@ final readonly class PublishRound
         }
 
         // L'aperçu a vécu en session entre les deux gestes : le jeu a pu quitter
-        // le catalogue, ou son round-robin s'achever, depuis qu'on l'a choisi
-        // (#99, #123).
-        $this->programme->stepFor($event, $preview->game->id->toRfc4122());
+        // le catalogue, ou un second onglet le prendre, depuis qu'on l'a choisi
+        // (#99, #133).
+        $this->unplayedGames->refuseUnlessPlayable($event, $preview->game->id->toRfc4122());
 
         $phase = $this->duelsPhase($event);
         $legsToWin = $this->config->duels->legsToWin;
@@ -95,6 +93,7 @@ final readonly class PublishRound
                             $gameId,
                             $paired->position,
                             $legsToWin,
+                            $paired->relaxationValues(),
                         ));
 
                         continue;
@@ -107,7 +106,7 @@ final readonly class PublishRound
                         $gameId,
                         $paired->position,
                         $legsToWin,
-                        \array_map(static fn (Relaxation $relaxation): string => $relaxation->value, $paired->relaxations),
+                        $paired->relaxationValues(),
                     ));
                 }
 

@@ -4,42 +4,42 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Module\Games\Service;
 
-use App\Module\Duels\Domain\PlayerRoundRobin;
 use App\Module\Games\Service\CatalogueReading;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Ce que le desk annonce avant le lancement (MVP-13c, #123).
+ * Ce que le desk annonce avant le lancement (MVP-13d, #133).
  *
- * `CatalogueReading` recopie l'arithmétique du round-robin plutôt que de
- * l'importer : Games ne peut lire de Duels que ses évènements et ses contrats
- * (doc/01-architecture.md §3.4), et Duels est optionnel. La copie est donc
- * opposée ici à son original — un test, lui, n'a pas cette frontière à
- * respecter.
+ * Le catalogue borne les jeux **et** les tours : un jeu donne un seul tour, et
+ * la rotation avance d'un jeu au suivant. Il n'y a donc plus d'arithmétique de
+ * round-robin à recopier de Duels — la frontière inter-module (doc/01 §3.4) ne
+ * coûte plus rien ici.
  */
 final class CatalogueReadingTest extends TestCase
 {
-    #[TestDox('Les tours par jeu annoncés au desk sont ceux que le cercle déroule')]
-    public function testTheRoundsPerGameAnnouncedAtTheDeskAreTheOnesTheCircleUnrolls(): void
+    #[TestDox('Le samedi compte autant de tours que le catalogue compte de jeux de duel')]
+    public function testSaturdayHasAsManyRoundsAsTheCatalogueHasDuelGames(): void
     {
-        foreach (\range(0, 24) as $players) {
-            self::assertSame(
-                PlayerRoundRobin::rounds($players),
-                CatalogueReading::roundsPerGame($players),
-                \sprintf('À %d joueurs, le desk n\'annonce pas les tours que le cercle déroule.', $players),
-            );
-        }
+        // Huit jeux, dix joueurs : huit tours de cinq duels. « 8 jeux, donc
+        // 72 tours » était la lecture de #123, et la règle voulue en donne 8.
+        self::assertSame(8, (new CatalogueReading(8, 10, 5))->rounds());
     }
 
-    #[TestDox('Le total du samedi est le catalogue multiplié par les tours d\'un jeu')]
-    public function testTheSaturdayTotalIsTheCatalogueTimesTheRoundsOfAGame(): void
+    #[TestDox('Sous deux joueurs, le catalogue ne promet aucun tour')]
+    public function testUnderTwoPlayersTheCataloguePromisesNoRound(): void
     {
-        // Le catalogue borne les jeux, pas les tours : huit jeux à dix joueurs
-        // font soixante-douze tours, et « 8 jeux, donc 8 tours » était faux.
-        self::assertSame(72, (new CatalogueReading(8, 10, 5, 9))->rounds());
+        // Un joueur seul n'affronte personne, pas même un joker : le desk ne
+        // promet pas des tours qui ne se joueront pas.
+        self::assertSame(0, (new CatalogueReading(8, 1, 0))->rounds());
+        self::assertSame(0, (new CatalogueReading(8, 0, 0))->rounds());
+    }
 
-        // Moins de deux joueurs : aucun tour, quel que soit le catalogue.
-        self::assertSame(0, (new CatalogueReading(8, 1, 0, 0))->rounds());
+    #[TestDox('L\'effectif impair laisse un joker par tour')]
+    public function testAnOddFieldLeavesOneJokerPerRound(): void
+    {
+        self::assertTrue((new CatalogueReading(8, 5, 2))->hasJoker());
+        self::assertFalse((new CatalogueReading(8, 4, 2))->hasJoker());
+        self::assertFalse((new CatalogueReading(8, 1, 0))->hasJoker());
     }
 }

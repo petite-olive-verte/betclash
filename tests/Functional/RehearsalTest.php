@@ -41,8 +41,8 @@ use Symfony\Component\Uid\Uuid;
  * greffier est un participant à qui on a délégué »). Seul le mur a le sien, avec
  * son jeton signé (doc/04 §3.1).
  *
- * Effectif impair à dessein : le joker est exercé, et le round-robin d'un jeu
- * donne cinq tours (ADR-022).
+ * Effectif impair à dessein : le joker est exercé, et il change de joueur d'un
+ * jeu au suivant (ADR-025).
  *
  * Ce qui reste hors de portée ici : le direct multi-écrans, qui demande un hub
  * Mercure (doc/09 §5). La répétition à cinq **vrais** téléphones reste à tenir à
@@ -275,9 +275,10 @@ final class RehearsalTest extends WebTestCase
         // porteur retrouve sa journée entière.
         $this->recoversAPhone(self::ROOM[1]);
 
-        // Le round-robin continue sur le même jeu, et le joker change de
-        // joueur : le cercle en donne exactement un par joueur et par jeu.
-        self::assertSame($game, $this->publishesARound(2), 'Le tour 2 a changé de jeu avant la fin du round-robin.');
+        // Le tour 2 se joue à un **autre** jeu : le tour 1 a consommé le sien
+        // (ADR-025). Et le joker change de joueur, la rotation avançant d'un
+        // cran.
+        self::assertNotSame($game, $this->publishesARound(2), 'Le tour 2 rejoue le jeu du tour 1.');
         self::assertNotSame($this->jokerOf(1), $this->jokerOf(2), 'Le même joueur est joker deux tours de suite.');
 
         self::assertCount(2, $this->scoresEveryDuel());
@@ -431,11 +432,11 @@ final class RehearsalTest extends WebTestCase
     /**
      * Le geste du commissaire : générer le tour, lire l'aperçu, publier.
      *
-     * Le jeu ne se choisit qu'au premier tour d'un round-robin ; ensuite le
-     * desk n'a plus de liste, seulement le tour suivant à générer (ADR-022).
+     * Le jeu se choisit à **chaque** tour, parmi ceux qu'aucun tour ne porte
+     * (ADR-025).
      *
-     * Rend le jeu que l'aperçu annonce : à cinq joueurs, les cinq tours d'un
-     * round-robin le portent tous, et c'est ce que la traversée vérifie.
+     * Rend le jeu que l'aperçu annonce, pour que la traversée vérifie qu'il est
+     * bien celui que le desk a choisi.
      */
     private function publishesARound(int $number): string
     {
@@ -457,10 +458,11 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__title', 'Tour '.$number.' — aperçu');
 
-        // « tour k sur K » : cinq joueurs, donc cinq tours par jeu (ADR-022).
+        // L'aperçu nomme son jeu et sa file, et rien de plus : un jeu donne un
+        // seul tour, donc il n'y a pas de rang à dire (ADR-025).
         $meta = $crawler->filter('.header__meta')->text();
 
-        self::assertStringContainsString(\sprintf('tour %d sur 5', $number), $meta);
+        self::assertStringContainsString('duels à la suite', $meta);
 
         $this->client->submitForm('Publier le tour '.$number);
         $this->client->followRedirect();
@@ -484,9 +486,9 @@ final class RehearsalTest extends WebTestCase
      * Le jeu du tour, choisi par le desk — et rendu, pour qu'on vérifie que le
      * tour publié est bien celui-là (récit 4).
      *
-     * La liste n'est là qu'au premier tour d'un cercle : ensuite le round-robin
-     * se poursuit sur le même jeu, sans rien redemander (ADR-022, récit 11).
-     * Rend `null` ce tour-là, puisqu'il n'y a rien à choisir.
+     * La liste est là à chaque tour depuis qu'un jeu n'en donne qu'un
+     * (ADR-025) ; elle ne manque que lorsqu'il ne reste plus rien à jouer, et
+     * `null` dit ce cas-là.
      */
     private function choosesTheGame(Crawler $crawler, Form $form): ?string
     {

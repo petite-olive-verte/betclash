@@ -15,74 +15,72 @@ use Symfony\Component\Console\Tester\CommandTester;
  * (doc/08-appariement-suisse.md §7). Elle ne touche pas la base : tout se joue
  * dans le domaine.
  *
- * Depuis MVP-13c (#123) il n'y a plus de paramètre à explorer ni de seed à
- * tirer : un jeu donne le round-robin de son effectif. Ce qui reste utile —
- * et ce qu'on vérifie ici — c'est de **voir** l'arithmétique de la journée,
- * les tours d'un jeu, et les jokers d'un effectif impair.
+ * Depuis MVP-13d (#133), la journée est **un tour par jeu**, et la rotation des
+ * adversaires avance d'un jeu au suivant. Ce qu'on vient lire, c'est donc le
+ * samedi entier : qui affronte qui à chaque jeu, qui tient le joker, et ce que
+ * le catalogue répète quand il dépasse le cercle.
  */
 final class SimulateCommandTest extends KernelTestCase
 {
-    #[TestDox('Un effectif pair donne N−1 tours, sans joker')]
-    public function testAnEvenFieldGivesNMinusOneRoundsAndNoJoker(): void
+    #[TestDox('La journée compte un tour par jeu')]
+    public function testTheDayHasOneRoundPerGame(): void
     {
-        $tester = $this->runCommand(['--players' => '10']);
+        $tester = $this->runCommand(['--players' => '10', '--games' => '8']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
 
-        // Dix joueurs : neuf tours, 10 × 9 / 2 duels, et personne sans
+        // Dix joueurs, huit jeux : huit tours de cinq duels, et personne sans
         // adversaire.
-        self::assertStringContainsString('Tours', $display);
-        self::assertMatchesRegularExpression('/Tours\s+9/', $display);
-        self::assertMatchesRegularExpression('/Duels\s+45/', $display);
+        self::assertMatchesRegularExpression('/Tours\s+8/', $display);
+        self::assertMatchesRegularExpression('/Duels\s+40/', $display);
         self::assertMatchesRegularExpression('/Jokers\s+0/', $display);
     }
 
-    #[TestDox('Un effectif impair donne N tours, et un joker par tour')]
-    public function testAnOddFieldGivesNRoundsAndOneJokerPerRound(): void
+    #[TestDox('Un effectif impair donne un joker par tour')]
+    public function testAnOddFieldGivesOneJokerPerRound(): void
     {
-        $tester = $this->runCommand(['--players' => '9']);
+        $tester = $this->runCommand(['--players' => '9', '--games' => '8']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
 
-        // Neuf joueurs : la place vide du cercle ajoute un tour, et chaque
-        // tour porte son joker — donc un par joueur.
-        self::assertMatchesRegularExpression('/Tours\s+9/', $display);
-        self::assertMatchesRegularExpression('/Duels\s+36/', $display);
-        self::assertMatchesRegularExpression('/Jokers\s+9/', $display);
-        self::assertStringContainsString('un par tour, donc un par joueur', $display);
+        // Neuf joueurs, huit jeux : huit tours de quatre duels, et huit jokers.
+        // Le cercle en compte neuf, donc un joueur n'en tient aucun.
+        self::assertMatchesRegularExpression('/Tours\s+8/', $display);
+        self::assertMatchesRegularExpression('/Duels\s+32/', $display);
+        self::assertMatchesRegularExpression('/Jokers\s+8/', $display);
     }
 
-    #[TestDox('La commande imprime les tours du jeu, leurs passages et leurs jokers')]
-    public function testTheCommandPrintsTheRoundsOfTheGameTheirPassagesAndTheirJokers(): void
+    #[TestDox('La commande imprime chaque tour, son jeu, ses passages et son joker')]
+    public function testTheCommandPrintsEachRoundItsGameItsPassagesAndItsJoker(): void
     {
-        // Sans option : c'est le round-robin qu'on vient lire, pas un total
-        // qu'il faudrait déplier (récit 18).
-        $tester = $this->runCommand(['--players' => '5']);
+        $tester = $this->runCommand(['--players' => '5', '--games' => '3']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
 
         self::assertStringContainsString('Tour 1', $display);
-        self::assertStringContainsString('Tour 5', $display);
+        self::assertStringContainsString('Tour 3', $display);
+        self::assertStringNotContainsString('Tour 4', $display);
         self::assertStringContainsString('Passage', $display);
         self::assertStringContainsString('joker', $display);
     }
 
-    #[TestDox('Le catalogue borne les jeux, et la commande en tire le total')]
-    public function testTheCatalogueBoundsTheGamesAndTheCommandDerivesTheTotal(): void
+    #[TestDox('Un catalogue plus long que le cercle annonce ce qu\'il répète')]
+    public function testACatalogueLongerThanTheCircleAnnouncesWhatItRepeats(): void
     {
         $tester = $this->runCommand(['--players' => '4', '--games' => '8']);
 
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
 
-        // Quatre joueurs, trois tours par jeu, huit jeux : vingt-quatre tours
-        // et quarante-huit duels sur tout le catalogue (#123).
-        self::assertStringContainsString('Le catalogue entier', $display);
-        self::assertMatchesRegularExpression('/Tours\s+24/', $display);
-        self::assertMatchesRegularExpression('/Duels\s+48/', $display);
+        // Quatre joueurs : le cercle compte trois tours pour huit jeux, donc la
+        // rotation boucle et les cinq derniers tours rejouent des paires déjà
+        // vues (#133).
+        self::assertMatchesRegularExpression('/Tours\s+8/', $display);
+        self::assertMatchesRegularExpression('/Duels\s+16/', $display);
+        self::assertMatchesRegularExpression('/Revanches\s+10 — le cercle compte 3 tours/', $display);
     }
 
     #[TestDox('Un paramètre absurde est refusé avant de simuler')]
