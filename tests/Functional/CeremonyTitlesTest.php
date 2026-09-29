@@ -67,7 +67,9 @@ final class CeremonyTitlesTest extends WebTestCase
 
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
 
-        foreach (['Alice', 'Bob', 'Chloé', 'David'] as $nickname) {
+        // Cinq joueurs, et non quatre : sous ce seuil, aucune équipe ne se
+        // forme et l'équipe championne n'aurait pas de candidat (#137).
+        foreach (['Alice', 'Bob', 'Chloé', 'David', 'Eva'] as $nickname) {
             $this->joins($nickname);
             $this->client->getCookieJar()->clear();
         }
@@ -277,7 +279,12 @@ final class CeremonyTitlesTest extends WebTestCase
         self::fail(\sprintf('Le titre « %s » n\'a pas été calculé.', $key));
     }
 
-    /** Les quatre équipes du dimanche, menées par les quatre joueurs entrés. */
+    /**
+     * Les équipes du dimanche.
+     *
+     * Deux, menées par les deux premiers entrés : cinq joueurs n'en remplissent
+     * pas plus à deux joueurs chacune (#137).
+     */
     private function forms(): void
     {
         // L'évènement est relu une seule fois : `event()` vide l'unité de
@@ -293,7 +300,7 @@ final class CeremonyTitlesTest extends WebTestCase
 
                 return $captain;
             },
-            ['Alice', 'Bob', 'Chloé', 'David'],
+            ['Alice', 'Bob'],
         );
 
         self::getContainer()->get(ComposeTeams::class)->create($event, $captains);

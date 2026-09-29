@@ -11,13 +11,13 @@ use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Teams\Domain\CaptainProposal;
 use App\Module\Teams\Domain\Exception\InvalidTeam;
+use App\Module\Teams\Domain\TeamFormation;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Event\TeamsComposed;
 use App\Module\Teams\Event\TeamsFormed;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -26,9 +26,17 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * draft se fait à voix haute ; le commissaire saisit les équipes sur le
  * desk »).
  *
- * Deux gestes, et deux seulement. **Créer** pose les `teams.count` équipes
- * avec leurs capitaines, une fois pour toutes. **Affecter** déplace un joueur
- * d'une équipe à l'autre, ou l'en sort.
+ * Deux gestes, et deux seulement. **Créer** pose les équipes avec leurs
+ * capitaines, une fois pour toutes. **Affecter** déplace un joueur d'une
+ * équipe à l'autre, ou l'en sort.
+ *
+ * Combien d'équipes ? Autant que la taille choisie par le commissaire en
+ * donne, pour l'effectif du moment (#137, {@see TeamFormation}). Le service
+ * ne relit pas cette taille : il fait respecter les deux bornes qui la
+ * survivent — au moins deux équipes, et pas plus que l'effectif n'en peut
+ * remplir à deux joueurs. Re-dériver au moment de l'envoi ferait changer
+ * l'exigence sous les doigts du commissaire, entre l'écran qu'il lit et le
+ * bouton qu'il presse.
  *
  * Le service n'appelle aucun publieur : il dispatche `TeamsComposed` à chaque
  * geste, et `TeamsFormed` à la pose seule (#97), et la diffusion reste un effet
@@ -50,7 +58,6 @@ final readonly class ComposeTeams
         private TeamMemberRepository $members,
         private ParticipantRepository $participants,
         private RankingReaderInterface $rankings,
-        private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
     }
@@ -61,10 +68,13 @@ final readonly class ComposeTeams
      * Le classement donne l'ordre, le roster donne la population : un forfait
      * ou un spectateur ne laisse pas un trou, le suivant remonte capitaine.
      *
+     * @param int $size la taille d'équipe choisie au desk, dont le nombre
+     *                  d'équipes se déduit
+     *
      * @return list<?Participant> une case par équipe, vide là où le
      *                            classement s'épuise
      */
-    public function proposedCaptains(Event $event): array
+    public function proposedCaptains(Event $event, int $size): array
     {
         $eligible = [];
 
@@ -79,7 +89,7 @@ final readonly class ComposeTeams
 
         return \array_map(
             static fn (?string $id): ?Participant => null === $id ? null : $eligible[$id],
-            CaptainProposal::of($ranked, \array_keys($eligible), $this->config->teams->count),
+            CaptainProposal::of($ranked, \array_keys($eligible), TeamFormation::teamsFor(\count($eligible), $size)),
         );
     }
 
@@ -87,9 +97,17 @@ final readonly class ComposeTeams
      * Poser les équipes et leurs capitaines.
      *
      * Le geste ne se répète pas : recharger la page ne doit pas fabriquer
-     * quatre équipes de plus. Le capitaine devient membre de son équipe —
+     * autant d'équipes de plus. Le capitaine devient membre de son équipe —
      * MVP-21 crédite « chaque membre » du vainqueur, et un capitaine hors de
      * sa liste ne toucherait pas sa prime.
+     *
+     * Trois refus, dans l'ordre où ils se corrigent : la partie est trop peu
+     * peuplée pour que le dimanche se joue ; il faut deux camps ; et l'effectif
+     * ne remplit pas tant d'équipes à deux joueurs. Le dernier est le minimum
+     * de l'organisateur, tenu là où il est tenable — après la pose, les
+     * effectifs se signalent sur l'écran mais aucun geste ne se refuse, sans
+     * quoi le commissaire ne pourrait plus sortir celui qui ne s'est pas
+     * réveillé (ADR-015).
      *
      * @param list<Participant> $captains
      */
@@ -99,8 +117,19 @@ final readonly class ComposeTeams
             throw new InvalidTeam('Les équipes de cette partie sont déjà constituées.');
         }
 
-        if (\count($captains) !== $this->config->teams->count) {
-            throw new InvalidTeam(\sprintf('Il faut %d capitaines pour former les équipes, et tu en as désigné %d.', $this->config->teams->count, \count($captains)));
+        $players = \count($this->participants->players($event));
+        $most = TeamFormation::mostTeams($players);
+
+        if (0 === $most) {
+            throw new InvalidTeam(\sprintf('Il faut au moins %d joueurs dans la partie pour former des équipes, et il y en a %d. Le dimanche ne se joue pas à si peu.', TeamFormation::MINIMUM_PLAYERS, $players));
+        }
+
+        if (\count($captains) < TeamFormation::MINIMUM_TEAMS) {
+            throw new InvalidTeam(\sprintf('Il faut au moins %d capitaines pour former les équipes, et tu en as désigné %d.', TeamFormation::MINIMUM_TEAMS, \count($captains)));
+        }
+
+        if (\count($captains) > $most) {
+            throw new InvalidTeam(\sprintf('%d joueurs ne remplissent que %d équipes de %d, et tu as désigné %d capitaines.', $players, $most, TeamFormation::MINIMUM_SIZE, \count($captains)));
         }
 
         $seen = [];

@@ -96,7 +96,11 @@ final class Configuration implements ConfigurationInterface
                         ->thenInvalid(self::SCALE_MISMATCH)
                     ->end()
                     ->children()
-                        ->integerNode('count')->min(2)->defaultValue(4)->end()
+                        // La taille d'une équipe, et non leur nombre : le
+                        // nombre d'équipes se déduit de l'effectif du moment
+                        // (#137). Ce que le fichier règle ici n'est que la
+                        // valeur proposée au commissaire.
+                        ->integerNode('size')->min(2)->defaultValue(4)->end()
                         ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
                         // Le barème du dimanche. doc/13-tickets.md §2 ne le
                         // montre pas, et doc/03-flow-partie.md §8 départage

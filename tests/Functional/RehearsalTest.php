@@ -360,13 +360,13 @@ final class RehearsalTest extends WebTestCase
         $this->composesTheTeams();
 
         // Dimanche matin : le round robin des équipes se pose tout seul à
-        // l'activation de la phase — quatre équipes, donc six matchs.
+        // l'activation de la phase — deux équipes, donc un match.
         $this->changesPhase("Dimanche — matchs d'équipe");
         $this->onTheDesk();
         $crawler = $this->client->request('GET', $this->url('/desk/matches'));
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.header__meta', '6 à saisir');
+        self::assertSelectorTextContains('.header__meta', '1 à saisir');
 
         // Le public mise sur le match qui passe, et les membres des deux camps
         // ne se le voient pas proposer : l'invitation tombe exactement sur ceux
@@ -390,7 +390,10 @@ final class RehearsalTest extends WebTestCase
             }
         }
 
-        self::assertGreaterThanOrEqual(2, \count($public), 'Le match ne trouve pas deux parieurs éligibles.');
+        // Un seul, et c'est le maximum qu'une salle de cinq permette : deux
+        // équipes de deux laissent une personne hors des camps. À huit
+        // téléphones, le dimanche retrouve un vrai public (README, #28).
+        self::assertGreaterThanOrEqual(1, \count($public), 'Le match ne trouve aucun parieur éligible.');
 
         $before = $this->purses();
         $champions = $this->settlesTheFirstMatch();
@@ -409,15 +412,15 @@ final class RehearsalTest extends WebTestCase
         $crawler = $this->client->request('GET', $this->url('/rankings'));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(4, $crawler->filter('#ranking-teams .ranking__row'));
+        self::assertCount(2, $crawler->filter('#ranking-teams .ranking__row'));
 
-        // Dimanche soir : les cinq matchs qui restent ne se joueront pas, et le
-        // commissaire le sait avant d'appuyer.
+        // Dimanche soir : le seul match du round robin est joué, et le
+        // commissaire lit qu'il ne laisse rien en suspens avant d'appuyer.
         $this->onTheDesk();
         $crawler = $this->client->request('GET', $this->url('/desk/direction'));
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('5 rencontres non jouées', $crawler->filter('.card__hint')->text());
+        self::assertStringContainsString('rien ne reste en suspens', $crawler->filter('.card__hint')->text());
 
         // Second scrutin : le jeu apporté est « les deux », donc des deux
         // scrutins, et il peut gagner les deux.
@@ -927,31 +930,46 @@ final class RehearsalTest extends WebTestCase
         // dernier : le commissaire valide ce que la salle a déjà décidé, sans
         // retaper le draft fait à voix haute (récit 17).
         self::assertSame(
-            \array_slice($ranked, 0, 4),
+            \array_slice($ranked, 0, 2),
             $this->proposedCaptains($crawler),
             'Les capitaines proposés ne suivent pas le classement.',
         );
 
-        $this->client->submit($crawler->selectButton('Former les 4 équipes')->form());
+        // Cinq joueurs par équipes de quatre : il s'en forme deux, et le desk
+        // annonce ce que ça coûtera au dimanche avant qu'on pose quoi que ce
+        // soit (#137).
+        self::assertStringContainsString(
+            '2 équipes, et 1 match',
+            \preg_replace('/\s+/u', ' ', $crawler->filter('.board-section')->first()->text()) ?? '',
+        );
+
+        $this->client->submit($crawler->selectButton('Former les 2 équipes')->form());
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
 
-        // Cinq joueurs pour quatre équipes : il en reste un à placer.
+        // Deux capitaines posés, trois joueurs à répartir derrière eux.
+        self::assertStringContainsString('3 joueurs encore sans équipe', $crawler->filter('.card__note')->text());
+
+        // Deux d'entre eux rejoignent une équipe chacun ; le dernier reste au
+        // bandeau des restants — un joueur qu'aucune équipe ne prend est permis
+        // (ADR-015), et c'est lui qui tiendra le marché du seul match, tous les
+        // autres étant en lice.
+        foreach ([0, 1] as $team) {
+            $this->client->submit($this->assignmentOfTheUnassigned($crawler, $team));
+            $crawler = $this->client->followRedirect();
+
+            self::assertResponseIsSuccessful();
+        }
+
         self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.card__note')->text());
 
-        $this->client->submit($this->assignmentOfTheUnassigned($crawler));
-        $crawler = $this->client->followRedirect();
-
-        self::assertResponseIsSuccessful();
-        self::assertStringContainsString('0 joueur encore sans équipe', $crawler->filter('.card__note')->text());
-
-        // Une équipe à deux, trois à un seul : c'est l'effectif d'une
-        // répétition à cinq, et la traversée le constate plutôt que de le taire.
+        // Deux équipes à deux joueurs, là où la taille figée à quatre équipes
+        // donnait une équipe à deux et trois à un seul joueur (#137).
         $sizes = $crawler->filter('.list .row__role')->each(static fn (Crawler $row): string => \trim($row->text()));
 
-        self::assertCount(4, $sizes);
-        self::assertCount(1, \array_filter($sizes, static fn (string $size): bool => \str_starts_with($size, '2 joueurs')));
+        self::assertCount(2, $sizes);
+        self::assertCount(2, \array_filter($sizes, static fn (string $size): bool => \str_starts_with($size, '2 joueurs')));
     }
 
     /**
@@ -987,7 +1005,7 @@ final class RehearsalTest extends WebTestCase
             static fn (Crawler $option): string => \trim((string) \preg_replace('/^\S+\s+/u', '', $option->text())),
         );
 
-        self::assertCount(4, $captains, 'Le desk ne propose pas quatre capitaines.');
+        self::assertCount(2, $captains, 'Le desk ne propose pas deux capitaines.');
 
         return $captains;
     }
@@ -1011,7 +1029,7 @@ final class RehearsalTest extends WebTestCase
      * la première équipe : une liste laissée sur « sans équipe » est la seule
      * marque qu'il reste quelqu'un à placer.
      */
-    private function assignmentOfTheUnassigned(Crawler $crawler): Form
+    private function assignmentOfTheUnassigned(Crawler $crawler, int $team = 0): Form
     {
         $rows = $crawler->filter('.list form');
 
@@ -1026,9 +1044,9 @@ final class RehearsalTest extends WebTestCase
                 static fn (Crawler $option): bool => '' !== (string) $option->attr('value'),
             );
 
-            self::assertGreaterThan(0, $teams->count(), 'Aucune équipe où placer le joueur restant.');
+            self::assertGreaterThan($team, $teams->count(), 'Aucune équipe où placer le joueur restant.');
 
-            $form->setValues(['team' => (string) $teams->first()->attr('value')]);
+            $form->setValues(['team' => (string) $teams->eq($team)->attr('value')]);
 
             return $form;
         }

@@ -39,9 +39,11 @@ final class ConfigurationTest extends TestCase
         self::assertSame(-3, $duels['fixed_match_penalty']);
 
         // Le dimanche garde son format : la décision qui a fait passer les
-        // duels à 3 manches gagnantes (#134) ne parle que du samedi.
+        // duels à 3 manches gagnantes (#134) ne parle que du samedi. Ce qui se
+        // règle ici est la **taille** d'une équipe, dont le nombre d'équipes se
+        // déduit de l'effectif (#137).
         $teams = self::section($config, 'teams');
-        self::assertSame(4, $teams['count']);
+        self::assertSame(4, $teams['size']);
         self::assertSame(2, $teams['legs_to_win']);
         self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $teams['points']);
 

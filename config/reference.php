@@ -1397,7 +1397,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         fixed_match_penalty?: int|Param, // Default: -3
  *     },
  *     teams?: array{
- *         count?: int|Param, // Default: 4
+ *         size?: int|Param, // Default: 4
  *         legs_to_win?: int|Param, // Default: 2
  *         points?: array<string, int|Param>,
  *     },
@@ -1428,20 +1428,6 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     doctrine_migrations?: DoctrineMigrationsConfig,
  *     security?: SecurityConfig,
  *     betclash?: BetclashConfig,
- *     "when@dev"?: array{
- *         imports?: ImportsConfig,
- *         parameters?: ParametersConfig,
- *         services?: ServicesConfig,
- *         framework?: FrameworkConfig,
- *         twig?: TwigConfig,
- *         twig_extra?: TwigExtraConfig,
- *         stimulus?: StimulusConfig,
- *         turbo?: TurboConfig,
- *         mercure?: MercureConfig,
- *         doctrine?: DoctrineConfig,
- *         doctrine_migrations?: DoctrineMigrationsConfig,
- *         security?: SecurityConfig,
- *     },
  *     "when@prod"?: array{
  *         imports?: ImportsConfig,
  *         parameters?: ParametersConfig,
@@ -1552,7 +1538,6 @@ namespace Symfony\Component\Routing\Loader\Configurator;
  *     deprecated?: array{package:string, version:string, message?:string},
  * }
  * @psalm-type RoutesConfig = array{
- *     "when@dev"?: array<string, RouteConfig|ImportConfig|AliasConfig>,
  *     "when@prod"?: array<string, RouteConfig|ImportConfig|AliasConfig>,
  *     "when@test"?: array<string, RouteConfig|ImportConfig|AliasConfig>,
  *     ...<string, RouteConfig|ImportConfig|AliasConfig>

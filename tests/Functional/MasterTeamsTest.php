@@ -79,7 +79,7 @@ final class MasterTeamsTest extends WebTestCase
 
         $crawler = $this->projects();
 
-        self::assertCount(4, $crawler->filter('.master-team'));
+        self::assertCount(2, $crawler->filter('.master-team'));
         self::assertSelectorTextContains('.master-team__name', 'Équipe Alice');
 
         $first = $crawler->filter('.master-team')->first();
@@ -96,7 +96,7 @@ final class MasterTeamsTest extends WebTestCase
             static fn (Crawler $node): string => $node->text(),
         );
 
-        self::assertSame(['Équipe Alice', 'Équipe Bob', 'Équipe Chloé', 'Équipe David'], $names);
+        self::assertSame(['Équipe Alice', 'Équipe Bob'], $names);
     }
 
     #[TestDox('Un joueur sans équipe reste au bandeau des restants')]
@@ -107,8 +107,8 @@ final class MasterTeamsTest extends WebTestCase
         $crawler = $this->projects();
 
         self::assertSelectorTextContains('.master-teams__rest', 'Eva');
-        self::assertCount(1, $crawler->filter('.master-teams__pill'));
-        self::assertSelectorTextContains('.master-grid__meta', '1 encore à placer');
+        self::assertCount(3, $crawler->filter('.master-teams__pill'));
+        self::assertSelectorTextContains('.master-grid__meta', '3 encore à placer');
     }
 
     #[TestDox('Le joueur affecté quitte le bandeau et rejoint sa colonne')]
@@ -116,9 +116,12 @@ final class MasterTeamsTest extends WebTestCase
     {
         $this->forms();
         $this->assigns('Eva', 'Équipe Alice');
+        $this->assigns('Chloé', 'Équipe Bob');
+        $this->assigns('David', 'Équipe Bob');
 
         $crawler = $this->projects();
 
+        // Le bandeau disparaît quand il ne reste personne à placer.
         self::assertSelectorNotExists('.master-teams__rest');
         self::assertStringContainsString('Eva', $crawler->filter('.master-team')->first()->text());
     }
@@ -173,7 +176,7 @@ final class MasterTeamsTest extends WebTestCase
             '_csrf_token' => $this->token(),
             'captains' => \array_map(
                 fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
-                ['Alice', 'Bob', 'Chloé', 'David'],
+                ['Alice', 'Bob'],
             ),
         ]);
 
@@ -204,12 +207,17 @@ final class MasterTeamsTest extends WebTestCase
         $this->client->followRedirect();
     }
 
-    /** Les quatre équipes, menées par les quatre premiers entrés. */
+    /**
+     * Les équipes, menées par les premiers entrés.
+     *
+     * Deux, et non quatre : cinq joueurs ne remplissent pas plus d'équipes à
+     * deux joueurs chacune (#137).
+     */
     private function forms(): void
     {
         $captains = \array_map(
             fn (string $nickname): Participant => $this->participant($nickname),
-            ['Alice', 'Bob', 'Chloé', 'David'],
+            ['Alice', 'Bob'],
         );
 
         self::getContainer()->get(ComposeTeams::class)->create($this->event(), $captains);

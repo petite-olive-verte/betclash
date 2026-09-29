@@ -91,36 +91,70 @@ final class DeskTeamsTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code.'/staff');
     }
 
-    #[TestDox('Sans équipe formée, l\'écran propose quatre capitaines à valider')]
-    public function testWithoutTeamsTheScreenProposesFourCaptainsToConfirm(): void
+    #[TestDox('La taille du fichier de configuration est celle proposée d\'entrée')]
+    public function testTheConfiguredSizeIsTheOneProposedFirst(): void
     {
+        // Sept joueurs par équipes de quatre : deux équipes, l'une de quatre
+        // et l'autre de trois. C'est `teams.size` qui le propose, et le
+        // commissaire qui le change.
         $crawler = $this->client->request('GET', $this->teams());
 
         self::assertResponseIsSuccessful();
-        self::assertCount(4, $crawler->filter('select[name="captains[]"]'));
-        self::assertSelectorExists('button:contains("Former les 4 équipes")');
+        self::assertCount(2, $crawler->filter('select[name="captains[]"]'));
+        self::assertSelectorExists('button:contains("Former les 2 équipes")');
     }
 
-    #[TestDox('Former les équipes pose quatre équipes nommées d\'après leur capitaine')]
-    public function testFormingTheTeamsCreatesFourTeamsNamedAfterTheirCaptain(): void
+    #[TestDox('Changer la taille change le nombre de cases de capitaine')]
+    public function testChangingTheSizeChangesTheNumberOfCaptainSlots(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $crawler = $this->client->request('GET', $this->teams().'?size=2');
+
+        // Sept joueurs par équipes de deux donneraient trois équipes et demie :
+        // il s'en forme trois, dont une à trois joueurs.
+        self::assertCount(3, $crawler->filter('select[name="captains[]"]'));
+        self::assertSelectorExists('button:contains("Former les 3 équipes")');
+    }
+
+    #[TestDox('L\'écran annonce ce que la taille choisie coûtera au dimanche')]
+    public function testTheScreenAnnouncesWhatTheChosenSizeWillCostOnSunday(): void
+    {
+        $crawler = $this->client->request('GET', $this->teams().'?size=2');
+        $notes = $crawler->filter('.card__note')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
+
+        // Trois équipes se rencontrent toutes une fois : trois matchs.
+        self::assertContains('3 équipes, et 3 matchs au round robin du dimanche.', $notes);
+    }
+
+    #[TestDox('Une taille qui ne laisserait qu\'une équipe est ramenée à deux équipes')]
+    public function testASizeThatWouldLeaveASingleTeamIsBroughtBackToTwo(): void
+    {
+        // Une équipe unique n'affronte personne : le round robin n'aurait rien
+        // à poser, et la salle n'aurait rien à regarder.
+        $crawler = $this->client->request('GET', $this->teams().'?size=99');
+
+        self::assertCount(2, $crawler->filter('select[name="captains[]"]'));
+    }
+
+    #[TestDox('Former les équipes les pose, nommées d\'après leur capitaine')]
+    public function testFormingTheTeamsCreatesThemNamedAfterTheirCaptain(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         self::assertResponseRedirects($this->teams());
 
         $teams = $this->allTeams();
-        self::assertCount(4, $teams);
+        self::assertCount(3, $teams);
         self::assertSame(
-            ['Équipe Alice', 'Équipe Bob', 'Équipe Chloé', 'Équipe David'],
+            ['Équipe Alice', 'Équipe Bob', 'Équipe Chloé'],
             \array_map(static fn (Team $team): string => $team->getName(), $teams),
         );
-        self::assertSame([1, 2, 3, 4], \array_map(static fn (Team $team): int => $team->getSeed(), $teams));
+        self::assertSame([1, 2, 3], \array_map(static fn (Team $team): int => $team->getSeed(), $teams));
     }
 
     #[TestDox('Le capitaine est membre de sa propre équipe')]
     public function testTheCaptainIsAMemberOfTheirOwnTeam(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $membership = self::getContainer()->get(TeamMemberRepository::class)->byParticipant($this->event());
 
@@ -133,7 +167,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('On ne forme pas les équipes deux fois')]
     public function testTheTeamsAreNotFormedTwice(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         // L'écran retire son formulaire dès que les équipes existent : le
         // second envoi ne peut venir que d'un double appui, d'un retour
@@ -143,19 +177,81 @@ final class DeskTeamsTest extends WebTestCase
             '_csrf_token' => $this->token(),
             'captains' => \array_map(
                 fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
-                ['Eva', 'Malo', 'Olive', 'Alice'],
+                ['Eva', 'Malo', 'Olive'],
             ),
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'déjà constituées');
-        self::assertCount(4, $this->allTeams());
+        self::assertCount(3, $this->allTeams());
+    }
+
+    #[TestDox('On ne forme pas plus d\'équipes que l\'effectif n\'en remplit à deux')]
+    public function testNoMoreTeamsAreFormedThanTheRosterFillsWithTwoPlayers(): void
+    {
+        // Sept joueurs ne remplissent que trois équipes de deux. L'écran n'en
+        // propose jamais quatre cases ; l'envoi qui les forge est refusé, et
+        // le message dit sur quoi bute le commissaire.
+        $this->client->request('POST', $this->teams().'/create', [
+            '_csrf_token' => $this->token(),
+            'captains' => \array_map(
+                fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
+                ['Alice', 'Bob', 'Chloé', 'David'],
+            ),
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', '7 joueurs ne remplissent que 3 équipes de 2');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Sous cinq joueurs, la section dit pourquoi les équipes ne se forment pas')]
+    public function testBelowFivePlayersTheSectionSaysWhyNoTeamIsFormed(): void
+    {
+        // Trois forfaits, et il ne reste que quatre joueurs : « avec 4 joueurs
+        // ou moins, la phase ne se joue pas » (#137).
+        $withdraw = self::getContainer()->get(WithdrawParticipant::class);
+
+        foreach (['Eva', 'Malo', 'Olive'] as $nickname) {
+            $withdraw($this->participant($nickname));
+        }
+
+        $crawler = $this->client->request('GET', $this->teams());
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('select[name="captains[]"]'));
+        self::assertSelectorTextContains('.card__note', 'Il faut au moins 5 joueurs pour former des équipes, et il y en a 4');
+    }
+
+    #[TestDox('Sous cinq joueurs, un envoi forgé ne forme rien non plus')]
+    public function testBelowFivePlayersAForgedSubmissionFormsNothingEither(): void
+    {
+        $token = $this->token();
+        $captains = \array_map(
+            fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
+            ['Alice', 'Bob'],
+        );
+
+        $withdraw = self::getContainer()->get(WithdrawParticipant::class);
+
+        foreach (['Eva', 'Malo', 'Olive'] as $nickname) {
+            $withdraw($this->participant($nickname));
+        }
+
+        $this->client->request('POST', $this->teams().'/create', [
+            '_csrf_token' => $token,
+            'captains' => $captains,
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Il faut au moins 5 joueurs dans la partie');
+        self::assertSame([], $this->allTeams());
     }
 
     #[TestDox('Un même capitaine ne mène pas deux équipes')]
     public function testTheSameCaptainDoesNotLeadTwoTeams(): void
     {
-        $this->forms('Alice', 'Alice', 'Chloé', 'David');
+        $this->forms('Alice', 'Alice', 'Chloé');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'capitaine de deux équipes');
@@ -165,20 +261,20 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Affecter un joueur le met dans l\'équipe, et le sort des restants')]
     public function testAssigningAPlayerPutsThemInTheTeamAndOutOfTheRest(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Eva', 'Équipe Alice');
 
         self::assertResponseRedirects($this->teams());
         self::assertSame('Équipe Alice', $this->teamOf('Eva'));
 
         $this->client->request('GET', $this->teams());
-        self::assertSelectorTextContains('.card__note', '2 joueurs encore sans équipe');
+        self::assertSelectorTextContains('.card__note', '3 joueurs encore sans équipe');
     }
 
     #[TestDox('Réaffecter un joueur le déplace, sans qu\'il faille le retirer d\'abord')]
     public function testReassigningAPlayerMovesThemWithoutHavingToRemoveThemFirst(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Eva', 'Équipe Alice');
         $this->assigns('Eva', 'Équipe Bob');
 
@@ -189,7 +285,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Un joueur peut ressortir de toute équipe')]
     public function testAPlayerCanLeaveEveryTeam(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Eva', 'Équipe Alice');
         $this->assigns('Eva', null);
 
@@ -200,7 +296,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox("Un capitaine qui ne s'est pas réveillé se sort de son équipe")]
     public function testACaptainWhoDidNotWakeUpIsTakenOutOfTheirTeam(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Alice', null);
 
         self::assertResponseRedirects($this->teams());
@@ -224,7 +320,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Un joueur étranger à la partie ne s\'affecte pas')]
     public function testAPlayerFromOutsideTheEventIsNotAssigned(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('POST', $this->teams().'/assign', [
             '_csrf_token' => $this->token(),
@@ -239,7 +335,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Une équipe qui n\'existe pas ne reçoit personne')]
     public function testATeamThatDoesNotExistReceivesNobody(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('POST', $this->teams().'/assign', [
             '_csrf_token' => $this->token(),
@@ -255,7 +351,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Une fois les équipes posées, l\'écran ne repropose plus de capitaines')]
     public function testOnceTheTeamsAreSetTheScreenNoLongerProposesCaptains(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $crawler = $this->client->request('GET', $this->teams());
 
@@ -266,7 +362,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox("L'écran montre l'effectif de chaque équipe, capitaine compris")]
     public function testTheScreenShowsTheHeadcountOfEachTeam(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Eva', 'Équipe Alice');
 
         $crawler = $this->client->request('GET', $this->teams());
@@ -276,17 +372,22 @@ final class DeskTeamsTest extends WebTestCase
         // « chaque membre » du vainqueur, et il est du nombre.
         self::assertStringStartsWith('2 joueurs · capitaine Alice', $effectifs[0]);
         self::assertStringStartsWith('1 joueur · capitaine Bob', $effectifs[1]);
+
+        // Le minimum de l'organisateur ne se refuse plus une fois les équipes
+        // posées : il se signale, équipe par équipe (#137).
+        self::assertStringContainsString('il lui en faut 2', $effectifs[1]);
+        self::assertStringNotContainsString('il lui en faut 2', $effectifs[0]);
     }
 
     #[TestDox('Un envoi sans capitaine du tout est refusé, et ne forme rien')]
     public function testFormingWithoutAnyCaptainIsRefused(): void
     {
-        // Le formulaire pose quatre cases obligatoires : un envoi vide ne peut
+        // Le formulaire pose des cases obligatoires : un envoi vide ne peut
         // venir que d'ailleurs. C'est le serveur qui compte, pas le navigateur.
         $this->client->request('POST', $this->teams().'/create', ['_csrf_token' => $this->token()]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'Il faut 4 capitaines');
+        self::assertSelectorTextContains('.field__error', 'Il faut au moins 2 capitaines');
         self::assertSame([], $this->allTeams());
     }
 
@@ -295,23 +396,38 @@ final class DeskTeamsTest extends WebTestCase
     {
         // Alice deux fois : le refus porte sur une seule case, et reprendre
         // les trois autres ferait tout retaper devant la salle.
-        $this->forms('Alice', 'Alice', 'Malo', 'Eva');
+        $this->forms('Alice', 'Alice', 'Malo');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSame(
-            ['Alice', 'Alice', 'Malo', 'Eva'],
+            ['Alice', 'Alice', 'Malo'],
             $this->selectedCaptains(),
         );
     }
 
-    #[TestDox("Sans refus, l'écran propose les quatre premiers du classement")]
+    #[TestDox('Un refus rend aussi la taille que le commissaire avait réglée')]
+    public function testARefusalAlsoGivesBackTheSizeTheCommissionerHadSet(): void
+    {
+        // Il a choisi des équipes de deux, donc trois cases, et s'est trompé
+        // sur l'une d'elles. Lui rendre les deux cases de la taille du fichier
+        // effacerait son réglage en même temps que sa faute.
+        $this->forms('Alice', 'Alice', 'Chloé');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertCount(3, $this->client->getCrawler()->filter('select[name="captains[]"]'));
+
+        $size = $this->client->getCrawler()->filter('input[name="size"]')->attr('value');
+        self::assertSame('2', $size);
+    }
+
+    #[TestDox("Sans refus, l'écran propose les premiers du classement")]
     public function testWithoutARefusalTheScreenProposesTheTopRankedCaptains(): void
     {
         $this->ranks('Malo', 'Eva', 'David', 'Chloé', 'Bob', 'Alice');
 
-        $this->client->request('GET', $this->teams());
+        $this->client->request('GET', $this->teams().'?size=2');
 
-        self::assertSame(['Malo', 'Eva', 'David', 'Chloé'], $this->selectedCaptains());
+        self::assertSame(['Malo', 'Eva', 'David'], $this->selectedCaptains());
     }
 
     #[TestDox("Le classement donne l'ordre, mais c'est le roster qui donne la population")]
@@ -326,9 +442,11 @@ final class DeskTeamsTest extends WebTestCase
         $this->ranks('Malo', 'Eva', 'David', 'Chloé', 'Bob', 'Alice');
         self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
 
-        $this->client->request('GET', $this->teams());
+        // Un forfait de moins dans l'effectif, et la salle compte sept têtes
+        // dont six joueurs : trois équipes de deux.
+        $this->client->request('GET', $this->teams().'?size=2');
 
-        self::assertSame(['Malo', 'David', 'Chloé', 'Bob'], $this->selectedCaptains());
+        self::assertSame(['Malo', 'David', 'Chloé'], $this->selectedCaptains());
     }
 
     #[TestDox("Une spectatrice n'entre dans aucune équipe")]
@@ -336,7 +454,7 @@ final class DeskTeamsTest extends WebTestCase
     {
         $this->joins('Sonia', role: 'spectator');
         $this->takesTheDesk();
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         // « Un spectateur parie et vote, mais ne joue pas. » Sa ligne n'est pas
         // sur l'écran, et l'envoi forgé qui la contournerait est refusé.
@@ -360,13 +478,13 @@ final class DeskTeamsTest extends WebTestCase
             '_csrf_token' => 'au-hasard',
             'captains' => \array_map(
                 fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
-                ['Malo', 'Eva', 'Bob', 'Alice'],
+                ['Malo', 'Eva', 'Bob'],
             ),
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'a expiré');
-        self::assertSame(['Malo', 'Eva', 'Bob', 'Alice'], $this->selectedCaptains());
+        self::assertSame(['Malo', 'Eva', 'Bob'], $this->selectedCaptains());
     }
 
     #[TestDox('Une case de capitaine laissée vide se dit « il en manque »')]
@@ -374,7 +492,7 @@ final class DeskTeamsTest extends WebTestCase
     {
         $this->client->request('POST', $this->teams().'/create', [
             '_csrf_token' => $this->token(),
-            'captains' => [$this->participant('Alice')->getId()->toRfc4122(), '', '', ''],
+            'captains' => [$this->participant('Alice')->getId()->toRfc4122(), '', ''],
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -385,7 +503,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Un membre déclaré forfait reste sortable de son équipe')]
     public function testAMemberDeclaredForfeitCanStillBeTakenOutOfTheirTeam(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->assigns('Eva', 'Équipe Alice');
 
         self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
@@ -402,7 +520,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox("Un forfait qu'aucune équipe ne tient ne revient pas dans la liste")]
     public function testAForfeitNobodyPickedDoesNotComeBackToTheList(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         self::getContainer()->get(WithdrawParticipant::class)($this->participant('Eva'));
 
@@ -415,7 +533,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox("Un formulaire d'affectation sans jeton valide n'affecte personne")]
     public function testAnAssignmentWithoutAValidTokenAssignsNobody(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('POST', $this->teams().'/assign', [
             '_csrf_token' => 'au-hasard',
@@ -431,7 +549,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox("Tant que le dimanche n'est pas ouvert, le bouton dit pourquoi il ne génère rien")]
     public function testTheButtonSaysWhyItGeneratesNothingBeforeSunday(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('GET', $this->teams());
         $this->client->submitForm('Générer les matchs');
@@ -445,7 +563,7 @@ final class DeskTeamsTest extends WebTestCase
     #[TestDox('Une fois le dimanche ouvert, un lien mène à la saisie des matchs')]
     public function testOnceSundayIsOpenALinkLeadsToTheMatchScoring(): void
     {
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
         $this->opensTheTeamMatchesPhase();
 
         // L'activation a déjà généré : l'écran propose donc la saisie, et non
@@ -462,7 +580,7 @@ final class DeskTeamsTest extends WebTestCase
         // Il a lancé le dimanche avant d'avoir saisi les équipes : rien n'a été
         // généré, et le bouton est là pour ça.
         $this->opensTheTeamMatchesPhase();
-        $this->forms('Alice', 'Bob', 'Chloé', 'David');
+        $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('GET', $this->teams());
         $this->client->submitForm('Générer les matchs');
@@ -531,12 +649,19 @@ final class DeskTeamsTest extends WebTestCase
         $entityManager->clear();
     }
 
-    /** Le geste du commissaire : il corrige les capitaines proposés et valide. */
+    /**
+     * Le geste du commissaire : il choisit la taille, corrige les capitaines
+     * proposés et valide.
+     *
+     * Sept joueurs en équipes de deux donnent **trois** équipes : c'est le
+     * plafond de l'effectif, une équipe ne pouvant pas descendre sous deux
+     * joueurs (#137).
+     */
     private function forms(string ...$captains): void
     {
-        $this->client->request('GET', $this->teams());
+        $this->client->request('GET', $this->teams().'?size=2');
 
-        $this->client->submitForm('Former les 4 équipes', [
+        $this->client->submitForm('Former les 3 équipes', [
             'captains' => \array_map(
                 fn (string $nickname): string => $this->participant($nickname)->getId()->toRfc4122(),
                 $captains,

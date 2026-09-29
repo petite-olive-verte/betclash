@@ -105,6 +105,18 @@ final class RoundRobinTest extends TestCase
         self::assertSame([], RoundRobin::of([]));
     }
 
+    #[TestDox('Le nombre de matchs s\'annonce avant que les équipes existent')]
+    public function testTheNumberOfMatchesIsAnnouncedBeforeTheTeamsExist(): void
+    {
+        // Le desk le montre au commissaire avant la pose, pour qu'il sache ce
+        // que sa taille d'équipe coûte en temps de dimanche (#137).
+        self::assertSame(0, RoundRobin::matchCount(1));
+        self::assertSame(1, RoundRobin::matchCount(2));
+        self::assertSame(6, RoundRobin::matchCount(4));
+        self::assertSame(15, RoundRobin::matchCount(6));
+        self::assertSame(66, RoundRobin::matchCount(12));
+    }
+
     /**
      * @param list<TeamPairing> $matches
      *

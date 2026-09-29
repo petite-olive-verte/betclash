@@ -73,6 +73,23 @@ final class RoundRobin
     }
 
     /**
+     * Combien de matchs ce nombre d'équipes donnera, sans les connaître.
+     *
+     * Le desk l'annonce au commissaire **avant** la pose : le nombre d'équipes
+     * se déduisant de la taille qu'il choisit, il doit pouvoir lire ce que ce
+     * choix coûte en temps de dimanche (#137). Chacune rencontre toutes les
+     * autres une fois, donc N(N−1)/2.
+     */
+    public static function matchCount(int $teams): int
+    {
+        if ($teams < 2) {
+            return 0;
+        }
+
+        return \intdiv($teams * ($teams - 1), 2);
+    }
+
+    /**
      * La première place ne bouge pas ; les autres tournent d'un cran. C'est
      * tout le mécanisme du cercle.
      *
