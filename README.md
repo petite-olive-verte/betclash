@@ -151,11 +151,16 @@ cinq téléphones sur le réseau de la salle. Comptez une heure.
 notez à quel moment et rechargez-le — c'est ce que #29 (le rechargement de secours) doit
 rattraper.
 
-Une réserve, à connaître avant de monter le dimanche : `teams.count` vaut 4 dans
-`config/betclash.yaml`, donc **cinq joueurs font une équipe à deux et trois à un seul**, et
-deux parieurs éligibles sur la moitié des matchs. Ça suffit à vérifier l'enchaînement, pas
-l'équilibre. Pour répéter le dimanche pour de vrai, il faut huit téléphones — ou baisser
-`teams.count` à 2 le temps de la répétition.
+Une réserve, à connaître avant de monter le dimanche : `teams.size` vaut 4 dans
+`config/betclash.yaml`, c'est-à-dire **quatre joueurs par équipe**, et le nombre d'équipes
+s'en déduit de l'effectif (ADR-028). À cinq joueurs, ça fait **deux équipes**, l'une de
+trois et l'autre de deux — donc un seul match, et au mieux une personne hors des deux camps
+pour tenir le marché. Ça suffit à vérifier l'enchaînement, pas l'équilibre. Pour répéter le
+dimanche pour de vrai, il faut huit téléphones ; le commissaire peut aussi changer la taille
+depuis la section Les équipes, avant de former, sans toucher au fichier.
+
+Et sous **cinq joueurs**, aucune équipe ne se forme : la section le dit, et la partie
+s'arrête aux duels.
 
 ## Qualité
 

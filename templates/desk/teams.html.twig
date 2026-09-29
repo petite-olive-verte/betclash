@@ -19,7 +19,42 @@
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
-        {% if teams is empty %}
+        {% if teams is empty and slots == 0 %}
+            {# Sous le seuil, la section ne propose rien : elle dit pourquoi,
+               d'une phrase écrite pour être lue telle quelle (#137). #}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Les équipes</h2>
+                <p class="card__note">
+                    Il faut au moins {{ minimumPlayers }} joueurs pour former des équipes, et il y en a {{ roster }}.
+                    Le dimanche ne se joue pas à si peu : la partie s'arrête aux duels.
+                </p>
+            </section>
+        {% elseif teams is empty %}
+            <section class="board-section">
+                <h2 class="card__eyebrow">La taille des équipes</h2>
+                <p class="card__note">
+                    Choisis combien de joueurs par équipe. Le nombre d'équipes s'en déduit
+                    des {{ roster }} joueurs présents ; quand ça ne tombe pas juste, une équipe
+                    en compte moins que les autres.
+                </p>
+
+                <form class="row" method="get" action="{{ path('desk_teams', {code: event.joinCode}) }}">
+                    <label class="field">
+                        <span class="field__label">Joueurs par équipe</span>
+                        <select class="field__input" name="size">
+                            {% for choice in sizeChoices %}
+                                <option value="{{ choice }}" {{ choice == size ? 'selected' }}>{{ choice }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <button class="button button--quiet" type="submit">Recalculer</button>
+                </form>
+
+                <p class="card__note">
+                    {{ slots }} équipes, et {{ matchCount }} match{{ matchCount > 1 ? 's' }} au round robin du dimanche.
+                </p>
+            </section>
+
             <section class="board-section">
                 <h2 class="card__eyebrow">Les capitaines</h2>
                 <p class="card__note">
@@ -29,8 +64,9 @@
 
                 <form method="post" action="{{ path('desk_teams_create', {code: event.joinCode}) }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <input type="hidden" name="size" value="{{ size }}">
 
-                    {% for slot in 1..slots %}
+                    {% for slot in 1..proposed|length %}
                         <label class="field">
                             <span class="field__label">Équipe {{ slot }}</span>
                             <select class="field__input" name="captains[]" required>
@@ -45,7 +81,7 @@
                         </label>
                     {% endfor %}
 
-                    <button class="button" type="submit">Former les {{ slots }} équipes</button>
+                    <button class="button" type="submit">Former les {{ proposed|length }} équipes</button>
                 </form>
             </section>
         {% else %}
@@ -85,6 +121,10 @@
                             <span class="row__role">
                                 {{ sizes[team.id]|default(0) }} joueur{{ sizes[team.id]|default(0) > 1 ? 's' }} ·
                                 capitaine {{ team.captain.nickname }}
+                                {# Le minimum de l'organisateur ne se refuse plus une fois
+                                   les équipes posées — il faut pouvoir sortir celui qui ne
+                                   s'est pas réveillé (ADR-015) : il se signale. #}
+                                {% if sizes[team.id]|default(0) < minimumSize %} · il lui en faut {{ minimumSize }}{% endif %}
                             </span>
                         </p>
                     {% endfor %}

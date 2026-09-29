@@ -286,6 +286,26 @@ Trois conséquences que le porteur du projet doit voir. **La promesse « personn
 
 ---
 
+## ADR-028 — On règle la taille d'une équipe, pas leur nombre ; le minimum se tient à la formation
+
+**Contexte.** `teams.count` fixait **quatre équipes**, quel que soit le monde présent : à vingt-quatre joueurs des équipes de six, à cinq une équipe à deux et trois à un seul joueur — ce que le `README` avertissait déjà pour la répétition générale. Rien ne vérifiait qu'il y avait assez de monde, et l'écran proposait ses quatre cases de capitaine même à trois joueurs dans la salle. L'organisateur l'a tranché le 28 septembre 2026 (#137) : on choisit **combien de joueurs par équipe**, une équipe compte au moins deux joueurs, et sous cinq joueurs la phase du dimanche ne se joue pas.
+
+**Décision.** Cinq arbitrages.
+
+1. **La clé est renommée, pas doublée.** `teams.count` devient `teams.size`, le nombre de joueurs par équipe. Deux réglages du même objet finissent par se contredire un samedi après-midi — c'est la raison de l'item 2 d'[ADR-018](#adr-018--un-tour-se-joue-à-un-jeu-choisi-par-le-desk--la-capacité-par-terrain-disparaît), et elle vaut ici. Le fichier ne donne plus que la valeur **proposée** au commissaire.
+2. **La dérivation vit en domaine pur**, dans `Teams\Domain\TeamFormation`. Pour `P` joueurs et une taille `S` : `T = min(max(⌈P/S⌉, 2), ⌊P/2⌋)`, et rien sous cinq joueurs. Le premier terme est la règle de l'organisateur, le second son minimum de deux joueurs par équipe — c'est lui qui interdit à cinq joueurs en équipes de deux de donner trois équipes dont une à un seul. La taille proposable est bornée par ⌈P/2⌉, au-delà de laquelle il ne resterait qu'une équipe, qui n'affronterait personne.
+3. **Le choix ne se range nulle part.** C'est un paramètre de la section Les équipes (`?size=n`), que le formulaire de pose renvoie tel quel ; aucune table, aucune migration. Une fois les équipes posées, il n'a plus d'objet — ce sont les équipes qui existent. La section annonce, **avant** la pose, combien d'équipes et combien de matchs du dimanche la taille produira : le commissaire lit le coût de son choix, et c'est le seul garde-fou — aucun plafond n'interdit douze équipes et soixante-six matchs à vingt-quatre joueurs en équipes de deux.
+4. **La pose valide des invariants, pas la taille.** `ComposeTeams::create()` refuse sous le seuil de joueurs, sous deux capitaines, et au-delà de ⌊P/2⌋ capitaines. Il ne re-dérive pas la taille au moment de l'envoi : l'effectif bouge entre l'écran et le bouton — un forfait saisi pendant que la salle discute —, et re-dériver ferait changer l'exigence sous les doigts du commissaire. Un refus rend la page garnie de ses capitaines, comme le refus de jeton périmé.
+5. **Le minimum de deux ne se refuse pas à l'affectation.** #137 le demandait « à la formation comme à l'affectation » ; appliqué à chaque geste, ce refus interdirait « en fait, Malo est chez Zoé » dès que l'équipe de départ n'a que deux joueurs, et interdirait de sortir celui qui ne s'est pas réveillé — les deux gestes pour lesquels [ADR-015](#adr-015--le-draft-se-tient-à-voix-haute--le-commissaire-saisit-les-équipes-au-desk) existe, la formation posant elle-même des équipes d'**un** membre, leur capitaine. Le minimum se tient donc là où il est tenable, à la formation, et se **signale** ensuite : la section Les effectifs marque chaque équipe qui n'a pas ses deux joueurs.
+
+**Conséquences.** Cette entrée **complète ADR-015** et le supplante sur un seul point : « former les `teams.count` équipes d'un coup » devient « former les équipes que la taille choisie dérive ». Tout le reste d'ADR-015 tient — draft à voix haute, saisie au desk, pose non rejouable, aucune garde de phase, et un joueur qu'aucune équipe ne prend reste possible. `doc/03-flow-partie.md` §5 garde son `N = config.teams.count` : il décrit le draft en direct qu'ADR-015 a coupé, et il est périmé depuis MVP-20.
+
+Le dimanche ne change pas de mécanique : `RoundRobin` est générique depuis MVP-21, le barème `teams.points` et `rewards.team_match_won` ne bougent pas. **L'asymétrie des primes est assumée** : une équipe de deux qui gagne injecte vingt jetons, une de quatre en injecte quarante, et rien ne se reprend (le livre est append-only, [ADR-003](#adr-003--ledger-append-only-pas-de-champ-balance)). Elle ne touche ni le Meilleur parieur ni le `rank_sum` — [ADR-023](#adr-023--lannulation-après-règlement-nomme-ses-reprises-et-la-pénalité-vit-chez-admin) arrête le net des paris aux cinq natures de pari, primes exclues — mais elle touche la cagnotte, donc le plafond de mise ([ADR-005](#adr-005--le-plafond-de-mise-sapplique-à-la-somme-des-mises-actives-sur-un-marché-sur-un-solde-de-référence-figé)).
+
+Deux choses que le porteur du projet doit voir. **Le seuil est pris à la lettre de la décision** — cinq joueurs —, or la répétition générale se tient « à la main avec 5 téléphones » (#28) : elle est exactement sur l'arête, et à quatre personnes présentes le dimanche ne se répète plus. **Et à cinq joueurs, le dimanche n'a presque pas de public** : deux équipes de deux laissent une seule personne hors des camps, donc un seul parieur éligible sur l'unique match. Le `README` porte la réserve ; il faut huit téléphones pour répéter un vrai dimanche.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

@@ -227,13 +227,18 @@ final class MasterFollowsTest extends WebTestCase
         self::getContainer()->get(ProjectScreen::class)($this->event(), $view);
     }
 
-    /** Les quatre équipes, menées par les quatre premiers entrés. */
+    /**
+     * Les équipes, menées par les premiers entrés.
+     *
+     * Trois, et non quatre : six joueurs ne remplissent pas plus d'équipes à
+     * deux joueurs chacune (#137).
+     */
     private function forms(): void
     {
         $event = $this->event();
         $captains = \array_map(
             fn (string $nickname): Participant => $this->participant($nickname, $event),
-            ['Alice', 'Malo', 'Zoé', 'Lina'],
+            ['Alice', 'Malo', 'Zoé'],
         );
 
         self::getContainer()->get(ComposeTeams::class)->create($event, $captains);

@@ -58,8 +58,8 @@ class Team
     private Participant $captain;
 
     /**
-     * Le numéro de la case du formulaire, de 1 à `teams.count` : il ordonne
-     * les colonnes du mur. Les cases arrivent pré-remplies dans l'ordre du
+     * Le numéro de la case du formulaire, de 1 au nombre d'équipes formées :
+     * il ordonne les colonnes du mur. Les cases arrivent pré-remplies dans l'ordre du
      * classement, donc il le suit — jusqu'à ce que le commissaire les
      * réordonne, ce qu'il a le droit de faire.
      */

@@ -31,7 +31,10 @@ betclash:
         fixed_match_penalty: -3
 
     teams:
-        count: 4
+        # Combien de joueurs par équipe, et non combien d'équipes : leur nombre
+        # se déduit de l'effectif présent, et le commissaire change cette
+        # taille au desk avant de former (#137).
+        size: 4
         # Le dimanche reste en 2 manches gagnantes : la décision qui a fait
         # passer les duels à 3 (#134) ne parle que du samedi.
         legs_to_win: 2
