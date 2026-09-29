@@ -35,7 +35,13 @@ use Symfony\Component\Uid\Uuid;
  *
  * Les points, eux, ne franchissent pas cette frontière : ils restent à Duels
  * (doc/01-architecture.md §3.4). Le handler ne lit du verdict que le
- * vainqueur.
+ * vainqueur, et le camp qui tenait le joker.
+ *
+ * Un **duel joker** se règle comme un autre — la salle a parié, elle est
+ * payée — mais son porteur n'a « ni point, ni jeton » (#135) : le gain de
+ * terrain n'est pas versé quand c'est lui qui gagne. Aucune ligne n'est donc
+ * écrite, et il n'y en aura aucune à reprendre si le duel est annulé après
+ * coup (ADR-003).
  *
  * Il est idempotent des deux côtés : la clé du ledger tient le crédit, la
  * machine à états du marché tient le règlement. Un message redistribué ne
@@ -90,6 +96,13 @@ final readonly class OnDuelSettled
     /** Les jetons que le terrain verse au vainqueur. */
     private function reward(DuelSettled $verdict): void
     {
+        // Le vainqueur tenait le joker : il n'a rien à gagner de ce duel-là
+        // (#135). Le marché, lui, se règle quand même — c'est l'appelant qui
+        // s'en charge, juste après.
+        if ($verdict->jokerId?->equals($verdict->winnerId) ?? false) {
+            return;
+        }
+
         $amount = $this->config->betting->rewards->duelWon;
 
         if ($amount <= 0) {

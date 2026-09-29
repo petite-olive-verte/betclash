@@ -11,7 +11,9 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\Exception\InvalidRound;
+use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
@@ -32,8 +34,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * C'est ici, et nulle part ailleurs, qu'un duel naît. Chacun part `announced`
  * et emporte son `DuelAnnounced` : Betting l'écoute et ouvre le marché, avec
- * l'amorce de la maison. Un joker n'annonce rien — sans adversaire, il n'y a
- * pas de camp adverse, donc pas de cote.
+ * l'amorce de la maison. Le duel joker aussi, depuis #135 : il a deux camps,
+ * donc une cote de chaque côté, et son annonce dit lequel tient le joker.
  *
  * Rien avant le lancement : un aperçu vit en session entre le geste qui le
  * compose et celui qui le publie, et rien n'empêchait jusqu'ici qu'il y soit
@@ -84,19 +86,11 @@ final readonly class PublishRound
                 $entityManager->persist($round);
 
                 foreach ($preview->pairing->duels as $paired) {
-                    // Le joker prend sa place dans la file comme les autres : il
-                    // n'a qu'un camp, donc pas de marché, et rien à saisir.
+                    // Un duel joker se pose comme un autre : deux joueurs, le jeu
+                    // du tour, son rang dans la file. Seule la marque le
+                    // distingue, et l'appariement dit qui la porte (#135).
                     if (null === $paired->b) {
-                        $entityManager->persist(Duel::joker(
-                            $round,
-                            $this->playerOf($players, $paired->a),
-                            $gameId,
-                            $paired->position,
-                            $legsToWin,
-                            $paired->relaxationValues(),
-                        ));
-
-                        continue;
+                        throw new InvalidRound('L\'appariement n\'a nommé personne pour tenir le joker. Régénère le tour.');
                     }
 
                     $entityManager->persist(Duel::announce(
@@ -107,6 +101,7 @@ final readonly class PublishRound
                         $paired->position,
                         $legsToWin,
                         $paired->relaxationValues(),
+                        $this->jokerSideOf($paired),
                     ));
                 }
 
@@ -132,10 +127,21 @@ final readonly class PublishRound
                 $duel->getParticipantA()->getNickname(),
                 $opponent->getId(),
                 $opponent->getNickname(),
+                $duel->getJoker()?->getId(),
             ));
         }
 
         return $round;
+    }
+
+    /** Le camp que l'appariement a nommé pour tenir le joker, s'il en a nommé un. */
+    private function jokerSideOf(PairedDuel $paired): ?DuelSide
+    {
+        if (null === $paired->joker) {
+            return null;
+        }
+
+        return $paired->joker === $paired->a ? DuelSide::A : DuelSide::B;
     }
 
     /**

@@ -23,6 +23,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
@@ -69,6 +70,9 @@ final class DuelCancelCommandTest extends KernelTestCase
     private Participant $diane;
 
     private Duel $duel;
+
+    /** Les tours déjà posés par le décor : un jeu et un numéro par duel annoncé. */
+    private int $rounds = 0;
 
     protected function setUp(): void
     {
@@ -128,6 +132,26 @@ final class DuelCancelCommandTest extends KernelTestCase
         $this->cancels('Match arrangé.');
 
         self::assertSame($before, $this->balance($this->alice));
+    }
+
+    #[TestDox("Le joker vainqueur ne rend rien : il n'avait rien reçu")]
+    public function testAWinningJokerGivesNothingBackBecauseItReceivedNothing(): void
+    {
+        // Bob tient le joker de ce duel, et il le gagne : le terrain ne lui a
+        // versé aucune prime (#135). L'annulation ne doit donc rien lui
+        // reprendre — une reprise retirerait des jetons jamais reçus, et le
+        // livre est sans écriture à corriger (ADR-003).
+        $this->duel = $this->announce(DuelSide::B);
+
+        $before = $this->balance($this->bob);
+        $this->settle($this->bob);
+
+        self::assertSame($before, $this->balance($this->bob), 'Le joker vainqueur a touché le gain de terrain.');
+
+        $this->cancels('Match arrangé.');
+
+        self::assertSame(DuelStatus::Cancelled, $this->duel->getStatus());
+        self::assertSame($before, $this->balance($this->bob), 'Le joker vainqueur s\'est vu reprendre une prime qu\'il n\'a jamais reçue.');
     }
 
     #[TestDox('Le net des paris redevient nul des deux côtés : ni gagnant, ni perdant')]
@@ -307,18 +331,24 @@ final class DuelCancelCommandTest extends KernelTestCase
         self::fail(\sprintf('« %s » n\'est pas au classement.', $nickname));
     }
 
-    private function announce(): Duel
+    /**
+     * Le duel du décor : Alice contre Bob, marché ouvert. `$jokerSide` en fait
+     * un duel joker, tenu par le camp nommé (#135).
+     */
+    private function announce(?DuelSide $jokerSide = null): Duel
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $phase = $this->event->getPhases()[0];
         self::assertNotNull($phase);
 
-        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[0];
+        // Un tour par jeu, et un jeu par tour (#133) : chaque duel annoncé par
+        // ce décor prend le suivant du catalogue.
+        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[$this->rounds];
 
-        $round = Round::published($this->event, $phase, 1, $game->id);
+        $round = Round::published($this->event, $phase, ++$this->rounds, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3, [], $jokerSide);
         $entityManager->persist($duel);
         $entityManager->flush();
 

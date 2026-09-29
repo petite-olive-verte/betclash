@@ -23,13 +23,16 @@
             {% for duel in preview.pairing.duels %}
                 <p class="row row--duel">
                     <span class="row__what">
-                        {# Le joker est un duel de la file comme les autres : il a
-                           son passage, et il ne compte pour rien (#123). #}
+                        {# Le duel joker est un duel comme les autres : deux
+                           joueurs, son passage, et il compte pour celui qui ne
+                           tient pas le joker (#135). Le commissaire lit ici le
+                           nom que l'application a tiré, et c'est celui-là que la
+                           publication gardera. #}
                         <span class="row__nickname">
-                            {{- preview.nicknameOf(duel.a) }} — {{ duel.isJoker ? 'joker' : preview.nicknameOf(duel.b) -}}
+                            {{- camp(preview.nicknameOf(duel.a), duel.holdsJoker(duel.a)) }} — {{ camp(preview.nicknameOf(duel.b), duel.holdsJoker(duel.b)) -}}
                         </span><br>
                         <span class="row__role row__role--under">
-                            Passage {{ duel.position }}{{ duel.isJoker ? ' · ne compte pour rien' }}
+                            Passage {{ duel.position }}
                         </span>
                     </span>
                 </p>

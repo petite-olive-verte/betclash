@@ -53,6 +53,44 @@ final class IndividualRankingTest extends TestCase
         self::assertSame(-1, $ranking['bob']->legsDiff());
     }
 
+    #[TestDox('Un duel joker ne compte que pour le joueur d\'en face')]
+    public function testAJokerDuelOnlyCountsForThePlayerFacingIt(): void
+    {
+        // Bob tient le joker face à Alice, et il gagne : il n'en tire ni point,
+        // ni victoire, ni manche, et Alice garde ce que le barème donne à son
+        // score (#135).
+        $ranking = $this->of(['alice', 'bob'], [
+            new DuelOutcome('bob', 'alice', 2, 1, 3, 1, 'bob'),
+        ]);
+
+        self::assertSame(0, $ranking['bob']->points);
+        self::assertSame([0, 0], [$ranking['bob']->wins, $ranking['bob']->losses]);
+        self::assertSame([0, 0], [$ranking['bob']->legsFor, $ranking['bob']->legsAgainst]);
+
+        self::assertSame(1, $ranking['alice']->points);
+        self::assertSame([0, 1], [$ranking['alice']->wins, $ranking['alice']->losses]);
+        self::assertSame([1, 2], [$ranking['alice']->legsFor, $ranking['alice']->legsAgainst]);
+    }
+
+    #[TestDox('Le joker entre au Buchholz de celui qu\'il affronte, jamais l\'inverse')]
+    public function testTheJokerEntersTheBuchholzOfThePlayerFacingItAndNeverTheOtherWayRound(): void
+    {
+        // Bob marque 5 points dans son duel à lui, et tient le joker face à
+        // Alice. Le duel joker compte pour Alice : la force de son adversaire
+        // entre à son Buchholz comme n'importe quel autre. Bob, lui, n'a pas
+        // rencontré Alice de son point de vue — ce duel ne compte pas pour lui.
+        $ranking = $this->of(['alice', 'bob', 'chloe'], [
+            new DuelOutcome('bob', 'chloe', 2, 0, 5, 0),
+            new DuelOutcome('bob', 'alice', 2, 1, 3, 1, 'bob'),
+        ]);
+
+        self::assertSame(5, $ranking['bob']->points);
+        self::assertSame(5, $ranking['alice']->buchholz);
+        // Chloé n'a aucun point : le Buchholz de Bob reste à zéro, preuve que
+        // le point d'Alice n'y est pas entré.
+        self::assertSame(0, $ranking['bob']->buchholz);
+    }
+
     #[TestDox('Le classement descend des points, le premier en tête')]
     public function testTheRankingRunsDownFromThePointsTheLeaderFirst(): void
     {

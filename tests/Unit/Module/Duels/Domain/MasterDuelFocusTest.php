@@ -11,6 +11,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\MasterDuelFocus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
@@ -90,12 +91,12 @@ final class MasterDuelFocusTest extends TestCase
         self::assertSame($announced, MasterDuelFocus::of([$settled, $announced], null));
     }
 
-    #[TestDox("Un joker ne se projette pas : il n'a ni adversaire, ni score, ni marché")]
-    public function testAJokerIsNeverProjected(): void
+    #[TestDox('Un duel joker se projette comme un autre : il a deux camps, un score et un marché')]
+    public function testAJokerDuelIsProjectedLikeAnyOther(): void
     {
         $joker = $this->joker(3);
 
-        self::assertNull(MasterDuelFocus::of([$joker], null));
+        self::assertSame($joker, MasterDuelFocus::of([$joker], null));
     }
 
     #[TestDox('À état égal, le tour le plus récent gagne')]
@@ -149,11 +150,12 @@ final class MasterDuelFocusTest extends TestCase
     #[TestDox('Une épingle qui désigne un duel non projetable laisse la place')]
     public function testAPinOnAnUnprojectableDuelStepsAside(): void
     {
-        $joker = $this->joker(3);
+        $cancelled = $this->duel(3, 2);
+        $cancelled->cancel('Terrain inondé', false);
         $running = $this->duel(3, 1);
         $running->start();
 
-        self::assertSame($running, MasterDuelFocus::of([$running, $joker], $joker->getId()));
+        self::assertSame($running, MasterDuelFocus::of([$running, $cancelled], $cancelled->getId()));
     }
 
     #[TestDox("Une épingle qui ne désigne aucun duel connu n'empêche pas l'élection")]
@@ -179,7 +181,7 @@ final class MasterDuelFocusTest extends TestCase
 
     private function joker(int $round): Duel
     {
-        return Duel::joker($this->round($round), $this->alice, Uuid::v7(), 1, 2);
+        return Duel::announce($this->round($round), $this->alice, $this->bob, Uuid::v7(), 1, 2, [], DuelSide::B);
     }
 
     private function round(int $number): Round

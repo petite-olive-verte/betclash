@@ -14,6 +14,11 @@ use Symfony\Component\Uid\Uuid;
  * figés sur le duel et que le classement relira. Chacun n'en prend que sa
  * part — les points ne franchissent jamais la frontière de Betting
  * (doc/01-architecture.md §3.4).
+ *
+ * Un duel **joker** nomme en plus celui de ses deux joueurs qui le tenait
+ * (#135) : Betting en tire qu'il ne verse pas le gain de terrain à un joker
+ * vainqueur — « ni point, ni jeton » — et le classement qu'il ne le crédite de
+ * rien.
  */
 final readonly class DuelSettled
 {
@@ -26,6 +31,8 @@ final readonly class DuelSettled
         public int $loserLegs,
         public int $winnerPoints,
         public int $loserPoints,
+        /** Celui des deux qui tenait le joker, nul pour un duel ordinaire (#135). */
+        public ?Uuid $jokerId = null,
     ) {
     }
 }

@@ -37,12 +37,11 @@ final class DuelStatusTest extends TestCase
         self::assertFalse(DuelStatus::Settled->canGoTo(DuelStatus::Running));
     }
 
-    #[TestDox('Un duel annulé et un joker sont des terminus')]
-    public function testACancelledDuelAndAJokerAreTerminals(): void
+    #[TestDox('Un duel annulé est un terminus')]
+    public function testACancelledDuelIsATerminal(): void
     {
         foreach (DuelStatus::cases() as $target) {
             self::assertFalse(DuelStatus::Cancelled->canGoTo($target));
-            self::assertFalse(DuelStatus::Joker->canGoTo($target));
         }
     }
 
@@ -60,7 +59,5 @@ final class DuelStatusTest extends TestCase
         foreach (DuelStatus::cases() as $status) {
             self::assertNotSame('', $status->label());
         }
-
-        self::assertSame('Joker', DuelStatus::Joker->label());
     }
 }

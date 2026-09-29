@@ -190,19 +190,25 @@ final class RoundTest extends KernelTestCase
     {
         $this->players('Alice', 'Bob', 'Chloé');
 
-        // Trois joueurs : le cercle compte trois tours, et chacun tient le joker
-        // une fois. Au quatrième jeu, quelqu'un le reprend (#133).
-        foreach ([1, 2, 3] as $ignored) {
-            $this->publish($this->generate(self::nextGameId($this->event)));
+        // Trois joueurs : à chaque tour l'un est seul, et il ne peut pas tenir
+        // son propre joker — il ne reste que deux candidats. Les deux premiers
+        // tours les servent chacun une fois.
+        foreach ([1, 2] as $ignored) {
+            $preview = $this->generate(self::nextGameId($this->event));
+            self::assertSame([], $preview->pairing->warnings);
+            $this->publish($preview);
         }
 
-        $fourth = $this->generate(self::nextGameId($this->event));
+        // Au troisième, les deux candidats ont déjà tenu : la reprise est
+        // inévitable, et c'est pour ça qu'elle est déclarée plutôt qu'interdite
+        // (#135). À 23 joueurs, le cas ne se présente jamais.
+        $third = $this->generate(self::nextGameId($this->event));
 
-        self::assertContains('1 joueur reprend le joker', $fourth->pairing->warnings);
+        self::assertContains('1 joueur reprend le joker', $third->pairing->warnings);
 
         $joker = \array_values(\array_filter(
-            [...$this->publish($fourth)->getDuels()],
-            static fn (Duel $duel): bool => DuelStatus::Joker === $duel->getStatus(),
+            [...$this->publish($third)->getDuels()],
+            static fn (Duel $duel): bool => $duel->isJoker(),
         ));
 
         self::assertCount(1, $joker);
@@ -357,28 +363,32 @@ final class RoundTest extends KernelTestCase
             ->findBy(['kind' => LedgerKind::HouseSeed]));
     }
 
-    #[TestDox('Un effectif impair donne un joker, qui passe mais n\'ouvre aucun marché')]
-    public function testAnOddFieldGivesAJokerWhichPassesButOpensNoMarket(): void
+    #[TestDox('Un effectif impair donne un duel joker à deux camps, annoncé comme les autres')]
+    public function testAnOddFieldGivesAJokerDuelWithTwoCampsAnnouncedLikeTheOthers(): void
     {
         $this->players('Alice', 'Bob', 'Chloé');
 
         $round = $this->publish($this->generate());
         $jokers = \array_values(\array_filter($round->getDuels(), static fn (Duel $duel): bool => $duel->isJoker()));
 
-        // Trois joueurs : un duel, et le joker qui prend sa place dans la file
-        // plutôt que de reposer quelqu'un (#123).
+        // Trois joueurs : un duel ordinaire, et le duel joker qui prend sa place
+        // dans la file plutôt que de reposer quelqu'un (#123).
         self::assertCount(2, $round->getDuels());
         self::assertCount(1, $jokers);
-        self::assertNull($jokers[0]->getParticipantB());
+
+        // Il a deux joueurs, et l'un des deux tient le joker (#135).
+        $joker = $jokers[0];
+        self::assertNotNull($joker->getParticipantB());
+        self::assertSame($joker->getParticipantB(), $joker->getJoker());
 
         // Il porte le jeu du tour et son rang de passage : il se joue.
-        self::assertTrue($jokers[0]->getGameId()?->equals($round->getGameId()) ?? false);
-        self::assertSame(1, $jokers[0]->getPosition());
+        self::assertTrue($joker->getGameId()?->equals($round->getGameId()) ?? false);
+        self::assertSame(1, $joker->getPosition());
 
-        // Et il naît terminal : rien à annoncer, donc rien à ouvrir.
-        self::assertSame(DuelStatus::Joker, $jokers[0]->getStatus());
-        self::assertCount(1, SpyBus::of(DuelAnnounced::class));
-        self::assertCount(1, self::getContainer()->get(MarketRepository::class)->findAll());
+        // Et il s'annonce comme un autre : son marché s'ouvre.
+        self::assertSame(DuelStatus::Announced, $joker->getStatus());
+        self::assertCount(2, SpyBus::of(DuelAnnounced::class));
+        self::assertCount(2, self::getContainer()->get(MarketRepository::class)->findAll());
     }
 
     #[TestDox("Les marchés s'ouvrent tour par tour, pas toute la journée d'un coup")]
@@ -405,13 +415,17 @@ final class RoundTest extends KernelTestCase
     {
         $this->players('Alice', 'Bob', 'Chloé', 'David', 'Ève');
 
-        // Cinq joueurs, cinq jeux : le cercle tourne sans jamais ramener
-        // personne.
-        foreach ([1, 2, 3] as $ignored) {
+        // Cinq joueurs, cinq jeux. Les deux premiers tours ne ramènent personne ;
+        // le troisième, si — un duel joker est une rencontre comme une autre
+        // (#135), donc la paire qu'il a formée au tour 2 revient quand le cercle
+        // la ramène. Elle revient déclarée, et c'est tout ce qu'on lui demande.
+        foreach ([1, 2] as $ignored) {
             $preview = $this->generate(self::nextGameId($this->event));
             self::assertTrue($preview->pairing->isClean());
             $this->publish($preview);
         }
+
+        $this->publish($this->generate(self::nextGameId($this->event)));
 
         // Un forfait, et l'effectif tombe à quatre : le cercle change de taille,
         // le cran retombe ailleurs, et une paire peut revenir. Elle revient

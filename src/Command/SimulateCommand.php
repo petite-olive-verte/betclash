@@ -25,8 +25,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * arithmétique. Ce qu'on vient y chercher : combien de duels la salle doit
  * enchaîner, et ce que le catalogue répète quand il dépasse le cercle.
  *
- * Il n'y a ni seed ni tirage : le cercle est déterministe, deux appels rendent
- * la même journée.
+ * Il n'y a ni seed ni tirage : le cercle est déterministe, et la simulation ne
+ * fournit aucun tirage au joker — le domaine prend alors le premier candidat
+ * (#135). Deux appels rendent donc la même journée.
  */
 #[AsCommand(
     name: 'betclash:simulate',
@@ -76,17 +77,22 @@ final class SimulateCommand extends Command
             $jokers += \count(\array_filter($round->duels, static fn (PairedDuel $duel): bool => $duel->isJoker()));
         }
 
+        // À effectif impair, le tour compte un duel de plus qu'une simple
+        // division : la place vide est pourvue, et le duel joker s'enchaîne sur
+        // le terrain comme les autres (#135).
+        $perRound = (int) \ceil($players / 2);
+
         $io->section('Le samedi');
         $io->definitionList(
             ['Tours' => (string) $games],
-            ['Duels' => (string) ($games * \intdiv($players, 2))],
-            ['Jokers' => (string) $jokers],
+            ['Duels' => (string) ($games * $perRound)],
+            ['Duels joker' => (string) $jokers],
             ['Revanches' => \sprintf('%d — le cercle compte %d tours', $rematches, PlayerRoundRobin::circleLength($players))],
         );
 
         $io->success(\sprintf(
             'Un jeu donne un tour, et l\'adversaire tourne d\'un jeu au suivant : %d duels s\'enchaînent sur le terrain de chaque jeu.',
-            \intdiv($players, 2),
+            $perRound,
         ));
 
         return Command::SUCCESS;
@@ -114,16 +120,18 @@ final class SimulateCommand extends Command
             $rounds[] = $round;
 
             foreach ($round->duels as $duel) {
-                // `null === b` plutôt que `isJoker()` : c'est le même test, et
-                // celui-ci restreint le type de `b` pour la suite.
-                if (null === $duel->b) {
-                    $jokers[] = $duel->a;
+                // La place vide est pourvue depuis #135 : `round()` rend des
+                // duels à deux camps, joker compris.
+                \assert(null !== $duel->b);
 
-                    continue;
-                }
-
+                // Un duel joker est une rencontre comme une autre, et le compte
+                // des jokers porte sur celui qui **tient** le rôle (#135).
                 $opponents[$duel->a][] = $duel->b;
                 $opponents[$duel->b][] = $duel->a;
+
+                if (null !== $duel->joker) {
+                    $jokers[] = $duel->joker;
+                }
             }
         }
 
@@ -149,7 +157,12 @@ final class SimulateCommand extends Command
                 \array_map(
                     static fn (PairedDuel $duel): array => [
                         (string) $duel->position,
-                        $duel->isJoker() ? \sprintf('%s — joker', $duel->a) : \sprintf('%s — %s', $duel->a, $duel->b),
+                        \sprintf(
+                            '%s — %s%s',
+                            $duel->a,
+                            $duel->b,
+                            $duel->isJoker() ? \sprintf(' (joker : %s)', $duel->joker) : '',
+                        ),
                         \implode(', ', $duel->relaxationValues()),
                     ],
                     $round->duels,

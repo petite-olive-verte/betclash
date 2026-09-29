@@ -107,6 +107,31 @@ final class WithdrawParticipantTest extends KernelTestCase
         self::assertStringContainsString('Forfait de Bob', (string) $duel->getCancelReason());
     }
 
+    #[TestDox('Le forfait du porteur du joker annule aussi le duel qu\'il tenait')]
+    public function testTheWithdrawalOfTheJokerHolderAlsoCancelsTheDuelTheyHeld(): void
+    {
+        // Un cinquième joueur : l'effectif devient impair, donc le tour porte un
+        // duel joker. Les quatre du décor ne suffisent pas.
+        $this->players['Ève'] = $this->player('Ève');
+
+        $round = $this->publishARound();
+        $joker = $this->jokerOf($round);
+
+        $holder = $joker->getJoker();
+        self::assertInstanceOf(Participant::class, $holder);
+
+        // Le porteur du joker est un des deux camps du duel : son forfait
+        // l'emporte comme n'importe quel autre, et aucun joker n'est refabriqué
+        // (#135, récit 19).
+        $this->withdraws($holder->getNickname());
+
+        self::assertSame(DuelStatus::Cancelled, $joker->getStatus());
+        self::assertStringContainsString(
+            \sprintf('Forfait de %s', $holder->getNickname()),
+            (string) $joker->getCancelReason(),
+        );
+    }
+
     #[TestDox('Les parieurs du duel abandonné sont remboursés')]
     public function testTheBettorsOfTheAbandonedDuelAreRefunded(): void
     {
@@ -377,6 +402,18 @@ final class WithdrawParticipantTest extends KernelTestCase
             $this->event,
             self::getContainer()->get(GenerateRound::class)($this->event),
         );
+    }
+
+    /** Le duel joker du tour : celui dont un camp tient le joker (#135). */
+    private function jokerOf(Round $round): Duel
+    {
+        foreach ($round->getDuels() as $duel) {
+            if ($duel->isJoker()) {
+                return $duel;
+            }
+        }
+
+        self::fail('Ce tour n\'a pas de duel joker.');
     }
 
     private function duelOf(Round $round, string $nickname): Duel

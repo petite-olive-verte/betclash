@@ -174,13 +174,13 @@ final class DeskRoundController extends DeskController
     /**
      * Un aperçu par partie : deux évènements ne se marchent pas dessus.
      *
-     * Le nom porte sa version : un aperçu sérialisé avant #133 porte un rang
-     * dans le round-robin que l'aperçu d'aujourd'hui n'a plus, et le relire
-     * jetterait une erreur sur une propriété disparue. Changer de nom le laisse
-     * mourir dans la session plutôt qu'au visage du desk.
+     * Le nom porte sa version : un aperçu sérialisé avant #135 porte des duels
+     * sans le camp qui tient le joker, et le relire laisserait cette propriété
+     * non initialisée au visage du desk. Changer de nom le laisse mourir dans
+     * la session — le commissaire régénère, et le tour suivant nomme son joker.
      */
     private function slot(Event $event): string
     {
-        return 'duels.preview.unjeuuntour.'.$event->getId()->toRfc4122();
+        return 'duels.preview.jokerpariable.'.$event->getId()->toRfc4122();
     }
 }

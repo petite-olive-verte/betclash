@@ -44,7 +44,10 @@ final readonly class CatalogueOutlook
         return new CatalogueReading(
             \count($duelGames),
             $players,
-            \intdiv($players, 2),
+            // Le tour porte autant de duels que le cercle a de places, la place
+            // vide comprise : elle est pourvue depuis #135, et le duel joker
+            // qui en sort se joue et se parie comme les autres.
+            (int) \ceil($players / 2),
         );
     }
 }

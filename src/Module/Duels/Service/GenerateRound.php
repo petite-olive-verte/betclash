@@ -8,8 +8,8 @@ use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
-use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidRound;
+use App\Module\Duels\Domain\JokerDraw;
 use App\Module\Duels\Domain\PlayerRoundRobin;
 use App\Module\Duels\Domain\RoundPreview;
 use App\Module\Duels\Entity\Duel;
@@ -35,10 +35,12 @@ use App\Module\Duels\Repository\RoundRepository;
  * passe en premier, parce qu'une partie non lancée rend sans objet tout ce qui
  * vient après — le catalogue, l'effectif, la rotation.
  *
- * Il n'y a pas de seed : le cercle se déroule dans l'ordre d'arrivée des
- * joueurs, donc deux générations du même tour rendent le même appariement tant
- * que l'effectif n'a pas bougé. Le commissaire qui recharge sa page ne voit pas
- * les duels changer sous ses yeux.
+ * L'appariement n'a pas de seed : le cercle se déroule dans l'ordre d'arrivée
+ * des joueurs, donc deux générations du même tour rendent les mêmes paires tant
+ * que l'effectif n'a pas bougé. Seul le **nom du joker** peut changer d'une
+ * génération à l'autre, quand les trois premiers critères ne départagent pas et
+ * que le tirage tranche (#135). Le commissaire qui recharge sa page ne voit rien
+ * bouger pour autant : l'aperçu vit en session, et c'est régénérer qui retire.
  */
 final readonly class GenerateRound
 {
@@ -49,6 +51,7 @@ final readonly class GenerateRound
         private DuelRepository $duels,
         private ParticipantRepository $participants,
         private UnplayedGames $unplayedGames,
+        private JokerDraw $jokerDraw,
     ) {
     }
 
@@ -80,6 +83,7 @@ final readonly class GenerateRound
             $number - 1,
             $this->pastOpponents($played),
             $this->pastJokers($played),
+            $this->jokerDraw,
         );
 
         return new RoundPreview($number, $game, $pairing, $this->nicknames($players));
@@ -119,9 +123,13 @@ final readonly class GenerateRound
     }
 
     /**
-     * Qui a déjà tenu un joker. Le cercle n'en donne qu'un par joueur et par
-     * tour de cercle ; un catalogue plus long le fait reprendre à quelqu'un, et
-     * cette reprise se déclare comme la revanche (#133).
+     * Qui a déjà **tenu** le joker, et combien de fois : un nom par duel tenu,
+     * répétitions comprises. C'est le deuxième critère de nomination qui le lit,
+     * pour que la charge tourne sur tout l'effectif (#135).
+     *
+     * Le sujet a changé avec #135 : il désignait le joueur seul, il désigne
+     * maintenant celui qui lui fait face. La reprise se déclare sur ce même
+     * sujet (`repeated_joker`).
      *
      * @param list<Duel> $played
      *
@@ -132,8 +140,10 @@ final readonly class GenerateRound
         $jokers = [];
 
         foreach ($played as $duel) {
-            if (DuelStatus::Joker === $duel->getStatus()) {
-                $jokers[] = $duel->getParticipantA()->getId()->toRfc4122();
+            $joker = $duel->getJoker();
+
+            if ($joker instanceof Participant) {
+                $jokers[] = $joker->getId()->toRfc4122();
             }
         }
 

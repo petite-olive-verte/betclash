@@ -6,13 +6,19 @@
    remplace, donc le fragment poussé doit la reposer telle quelle. #}
 <section class="focus" id="ton-duel">
     {%- if duel -%}
+        {# Celui qui tient le joker joue deux duels ce tour-là, et seul le sien
+           compte pour lui (#135). L'écran le dit avant tout le reste : c'est ce
+           qui l'empêche de confondre les deux. #}
+        {% if duel.holdsJoker %}
+            <p class="focus__joker">Tu tiens le joker sur ce duel : il ne compte ni pour ni contre toi.</p>
+        {% endif %}
         {% if duel.status.value == 'settled' %}
             <p class="focus__eyebrow">🎯 Ton duel — terminé</p>
             <div class="focus__verdict">
                 <p class="focus__outcome">{{ duel.won ? 'Tu gagnes' : 'Tu perds' }}</p>
                 <p class="focus__score tnum">{{ duel.legs }} – {{ duel.opponentLegs }}</p>
                 <p class="focus__against">
-                    contre {{ duel.opponent }}{% if duel.game %} · {{ duel.game }}{% endif %}
+                    contre {{ camp(duel.opponent, duel.opponentHoldsJoker) }}{% if duel.game %} · {{ duel.game }}{% endif %}
                 </p>
             </div>
             {# Deux économies, deux lignes : elles ne se mélangent jamais
@@ -33,23 +39,6 @@
                 Les points font ton classement. Les jetons font ta cagnotte.<br>
                 Jamais l'inverse.
             </p>
-        {% elseif duel.status.value == 'joker' %}
-            <p class="focus__eyebrow">🎯 Ton duel — Tour {{ duel.round }}</p>
-            <div class="card">
-                <p class="card__title">Tu affrontes le joker.</p>
-                <p class="card__text">
-                    {# Pas de repos : le joker passe dans la file comme un duel,
-                       et il ne compte pour rien (#123). #}
-                    L'effectif est impair : ce tour-ci, ton duel est un joker.
-                    Tu joues ton passage, et il ne compte ni pour ni contre toi.
-                </p>
-            </div>
-            {# Son jeu et son passage, comme un duel annoncé : c'est ce qui dit
-               au joueur quand monter sur le terrain (#123). #}
-            <div class="card focus__where">
-                <span class="focus__game">🎲 {{ duel.game ?? 'Jeu à confirmer' }}</span>
-                {% if duel.position %}<span class="focus__table">Passage {{ duel.position }}</span>{% endif %}
-            </div>
         {% elseif duel.status.value == 'running' %}
             <p class="focus__eyebrow">
                 🎯 Ton duel
@@ -63,7 +52,7 @@
                 <span class="focus__score tnum">{{ duel.legs }} – {{ duel.opponentLegs }}</span>
                 <span class="focus__side">
                     <span class="focus__avatar">{{ avatar_glyph(duel.opponentAvatar) }}</span>
-                    <span class="focus__who focus__opponent">{{ duel.opponent }}</span>
+                    <span class="focus__who focus__opponent">{{ camp(duel.opponent, duel.opponentHoldsJoker) }}</span>
                 </span>
             </div>
             <p class="focus__meta">
@@ -75,7 +64,7 @@
             <div class="card focus__facing">
                 <span class="focus__avatar focus__avatar--big">{{ avatar_glyph(duel.opponentAvatar) }}</span>
                 <span>
-                    <span class="focus__opponent">{{ duel.opponent }}</span><br>
+                    <span class="focus__opponent">{{ camp(duel.opponent, duel.opponentHoldsJoker) }}</span><br>
                     <span class="focus__legs">Premier à {{ duel.legsToWin }} manche{{ duel.legsToWin > 1 ? 's' }} gagnante{{ duel.legsToWin > 1 ? 's' }}</span>
                 </span>
             </div>

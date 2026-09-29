@@ -97,13 +97,21 @@ final class MasterScreenTest extends WebTestCase
         self::assertCount(2, $crawler->filter('.master-card'));
         self::assertSelectorTextContains('.master-grid', 'Alice');
 
-        // Le joker passe comme les autres : il porte son rang dans la file et
-        // attend son tour avec les duels annoncés, donc la grille est la file
-        // (#123). C'est son score qui dit qu'il ne compte pour rien.
+        // Le duel joker passe comme les autres : il porte son rang dans la file
+        // et attend son tour avec les duels annoncés, donc la grille est la
+        // file (#99).
         self::assertSame(['Passage 1', 'Passage 2'], $crawler->filter('.master-card__game')->each(
             static fn (Crawler $card): string => $card->text(),
         ));
-        self::assertSelectorTextContains('.master-card--joker .master-card__score', 'joker');
+
+        // Il a deux camps et un score comme un autre depuis #135, et la carte
+        // ne le met plus à part : rien ne le grise, rien ne le distingue que la
+        // mention à côté du pseudo qui tient le joker (récit 17).
+        self::assertSelectorTextContains('.master-grid', '(joker)');
+        self::assertSame(
+            ['vs', 'vs'],
+            $crawler->filter('.master-card__score')->each(static fn (Crawler $card): string => $card->text()),
+        );
     }
 
     #[TestDox('Sans tour publié, la grille le dit plutôt que de projeter le vide')]
@@ -135,6 +143,40 @@ final class MasterScreenTest extends WebTestCase
         self::assertSelectorTextContains('.master-duel', $opponent->getNickname());
     }
 
+    #[TestDox('La grande carte nomme le camp qui tient le joker')]
+    public function testTheBigCardNamesTheCampHoldingTheJoker(): void
+    {
+        $this->threePlayers();
+        $round = $this->publishARound();
+
+        $joker = null;
+
+        foreach ($round->getDuels() as $duel) {
+            if ($duel->isJoker()) {
+                $joker = $duel;
+            }
+        }
+
+        self::assertInstanceOf(Duel::class, $joker);
+
+        $holder = $joker->getJoker();
+        self::assertInstanceOf(Participant::class, $holder);
+
+        $this->shows(MasterView::Duel, $joker);
+        $this->wall();
+
+        // Le duel joker se projette comme un autre (récit 17), mais la salle
+        // doit lire qu'un des deux camps joue sans enjeu. C'est le **visage**
+        // qu'on regarde, et non le bandeau des cotes en dessous : celui-là
+        // porte déjà le libellé que Betting a figé, et l'écran ne peut pas dire
+        // deux choses différentes du même joueur.
+        $names = $this->client->getCrawler()->filter('.master-face__name')->each(
+            static fn (Crawler $face): string => \trim($face->text()),
+        );
+
+        self::assertContains($holder->getNickname().' (joker)', $names);
+    }
+
     #[TestDox('La vue « duel » projette une cinquième manche, sans plafond codé en dur')]
     public function testTheDuelViewProjectsAFifthLegWithoutAHardCodedCeiling(): void
     {
@@ -153,7 +195,10 @@ final class MasterScreenTest extends WebTestCase
             $recordLeg($duel, $leg, $leg);
         }
 
-        $this->shows(MasterView::Duel);
+        // Le duel est épinglé : réglé, il passerait derrière le duel joker du
+        // même tour, qui est annoncé et projetable comme un autre (#135). Ce
+        // qu'on regarde ici est le score à cinq manches, pas l'élection.
+        $this->shows(MasterView::Duel, $duel);
 
         $this->wall();
 

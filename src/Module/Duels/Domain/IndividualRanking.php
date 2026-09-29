@@ -17,9 +17,12 @@ namespace App\Module\Duels\Domain;
  * bouge quand un duel où il n'était pas se règle. Une édition tient en une
  * vingtaine de duels ; il n'y a rien à optimiser ici.
  *
- * Ce qu'il ne compte pas : les jokers. Ils ne rapportent ni point ni place au
- * Buchholz — `Duel::joker()` naît terminal et ne fige aucun point (ADR-022).
- * Le classement s'en tient donc aux duels réglés.
+ * Ce qu'il ne compte pas : le camp qui **tient** le joker. Un duel joker est un
+ * duel réglé comme un autre depuis #135 — il a deux joueurs, un vainqueur et
+ * des manches — mais celui qui tenait le joker n'en tire ni point, ni victoire,
+ * ni défaite, ni manche, et il ne rencontre personne au sens du Buchholz. Le
+ * joueur d'en face, lui, en tire tout : le duel compte pour lui comme un autre,
+ * et son adversaire entre à son Buchholz.
  */
 final class IndividualRanking
 {
@@ -50,17 +53,24 @@ final class IndividualRanking
         $opponents = [];
 
         foreach ($outcomes as $outcome) {
-            $points[$outcome->winnerId] = ($points[$outcome->winnerId] ?? 0) + $outcome->winnerPoints;
-            $wins[$outcome->winnerId] = ($wins[$outcome->winnerId] ?? 0) + 1;
-            $legsFor[$outcome->winnerId] = ($legsFor[$outcome->winnerId] ?? 0) + $outcome->winnerLegs;
-            $legsAgainst[$outcome->winnerId] = ($legsAgainst[$outcome->winnerId] ?? 0) + $outcome->loserLegs;
-            $opponents[$outcome->winnerId][] = $outcome->loserId;
+            // Le camp qui tenait le joker ne prend rien de ce duel — ni point,
+            // ni victoire, ni manche, ni adversaire au Buchholz : il ne compte
+            // pas pour lui (#135). L'autre prend tout, comme d'un duel ordinaire.
+            if ($outcome->jokerId !== $outcome->winnerId) {
+                $points[$outcome->winnerId] = ($points[$outcome->winnerId] ?? 0) + $outcome->winnerPoints;
+                $wins[$outcome->winnerId] = ($wins[$outcome->winnerId] ?? 0) + 1;
+                $legsFor[$outcome->winnerId] = ($legsFor[$outcome->winnerId] ?? 0) + $outcome->winnerLegs;
+                $legsAgainst[$outcome->winnerId] = ($legsAgainst[$outcome->winnerId] ?? 0) + $outcome->loserLegs;
+                $opponents[$outcome->winnerId][] = $outcome->loserId;
+            }
 
-            $points[$outcome->loserId] = ($points[$outcome->loserId] ?? 0) + $outcome->loserPoints;
-            $losses[$outcome->loserId] = ($losses[$outcome->loserId] ?? 0) + 1;
-            $legsFor[$outcome->loserId] = ($legsFor[$outcome->loserId] ?? 0) + $outcome->loserLegs;
-            $legsAgainst[$outcome->loserId] = ($legsAgainst[$outcome->loserId] ?? 0) + $outcome->winnerLegs;
-            $opponents[$outcome->loserId][] = $outcome->winnerId;
+            if ($outcome->jokerId !== $outcome->loserId) {
+                $points[$outcome->loserId] = ($points[$outcome->loserId] ?? 0) + $outcome->loserPoints;
+                $losses[$outcome->loserId] = ($losses[$outcome->loserId] ?? 0) + 1;
+                $legsFor[$outcome->loserId] = ($legsFor[$outcome->loserId] ?? 0) + $outcome->loserLegs;
+                $legsAgainst[$outcome->loserId] = ($legsAgainst[$outcome->loserId] ?? 0) + $outcome->winnerLegs;
+                $opponents[$outcome->loserId][] = $outcome->winnerId;
+            }
         }
 
         $rows = [];

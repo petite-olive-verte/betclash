@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Domain;
 
+use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Entity\Duel;
 
 /**
@@ -18,11 +19,12 @@ use App\Module\Duels\Entity\Duel;
  * 1. **celui qui se joue** — le joueur est debout à la table, rien ne passe
  *    devant ;
  * 2. **celui qui est annoncé** — « ton duel commence, passage 3 » ;
- * 3. **le joker** — il se joue, mais ne compte pour rien, autant le lui dire ;
- * 4. **le dernier verdict** — il reste affiché tant que le tour suivant n'est
+ * 3. **le dernier verdict** — il reste affiché tant que le tour suivant n'est
  *    pas publié.
  *
- * À état égal, le tour le plus récent gagne.
+ * À état égal, le tour le plus récent gagne — et à tour égal, **son** duel passe
+ * devant celui qu'il tient en joker : le joueur nommé joker en joue deux ce
+ * tour-là, et seul le sien compte pour lui (#135).
  *
  * La règle ne lit que des duels déjà chargés : elle se vérifie sans base.
  */
@@ -33,14 +35,16 @@ final class DuelFocus
     }
 
     /**
-     * @param list<Duel> $duels les duels d'un joueur, dans n'importe quel ordre
+     * @param list<Duel>  $duels  les duels d'un joueur, dans n'importe quel ordre
+     * @param Participant $viewer celui qui regarde : c'est de lui que dépend
+     *                            lequel de ses deux duels du tour passe devant
      */
-    public static function of(array $duels): ?Duel
+    public static function of(array $duels, Participant $viewer): ?Duel
     {
         $chosen = null;
 
         foreach ($duels as $duel) {
-            if (!$chosen instanceof Duel || self::comes($duel, $chosen)) {
+            if (!$chosen instanceof Duel || self::comes($duel, $chosen, $viewer)) {
                 $chosen = $duel;
             }
         }
@@ -49,16 +53,28 @@ final class DuelFocus
     }
 
     /** Ce duel-ci passe-t-il devant celui qu'on tenait ? */
-    private static function comes(Duel $duel, Duel $chosen): bool
+    private static function comes(Duel $duel, Duel $chosen, Participant $viewer): bool
     {
-        $rank = self::rank($duel->getStatus());
-        $held = self::rank($chosen->getStatus());
+        return self::key($duel, $viewer) < self::key($chosen, $viewer);
+    }
 
-        if ($rank !== $held) {
-            return $rank < $held;
-        }
-
-        return $duel->getRound()->getNumber() > $chosen->getRound()->getNumber();
+    /**
+     * La clé de tri d'un duel pour celui qui le regarde, du critère le plus
+     * fort au plus faible.
+     *
+     * @return array{int, int, int}
+     */
+    private static function key(Duel $duel, Participant $viewer): array
+    {
+        return [
+            self::rank($duel->getStatus()),
+            // Le tour le plus récent d'abord : la comparaison est croissante,
+            // donc c'est son opposé qui trie.
+            -$duel->getRound()->getNumber(),
+            // Celui qu'il tient en joker ne compte pas pour lui : à tour égal,
+            // il passe derrière le sien (#135).
+            $duel->holdsJoker($viewer) ? 1 : 0,
+        ];
     }
 
     private static function rank(DuelStatus $status): int
@@ -66,11 +82,10 @@ final class DuelFocus
         return match ($status) {
             DuelStatus::Running => 0,
             DuelStatus::Announced => 1,
-            DuelStatus::Joker => 2,
-            DuelStatus::Settled => 3,
+            DuelStatus::Settled => 2,
             // Un duel annulé n'a rien à dire au joueur : il attend celui qu'on
             // rejoue (MVP-19). Le dépôt l'écarte avant même d'arriver ici.
-            DuelStatus::Cancelled => 4,
+            DuelStatus::Cancelled => 3,
         };
     }
 }

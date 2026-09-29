@@ -43,7 +43,16 @@ final readonly class CancelSettledDuel
         // Le vainqueur se lit **avant** la transition : il reste posé sur le
         // duel annulé, et c'est lui qui dit à qui la prime de terrain a été
         // versée.
+        //
+        // Sauf s'il tenait le joker : celui-là n'a jamais touché le gain de
+        // terrain (#135), donc l'annulation ne nomme personne et aucune ligne
+        // de reprise ne vient lui retirer des jetons qu'il n'a pas reçus. Le
+        // livre reste sans écriture à corriger (ADR-003).
         $winner = $duel->getWinner();
+
+        if (null !== $winner && $duel->holdsJoker($winner)) {
+            $winner = null;
+        }
 
         if (DuelStatus::Settled === $duel->getStatus()) {
             $this->entityManager->wrapInTransaction(function () use ($duel, $reason, $replay): void {

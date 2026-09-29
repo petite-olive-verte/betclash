@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Contract\MarketCamp;
 use App\Module\Betting\Contract\MarketLocatorInterface;
 use App\Module\Betting\Contract\MarketSnapshot;
 use App\Module\Betting\Domain\MarketKind;
@@ -90,8 +91,8 @@ final class MarketSnapshotTest extends WebTestCase
         self::assertSame(MarketStatus::Open, $snapshot->status);
     }
 
-    #[TestDox("Un joker n'a pas d'entrée : rien à projeter, donc pas de cote inventée")]
-    public function testAJokerHasNoEntry(): void
+    #[TestDox('Un duel joker a son entrée et sa cote, comme un duel ordinaire')]
+    public function testAJokerDuelHasItsEntryAndItsOdds(): void
     {
         $round = $this->publishARound();
         $joker = $this->jokerOf($round);
@@ -99,7 +100,21 @@ final class MarketSnapshotTest extends WebTestCase
         $snapshots = self::getContainer()->get(MarketLocatorInterface::class)
             ->snapshotsOfDuels($this->event(), [$joker->getId()->toRfc4122()]);
 
-        self::assertSame([], $snapshots);
+        $snapshot = $snapshots[$joker->getId()->toRfc4122()] ?? null;
+
+        self::assertInstanceOf(MarketSnapshot::class, $snapshot);
+
+        // Deux camps amorcés à parts égales, comme partout : la salle parie sur
+        // un duel joker comme sur un autre (#135).
+        self::assertTrue($snapshot->isPriced());
+        self::assertCount(2, $snapshot->camps);
+        self::assertSame(10, $snapshot->total);
+        self::assertSame(MarketStatus::Open, $snapshot->status);
+
+        // Et l'un des deux camps dit qu'il tient le joker.
+        $labels = \array_map(static fn (MarketCamp $camp): string => $camp->label, $snapshot->camps);
+
+        self::assertCount(1, \array_filter($labels, static fn (string $label): bool => \str_ends_with($label, ' (joker)')));
     }
 
     #[TestDox('Le bandeau porte la mise, avec son parieur, son camp et son montant')]

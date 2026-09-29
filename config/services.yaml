@@ -34,5 +34,11 @@ services:
             # statiques.
             - '../src/Shared/Realtime/Topic.php'
 
+    # Le tirage au sort du joker (#135). Le seam est déclaré dans `Domain/`,
+    # que l'autoenregistrement exclut à dessein — le domaine n'est pas un
+    # service ; l'alias est donc posé ici, à la main, vers l'implémentation qui
+    # apporte le hasard.
+    App\Module\Duels\Domain\JokerDraw: '@App\Module\Duels\Service\RandomJokerDraw'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

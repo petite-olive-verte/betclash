@@ -16,7 +16,7 @@ namespace App\Module\Games\Service;
  * inutile.
  *
  * `players` voyage avec les autres pour que la phrase affichée reste close :
- * « 2 duels par tour à 5 joueurs » se vérifie de tête, et les nombres ne
+ * « 3 duels par tour à 5 joueurs » se vérifie de tête, et les nombres ne
  * peuvent pas venir de deux populations différentes.
  */
 final readonly class CatalogueReading
@@ -29,9 +29,10 @@ final readonly class CatalogueReading
     }
 
     /**
-     * L'effectif impair laisse un joueur sans adversaire à chaque tour : sa
-     * ligne s'ajoute à la file, et la phrase du desk la compte séparément —
-     * `duelsPerRound` reste le nombre de duels qui comptent (#123).
+     * L'effectif impair laisse une place vide à chaque tour, et elle est
+     * **pourvue** : le duel joker qui en sort est déjà dans `duelsPerRound`,
+     * parce qu'il se joue, se parie et compte comme les autres (#135). La
+     * phrase du desk ne l'ajoute donc plus, elle le nomme.
      */
     public function hasJoker(): bool
     {

@@ -123,19 +123,20 @@ final class DeskGamesTest extends WebTestCase
         self::assertSelectorTextNotContains('.card__note', 'joker');
     }
 
-    #[TestDox('À effectif impair, les compteurs annoncent le joker du tour')]
-    public function testWithAnOddFieldTheCountersAnnounceTheJokerOfTheRound(): void
+    #[TestDox('À effectif impair, les compteurs comptent le duel joker avec les autres')]
+    public function testWithAnOddFieldTheCountersCountTheJokerDuelWithTheOthers(): void
     {
-        // Un cinquième joueur : le cercle compte une place vide, donc chaque
-        // tour porte un joker en plus de ses deux duels (#123). Le nombre de
-        // tours, lui, ne bouge pas : il vient du catalogue (#133).
+        // Un cinquième joueur : le cercle laisse une place vide, et elle est
+        // **pourvue** (#135). Le tour porte donc trois duels, pas deux plus un
+        // à part — et le troisième se joue, se parie et compte comme les autres.
+        // Le nombre de tours, lui, ne bouge pas : il vient du catalogue (#133).
         $this->joins('Suzanne');
         $this->takesTheDesk();
 
         $this->client->request('GET', $this->games());
 
         self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
-        self::assertSelectorTextContains('.card__note', '2 duels et un joker par tour à 5 joueurs');
+        self::assertSelectorTextContains('.card__note', '3 duels par tour, dont un duel joker, à 5 joueurs');
     }
 
     #[TestDox('Le desk des tours mène aux jeux')]

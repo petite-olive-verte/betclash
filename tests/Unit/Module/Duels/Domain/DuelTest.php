@@ -11,6 +11,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidDuel;
 use App\Module\Duels\Entity\Duel;
@@ -204,15 +205,58 @@ final class DuelTest extends TestCase
         $duel->recordLeg($this->player($duel->getEvent(), 'Chloé'));
     }
 
-    #[TestDox('Un joker ne se saisit pas')]
-    public function testAJokerIsNotRecorded(): void
+    #[TestDox('Un duel joker se saisit et se règle comme un autre')]
+    public function testAJokerDuelIsRecordedAndSettledLikeAnyOther(): void
     {
-        $round = $this->round();
-        $joker = Duel::joker($round, $this->player($round->getEvent(), 'Alice'), Uuid::v7(), 1, 2);
+        $duel = $this->jokerDuel();
 
-        $this->expectException(InvalidDuel::class);
+        $duel->start();
+        $duel->recordLeg($this->alice);
+        $duel->recordLeg($this->alice);
+        $duel->settle(4, 1);
 
-        $joker->start();
+        self::assertSame(DuelStatus::Settled, $duel->getStatus());
+        self::assertSame($this->alice, $duel->getWinner());
+    }
+
+    #[TestDox('Le camp qui tient le joker ne marque aucun point')]
+    public function testTheCampHoldingTheJokerScoresNoPoint(): void
+    {
+        $duel = $this->jokerDuel();
+
+        $duel->start();
+        $duel->recordLeg($this->alice);
+        $duel->recordLeg($this->alice);
+        $duel->settle(4, 1);
+
+        // Le barème donne 1 point au perdant ; celui qui tient le joker n'a
+        // rien à gagner ni à perdre (#135). Le joueur d'en face, lui, marque.
+        self::assertSame(4, $duel->getPointsA());
+        self::assertSame(0, $duel->getPointsB());
+    }
+
+    #[TestDox('Le joker qui gagne son duel ne marque toujours rien, et l\'autre garde ses points')]
+    public function testAJokerWinningItsDuelStillScoresNothingAndTheOtherKeepsItsPoints(): void
+    {
+        $duel = $this->jokerDuel();
+
+        $duel->start();
+        $duel->recordLeg($this->bob);
+        $duel->recordLeg($this->bob);
+        $duel->settle(1, 4);
+
+        self::assertSame($this->bob, $duel->getWinner());
+        self::assertSame($this->bob, $duel->getJoker());
+        self::assertSame(1, $duel->getPointsA());
+        self::assertSame(0, $duel->getPointsB());
+    }
+
+    /** Alice, seule de son tour, face à Bob qui tient le joker. */
+    private function jokerDuel(): Duel
+    {
+        $duel = $this->duel();
+
+        return Duel::announce($duel->getRound(), $this->alice, $this->bob, Uuid::v7(), 2, 2, [], DuelSide::B);
     }
 
     private function settled(): Duel

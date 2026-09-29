@@ -172,11 +172,11 @@ class Participant
      * Forfait : le participant garde ses points, ses jetons et son historique,
      * mais il ne joue plus et ne mise plus.
      *
-     * Ses duels en suspens sont **annulés**, et non transformés en jokers : un
-     * joker fabriqué ne rapporterait aucun point à son adversaire, et le tour
-     * est déjà publié — sa file ne se renumérote pas après coup. L'adversaire
-     * se retrouve sans duel ce tour-ci, et le tour suivant se recompose sans le
-     * partant (MVP-19, doc/08-appariement-suisse.md §6).
+     * Ses duels en suspens sont **annulés**, et aucun joker n'est refabriqué
+     * pour prendre sa place — celui qu'il tenait en joker est emporté comme les
+     * siens (#135). Le tour est déjà publié : sa file ne se renumérote pas après
+     * coup. L'adversaire se retrouve sans duel ce tour-ci, et le tour suivant se
+     * recompose sans le partant (MVP-19, doc/08-appariement-suisse.md §6).
      */
     public function withdraw(): void
     {

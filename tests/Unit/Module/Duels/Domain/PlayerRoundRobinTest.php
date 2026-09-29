@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Module\Duels\Domain;
 
 use App\Module\Duels\Domain\Exception\InvalidPairingInput;
+use App\Module\Duels\Domain\JokerDraw;
 use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\Pairing;
 use App\Module\Duels\Domain\PlayerRoundRobin;
@@ -42,12 +43,13 @@ final class PlayerRoundRobinTest extends TestCase
         );
     }
 
-    #[TestDox('Un effectif impair donne un joker par tour, et un par joueur')]
-    public function testAnOddFieldGivesOneJokerPerRoundAndOnePerPlayer(): void
+    #[TestDox('Un effectif impair laisse une place vide par tour, et une par joueur')]
+    public function testAnOddFieldLeavesOneEmptySeatPerRoundAndOnePerPlayer(): void
     {
         // Trois joueurs : le cercle en compte quatre avec la place vide, donc
-        // trois tours. La place vide ne repose personne — elle donne un joker,
-        // et c'est la divergence voulue avec le round-robin des équipes.
+        // trois tours. La place vide ne repose personne — c'est la divergence
+        // voulue avec le round-robin des équipes — et `round()` la pourvoit en
+        // nommant un joker (#135).
         self::assertSame(
             [
                 [['A', null], ['B', 'C']],
@@ -56,6 +58,21 @@ final class PlayerRoundRobinTest extends TestCase
             ],
             self::pairs(PlayerRoundRobin::of(['A', 'B', 'C'])),
         );
+    }
+
+    #[TestDox('À effectif impair, le tour nomme un joueur pour tenir le joker')]
+    public function testAnOddFieldNamesAPlayerToHoldTheJoker(): void
+    {
+        // Le cercle laisse A sans adversaire au premier tour ; la place vide
+        // n'en reste plus une, elle est pourvue par un joueur de la partie
+        // (#135). Sans tirage fourni, c'est le premier candidat.
+        $round = PlayerRoundRobin::round(['A', 'B', 'C'], 0);
+        $joker = $round->duels[0];
+
+        self::assertTrue($joker->isJoker());
+        self::assertSame('A', $joker->a);
+        self::assertSame('B', $joker->b);
+        self::assertSame('B', $joker->joker);
     }
 
     #[TestDox('Le tour que le desk publie se tire du cercle à son rang')]
@@ -85,13 +102,62 @@ final class PlayerRoundRobinTest extends TestCase
         self::assertSame(['1 duel entre joueurs qui se sont déjà rencontrés'], $round->warnings);
     }
 
+    #[TestDox('Le joker revient d\'abord à qui l\'a le moins tenu')]
+    public function testTheJokerGoesFirstToWhoeverHeldItLeast(): void
+    {
+        // A est seul ce tour-ci, donc exclu. B et C ont tenu un joker, D et E
+        // aucun : la charge la plus légère passe devant l'ordre d'arrivée.
+        $round = PlayerRoundRobin::round(['A', 'B', 'C', 'D', 'E'], 0, [], ['B', 'B', 'C']);
+
+        self::assertSame('D', $round->duels[0]->joker);
+    }
+
+    #[TestDox('À charge égale, le joker est un joueur que le joueur seul n\'a pas encore affronté')]
+    public function testAtEqualLoadTheJokerIsSomeoneTheLonePlayerHasNotMet(): void
+    {
+        // Personne n'a tenu de joker : c'est l'adversaire neuf qui départage, et
+        // A a déjà rencontré B, C et D.
+        $round = PlayerRoundRobin::round(
+            ['A', 'B', 'C', 'D', 'E'],
+            0,
+            ['A' => ['B', 'C', 'D'], 'B' => ['A'], 'C' => ['A'], 'D' => ['A']],
+        );
+
+        self::assertSame('E', $round->duels[0]->joker);
+    }
+
+    #[TestDox('À égalité encore, le tirage au sort départage les seuls candidats restants')]
+    public function testAtEqualLoadAndEqualNoveltyTheDrawDecidesBetweenTheRemainingCandidates(): void
+    {
+        // Le tirage garde ce qu'on lui a soumis : c'est la seule façon de voir
+        // que les trois premiers critères ont bien réduit la liste avant lui.
+        $draw = new class implements JokerDraw {
+            /** @var list<string> */
+            public array $seen = [];
+
+            public function pick(array $candidates): string
+            {
+                $this->seen = $candidates;
+
+                return $candidates[\count($candidates) - 1];
+            }
+        };
+
+        // B et C ont tenu un joker, A est seul : restent D et E, que rien ne
+        // départage. Le tirage ne voit qu'eux.
+        $round = PlayerRoundRobin::round(['A', 'B', 'C', 'D', 'E'], 0, [], ['B', 'C'], $draw);
+
+        self::assertSame(['D', 'E'], $draw->seen);
+        self::assertSame('E', $round->duels[0]->joker);
+    }
+
     #[TestDox('Un joueur qui reprend le joker est déclaré, jamais silencieux')]
     public function testAPlayerTakingTheJokerAgainIsDeclaredRatherThanSilent(): void
     {
-        // Le cercle ne donne un joker à chacun qu'une fois par tour de cercle.
-        // Le catalogue peut le dépasser : trois joueurs, un cercle de trois
-        // tours, et un quatrième jeu qui redonne le joker à A (#133).
-        $round = PlayerRoundRobin::round(['A', 'B', 'C'], 3, [], ['A']);
+        // La reprise se compte sur celui qui **tient** le joker (#135). A est
+        // seul ce tour-ci, donc exclu ; B et C l'ont déjà tenu une fois chacun,
+        // et celui qu'on nomme le reprend forcément.
+        $round = PlayerRoundRobin::round(['A', 'B', 'C'], 0, [], ['B', 'C']);
 
         self::assertTrue($round->duels[0]->isJoker());
         self::assertSame(['repeated_joker' => 1], $round->relaxationCounts());
@@ -101,6 +167,8 @@ final class PlayerRoundRobinTest extends TestCase
     #[TestDox('Un premier joker ne relâche rien')]
     public function testAFirstJokerRelaxesNothing(): void
     {
+        // B a déjà tenu, C non : la charge la plus légère l'emporte, et C ne
+        // reprend rien.
         $round = PlayerRoundRobin::round(['A', 'B', 'C'], 0, [], ['B']);
 
         self::assertTrue($round->duels[0]->isJoker());
@@ -108,8 +176,8 @@ final class PlayerRoundRobinTest extends TestCase
         self::assertSame([], $round->relaxationCounts());
     }
 
-    #[TestDox('À neuf joueurs, chacun joue chaque tour, chaque paire une fois, chacun un joker')]
-    public function testNinePlayersAllPlayEveryRoundEveryPairOnceAndOneJokerEach(): void
+    #[TestDox('À neuf joueurs, chacun joue chaque tour, chaque paire une fois, chacun une place vide')]
+    public function testNinePlayersAllPlayEveryRoundEveryPairOnceAndOneEmptySeatEach(): void
     {
         $field = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
         $rounds = PlayerRoundRobin::of($field);
@@ -127,13 +195,12 @@ final class PlayerRoundRobinTest extends TestCase
                 $served[] = $duel->a;
                 $positions[] = $duel->position;
 
-                if ($duel->isJoker()) {
+                if (null === $duel->b) {
                     $jokers[] = $duel->a;
 
                     continue;
                 }
 
-                \assert(null !== $duel->b);
                 $served[] = $duel->b;
                 $pair = [$duel->a, $duel->b];
                 \sort($pair);
@@ -149,8 +216,8 @@ final class PlayerRoundRobinTest extends TestCase
         self::assertCount(36, $met);
         self::assertSame($met, \array_values(\array_unique($met)));
 
-        // Un joker par tour, donc un par joueur : personne ne se repose deux
-        // fois, et personne n'est oublié.
+        // Une place vide par tour, donc une par joueur : personne ne se retrouve
+        // deux fois sans adversaire, et personne n'est oublié.
         \sort($jokers);
         self::assertSame($field, $jokers);
     }

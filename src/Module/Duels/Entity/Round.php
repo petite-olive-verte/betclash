@@ -139,8 +139,8 @@ class Round
      * `OrderBy` Doctrine : une collection fraîchement construite, encore en
      * mémoire, doit sortir comme une collection relue.
      *
-     * Un joker a sa position comme les autres : il passe (#123). Les exempts
-     * d'avant, eux, n'en ont pas, et ferment la liste.
+     * Un duel joker a sa position comme les autres : il passe. Les exempts
+     * d'avant #123, eux, n'en ont pas, et ferment la liste.
      *
      * @return list<Duel>
      */
@@ -197,11 +197,18 @@ class Round
         $this->closedAt = $this->transitionTo(RoundStatus::Closed);
     }
 
-    /** Plus rien à jouer : chaque duel est réglé, annulé, ou est un joker. */
+    /**
+     * Plus rien à jouer : chaque duel est réglé ou annulé.
+     *
+     * Le duel joker n'y fait plus exception : il se saisit comme un autre
+     * depuis #135, donc il retient la clôture du tour tant qu'il n'a pas son
+     * vainqueur — et la clôture de la phase l'emporte comme les autres s'il
+     * reste en suspens.
+     */
     public function isOver(): bool
     {
         foreach ($this->duels as $duel) {
-            if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled, DuelStatus::Joker], true)) {
+            if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled], true)) {
                 return false;
             }
         }

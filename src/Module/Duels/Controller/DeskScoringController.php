@@ -9,6 +9,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidDuel;
 use App\Module\Duels\Domain\Verdict;
@@ -115,16 +116,24 @@ final class DeskScoringController extends DeskController
 
             $aWins = $winner->getId()->equals($duel->getParticipantA()->getId());
 
+            $verdict = Verdict::of(
+                $duel->getScoreA() + ($aWins ? 1 : 0),
+                $duel->getScoreB() + ($aWins ? 0 : 1),
+                $this->config->duels,
+            );
+
+            // L'écran annonce ce que la saisie va **écrire**, et non ce que le
+            // barème dit : sur un duel joker, le camp qui le tient ne marque
+            // rien et ne touche rien (#135). Promettre le contraire ferait
+            // confirmer au greffier un verdict que le duel ne rendra pas.
             return $this->render('desk/confirm.html.twig', [
                 'event' => $event,
                 'duel' => $duel,
                 'winner' => $winner,
-                'verdict' => Verdict::of(
-                    $duel->getScoreA() + ($aWins ? 1 : 0),
-                    $duel->getScoreB() + ($aWins ? 0 : 1),
-                    $this->config->duels,
-                ),
-                'reward' => $this->config->betting->rewards->duelWon,
+                'verdict' => $verdict,
+                'pointsA' => $duel->pointsAwardedTo(DuelSide::A, $verdict->pointsA),
+                'pointsB' => $duel->pointsAwardedTo(DuelSide::B, $verdict->pointsB),
+                'reward' => $duel->holdsJoker($winner) ? 0 : $this->config->betting->rewards->duelWon,
                 'game' => $this->gameNames($event)[$duel->getGameId()?->toRfc4122()] ?? null,
             ]);
         });

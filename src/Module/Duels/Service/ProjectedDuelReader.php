@@ -45,7 +45,9 @@ final readonly class ProjectedDuelReader implements ProjectedDuelReaderInterface
 
     private function flatten(Event $event, Duel $duel): ProjectedDuel
     {
-        // La règle d'élection écarte le joker : le camp B existe toujours ici.
+        // Le camp B existe toujours ici : la règle d'élection écarte les lignes
+        // d'avant #135, seules à n'en pas avoir. Un duel joker, lui, se projette
+        // comme un autre.
         $opponent = $duel->getParticipantB();
         \assert(null !== $opponent);
 
@@ -66,6 +68,7 @@ final readonly class ProjectedDuelReader implements ProjectedDuelReaderInterface
             $duel->getWinner()?->getId()->toRfc4122(),
             $duel->getPointsA(),
             $duel->getPointsB(),
+            $duel->getJoker()?->getId()->toRfc4122(),
         );
     }
 

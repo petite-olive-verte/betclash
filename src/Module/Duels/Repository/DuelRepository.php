@@ -211,9 +211,12 @@ final class DuelRepository extends ServiceEntityRepository
      * ne connaît que des identifiants et des nombres
      * (doc/01-architecture.md §3.3).
      *
-     * Un joker n'en est pas — sans adversaire, il n'a ni manches ni points à
-     * donner — et un duel dont le vainqueur manque non plus : ce serait une
-     * ligne à moitié écrite, pas un résultat.
+     * Un duel **joker** en est un depuis #135 : il a deux joueurs, un vainqueur
+     * et des manches, et le résultat nomme celui qui tenait le joker pour que
+     * le classement ne le crédite de rien. Un duel dont le camp B ou le
+     * vainqueur manque, lui, n'en est pas : ce serait une ligne à moitié
+     * écrite, pas un résultat — c'est le cas des jokers d'avant #135, que la
+     * migration a annulés.
      *
      * @return list<DuelOutcome>
      */
@@ -248,6 +251,7 @@ final class DuelRepository extends ServiceEntityRepository
                 $winnerIsA ? $duel->getScoreB() : $duel->getScoreA(),
                 $winnerIsA ? $duel->getPointsA() : $duel->getPointsB(),
                 $winnerIsA ? $duel->getPointsB() : $duel->getPointsA(),
+                $duel->getJoker()?->getId()->toRfc4122(),
             );
         }
 

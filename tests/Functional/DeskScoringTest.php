@@ -6,6 +6,9 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
@@ -146,6 +149,31 @@ final class DeskScoringTest extends WebTestCase
 
         // Rien n'est encore écrit : la confirmation n'a pas été donnée.
         self::assertSame(2, $this->reload($duel)->getScoreA());
+    }
+
+    #[TestDox("La confirmation d'un duel joker n'annonce ni point ni jeton au camp qui le tient")]
+    public function testTheConfirmationOfAJokerDuelAnnouncesNoPointAndNoTokenForTheHolder(): void
+    {
+        $duel = $this->aJokerDuel();
+
+        $holder = $duel->getJoker();
+        self::assertInstanceOf(Participant::class, $holder);
+
+        // Le porteur du joker mène 2–0 et s'apprête à gagner. L'écran de
+        // confirmation annonce ce que la saisie va écrire : pour lui, rien
+        // (#135, ADR-027 items 4 et 6).
+        $this->taps($duel, $holder->getNickname());
+        $this->taps($duel, $holder->getNickname());
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->clickLink('Manche pour '.$holder->getNickname().' (joker)');
+
+        self::assertResponseIsSuccessful();
+
+        $meta = $this->client->getCrawler()->filter('.verdict__meta')->text();
+
+        self::assertStringContainsString($holder->getNickname().' (joker) +0 pt', $meta);
+        self::assertStringNotContainsString('jetons', $meta);
     }
 
     #[TestDox('Un duel mené à 3–2 se règle à la cinquième manche, et pas avant')]
@@ -370,6 +398,42 @@ final class DeskScoringTest extends WebTestCase
         }
 
         $this->client->submitForm('Manche pour '.$nickname);
+    }
+
+    /**
+     * Un duel joker, sur un tour de plus : le décor compte quatre joueurs, donc
+     * un effectif pair et aucune place vide. Émile entre, et le tour suivant
+     * porte son duel joker (#135).
+     */
+    private function aJokerDuel(): Duel
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Émile');
+
+        // Qui entre après le coup d'envoi entre spectateur : on le promeut, et
+        // l'effectif passe à cinq — donc une place vide, donc un duel joker.
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $emile = self::getContainer()->get(ParticipantRepository::class)
+            ->findOneBy(['nickname' => 'Émile']);
+        self::assertInstanceOf(Participant::class, $emile);
+        $emile->setRole(ParticipantRole::Player);
+        $entityManager->flush();
+
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $this->client->submitForm('Générer le tour 2');
+        $this->client->followRedirect();
+        $this->client->submitForm('Publier le tour 2');
+        $this->client->followRedirect();
+
+        foreach ($this->duels() as $duel) {
+            if ($duel->isJoker()) {
+                return $duel;
+            }
+        }
+
+        self::fail('Le tour 2 n\'a pas de duel joker.');
     }
 
     private function sheet(Duel $duel): string

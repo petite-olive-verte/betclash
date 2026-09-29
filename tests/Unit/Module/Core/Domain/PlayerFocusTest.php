@@ -41,12 +41,6 @@ final class PlayerFocusTest extends TestCase
         self::assertFalse(PlayerFocus::keepsDuel(self::duel(DuelStatus::Settled), self::match()));
     }
 
-    #[TestDox('Le match du dimanche chasse aussi le joker de la veille')]
-    public function testTheSundayMatchAlsoDrivesOutYesterdaysJoker(): void
-    {
-        self::assertFalse(PlayerFocus::keepsDuel(self::duel(DuelStatus::Joker), self::match()));
-    }
-
     #[TestDox('Un duel rejoué le dimanche garde sa carte')]
     public function testADuelReplayedOnSundayKeepsItsCard(): void
     {

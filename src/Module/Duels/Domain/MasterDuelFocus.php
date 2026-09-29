@@ -69,7 +69,8 @@ final class MasterDuelFocus
 
     /**
      * Ce qu'un mur sait montrer : deux joueurs face à face, un score, un
-     * marché. Le joker et l'annulé n'en ont aucun.
+     * marché. L'annulé n'en a aucun ; le duel joker, lui, en a autant qu'un
+     * autre depuis #135.
      */
     private static function isProjectable(Duel $duel): bool
     {
@@ -95,8 +96,8 @@ final class MasterDuelFocus
             // Le tour le plus récent d'abord : la comparaison est croissante,
             // donc c'est son opposé qui trie.
             -$duel->getRound()->getNumber(),
-            // Le joker et l'annulé sont écartés plus haut : les duels qui
-            // arrivent ici ont tous leur rang dans la file.
+            // L'annulé est écarté plus haut : les duels qui arrivent ici ont
+            // tous leur rang dans la file.
             $duel->getPosition() ?? \PHP_INT_MAX,
             $duel->getId()->toRfc4122(),
         ];
@@ -109,7 +110,7 @@ final class MasterDuelFocus
             DuelStatus::Announced => 1,
             DuelStatus::Settled => 2,
             // Écartés par `isProjectable` : la clé ne les voit jamais.
-            DuelStatus::Joker, DuelStatus::Cancelled => 3,
+            DuelStatus::Cancelled => 3,
         };
     }
 }

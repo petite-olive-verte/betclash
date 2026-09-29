@@ -2,17 +2,18 @@
    dire quelque chose** : réglé ou annulé, la cagnotte n'est plus que l'amorce
    de la maison, et l'instantané n'en rend aucune (doc/06-paris-et-cotes.md §2).
 
-   Un joker n'a pas de marché du tout : ni cote, ni barre, ni zéro qui
-   ressemblerait à une cote. #}
-<article class="master-card{{ duel.isJoker ? ' master-card--joker' }}" id="master-card-{{ duel.duelId }}">
+   Un duel joker en a un comme un autre depuis #135 : deux camps, deux cotes.
+   La carte le dit par la mention à côté du pseudo qui tient le joker, et non
+   par une variante qui le mettrait à part. #}
+<article class="master-card" id="master-card-{{ duel.duelId }}">
     <p class="master-card__head">
         {# Le jeu est celui du tour, annoncé en tête de la grille : la carte
            porte le rang du duel dans la file (#99). #}
-        {# Le passage quand il y en a un ; « Joker » n'est dit que d'un joker,
-           jamais déduit d'une position manquante — `position` est nullable par
-           héritage, un duel d'avant #99 n'en a pas (#123). #}
+        {# Le passage quand il y en a un, et rien d'autre : `position` est
+           nullable par héritage, un duel d'avant #99 n'en a pas. Le joker se lit
+           à côté du pseudo, plus ici (#135). #}
         <span class="master-card__game">
-            {{- duel.position ? 'Passage ' ~ duel.position : (duel.isJoker ? 'Joker' : '—') -}}
+            {{- duel.position ? 'Passage ' ~ duel.position : '—' -}}
         </span>
         <span class="master-card__status">{{ duel.status.label }}</span>
     </p>
@@ -20,19 +21,18 @@
     <p class="master-card__faces">
         <span class="master-card__side">
             <span class="master-card__avatar">{{ avatar_glyph(duel.avatarA) }}</span>
-            <span class="master-card__name">{{ duel.playerA }}</span>
+            <span class="master-card__name">{{ camp(duel.playerA, duel.holdsJoker(duel.playerAId)) }}</span>
         </span>
         <span class="master-card__score tnum">
-            {%- if duel.isJoker -%}
-                joker
-            {%- elseif duel.hasScore -%}
-                {{ duel.scoreA }} – {{ duel.scoreB }}
-            {%- else -%}
-                vs
-            {%- endif -%}
+            {{- duel.hasScore ? duel.scoreA ~ ' – ' ~ duel.scoreB : 'vs' -}}
         </span>
+        {# Le camp B ne manque que sur une ligne d'avant #135, que la migration a
+           annulée faute d'adversaire : le mur ne la projette pas, mais la grille
+           la montre encore. #}
         <span class="master-card__side master-card__side--right">
-            <span class="master-card__name">{{ duel.playerB ?? 'Joker' }}</span>
+            <span class="master-card__name">
+                {{- duel.playerB ? camp(duel.playerB, duel.holdsJoker(duel.playerBId)) : '—' -}}
+            </span>
             <span class="master-card__avatar">{{ duel.avatarB ? avatar_glyph(duel.avatarB) : '·' }}</span>
         </span>
     </p>

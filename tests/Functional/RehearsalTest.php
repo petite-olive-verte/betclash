@@ -148,18 +148,19 @@ final class RehearsalTest extends WebTestCase
 
         $game = $this->publishesARound(1);
 
-        // Cinq joueurs : deux duels et un joker. La file du greffier ne porte
-        // que ce qui se saisit — un joker ne se saisit pas (ADR-022) — et il se
-        // relit dans l'onglet des rencontres finies, à son passage.
+        // Cinq joueurs : deux duels ordinaires et un duel joker. Les trois se
+        // saisissent depuis #135, donc les trois sont dans la file du greffier,
+        // et celui qui tient le joker se lit à côté de son pseudo.
         $crawler = $this->client->request('GET', $this->url('/desk/scoring'));
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.header__meta', '2 à saisir');
-        self::assertStringNotContainsString('Joker', $crawler->filter('.list')->text());
+        self::assertSelectorTextContains('.header__meta', '3 à saisir');
+        self::assertStringContainsString('(joker)', $crawler->filter('.list')->text());
 
+        // Rien n'est encore fini : l'onglet des rencontres finies est vide.
         $crawler = $this->client->request('GET', $this->url('/desk/scoring?tab=done'));
 
-        self::assertStringContainsString('Joker', $crawler->filter('.list')->text());
+        self::assertStringNotContainsString('(joker)', $crawler->filter('.list')->text());
 
         // Le tour est annoncé à toute la salle, chacun sur son téléphone, et
         // chacun sait quand il joue et contre qui.
@@ -198,7 +199,9 @@ final class RehearsalTest extends WebTestCase
 
         $winners = $this->scoresEveryDuel();
 
-        self::assertCount(2, $winners, 'Le tour n\'a pas rendu ses deux verdicts.');
+        // Trois verdicts, et non deux : le duel joker se saisit et se règle
+        // comme les autres depuis #135, donc le tour n'a plus de trou.
+        self::assertCount(3, $winners, 'Le tour n\'a pas rendu ses trois verdicts.');
 
         // Chacun relit sa journée sur son téléphone : le duel gagné et ses
         // points, la mise payée ou perdue, et le solde qui en découle.
@@ -254,8 +257,9 @@ final class RehearsalTest extends WebTestCase
             );
         }
 
-        // Le classement s'ouvre au premier verdict, et il porte tout l'effectif :
-        // le joker y est, à zéro point — il ne compte pour rien (ADR-022).
+        // Le classement s'ouvre au premier verdict, et il porte tout l'effectif.
+        // Celui qui tient le joker ne tire rien du duel qu'il tient, mais son
+        // duel à lui compte comme les autres (ADR-027).
         $crawler = $this->client->request('GET', $this->url('/rankings'));
 
         self::assertResponseIsSuccessful();
@@ -277,12 +281,12 @@ final class RehearsalTest extends WebTestCase
         $this->recoversAPhone(self::ROOM[1]);
 
         // Le tour 2 se joue à un **autre** jeu : le tour 1 a consommé le sien
-        // (ADR-025). Et le joker change de joueur, la rotation avançant d'un
-        // cran.
+        // (ADR-025). Et le joker change de porteur, la rotation avançant d'un
+        // cran — c'est le deuxième critère de nomination (#135).
         self::assertNotSame($game, $this->publishesARound(2), 'Le tour 2 rejoue le jeu du tour 1.');
-        self::assertNotSame($this->jokerOf(1), $this->jokerOf(2), 'Le même joueur est joker deux tours de suite.');
+        self::assertNotSame($this->jokerOf(1), $this->jokerOf(2), 'Le même joueur tient le joker deux tours de suite.');
 
-        self::assertCount(2, $this->scoresEveryDuel());
+        self::assertCount(3, $this->scoresEveryDuel());
 
         // Il est dix-neuf heures : le commissaire publie un tour de plus, la
         // salle mise dessus, et il clôt quand même le samedi. C'est la sortie
@@ -304,11 +308,13 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        // Ce que la clôture emporte, dit avant d'appuyer (doc/03 §2).
+        // Ce que la clôture emporte, dit avant d'appuyer (doc/03 §2). Trois
+        // rencontres, le duel joker compris : il reste en suspens comme un
+        // autre, et son marché rembourse comme un autre (#135, récit 20).
         $hint = $crawler->filter('.card__hint')->text();
 
-        self::assertStringContainsString('2 rencontres non jouées', $hint);
-        self::assertStringContainsString('2 marchés remboursés', $hint);
+        self::assertStringContainsString('3 rencontres non jouées', $hint);
+        self::assertStringContainsString('3 marchés remboursés', $hint);
 
         $this->client->submitForm('Passer à la phase suivante');
         $crawler = $this->client->followRedirect();
@@ -327,7 +333,7 @@ final class RehearsalTest extends WebTestCase
         $crawler = $this->client->request('GET', $this->url('/round'));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $crawler->filter('#round-3 .grid-duel--cancelled'));
+        self::assertCount(3, $crawler->filter('#round-3 .grid-duel--cancelled'));
 
         // Samedi soir, le scrutin : chacun classe trois jeux, et le jeu apporté
         // par son parrain passe premier sur tous les bulletins.
@@ -528,8 +534,8 @@ final class RehearsalTest extends WebTestCase
 
         $winners = [];
 
-        // Bornée par l'effectif : cinq joueurs donnent deux duels et un joker,
-        // et un duel réglé quitte la file. La borne est là pour qu'une file qui
+        // Bornée par l'effectif : cinq joueurs donnent deux duels ordinaires et
+        // un duel joker, tous trois à saisir, et un duel réglé quitte la file. La borne est là pour qu'une file qui
         // ne se viderait pas fasse rougir la suite au lieu de la faire pendre.
         for ($settled = 0; $settled <= \count(self::ROOM); ++$settled) {
             $crawler = $this->client->request('GET', $this->url('/desk/scoring'));
@@ -1057,25 +1063,44 @@ final class RehearsalTest extends WebTestCase
     }
 
     /**
-     * Le joueur que l'effectif impair laisse sans adversaire, à ce tour-ci.
+     * Le joueur que l'application a nommé pour **tenir** le joker, à ce tour-ci.
      *
-     * Il se lit dans l'onglet des rencontres finies du greffier : un joker naît
-     * dans son état terminal, il n'attend aucune saisie (ADR-022).
+     * Il se lit dans la file du greffier, à la mention qui suit son pseudo : un
+     * duel joker se saisit comme un autre, donc il peut être dans n'importe
+     * lequel des trois onglets (ADR-027).
      */
     private function jokerOf(int $round): string
     {
         $this->onTheDesk();
-        $crawler = $this->client->request('GET', $this->url('/desk/scoring?tab=done'));
 
-        self::assertResponseIsSuccessful();
+        // Les trois onglets : un duel joker se saisit comme un autre depuis
+        // #135, donc il est à saisir tant qu'il n'est pas réglé — et c'est la
+        // mention à côté du pseudo qui le désigne, plus son état.
+        $holders = [];
 
-        $jokers = $crawler->filter('.list .row--duel')->reduce(
-            static fn (Crawler $row): bool => \str_contains($row->filter('.row__role')->text(), \sprintf('Tour %d · joker', $round)),
-        );
+        foreach (['todo', 'running', 'done'] as $tab) {
+            $crawler = $this->client->request('GET', $this->url('/desk/scoring?tab='.$tab));
 
-        self::assertCount(1, $jokers, \sprintf('Le tour %d n\'a pas exactement un joker.', $round));
+            self::assertResponseIsSuccessful();
 
-        return \trim($jokers->filter('.row__nickname')->text());
+            foreach ($crawler->filter('.list .row--duel') as $node) {
+                $row = new Crawler($node);
+
+                if (!\str_contains($row->filter('.row__role')->text(), \sprintf('Tour %d', $round))) {
+                    continue;
+                }
+
+                foreach (\explode(' — ', \trim($row->filter('.row__nickname')->text())) as $camp) {
+                    if (\str_ends_with($camp, '(joker)')) {
+                        $holders[] = \trim(\str_replace('(joker)', '', $camp));
+                    }
+                }
+            }
+        }
+
+        self::assertCount(1, $holders, \sprintf('Le tour %d n\'a pas exactement un joker.', $round));
+
+        return $holders[0];
     }
 
     /**
@@ -1155,8 +1180,10 @@ final class RehearsalTest extends WebTestCase
      * Ce que le téléphone dit à son porteur de sa propre rencontre : contre
      * qui, et à quel rang de passage (récit 5).
      *
-     * Le joueur que l'effectif impair laisse seul n'a pas d'adversaire — son
-     * écran le dit avec des mots, plutôt que de ne rien montrer (ADR-022).
+     * Plus personne n'est sans adversaire depuis #135 : le joueur que
+     * l'effectif impair laissait seul en a un, nommé par l'application, et
+     * l'écran de celui qui **tient** le joker montre son duel à lui d'abord.
+     * L'assertion vaut donc pour toute la salle, sans exception à ménager.
      */
     private function readsHisOwnDuel(string $nickname): void
     {
@@ -1168,11 +1195,9 @@ final class RehearsalTest extends WebTestCase
 
         self::assertCount(1, $focus, $nickname.' n\'a pas d\'écran « ton duel ».');
 
-        if (\str_contains($focus->text(), 'joker')) {
-            return;
-        }
-
-        $opponent = \trim($focus->filter('.focus__opponent')->text());
+        // La mention « (joker) » suit le pseudo quand l'adversaire tient le
+        // joker : c'est le nom qu'on compare, pas la mention.
+        $opponent = \trim(\str_replace('(joker)', '', $focus->filter('.focus__opponent')->text()));
 
         self::assertContains($opponent, self::ROOM, $nickname.' ne lit pas le nom de son adversaire.');
         self::assertNotSame($nickname, $opponent, $nickname.' est apparié avec lui-même.');

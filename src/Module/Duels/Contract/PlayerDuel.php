@@ -21,6 +21,11 @@ use App\Module\Duels\Domain\DuelStatus;
  *
  * Ce qui n'y est pas — les cotes de son marché, le rang de l'adversaire — est
  * coupé de cet écran par le MVP, pas oublié (doc/13-tickets.md §5).
+ *
+ * Le joker s'y lit des deux côtés, et il faut les deux (#135) : le joueur qui
+ * **tient** le joker en joue deux ce tour-là et doit savoir lequel compte pour
+ * lui, et celui qui **l'affronte** doit savoir que son adversaire joue sans
+ * enjeu.
  */
 final readonly class PlayerDuel
 {
@@ -38,6 +43,10 @@ final readonly class PlayerDuel
         public bool $won,
         public int $points,
         public int $tokens,
+        /** Le joueur qui regarde tient-il le joker de ce duel-là ? Alors il ne compte pas pour lui (#135). */
+        public bool $holdsJoker = false,
+        /** Son adversaire tient-il le joker ? Alors ce duel compte pour lui seul (#135). */
+        public bool $opponentHoldsJoker = false,
     ) {
     }
 
