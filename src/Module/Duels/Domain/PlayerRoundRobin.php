@@ -127,9 +127,9 @@ final class PlayerRoundRobin
      *
      * @param list<string>                $playerIds     les joueurs, dans leur ordre d'arrivée
      * @param array<string, list<string>> $pastOpponents joueur => adversaires déjà rencontrés dans la partie
-     * @param list<string>                $pastJokers    les joueurs qui ont déjà tenu un joker
+     * @param list<string>                $pastJokers    un nom par joker déjà tenu, répétitions comprises
      */
-    public static function round(array $playerIds, int $index, array $pastOpponents = [], array $pastJokers = []): Pairing
+    public static function round(array $playerIds, int $index, array $pastOpponents = [], array $pastJokers = [], ?JokerDraw $draw = null): Pairing
     {
         if ($index < 0) {
             throw new InvalidPairingInput(\sprintf('Le rang d\'un tour se compte à partir de zéro : %d tombe avant le premier.', $index));
@@ -141,7 +141,37 @@ final class PlayerRoundRobin
             throw new InvalidPairingInput(\sprintf('Il faut au moins deux joueurs pour tirer un tour du cercle, et il y en a %d.', \count($playerIds)));
         }
 
-        return self::declaring($rounds[$index % \count($rounds)], $pastOpponents, $pastJokers);
+        $round = self::appointing($rounds[$index % \count($rounds)], $playerIds, $pastJokers, $pastOpponents, $draw);
+
+        return self::declaring($round, $pastOpponents, $pastJokers);
+    }
+
+    /**
+     * La place vide pourvue : le joueur seul reçoit en face de lui un joueur de
+     * la partie, nommé par `JokerAppointment` (#135). Un tour à effectif pair
+     * passe ici sans rien changer.
+     *
+     * @param list<string>                $field
+     * @param list<string>                $pastJokers
+     * @param array<string, list<string>> $pastOpponents
+     */
+    private static function appointing(Pairing $round, array $field, array $pastJokers, array $pastOpponents, ?JokerDraw $draw): Pairing
+    {
+        $duels = [];
+
+        foreach ($round->duels as $duel) {
+            if (null !== $duel->b) {
+                $duels[] = $duel;
+
+                continue;
+            }
+
+            $joker = JokerAppointment::name($duel->a, $field, $pastJokers, $pastOpponents, $draw);
+
+            $duels[] = new PairedDuel($duel->a, $joker, $duel->position, $duel->relaxations, $joker);
+        }
+
+        return new Pairing($duels, $round->warnings);
     }
 
     /**
@@ -159,7 +189,7 @@ final class PlayerRoundRobin
             $relaxation = self::relaxationOf($duel, $pastOpponents, $pastJokers);
 
             $duels[] = $relaxation instanceof Relaxation
-                ? new PairedDuel($duel->a, $duel->b, $duel->position, [$relaxation])
+                ? new PairedDuel($duel->a, $duel->b, $duel->position, [$relaxation], $duel->joker)
                 : $duel;
         }
 
@@ -180,8 +210,10 @@ final class PlayerRoundRobin
 
     /**
      * Ce qu'il a fallu relâcher pour ce duel-ci, s'il a fallu relâcher quelque
-     * chose : une paire qui revient, ou un joker qu'un joueur reprend. Un duel
-     * n'est jamais les deux à la fois — un joker n'a pas d'adversaire.
+     * chose : une paire qui revient, ou un joueur qui tient le joker une
+     * deuxième fois. Un duel joker ne porte pas la revanche : c'est la
+     * nomination qui préfère un adversaire neuf au joueur seul, et elle le
+     * déclare par le seul cran qui la concerne (#135).
      *
      * @param array<string, list<string>> $pastOpponents
      * @param list<string>                $pastJokers
@@ -189,7 +221,7 @@ final class PlayerRoundRobin
     private static function relaxationOf(PairedDuel $duel, array $pastOpponents, array $pastJokers): ?Relaxation
     {
         if ($duel->isJoker()) {
-            return \in_array($duel->a, $pastJokers, true) ? Relaxation::RepeatedJoker : null;
+            return \in_array($duel->joker, $pastJokers, true) ? Relaxation::RepeatedJoker : null;
         }
 
         return \in_array($duel->b, $pastOpponents[$duel->a] ?? [], true) ? Relaxation::Rematch : null;

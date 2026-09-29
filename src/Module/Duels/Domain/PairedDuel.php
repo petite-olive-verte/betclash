@@ -12,9 +12,11 @@ namespace App\Module\Duels\Domain;
  * Il ne porte pas de jeu : depuis MVP-13b (#99), tous les duels d'un tour se
  * jouent au jeu du tour, que le desk a choisi.
  *
- * Le camp B **peut manquer** : c'est le joker de l'effectif impair (MVP-13c,
- * #123). Le joueur seul de ce tour-là ne se repose pas, il affronte le joker —
- * un duel qui prend sa place dans la file et ne compte pour rien.
+ * Le camp B ne manque que dans le cercle brut, où l'effectif impair laisse une
+ * place vide : `PlayerRoundRobin::round()` la pourvoit en **nommant** un joueur
+ * de la partie pour tenir le joker (#135). Le duel qui en sort a deux camps
+ * comme un autre, et `joker` dit lequel des deux le tient — c'est cette marque
+ * qui décide de qui marque des points.
  *
  * `position` est l'ordre de passage sur le terrain, de 1 à n, joker compris :
  * les duels d'un tour s'enchaînent, ils ne se jouent plus en même temps.
@@ -23,19 +25,31 @@ final readonly class PairedDuel
 {
     /**
      * @param list<Relaxation> $relaxations vide quand toutes les contraintes tiennent
+     * @param ?string          $joker       celui des deux camps qui tient le joker, nul pour un duel ordinaire
      */
     public function __construct(
         public string $a,
         public ?string $b,
         public int $position,
         public array $relaxations = [],
+        public ?string $joker = null,
     ) {
     }
 
-    /** Le duel du joueur sans adversaire : il se joue, il ne compte pour rien. */
+    /** Un des deux camps tient-il le joker ? */
     public function isJoker(): bool
     {
-        return null === $this->b;
+        return null !== $this->joker;
+    }
+
+    /**
+     * Ce camp-là tient-il le joker ? L'aperçu du desk le demande pour poser la
+     * mention à côté du bon pseudo, plutôt que de comparer des identifiants
+     * dans un gabarit (doc/01-architecture.md §3.3).
+     */
+    public function holdsJoker(?string $participantId): bool
+    {
+        return null !== $this->joker && $participantId === $this->joker;
     }
 
     public function isRematch(): bool

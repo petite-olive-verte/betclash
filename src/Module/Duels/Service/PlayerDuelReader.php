@@ -37,7 +37,7 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
 
     public function duelOf(Participant $participant): ?PlayerDuel
     {
-        $duel = DuelFocus::of($this->duels->forPlayer($participant));
+        $duel = DuelFocus::of($this->duels->forPlayer($participant), $participant);
 
         if (!$duel instanceof Duel) {
             return null;
@@ -64,14 +64,20 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             $mine ? $duel->getPointsA() : $duel->getPointsB(),
             // Le terrain ne verse qu'au vainqueur, et seulement une fois le
             // verdict rendu (doc/10-securite.md §2).
-            $won && DuelStatus::Settled === $duel->getStatus() ? $this->config->betting->rewards->duelWon : 0,
+            // Le terrain ne verse rien à qui tient le joker, même vainqueur :
+            // « ni point, ni jeton » (#135).
+            $won && !$duel->holdsJoker($participant) && DuelStatus::Settled === $duel->getStatus()
+                ? $this->config->betting->rewards->duelWon
+                : 0,
+            $duel->holdsJoker($participant),
+            $opponent instanceof Participant && $duel->holdsJoker($opponent),
         );
     }
 
     /**
-     * Le nom du jeu, tel que Games le laisse lire. Un joker en porte un comme
-     * les autres duels (#123) ; un jeu retiré du catalogue après coup n'en a
-     * plus, et l'écran s'en passe plutôt que d'inventer un libellé.
+     * Le nom du jeu, tel que Games le laisse lire. Un duel joker en porte un
+     * comme les autres ; un jeu retiré du catalogue après coup n'en a plus, et
+     * l'écran s'en passe plutôt que d'inventer un libellé.
      */
     private function gameName(Duel $duel): ?string
     {

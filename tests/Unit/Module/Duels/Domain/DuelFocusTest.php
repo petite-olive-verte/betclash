@@ -12,6 +12,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Duels\Domain\DuelFocus;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -40,6 +41,8 @@ final class DuelFocusTest extends TestCase
 
     private Participant $bob;
 
+    private Participant $chloe;
+
     protected function setUp(): void
     {
         $this->event = new Event(
@@ -54,12 +57,13 @@ final class DuelFocusTest extends TestCase
         $this->phase = new Phase($this->event, 1, PhaseKind::Duels, 'Duels');
         $this->alice = new Participant($this->event, Nickname::fromString('Alice'), 'renard', ParticipantRole::Player);
         $this->bob = new Participant($this->event, Nickname::fromString('Bob'), 'panda', ParticipantRole::Player);
+        $this->chloe = new Participant($this->event, Nickname::fromString('Chloé'), 'lynx', ParticipantRole::Player);
     }
 
     #[TestDox("Sans duel, rien ne prend l'écran")]
     public function testWithoutADuelNothingTakesTheScreen(): void
     {
-        self::assertNull(DuelFocus::of([]));
+        self::assertNull(DuelFocus::of([], $this->alice));
     }
 
     #[TestDox('Le duel qui se joue passe devant celui qui est annoncé')]
@@ -71,26 +75,31 @@ final class DuelFocusTest extends TestCase
 
         // Le joueur est debout à la table du tour 3 : c'est ce duel-là qui le
         // regarde, même si le tour 4 est déjà publié.
-        self::assertSame($running, DuelFocus::of([$announced, $running]));
+        self::assertSame($running, DuelFocus::of([$announced, $running], $this->alice));
     }
 
-    #[TestDox('Un duel annoncé passe devant un joker et devant un verdict')]
-    public function testAnAnnouncedDuelComesBeforeAJokerAndBeforeAVerdict(): void
+    #[TestDox('Un duel annoncé passe devant un verdict')]
+    public function testAnAnnouncedDuelComesBeforeAVerdict(): void
     {
         $settled = $this->settled(2);
-        $joker = $this->joker(3);
         $announced = $this->duel(4);
 
-        self::assertSame($announced, DuelFocus::of([$settled, $joker, $announced]));
+        self::assertSame($announced, DuelFocus::of([$settled, $announced], $this->alice));
     }
 
-    #[TestDox('Un joker passe devant le verdict du tour précédent')]
-    public function testAJokerComesBeforeThePreviousRoundVerdict(): void
+    #[TestDox('Le duel du joueur passe devant celui qu\'il tient en joker')]
+    public function testThePlayersOwnDuelComesBeforeTheOneHeHoldsAsJoker(): void
     {
-        $settled = $this->settled(2);
-        $joker = $this->joker(3);
+        // Bob joue deux duels ce tour-ci : le sien, et celui qu'il tient en
+        // joker face à Alice (#135). Seul le sien compte pour lui, c'est donc
+        // lui qui prend son écran.
+        $round = $this->round(3);
+        $held = Duel::announce($round, $this->alice, $this->bob, Uuid::v7(), 1, 2, [], DuelSide::B);
+        $his = Duel::announce($round, $this->bob, $this->chloe, Uuid::v7(), 2, 2);
 
-        self::assertSame($joker, DuelFocus::of([$settled, $joker]));
+        self::assertSame($his, DuelFocus::of([$held, $his], $this->bob));
+        // Pour Alice, ce duel joker est son duel à elle : rien ne le déclasse.
+        self::assertSame($held, DuelFocus::of([$held], $this->alice));
     }
 
     #[TestDox("Le dernier verdict reste à l'écran tant qu'aucun tour n'est publié")]
@@ -99,7 +108,7 @@ final class DuelFocusTest extends TestCase
         $first = $this->settled(1);
         $second = $this->settled(2);
 
-        self::assertSame($second, DuelFocus::of([$first, $second]));
+        self::assertSame($second, DuelFocus::of([$first, $second], $this->alice));
     }
 
     #[TestDox('À état égal, le tour le plus récent gagne')]
@@ -108,7 +117,7 @@ final class DuelFocusTest extends TestCase
         $early = $this->duel(2);
         $late = $this->duel(5);
 
-        self::assertSame($late, DuelFocus::of([$late, $early]));
+        self::assertSame($late, DuelFocus::of([$late, $early], $this->alice));
     }
 
     private function duel(int $round): Duel
@@ -121,11 +130,6 @@ final class DuelFocusTest extends TestCase
             1,
             2,
         );
-    }
-
-    private function joker(int $round): Duel
-    {
-        return Duel::joker($this->round($round), $this->alice, Uuid::v7(), 1, 2);
     }
 
     private function round(int $number): Round

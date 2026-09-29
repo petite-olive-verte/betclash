@@ -6,6 +6,7 @@ namespace App\Module\Duels\Entity;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidDuel;
 use App\Module\Duels\Repository\DuelRepository;
@@ -30,10 +31,12 @@ use Symfony\Component\Uid\Uuid;
  * duels d'un tour s'enchaînent, ils ne se jouent plus en même temps. Elle
  * n'est pas opposable — le greffier saisit dans l'ordre qu'il veut.
  *
- * Un **joker** est un duel comme un autre, au jeu du tour et à son rang dans la
- * file, mais sans adversaire : le joueur seul d'un effectif impair ne se repose
- * pas, il joue son passage (MVP-13c, #123). Il ne compte pour rien — aucune
- * manche ne s'y saisit, donc aucun point, aucun jeton, aucun marché.
+ * Un **duel joker** est un duel comme un autre — deux joueurs, un marché, des
+ * manches, un vainqueur — à ceci près qu'un de ses deux camps *tient le joker*
+ * (#135) : l'application l'a nommé pour faire face au joueur que l'effectif
+ * impair laissait seul, et il joue sans enjeu. `joker_side` dit lequel des deux,
+ * et c'est de là que découle tout le reste : il ne marque aucun point, ne touche
+ * aucun jeton, et n'entre pas au Buchholz de personne.
  *
  * `legs_to_win` est **copié** de la configuration à l'annonce : le duel garde
  * son format même si l'édition en change en cours de route. Son *barème*, lui,
@@ -62,7 +65,11 @@ class Duel
     #[ORM\JoinColumn(name: 'participant_a_id', nullable: false, onDelete: 'CASCADE')]
     private Participant $participantA;
 
-    /** Null pour un joker : le joueur seul n'a pas d'adversaire. */
+    /**
+     * Nul par héritage seul : les jokers d'avant #135 n'avaient pas
+     * d'adversaire, et la migration les a annulés. Un duel neuf en a toujours
+     * deux — `announce()` n'accepte plus qu'on l'annonce à un camp.
+     */
     #[ORM\ManyToOne(targetEntity: Participant::class)]
     #[ORM\JoinColumn(name: 'participant_b_id', nullable: true, onDelete: 'CASCADE')]
     private ?Participant $participantB;
@@ -81,6 +88,13 @@ class Duel
 
     #[ORM\Column(length: 16, enumType: DuelStatus::class)]
     private DuelStatus $status;
+
+    /**
+     * Le camp qui tient le joker, nul pour un duel ordinaire (#135). C'est
+     * cette marque, et elle seule, qui décide de qui marque des points.
+     */
+    #[ORM\Column(name: 'joker_side', length: 1, nullable: true, enumType: DuelSide::class)]
+    private ?DuelSide $jokerSide;
 
     #[ORM\Column(name: 'legs_to_win', type: Types::SMALLINT)]
     private int $legsToWin;
@@ -147,14 +161,15 @@ class Duel
     private function __construct(
         Round $round,
         Participant $participantA,
-        ?Participant $participantB,
+        Participant $participantB,
         ?Uuid $gameId,
         ?int $position,
         DuelStatus $status,
         int $legsToWin,
         array $relaxations = [],
+        ?DuelSide $jokerSide = null,
     ) {
-        if (null !== $participantB && $participantA->getId()->equals($participantB->getId())) {
+        if ($participantA->getId()->equals($participantB->getId())) {
             throw new InvalidDuel('Un duel oppose deux joueurs, pas un joueur à lui-même.');
         }
 
@@ -170,6 +185,7 @@ class Duel
         $this->gameId = $gameId;
         $this->position = $position;
         $this->status = $status;
+        $this->jokerSide = $jokerSide;
         $this->legsToWin = $legsToWin;
         $this->relaxations = $relaxations;
         $this->legs = new ArrayCollection();
@@ -179,6 +195,10 @@ class Duel
     /**
      * Le duel tel que `PublishRound` le pose : annoncé, rang de passage
      * attribué, marché sur le point d'ouvrir.
+     *
+     * `$jokerSide` nomme le camp qui tient le joker, quand il y en a un : le
+     * duel se joue, se saisit et se parie comme les autres, mais ce camp-là
+     * n'a rien à gagner ni à perdre (#135).
      *
      * @param list<string> $relaxations
      */
@@ -190,26 +210,9 @@ class Duel
         int $position,
         int $legsToWin,
         array $relaxations = [],
+        ?DuelSide $jokerSide = null,
     ): self {
-        return new self($round, $participantA, $participantB, $gameId, $position, DuelStatus::Announced, $legsToWin, $relaxations);
-    }
-
-    /**
-     * Le joker d'un effectif impair : le jeu du tour et son rang de passage,
-     * mais pas d'adversaire — donc pas de marché, pas de manche, pas de point.
-     *
-     * Il naît dans un état **terminal** : c'est ce qui rend « ne compte pour
-     * rien » structurel plutôt qu'une règle à faire respecter ailleurs.
-     *
-     * Il porte ses relaxations comme un duel ordinaire (#133) : un catalogue
-     * plus long que le cercle fait reprendre le joker à quelqu'un, et cette
-     * reprise ne passe pas en silence.
-     *
-     * @param list<string> $relaxations
-     */
-    public static function joker(Round $round, Participant $participant, Uuid $gameId, int $position, int $legsToWin, array $relaxations = []): self
-    {
-        return new self($round, $participant, null, $gameId, $position, DuelStatus::Joker, $legsToWin, $relaxations);
+        return new self($round, $participantA, $participantB, $gameId, $position, DuelStatus::Announced, $legsToWin, $relaxations, $jokerSide);
     }
 
     public function getId(): Uuid
@@ -342,9 +345,44 @@ class Duel
         return $this->version;
     }
 
+    public function getJokerSide(): ?DuelSide
+    {
+        return $this->jokerSide;
+    }
+
+    /** Un des deux camps tient-il le joker ? */
     public function isJoker(): bool
     {
-        return DuelStatus::Joker === $this->status;
+        return null !== $this->jokerSide;
+    }
+
+    /** Le joueur qui tient le joker, quand ce duel en a un. */
+    public function getJoker(): ?Participant
+    {
+        return match ($this->jokerSide) {
+            DuelSide::A => $this->participantA,
+            DuelSide::B => $this->participantB,
+            null => null,
+        };
+    }
+
+    public function holdsJoker(Participant $participant): bool
+    {
+        return $this->getJoker()?->getId()->equals($participant->getId()) ?? false;
+    }
+
+    /**
+     * Ce que le barème accorderait à ce camp, le joker déduit (#135) : zéro
+     * pour celui qui le tient, la valeur telle quelle pour l'autre.
+     *
+     * Publique parce que l'écran de confirmation du greffier annonce ce que la
+     * saisie va écrire : il pose la même question au même objet, plutôt que de
+     * recopier la règle et de finir par en promettre des points qui ne seront
+     * jamais marqués.
+     */
+    public function pointsAwardedTo(DuelSide $side, int $points): int
+    {
+        return $side === $this->jokerSide ? 0 : $points;
     }
 
     /**
@@ -448,8 +486,13 @@ class Duel
 
         $this->settledAt = $this->transitionTo(DuelStatus::Settled);
         $this->winner = $this->getLeader();
-        $this->pointsA = $pointsA;
-        $this->pointsB = $pointsB;
+
+        // Le camp qui tient le joker ne marque rien, quel que soit le barème et
+        // quel que soit le résultat (#135). La remise à zéro est faite ici, et
+        // non par l'appelant : « le joker ne compte pour rien » est un
+        // invariant du duel, pas une consigne au greffier.
+        $this->pointsA = $this->pointsAwardedTo(DuelSide::A, $pointsA);
+        $this->pointsB = $this->pointsAwardedTo(DuelSide::B, $pointsB);
     }
 
     /**

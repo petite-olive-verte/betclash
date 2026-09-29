@@ -23,6 +23,7 @@ use App\Module\Betting\Event\MarketOpened;
 use App\Module\Betting\Event\MarketSettled;
 use App\Module\Betting\Event\MarketVoided;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Betting\Service\CloseMarket;
 use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\MarketPools;
@@ -35,6 +36,7 @@ use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
+use App\Module\Duels\Event\DuelAnnounced;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -106,6 +108,42 @@ final class MarketTest extends KernelTestCase
 
         self::assertCount(1, SpyBus::of(MarketOpened::class));
         self::assertTrue(SpyBus::of(MarketOpened::class)[0]->marketId->equals($market->getId()));
+    }
+
+    #[TestDox("Le marché d'un duel joker nomme le camp qui tient le joker")]
+    public function testAJokerDuelOpensItsMarketWithTheJokerCampNamed(): void
+    {
+        $duelId = Uuid::v7();
+        $alice = $this->bettor('Alice');
+        $bob = $this->bettor('Bob');
+
+        // L'annonce d'un duel joker : deux camps comme un autre, et la marque
+        // qui dit lequel des deux tient le joker (#135).
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new DuelAnnounced(
+            $duelId,
+            $this->event->getId(),
+            $alice->getId(),
+            'Alice',
+            $bob->getId(),
+            'Bob',
+            $bob->getId(),
+        ));
+
+        $market = self::getContainer()->get(MarketRepository::class)
+            ->findOneBySubject(SubjectType::Duel, $duelId, MarketKind::Winner);
+
+        self::assertInstanceOf(Market::class, $market);
+
+        // Le camp du joker porte la mention, l'autre reste le pseudo nu : la
+        // salle parie sur les deux, et elle sait sur quoi elle parie.
+        self::assertSame(
+            ['Alice', 'Bob (joker)'],
+            \array_map(static fn (Outcome $outcome): string => $outcome->getLabel(), $market->getOutcomes()),
+        );
+
+        // Le camp reste celui du joueur : c'est son identifiant que la garde
+        // « on ne parie pas sur son duel » regarde, et le règlement aussi.
+        self::assertTrue($this->outcome($market, 'Bob (joker)')->getRefParticipantId()?->equals($bob->getId()));
     }
 
     #[TestDox("Un duel annoncé deux fois n'ouvre pas un second marché")]

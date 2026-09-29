@@ -43,7 +43,9 @@
                 {% for duel in duels %}
                     <p class="me__line tnum">
                         <span class="me__line-what">
-                            T{{ duel.round }} · {{ duel.opponent ? 'vs ' ~ duel.opponent : 'joker' }}
+                            {# Un duel joker porte un adversaire comme un autre (#135) ;
+                               seul un duel d'avant #135 n'en a pas. #}
+                            T{{ duel.round }} · {{ duel.opponent ? 'vs ' ~ camp(duel.opponent, duel.opponentHoldsJoker) : 'sans adversaire' }}{{ duel.holdsJoker ? ' · tu tiens le joker' }}
                         </span>
                         {% if duel.status.value == 'settled' %}
                             <span class="me__line-value{{ duel.won ? ' me__line-value--won' }}">

@@ -41,6 +41,8 @@ final readonly class PlayerHistoryReader implements PlayerHistoryReaderInterface
                     $mine ? $duel->getScoreB() : $duel->getScoreA(),
                     $mine ? $duel->getPointsA() : $duel->getPointsB(),
                     $duel->getWinner()?->getId()->equals($participant->getId()) ?? false,
+                    $duel->holdsJoker($participant),
+                    $opponent instanceof Participant && $duel->holdsJoker($opponent),
                 );
             },
             $this->duels->forPlayer($participant),

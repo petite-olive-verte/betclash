@@ -98,6 +98,7 @@ final readonly class RecordLeg
             $aWon ? $duel->getScoreB() : $duel->getScoreA(),
             $aWon ? $duel->getPointsA() : $duel->getPointsB(),
             $aWon ? $duel->getPointsB() : $duel->getPointsA(),
+            $duel->getJoker()?->getId(),
         );
     }
 }

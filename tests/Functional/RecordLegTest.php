@@ -22,6 +22,7 @@ use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\RoundStatus;
 use App\Module\Duels\Entity\Duel;
@@ -218,6 +219,67 @@ final class RecordLegTest extends KernelTestCase
             ->fetchFirstColumn('SELECT id FROM duel_leg'));
     }
 
+    #[TestDox('Un duel joker se saisit comme un autre, et son verdict nomme le camp joker')]
+    public function testAJokerDuelIsRecordedAndItsVerdictNamesTheJokerSide(): void
+    {
+        // Bob tient le joker en face d'Alice, que l'effectif impair laissait
+        // seule. Le duel se joue, se saisit et se règle comme un autre (#135).
+        $duel = $this->announceJoker();
+
+        self::getContainer()->get(RecordLeg::class)($duel, $this->alice);
+        self::getContainer()->get(RecordLeg::class)($duel, $this->bob);
+        self::getContainer()->get(RecordLeg::class)($duel, $this->alice);
+        self::getContainer()->get(RecordLeg::class)($duel, $this->alice);
+
+        self::assertSame(DuelStatus::Settled, $duel->getStatus());
+        self::assertSame($this->alice->getId()->toRfc4122(), $duel->getWinner()?->getId()->toRfc4122());
+
+        // Alice prend le barème de son 3–1 ; Bob, qui tient le joker, ne prend
+        // rien — ni point, ni jeton.
+        self::assertSame(3, $duel->getPointsA());
+        self::assertSame(0, $duel->getPointsB());
+
+        // Le verdict nomme le camp joker : c'est de là que Betting et le
+        // classement tirent qu'il n'a rien gagné.
+        $verdicts = SpyBus::of(DuelSettled::class);
+        self::assertCount(1, $verdicts);
+        self::assertTrue($verdicts[0]->jokerId?->equals($this->bob->getId()) ?? false);
+    }
+
+    #[TestDox('Le joker qui gagne son duel ne touche pas les dix jetons du terrain, et le marché se règle quand même')]
+    public function testAWinningJokerIsPaidNothingAndTheMarketSettlesAllTheSame(): void
+    {
+        $duel = $this->announceJoker();
+
+        // Chloé mise sur le camp de Bob : les deux camps du marché sont
+        // jouables, joker compris (#135).
+        $this->betsOn($this->chloe, $this->bob, 10, $this->marketOf($duel));
+
+        $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($duel, $this->bob);
+        $recordLeg($duel, $this->bob);
+        $recordLeg($duel, $this->bob);
+
+        self::assertSame(DuelStatus::Settled, $duel->getStatus());
+        self::assertTrue($duel->getWinner()?->getId()->equals($this->bob->getId()));
+
+        // « Ni point, ni jeton » : Bob tenait le joker, il ne touche pas le
+        // gain de terrain — aucune ligne n'est écrite pour ce duel.
+        $rewards = \array_values(\array_filter(
+            $this->entries(LedgerKind::DuelWon),
+            static fn (LedgerEntry $entry): bool => $entry->getReferenceId()?->equals($duel->getId()) ?? false,
+        ));
+
+        self::assertSame([], $rewards);
+
+        // Le marché, lui, se règle : la salle a parié, elle est payée.
+        $market = $this->marketOf($duel);
+
+        self::assertSame(MarketStatus::Settled, $market->getStatus());
+        self::assertTrue($market->getWinningOutcome()?->getRefParticipantId()?->equals($this->bob->getId()));
+        self::assertGreaterThan(100 - 10, $this->balance($this->chloe));
+    }
+
     private function records(Participant $winner): void
     {
         self::getContainer()->get(RecordLeg::class)($this->duel, $winner, $winner);
@@ -240,12 +302,34 @@ final class RecordLegTest extends KernelTestCase
 
     private function market(): Market
     {
+        return $this->marketOf($this->duel);
+    }
+
+    private function marketOf(Duel $duel): Market
+    {
         $market = self::getContainer()->get(MarketRepository::class)
-            ->findOneBySubject(SubjectType::Duel, $this->duel->getId(), MarketKind::Winner);
+            ->findOneBySubject(SubjectType::Duel, $duel->getId(), MarketKind::Winner);
 
         self::assertInstanceOf(Market::class, $market);
 
         return $market;
+    }
+
+    /**
+     * La mise posée sur le camp que porte un joueur, quel que soit son libellé :
+     * celui du joker en porte la mention, et ce n'est pas ce qu'on vérifie ici.
+     */
+    private function betsOn(Participant $bettor, Participant $camp, int $amount, Market $market): void
+    {
+        foreach ($market->getOutcomes() as $outcome) {
+            if ($outcome->getRefParticipantId()?->equals($camp->getId()) ?? false) {
+                self::getContainer()->get(PlaceBet::class)($bettor, $outcome, $amount);
+
+                return;
+            }
+        }
+
+        self::fail(\sprintf('Le marché n\'a pas de camp pour « %s ».', $camp->getNickname()));
     }
 
     /**
@@ -288,6 +372,43 @@ final class RecordLegTest extends KernelTestCase
             $this->bob->getId(),
             'Bob',
         ));
+
+        return $duel;
+    }
+
+    /**
+     * Le duel joker du test : Alice, que l'effectif impair laisse seule, contre
+     * Bob que l'application a nommé pour tenir le joker — camp B (#135). Son
+     * marché est ouvert comme celui d'un autre duel.
+     */
+    private function announceJoker(): Duel
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $phase = $this->event->getPhases()[0];
+        self::assertNotNull($phase);
+
+        // Un autre jeu que celui du premier tour : un jeu ne donne qu'un tour
+        // (#133), et la base le tient par une unicité.
+        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event)[1];
+
+        $round = Round::published($this->event, $phase, 2, $game->id);
+        $entityManager->persist($round);
+
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3, [], DuelSide::B);
+        $entityManager->persist($duel);
+        $entityManager->flush();
+
+        self::getContainer()->get(MessageBusInterface::class)->dispatch(new DuelAnnounced(
+            $duel->getId(),
+            $this->event->getId(),
+            $this->alice->getId(),
+            'Alice',
+            $this->bob->getId(),
+            'Bob',
+            $this->bob->getId(),
+        ));
+
+        SpyBus::forget();
 
         return $duel;
     }

@@ -127,9 +127,9 @@ final class PlayerRoundTest extends WebTestCase
         $this->opens('Alice');
 
         self::assertSelectorTextContains('#round-1', 'À venir');
-        // Le joker d'un effectif impair a sa ligne, sous le libellé que le
-        // cycle de vie porte déjà.
-        self::assertSelectorTextContains('#round-1', 'Joker');
+        // Le duel joker a sa ligne comme les autres, avec ses deux camps : ce
+        // qui le distingue est la mention à côté du pseudo qui le tient (#135).
+        self::assertSelectorTextContains('#round-1', '(joker)');
     }
 
     #[TestDox('Une ligne mène au marché de son duel')]
@@ -143,18 +143,19 @@ final class PlayerRoundTest extends WebTestCase
         self::assertSelectorExists('a.grid-duel[href*="/market/"]');
     }
 
-    #[TestDox("Un joker n'a pas de marché, donc pas de lien mort")]
-    public function testAJokerHasNoMarketAndThereforeNoDeadLink(): void
+    #[TestDox('Un duel joker a son marché, donc sa ligne mène quelque part')]
+    public function testAJokerDuelHasItsMarketAndThereforeItsLink(): void
     {
         $this->threePlayers();
         $this->publishARound();
 
         $this->opens('Alice');
 
-        // Trois joueurs : un duel, qui a son marché, et un joker qui n'en a
-        // pas. Une seule ligne est donc cliquable sur les deux.
+        // Trois joueurs : un duel et un duel joker, tous deux avec leur marché
+        // depuis #135. Les deux lignes mènent donc au leur — le tour n'a plus
+        // de trou dans le programme des paris.
         self::assertSelectorCount(2, '.grid-duel');
-        self::assertSelectorCount(1, 'a.grid-duel');
+        self::assertSelectorCount(2, 'a.grid-duel');
     }
 
     #[TestDox('Le score du duel en cours est lisible depuis la grille')]

@@ -26,19 +26,25 @@
                 {% set bucket = duel.status.value == 'announced' ? 'todo' : (duel.status.value == 'running' ? 'running' : 'done') %}
                 {% if bucket == tab %}
                     {% set shown = shown + 1 %}
-                    {% if duel.status.value == 'joker' %}
+                    {# Un duel joker se saisit comme un autre (#135) : il mène à la
+                       saisie, et la mention dit lequel des deux camps le tient.
+                       Seule une ligne d'avant #135, sans camp B, ne se saisit
+                       pas — la migration l'a annulée. #}
+                    {% if duel.participantB is null %}
                         <p class="row row--duel">
                             <span class="row__what">
                                 <span class="row__nickname">{{ duel.participantA.nickname }}</span><br>
-                                <span class="row__role row__role--under">Tour {{ duel.round.number }} · joker</span>
+                                <span class="row__role row__role--under">Tour {{ duel.round.number }} · sans adversaire</span>
                             </span>
-                            <span class="row__state">Joker</span>
+                            <span class="row__state">{{ duel.status.label }}</span>
                         </p>
                     {% else %}
                         <a class="row row--duel row--tap"
                            href="{{ path('desk_scoring_duel', {code: event.joinCode, duelId: duel.id}) }}">
                             <span class="row__what">
-                                <span class="row__nickname">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</span><br>
+                                <span class="row__nickname">
+                                    {{- camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} — {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) -}}
+                                </span><br>
                                 <span class="row__role row__role--under">
                                     Tour {{ duel.round.number }}{% if duel.position %} · passage {{ duel.position }}{% endif %}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
                                 </span>

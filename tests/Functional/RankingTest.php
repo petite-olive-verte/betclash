@@ -10,6 +10,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelSettled;
@@ -167,12 +168,45 @@ final class RankingTest extends KernelTestCase
         self::assertStringContainsString('Alice', $updates[0]->getData());
     }
 
+    #[TestDox('Un duel joker réglé ne compte que pour le joueur qui l\'affronte')]
+    public function testASettledJokerDuelOnlyCountsForThePlayerFacingIt(): void
+    {
+        // Alice, que l'effectif impair laisse seule, affronte Bob qui tient le
+        // joker. Alice gagne 3–1 (#135).
+        $this->settleJoker('Alice', 'Bob', 3, 1);
+
+        $snapshot = $this->snapshot();
+
+        // Pour Alice, le duel compte comme un autre : ses points, sa victoire,
+        // ses manches. Bob entre à son Buchholz, avec ses 0 point.
+        self::assertSame(3, $snapshot['Alice']['points']);
+        self::assertSame([1, 0], [$snapshot['Alice']['wins'], $snapshot['Alice']['losses']]);
+        self::assertSame([3, 1], [$snapshot['Alice']['legs_for'], $snapshot['Alice']['legs_against']]);
+        self::assertSame(0, $snapshot['Alice']['buchholz']);
+
+        // Bob tenait le joker : ni point, ni défaite, ni manche, et Alice
+        // n'entre pas à son Buchholz — ce duel ne compte pas pour lui.
+        self::assertSame(0, $snapshot['Bob']['points']);
+        self::assertSame([0, 0], [$snapshot['Bob']['wins'], $snapshot['Bob']['losses']]);
+        self::assertSame([0, 0], [$snapshot['Bob']['legs_for'], $snapshot['Bob']['legs_against']]);
+        self::assertSame(0, $snapshot['Bob']['buchholz']);
+    }
+
+    /**
+     * Le duel joker joué jusqu'à son verdict : `$joker` est celui des deux qui
+     * le tient, et il n'en tire rien (#135).
+     */
+    private function settleJoker(string $winner, string $joker, int $winnerLegs, int $loserLegs): Duel
+    {
+        return $this->settle($winner, $joker, $winnerLegs, $loserLegs, $joker);
+    }
+
     /**
      * Le duel joué jusqu'à son verdict, manche par manche : c'est le seul
      * chemin par lequel un duel se règle vraiment, donc le seul qui prouve le
      * branchement.
      */
-    private function settle(string $winner, string $loser, int $winnerLegs, int $loserLegs): Duel
+    private function settle(string $winner, string $loser, int $winnerLegs, int $loserLegs, ?string $joker = null): Duel
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
@@ -181,7 +215,13 @@ final class RankingTest extends KernelTestCase
         $catalogue = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event);
         $game = $catalogue[$this->rounds % \count($catalogue)];
 
-        $duel = Duel::announce($this->round($game->id), $this->players[$winner], $this->players[$loser], $game->id, 1, 3);
+        $jokerSide = match ($joker) {
+            null => null,
+            $winner => DuelSide::A,
+            default => DuelSide::B,
+        };
+
+        $duel = Duel::announce($this->round($game->id), $this->players[$winner], $this->players[$loser], $game->id, 1, 3, [], $jokerSide);
         $entityManager->persist($duel);
         $entityManager->flush();
 

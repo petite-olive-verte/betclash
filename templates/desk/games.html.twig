@@ -27,8 +27,8 @@
                    jour J reste celui de la génération. #}
                 {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel, donc
                 {{ reading.rounds }} tour{{ reading.rounds > 1 ? 's' }} ·
-                {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }}
-                {{- reading.hasJoker ? ' et un joker' }} par tour
+                {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }} par tour
+                {{- reading.hasJoker ? ', dont un duel joker,' }}
                 à {{ reading.players }} joueur{{ reading.players > 1 ? 's' }}.
             </p>
 

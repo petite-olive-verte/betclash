@@ -37,8 +37,11 @@ final readonly class RoundPreview
     /** Le pseudo d'un joueur, ou son identifiant si la partie a changé sous nos pieds. */
     public function nicknameOf(?string $participantId): string
     {
+        // Plus aucun duel n'a de camp nul depuis #135 : la place vide est
+        // pourvue avant que l'aperçu la voie. Le tiret reste pour ne pas
+        // imprimer « null » si jamais elle revenait.
         if (null === $participantId) {
-            return 'Joker';
+            return '—';
         }
 
         return $this->nicknames[$participantId] ?? $participantId;

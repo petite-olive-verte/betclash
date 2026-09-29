@@ -2,15 +2,16 @@
    « à venir », « en cours », « terminé », « annulé »).
 
    La ligne est un lien quand le duel a un marché, et une simple carte sinon :
-   un joker et un duel annulé n'ont nulle part où mener (récit 4). #}
+   un duel annulé n'a nulle part où mener (récit 4). #}
 {# Le lien existe dès qu'il y a un marché, même fermé ou réglé : la page
    marché sait se rendre dans tous ses états, et c'est là qu'on relit ce que la
-   salle avait misé. Un joker n'en a pas, un duel annulé avant l'ouverture non
-   plus — ceux-là ne sont pas des liens. #}
+   salle avait misé. Un duel annulé avant l'ouverture n'en a pas — celui-là
+   n'est pas un lien. Un duel joker, lui, en a un comme un autre (#135). #}
 {# Sa propre carte l'invite à regarder, pas à miser : on ne parie pas sur son
    propre duel, et lui proposer l'action que Betting refuserait la lui ferait
    découvrir en la heurtant (`GridDuel::involves()`, #95). Le libellé ne dépend
-   pas de l'état de son duel — un état futur ne doit pas rouvrir le défaut. #}
+   pas de l'état de son duel — un état futur ne doit pas rouvrir le défaut.
+   Le porteur du joker est couvert par là même : il est un des deux camps. #}
 {% set market = markets[duel.duelId] ?? null %}
 {% set clickable = market is not null %}
 {% set mine = duel.involves(me) %}
@@ -20,28 +21,31 @@
     {%- if clickable %} href="{{ path('market', {code: event.joinCode, id: market}) }}"{% endif %}>
     <span class="grid-duel__top">
         <span class="grid-duel__where">
-            {{- duel.position ? 'Passage ' ~ duel.position : (duel.isJoker ? 'Joker' : '—') -}}
+            {{- duel.position ? 'Passage ' ~ duel.position : '—' -}}
         </span>
         <span class="badge {{ duel.status.value == 'running' ? 'badge--live' : 'badge--quiet' }}">
             {{- duel.status.label -}}
         </span>
     </span>
 
-    {% if duel.isJoker %}
-        <span class="grid-duel__tally">
-            <span class="grid-duel__side">{{ avatar_glyph(duel.avatarA) }} {{ duel.playerA }}</span>
-            <span class="grid-duel__score">—</span>
-            <span class="grid-duel__side grid-duel__side--right">joker</span>
+    {# Le camp B ne manque que sur une ligne d'avant #135 — un joker d'alors, que
+       la migration a annulé faute d'adversaire. Elle se lit encore, sans
+       prétendre à un face-à-face qu'elle n'a pas eu. #}
+    <span class="grid-duel__tally">
+        <span class="grid-duel__side">
+            {{- avatar_glyph(duel.avatarA) }} {{ camp(duel.playerA, duel.holdsJoker(duel.playerAId)) -}}
         </span>
-    {% else %}
-        <span class="grid-duel__tally">
-            <span class="grid-duel__side">{{ avatar_glyph(duel.avatarA) }} {{ duel.playerA }}</span>
-            <span class="grid-duel__score tnum">
-                {{- duel.hasScore ? duel.scoreA ~ ' – ' ~ duel.scoreB : 'vs' -}}
-            </span>
-            <span class="grid-duel__side grid-duel__side--right">{{ duel.playerB }} {{ avatar_glyph(duel.avatarB) }}</span>
+        <span class="grid-duel__score tnum">
+            {{- duel.hasScore ? duel.scoreA ~ ' – ' ~ duel.scoreB : 'vs' -}}
         </span>
-    {% endif %}
+        <span class="grid-duel__side grid-duel__side--right">
+            {%- if duel.playerB -%}
+                {{- camp(duel.playerB, duel.holdsJoker(duel.playerBId)) }} {{ avatar_glyph(duel.avatarB) -}}
+            {%- else -%}
+                —
+            {%- endif -%}
+        </span>
+    </span>
 
     {% if clickable %}
         <span class="grid-duel__cta">{{ duel.status.value == 'announced' and not mine ? 'Parier sur ce duel' : 'Voir le marché' }} →</span>

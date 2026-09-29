@@ -8,9 +8,13 @@ use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Core\Domain\JoinCode;
+use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Entity\Round;
+use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
@@ -176,6 +180,75 @@ final class DeskRoundTest extends WebTestCase
         self::assertSame([], $this->rounds());
     }
 
+    #[TestDox("L'aperçu nomme le joueur qui tiendra le joker, et le nom tient jusqu'à la publication")]
+    public function testThePreviewNamesTheJokerHolderAndTheNameHoldsUntilPublication(): void
+    {
+        $this->anOddField();
+        $this->takesTheDesk();
+        $this->generates();
+
+        // Récit 1 : le commissaire lit le nom avant d'annoncer à la salle. Cinq
+        // joueurs, donc trois duels, dont un porte la mention.
+        $crawler = $this->client->getCrawler();
+
+        self::assertCount(3, $crawler->filter('.row--duel'));
+
+        $named = $crawler->filter('.row__nickname')->reduce(
+            static fn (Crawler $row): bool => \str_contains($row->text(), '(joker)'),
+        );
+
+        self::assertCount(1, $named, "L'aperçu ne nomme pas celui qui tiendra le joker.");
+
+        $announced = \trim($named->text());
+
+        // Récit 7 : recharger la page ne redistribue rien — c'est le même nom
+        // que le commissaire vient d'annoncer.
+        $this->client->request('GET', '/e/'.$this->code.'/desk/round/preview');
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString($announced, $this->client->getCrawler()->filter('.list')->text());
+
+        // Et la publication recopie ce nom, elle ne retire pas.
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+
+        $holder = $this->jokerHolderInBase();
+
+        self::assertStringContainsString($holder, $announced, 'Le joker publié n\'est pas celui que l\'aperçu annonçait.');
+    }
+
+    #[TestDox("L'aperçu déclare le joueur qui reprend le joker, plutôt que de le taire")]
+    public function testThePreviewDeclaresThePlayerTakingTheJokerAgain(): void
+    {
+        // Trois joueurs : à chaque tour l'un est seul et ne peut pas tenir son
+        // propre joker, donc il ne reste que deux candidats. Les deux premiers
+        // tours les servent chacun une fois ; au troisième, la reprise est
+        // inévitable — et elle se **déclare** (récit 8, #135).
+        $this->withdraws('Alice');
+        $this->takesTheDesk();
+
+        $this->publishes(1);
+        $this->publishes(2);
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $this->client->submitForm('Générer le tour 3');
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+
+        // Deux relaxations ce tour-là, et l'aperçu les dit toutes les deux :
+        // la paire qui revient — un duel joker est une rencontre — et le joker
+        // repris. On lit l'ensemble, pas seulement la première ligne.
+        $notices = $this->client->getCrawler()->filter('.notice')->each(
+            static fn (Crawler $notice): string => $notice->text(),
+        );
+
+        self::assertNotEmpty(\array_filter(
+            $notices,
+            static fn (string $notice): bool => \str_contains($notice, 'reprend le joker'),
+        ), 'L\'aperçu tait la reprise du joker : '.\implode(' | ', $notices));
+    }
+
     #[TestDox("L'aperçu survit à un aller-retour par la liste des tours")]
     public function testThePreviewSurvivesARoundTripThroughTheRoundList(): void
     {
@@ -338,6 +411,50 @@ final class DeskRoundTest extends WebTestCase
         $entityManager->clear();
 
         return self::getContainer()->get(RoundRepository::class)->findBy([]);
+    }
+
+    /**
+     * Un cinquième joueur, promu comme le commissaire le ferait : l'effectif
+     * devient impair, donc le tour porte un duel joker (#135). Le décor en
+     * compte quatre, et quatre joueurs n'en laissent aucun seul.
+     */
+    private function anOddField(): void
+    {
+        $this->client->getCookieJar()->clear();
+        $this->joins('Émile');
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $emile = self::getContainer()->get(ParticipantRepository::class)->findOneBy(['nickname' => 'Émile']);
+        self::assertInstanceOf(Participant::class, $emile);
+        $emile->setRole(ParticipantRole::Player);
+        $entityManager->flush();
+    }
+
+    /** Le pseudo de celui qui tient le joker du tour publié. */
+    private function jokerHolderInBase(): string
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        foreach (self::getContainer()->get(DuelRepository::class)->findAll() as $duel) {
+            $holder = $duel->getJoker();
+
+            if ($holder instanceof Participant) {
+                return $holder->getNickname();
+            }
+        }
+
+        self::fail('Le tour publié n\'a pas de duel joker.');
+    }
+
+    /** Un forfait posé comme le commissaire le ferait, pour changer l'effectif. */
+    private function withdraws(string $nickname): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $participant = self::getContainer()->get(ParticipantRepository::class)->findOneBy(['nickname' => $nickname]);
+        self::assertInstanceOf(Participant::class, $participant);
+        $participant->withdraw();
+        $entityManager->flush();
     }
 
     private function generates(): void

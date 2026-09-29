@@ -21,6 +21,15 @@ services:
     # tests puissent vérifier ce qui est émis (doc/01-architecture.md §3).
     App\Tests\Support\SpyBus: ~
 
+    # Le tirage au sort du joker est figé : il prend le premier candidat, comme
+    # le domaine le fait sans tirage fourni (#135). Sans ça, le nom du joker
+    # changerait d'une exécution à l'autre, et avec lui l'histoire des
+    # rencontres — les traversées qui comptent les revanches deviendraient
+    # vertes ou rouges au hasard.
+    App\Module\Duels\Domain\JokerDraw: '@App\Tests\Support\FixedJokerDraw'
+
+    App\Tests\Support\FixedJokerDraw: ~
+
     # Une partie des services du marché n'a pas encore d'appelant : l'ouverture
     # et la clôture arrivent avec les duels (MVP-13, MVP-14).
     # Sans cette redéclaration publique, le conteneur les retirerait à la

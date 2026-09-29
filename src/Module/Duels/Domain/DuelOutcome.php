@@ -17,6 +17,10 @@ use App\Module\Duels\Domain\Exception\InvalidDuel;
  * La forme est celle du verdict : vainqueur d'abord. Il n'y a pas de duel nul
  * — le format se joue en manches gagnantes — donc pas de troisième cas à
  * traiter dans le calcul.
+ *
+ * Un duel **joker** s'y range comme un autre, à ceci près qu'il nomme celui de
+ * ses deux joueurs qui tenait le joker : le résultat devient alors asymétrique,
+ * et le classement n'en crédite qu'un seul camp (#135).
  */
 final readonly class DuelOutcome
 {
@@ -27,6 +31,12 @@ final readonly class DuelOutcome
         public int $loserLegs,
         public int $winnerPoints,
         public int $loserPoints,
+        /**
+         * Celui des deux qui tenait le joker, quand c'était un duel joker
+         * (#135) : il n'en tire ni point, ni victoire, ni manche, et le duel
+         * n'entre pas à son Buchholz.
+         */
+        public ?string $jokerId = null,
     ) {
         if ('' === $winnerId || '' === $loserId) {
             throw new InvalidDuel('Un duel réglé nomme ses deux joueurs.');
@@ -34,6 +44,10 @@ final readonly class DuelOutcome
 
         if ($winnerId === $loserId) {
             throw new InvalidDuel('Un duel oppose deux joueurs, pas un joueur à lui-même.');
+        }
+
+        if (null !== $jokerId && $jokerId !== $winnerId && $jokerId !== $loserId) {
+            throw new InvalidDuel('Le joker d\'un duel est un de ses deux joueurs.');
         }
 
         if ($winnerLegs <= $loserLegs) {

@@ -20,8 +20,8 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
  * Les tours partent du plus récent : c'est celui sur lequel on parie. Au sein
  * d'un tour, l'ordre suit l'état — en cours, à venir, puis ce qui est joué —
  * et l'ordre de passage départage : c'est la file du tour, celle dans laquelle
- * les duels s'enchaînent (#99). Un joker attend son passage avec les duels
- * annoncés : il se joue lui aussi (#123).
+ * les duels s'enchaînent (#99). Un duel joker s'y range comme un autre : depuis
+ * #135 il a deux camps, un score et un marché.
  *
  * Les duels **annulés** sont affichés : doc/14-design-brief.md §7 en fait une
  * variante de la carte de duel, et les requêtes qui les écartent portent sur
@@ -36,12 +36,7 @@ final readonly class RoundGridReader implements RoundGridReaderInterface
      */
     private const array ORDER = [
         DuelStatus::Running->value => 0,
-        // Le joker partage le rang de l'annoncé : il se joue, donc il attend son
-        // passage comme les autres, et c'est la position qui les départage. Il
-        // reste ainsi « dans la grille, à son passage » (#123) — l'exempt
-        // d'avant, qui ne passait pas, fermait la liste.
         DuelStatus::Announced->value => 1,
-        DuelStatus::Joker->value => 1,
         DuelStatus::Settled->value => 2,
         DuelStatus::Cancelled->value => 3,
     ];
@@ -92,6 +87,7 @@ final readonly class RoundGridReader implements RoundGridReaderInterface
                 $duel->getPosition(),
                 $duel->getScoreA(),
                 $duel->getScoreB(),
+                $duel->getJoker()?->getId()->toRfc4122(),
             ),
             $duels,
         );

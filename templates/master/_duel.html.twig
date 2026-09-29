@@ -15,7 +15,7 @@
 
             <div class="master-duel__faces">
                 {{ include('master/_face.html.twig', {
-                    name: duel.playerA, avatar: duel.avatarA,
+                    name: camp(duel.playerA, duel.holdsJoker(duel.playerAId)), avatar: duel.avatarA,
                     rank: ranks[duel.playerAId] ?? null,
                     won: duel.hasWon(duel.playerAId), points: duel.pointsA,
                 }) }}
@@ -29,7 +29,7 @@
                 </div>
 
                 {{ include('master/_face.html.twig', {
-                    name: duel.playerB, avatar: duel.avatarB,
+                    name: camp(duel.playerB, duel.holdsJoker(duel.playerBId)), avatar: duel.avatarB,
                     rank: ranks[duel.playerBId] ?? null,
                     won: duel.hasWon(duel.playerBId), points: duel.pointsB,
                 }) }}

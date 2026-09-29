@@ -35,10 +35,12 @@ final class CatalogueReadingTest extends TestCase
         self::assertSame(0, (new CatalogueReading(8, 0, 0))->rounds());
     }
 
-    #[TestDox('L\'effectif impair laisse un joker par tour')]
-    public function testAnOddFieldLeavesOneJokerPerRound(): void
+    #[TestDox('L\'effectif impair porte un duel joker, compté avec les autres')]
+    public function testAnOddFieldCarriesAJokerDuelCountedWithTheOthers(): void
     {
-        self::assertTrue((new CatalogueReading(8, 5, 2))->hasJoker());
+        // À cinq joueurs, le tour porte trois duels — deux paires du cercle et
+        // le duel joker, qui compte comme les autres depuis #135.
+        self::assertTrue((new CatalogueReading(8, 5, 3))->hasJoker());
         self::assertFalse((new CatalogueReading(8, 4, 2))->hasJoker());
         self::assertFalse((new CatalogueReading(8, 1, 0))->hasJoker());
     }

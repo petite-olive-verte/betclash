@@ -261,6 +261,20 @@ final class PlaceBetTest extends KernelTestCase
         self::getContainer()->get(PlaceBet::class)($this->alice, $this->outcome($market, 'Bob'), 10);
     }
 
+    #[TestDox('Le porteur du joker ne parie pas sur le duel qu\'il tient')]
+    public function testTheJokerHolderDoesNotBetOnTheDuelTheyHold(): void
+    {
+        // Le marché d'un duel joker : Bob tient le joker, et son camp le dit.
+        // La garde ne lit pas la mention, elle lit l'identifiant du camp — le
+        // porteur du joker est donc couvert sans ligne nouvelle (#135).
+        $market = $this->openJoker();
+
+        $this->expectException(BetRefused::class);
+        $this->expectExceptionMessageMatches('/ton duel/');
+
+        self::getContainer()->get(PlaceBet::class)($this->bob, $this->outcome($market, 'Alice'), 10);
+    }
+
     #[TestDox('Un marché fermé refuse les mises')]
     public function testAClosedMarketRefusesStakes(): void
     {
@@ -407,6 +421,21 @@ final class PlaceBetTest extends KernelTestCase
             [
                 OutcomeDraft::player('Alice', $this->alice->getId()),
                 OutcomeDraft::player('Bob', $this->bob->getId()),
+            ],
+        );
+    }
+
+    /** Le marché d'un duel joker : Bob tient le joker, Alice lui fait face. */
+    private function openJoker(): Market
+    {
+        return self::getContainer()->get(OpenMarket::class)(
+            $this->event,
+            SubjectType::Duel,
+            Uuid::v7(),
+            MarketKind::Winner,
+            [
+                OutcomeDraft::player('Alice', $this->alice->getId()),
+                OutcomeDraft::player('Bob (joker)', $this->bob->getId()),
             ],
         );
     }

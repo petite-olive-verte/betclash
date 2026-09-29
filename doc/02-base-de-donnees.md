@@ -151,7 +151,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | nickname | varchar(24) | UNIQUE (event_id, lower(nickname)) |
 | avatar | varchar(32) | identifiant d'avatar prédéfini |
 | role | enum `player · spectator` | un spectateur parie mais ne joue pas |
-| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels en suspens sont **annulés**, pas transformés en jokers (MVP-19 — l'adversaire se retrouve simplement sans duel ce tour-ci, et le round-robin suivant se recompose sans le partant) |
+| status | enum `active · withdrawn · kicked` | `withdrawn` = forfait (blessure) : ses duels en suspens sont **annulés**, et aucun joker n'est refabriqué (MVP-19 — l'adversaire se retrouve simplement sans duel ce tour-ci, et le round-robin suivant se recompose sans le partant ; vaut aussi pour le duel qu'il tenait en joker, #135) |
 | joined_at | timestamptz | |
 | last_seen_at | timestamptz | présence dans le lobby |
 | recovery_nonce | varchar(32) nullable | jeton du lien de reprise en cours, effacé dès qu'il a servi (ADR-014) |
@@ -204,8 +204,9 @@ Contraintes : UNIQUE (phase_id, number), qui tient la course de deux publication
 | event_id, round_id | uuid | |
 | participant_a_id, participant_b_id | uuid FK | `a < b` (UUID) pour l'unicité ; CHECK a ≠ b |
 | game_id | uuid | → `game_game`, sans FK inter-module ; **copié du tour** à l'annonce, comme `legs_to_win` l'est de la config |
-| position | smallint nullable | le rang du duel dans la file du tour, 1..n, **joker compris** ; nullable par héritage — les exempts d'avant #123 n'en ont pas, tout duel posé depuis en porte une |
-| status | enum `announced · betting_open · running · settled · cancelled · joker` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 ; `joker` remplace `bye` (#123, migration `UPDATE`) |
+| position | smallint nullable | le rang du duel dans la file du tour, 1..n, **duel joker compris** ; nullable par héritage — les exempts d'avant #123 n'en ont pas, tout duel posé depuis en porte une |
+| status | enum `announced · betting_open · running · settled · cancelled` | machine à états, [03-flow-partie.md](03-flow-partie.md) §3 ; `joker` a disparu — un duel joker vit comme un autre (#135, migration `UPDATE` vers `cancelled`) |
+| joker_side | enum `a · b` nullable | le camp qui **tient le joker**, nul pour un duel ordinaire (#135) ; sans contrainte en base, l'énumération PHP la tient |
 | legs_to_win | smallint | copié de la config à la création (le duel reste juste si la config change) |
 | winner_id | uuid nullable | |
 | score_a, score_b | smallint | manches gagnées |
@@ -219,7 +220,8 @@ Contraintes : UNIQUE (phase_id, number), qui tient la course de deux publication
 Contraintes :
 - « Jamais deux fois le même adversaire » n'est **pas** une contrainte de base, et n'en a jamais eu : c'est une **préférence**, que la rotation du cercle sert par construction tant que le catalogue ne la dépasse pas (doc/08-appariement-suisse.md §3). Elle tombe quand le catalogue boucle le cercle, ou quand l'effectif change — forfait, retardataire — et la répétition est alors **déclarée** dans la colonne `relaxations`, jamais silencieuse (§4).
 - « Jamais deux fois le même jeu » est vérifiée au niveau du **tour**, par `Duels\Service\UnplayedGames`, que `GenerateRound` et `PublishRound` interrogent tous les deux, et l'unique `(event_id, game_id)` la tient en base.
-- Un **joker** est un duel à `participant_b_id` nul, dans l'état terminal `joker` (#123). Il porte le jeu du tour et sa position : il passe comme les autres, et ne compte pour rien. Il porte aussi ses relaxations : un catalogue plus long que le cercle le fait reprendre à quelqu'un, et cette reprise se déclare (#133).
+- Un **duel joker** est un duel à deux camps comme un autre, marqué par `joker_side` (#135, ADR-027). Il porte le jeu du tour, sa position, son marché, ses manches et son vainqueur. C'est la marque, et elle seule, qui dit lequel des deux joue sans enjeu : ce camp-là ne marque ni point, ni jeton, et n'entre au Buchholz de personne. Il porte aussi ses relaxations : `repeated_joker` déclare un joueur qui **tient** le joker une deuxième fois (#133, dont #135 a changé le sujet).
+- Un `participant_b_id` **nul** ne se rencontre plus que sur une ligne d'avant #135 — un joker d'alors, sans adversaire, que la migration a passé en `cancelled` avec un motif qui le nomme. Aucun duel neuf n'en porte : `Duel::announce()` exige ses deux joueurs.
 
 ### `duel_leg` — manche
 
@@ -242,7 +244,7 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 | event_id, participant_id | uuid, PK composite |
 | points | int |
 | wins, losses, legs_for, legs_against | int |
-| buchholz | numeric | départage (somme des points des adversaires rencontrés) ; un joker n'est pas un adversaire, il n'y entre pas |
+| buchholz | numeric | départage (somme des points des adversaires rencontrés) ; celui qui **tient** le joker y entre pour le joueur qu'il affronte — ce duel compte pour ce dernier —, et le joueur seul n'entre pas dans le sien (#135, ADR-027, qui écarte la proposition inverse) |
 | rank | int |
 | computed_at | timestamptz |
 

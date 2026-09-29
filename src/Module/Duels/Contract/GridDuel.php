@@ -41,6 +41,8 @@ final readonly class GridDuel
         public ?int $position,
         public int $scoreA,
         public int $scoreB,
+        /** Le camp qui tient le joker, nul pour un duel ordinaire (#135). */
+        public ?string $jokerId = null,
     ) {
     }
 
@@ -57,10 +59,16 @@ final readonly class GridDuel
         return $participantId === $this->playerAId || $participantId === $this->playerBId;
     }
 
-    /** Un joker n'a pas d'adversaire : ni score à montrer, ni marché où miser. */
+    /** Un des deux camps tient-il le joker ? */
     public function isJoker(): bool
     {
-        return DuelStatus::Joker === $this->status;
+        return null !== $this->jokerId;
+    }
+
+    /** Ce camp-là est-il celui qui tient le joker ? La grille le dit à côté du pseudo. */
+    public function holdsJoker(?string $participantId): bool
+    {
+        return null !== $this->jokerId && $participantId === $this->jokerId;
     }
 
     /** Le score n'a de sens qu'une fois la première manche jouée. */

@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}{% endblock %}
+{% block title %}{{ camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} — {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) }}{% endblock %}
 
 {% block body %}
     {# Artboard « Desk · Saisie duel » : le score en géant, deux boutons pleine
@@ -9,9 +9,11 @@
         <a class="market__back" href="{{ path('desk_scoring', {code: event.joinCode}) }}">‹ Duels à saisir</a>
 
         <div class="tally">
-            <span class="tally__name tally__name--a">{{ duel.participantA.nickname }}</span>
+            {# La mention à côté du pseudo, pour que le greffier ne se trompe pas
+               de bouton : c'est le seul signe qui distingue un duel joker (#135). #}
+            <span class="tally__name tally__name--a">{{ camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }}</span>
             <span class="tally__score">{{ duel.scoreA }} – {{ duel.scoreB }}</span>
-            <span class="tally__name">{{ duel.participantB.nickname }}</span>
+            <span class="tally__name">{{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) }}</span>
         </div>
         <p class="tally__meta">
             manches · {{ game ?? 'jeu à confirmer' }}{% if duel.position %} · passage {{ duel.position }}{% endif %}
@@ -23,8 +25,8 @@
             <div class="card">
                 <p class="card__title">{{ duel.winner.nickname }} gagne</p>
                 <p class="card__text">
-                    {{ duel.participantA.nickname }} {{ duel.pointsA }} pt{{ duel.pointsA > 1 ? 's' }} ·
-                    {{ duel.participantB.nickname }} {{ duel.pointsB }} pt{{ duel.pointsB > 1 ? 's' }}.
+                    {{ camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} {{ duel.pointsA }} pt{{ duel.pointsA > 1 ? 's' }} ·
+                    {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) }} {{ duel.pointsB }} pt{{ duel.pointsB > 1 ? 's' }}.
                     Le marché est réglé.
                 </p>
             </div>
@@ -37,7 +39,7 @@
                            mène d'abord à l'écran qui dit ce qu'elle engage. #}
                         <a class="tap" href="{{ path('desk_scoring_confirm', {code: event.joinCode, duelId: duel.id, winnerId: player.id}) }}">
                             <span class="tap__lead">Manche pour</span>
-                            <span class="tap__name">{{ player.nickname }}</span>
+                            <span class="tap__name">{{ camp(player.nickname, duel.holdsJoker(player)) }}</span>
                         </a>
                     {% else %}
                         <form class="taps__form" method="post"
@@ -47,7 +49,7 @@
                             <input type="hidden" name="version" value="{{ duel.version }}">
                             <button class="tap" type="submit">
                                 <span class="tap__lead">Manche pour</span>
-                                <span class="tap__name">{{ player.nickname }}</span>
+                                <span class="tap__name">{{ camp(player.nickname, duel.holdsJoker(player)) }}</span>
                             </button>
                         </form>
                     {% endif %}

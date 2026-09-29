@@ -232,8 +232,8 @@ final class PlayerDuelTest extends WebTestCase
         self::assertSelectorNotExists('.focus__tokens');
     }
 
-    #[TestDox('Le joker du tour a sa carte à lui')]
-    public function testTheJokerOfTheRoundHasItsOwnCard(): void
+    #[TestDox('Le duel joker se lit des deux côtés : un adversaire nommé, et la mention pour qui le tient')]
+    public function testTheJokerDuelReadsFromBothSides(): void
     {
         $this->joins('Alice');
         $this->joins('Bob');
@@ -244,14 +244,18 @@ final class PlayerDuelTest extends WebTestCase
 
         self::assertCount(1, $jokers);
 
-        $this->opens($jokers[0]->getParticipantA()->getNickname());
+        $joker = $jokers[0];
+        $holder = $joker->getJoker();
+        self::assertInstanceOf(Participant::class, $holder);
 
-        // Pas de repos : l'écran dit qu'il joue, et son joker porte son jeu et
-        // son passage comme n'importe quel duel annoncé (#123).
-        self::assertSelectorTextContains('#ton-duel', 'Tu affrontes le joker');
-        self::assertSelectorTextContains('.focus__game', $this->gameOf($jokers[0]));
+        // Le joueur que l'effectif impair laissait seul : il a un adversaire
+        // nommé, et son duel porte son jeu et son passage (#135).
+        $this->opens($joker->getParticipantA()->getNickname());
+
+        self::assertSelectorTextContains('.focus__opponent', $holder->getNickname());
+        self::assertSelectorTextContains('.focus__opponent', '(joker)');
+        self::assertSelectorTextContains('.focus__game', $this->gameOf($joker));
         self::assertSelectorTextContains('.focus__table', 'Passage 1');
-        self::assertSelectorNotExists('.focus__opponent');
     }
 
     /** Un tour composé et publié, comme le ferait le desk du commissaire. */

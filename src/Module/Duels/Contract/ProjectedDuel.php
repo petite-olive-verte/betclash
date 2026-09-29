@@ -21,6 +21,10 @@ use App\Module\Duels\Domain\DuelStatus;
  *
  * Le marché n'y est pas : sa localisation appartient à Betting, et l'écran
  * compose les deux (doc/01-architecture.md §3.4).
+ *
+ * Il porte en revanche le camp qui tient le joker (#135) : le mur projette un
+ * duel joker comme un autre, et la salle doit lire qu'un des deux joue sans
+ * enjeu — le bandeau des cotes, juste en dessous, le dit déjà.
  */
 final readonly class ProjectedDuel
 {
@@ -41,6 +45,8 @@ final readonly class ProjectedDuel
         public ?string $winnerId,
         public int $pointsA,
         public int $pointsB,
+        /** Le camp qui tient le joker, nul pour un duel ordinaire (#135). */
+        public ?string $jokerId = null,
     ) {
     }
 
@@ -48,5 +54,11 @@ final readonly class ProjectedDuel
     public function hasWon(string $participantId): bool
     {
         return null !== $this->winnerId && $this->winnerId === $participantId;
+    }
+
+    /** Ce camp-ci tient-il le joker ? Le mur pose la mention à côté du pseudo. */
+    public function holdsJoker(string $participantId): bool
+    {
+        return null !== $this->jokerId && $this->jokerId === $participantId;
     }
 }

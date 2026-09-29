@@ -10,9 +10,12 @@ namespace App\Module\Duels\Domain;
  * ```
  * announced ──▶ running ──▶ settled
  *     │             └──────────┐
- *     ├──────────────────────▶ cancelled ◀── settled (annulation après coup)
- *     └──▶ joker
+ *     └──────────────────────▶ cancelled ◀── settled (annulation après coup)
  * ```
+ *
+ * L'état `joker` a disparu avec #135 : un duel joker se joue, se saisit et se
+ * règle comme un autre, et c'est `duel_duel.joker_side` qui dit lequel de ses
+ * deux camps tient le joker.
  *
  * `betting_open` n'en fait pas partie, et c'est une décision du §3 : l'état du
  * marché appartient à Betting, et l'écran compose les deux.
@@ -23,10 +26,9 @@ enum DuelStatus: string
     case Running = 'running';
     case Settled = 'settled';
     case Cancelled = 'cancelled';
-    case Joker = 'joker';
 
     /**
-     * Les duels qui restent à jouer : ni réglés, ni annulés, ni jokers.
+     * Les duels qui restent à jouer : ni réglés, ni annulés.
      *
      * Ce sont ceux qu'une clôture de phase ou un forfait emporte, et ceux que
      * le desk propose d'arrêter. La liste vit ici plutôt que recopiée dans
@@ -55,7 +57,7 @@ enum DuelStatus: string
             // Le match arrangé découvert le dimanche : rare, et par commande
             // console (doc/13-tickets.md §1).
             self::Settled => [self::Cancelled],
-            self::Cancelled, self::Joker => [],
+            self::Cancelled => [],
         };
     }
 
@@ -66,7 +68,6 @@ enum DuelStatus: string
             self::Running => 'En cours',
             self::Settled => 'Terminé',
             self::Cancelled => 'Annulé',
-            self::Joker => 'Joker',
         };
     }
 }

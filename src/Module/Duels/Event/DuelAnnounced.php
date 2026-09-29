@@ -14,7 +14,8 @@ use Symfony\Component\Uid\Uuid;
  * un module ne traverse pas la frontière d'un autre, même pour un libellé
  * (doc/01-architecture.md §3.4). Ce sont eux qui deviennent les deux camps.
  *
- * Un joker n'annonce rien : sans adversaire, il n'y a pas de marché.
+ * Un duel joker s'annonce comme un autre depuis #135 : il a deux camps, donc
+ * un marché, et l'annonce dit lequel des deux tient le joker.
  */
 final readonly class DuelAnnounced
 {
@@ -25,6 +26,11 @@ final readonly class DuelAnnounced
         public string $nicknameA,
         public Uuid $participantBId,
         public string $nicknameB,
+        /**
+         * Celui des deux camps qui tient le joker, quand ce duel en a un
+         * (#135) : Betting s'en sert pour le libeller, rien de plus.
+         */
+        public ?Uuid $jokerId = null,
     ) {
     }
 }

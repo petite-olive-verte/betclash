@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Confirmer — {{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}{% endblock %}
+{% block title %}Confirmer — {{ camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} — {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) }}{% endblock %}
 
 {% block body %}
     {# Artboard « Desk · Confirmation » : le verdict au centre, ce qu'il
@@ -13,9 +13,11 @@
             <p class="verdict__score">{{ verdict.legsA }} – {{ verdict.legsB }}</p>
             <p class="verdict__meta">
                 {{ game ?? 'jeu à confirmer' }}{% if duel.position %} · passage {{ duel.position }}{% endif %}<br>
-                {{ duel.participantA.nickname }} +{{ verdict.pointsA }} pt{{ verdict.pointsA > 1 ? 's' }} ·
-                {{ duel.participantB.nickname }} +{{ verdict.pointsB }} pt{{ verdict.pointsB > 1 ? 's' }} ·
-                {{ winner.nickname }} +{{ reward }} jetons · le marché se règle
+                {# Les points sont ceux que le duel va écrire, joker déduit, et non
+                   ceux du barème nu : le greffier confirme ce qui se passera (#135). #}
+                {{ camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} +{{ pointsA }} pt{{ pointsA > 1 ? 's' }} ·
+                {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) }} +{{ pointsB }} pt{{ pointsB > 1 ? 's' }} ·
+                {% if reward > 0 %}{{ winner.nickname }} +{{ reward }} jetons · {% endif %}le marché se règle
             </p>
         </div>
 

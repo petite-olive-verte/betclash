@@ -46,12 +46,17 @@
                 </span>
             </form>
 
+            {# Un duel joker s'épingle comme un autre depuis #135 : il est
+               projetable. Seule une ligne d'avant #135, sans camp B, ne peut pas
+               l'être — le mur ne sait pas montrer un face-à-face à un seul. #}
             {% for duel in duels %}
-                {% if not duel.isJoker %}
+                {% if duel.playerB %}
                     <form class="row" method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                         <input type="hidden" name="duel" value="{{ duel.duelId }}">
-                        <span class="row__nickname">{{ duel.playerA }} — {{ duel.playerB }}</span>
+                        <span class="row__nickname">
+                            {{- camp(duel.playerA, duel.holdsJoker(duel.playerAId)) }} — {{ camp(duel.playerB, duel.holdsJoker(duel.playerBId)) -}}
+                        </span>
                         <span class="row__role">{% if duel.position %}Passage {{ duel.position }} · {% endif %}{{ duel.status.label }}</span>
                         <button class="button{{ duel.duelId == pinned ? '' : ' button--quiet' }}" type="submit">Suivre ce duel</button>
                     </form>

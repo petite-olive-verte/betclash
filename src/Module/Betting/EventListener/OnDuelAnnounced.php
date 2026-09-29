@@ -12,6 +12,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Duels\Event\DuelAnnounced;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Un duel annoncé ouvre son marché, avec l'amorce de la maison sur chaque camp
@@ -24,6 +25,11 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  *
  * `OpenMarket` est idempotent sur son sujet : un `DuelAnnounced` redistribué
  * rend le marché existant, sans seconde amorce.
+ *
+ * Un **duel joker** ouvre son marché comme un autre (#135) : deux camps, deux
+ * cotes, et celui qui tient le joker porte la mention à côté de son pseudo. Le
+ * camp reste celui du joueur — c'est son identifiant que la garde « on ne parie
+ * pas sur son duel » regarde, sans qu'il ait fallu l'écrire une seconde fois.
  */
 #[AsMessageHandler]
 final readonly class OnDuelAnnounced
@@ -48,9 +54,21 @@ final readonly class OnDuelAnnounced
             $announced->duelId,
             MarketKind::Winner,
             [
-                OutcomeDraft::player($announced->nicknameA, $announced->participantAId),
-                OutcomeDraft::player($announced->nicknameB, $announced->participantBId),
+                OutcomeDraft::player($this->label($announced, $announced->participantAId, $announced->nicknameA), $announced->participantAId),
+                OutcomeDraft::player($this->label($announced, $announced->participantBId, $announced->nicknameB), $announced->participantBId),
             ],
         );
+    }
+
+    /**
+     * Le libellé d'un camp : le pseudo, et la mention « (joker) » pour celui
+     * qui le tient. C'est le nom sous lequel la salle aura parié — il ne change
+     * plus après.
+     */
+    private function label(DuelAnnounced $announced, Uuid $participantId, string $nickname): string
+    {
+        return $announced->jokerId?->equals($participantId) ?? false
+            ? \sprintf('%s (joker)', $nickname)
+            : $nickname;
     }
 }

@@ -31,10 +31,10 @@ final class SimulateCommandTest extends KernelTestCase
         $display = $tester->getDisplay();
 
         // Dix joueurs, huit jeux : huit tours de cinq duels, et personne sans
-        // adversaire.
+        // adversaire — donc aucun duel joker.
         self::assertMatchesRegularExpression('/Tours\s+8/', $display);
         self::assertMatchesRegularExpression('/Duels\s+40/', $display);
-        self::assertMatchesRegularExpression('/Jokers\s+0/', $display);
+        self::assertMatchesRegularExpression('/Duels joker\s+0/', $display);
     }
 
     #[TestDox('Un effectif impair donne un joker par tour')]
@@ -45,11 +45,12 @@ final class SimulateCommandTest extends KernelTestCase
         $tester->assertCommandIsSuccessful();
         $display = $tester->getDisplay();
 
-        // Neuf joueurs, huit jeux : huit tours de quatre duels, et huit jokers.
-        // Le cercle en compte neuf, donc un joueur n'en tient aucun.
+        // Neuf joueurs, huit jeux : la place vide est pourvue, donc huit tours
+        // de **cinq** duels — quatre paires du cercle et un duel joker (#135).
+        // Le cercle compte neuf tours, donc un joueur ne tient jamais le joker.
         self::assertMatchesRegularExpression('/Tours\s+8/', $display);
-        self::assertMatchesRegularExpression('/Duels\s+32/', $display);
-        self::assertMatchesRegularExpression('/Jokers\s+8/', $display);
+        self::assertMatchesRegularExpression('/Duels\s+40/', $display);
+        self::assertMatchesRegularExpression('/Duels joker\s+8/', $display);
     }
 
     #[TestDox('La commande imprime chaque tour, son jeu, ses passages et son joker')]

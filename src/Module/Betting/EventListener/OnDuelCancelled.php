@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * sujet, et le motif du commissaire voyage avec l'annonce — c'est lui qu'on
  * lit ensuite sur la ligne du livre, à côté du remboursement.
  *
- * Un duel sans marché — un joker, une partie où l'on ne parie pas — ne fait
+ * Un duel sans marché — une partie où l'on ne parie pas — ne fait
  * rien de ce côté-là. Un marché **déjà réglé**, si : depuis MVP-26, la
  * commande console annule un duel après son verdict, et `VoidMarket` reprend
  * alors les gains avant de rendre les mises.

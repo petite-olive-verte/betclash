@@ -70,22 +70,19 @@ stateDiagram-v2
     betting_open --> cancelled : forfait avant le début
     announced --> cancelled
     settled --> cancelled : commissaire annule après coup<br/>(rare — rembourse + inverse ledger)
-    [*] --> joker : joueur seul (effectif impair)
     settled --> [*]
     cancelled --> [*]
-    joker --> [*]
 ```
 
-Remarque : `betting_open` est un état du **duel** piloté par un autre module. Pour rester dans la règle « pas d'appel direct », Duels expose la transition `openBetting` que `Betting\OnDuelAnnounced` déclenche en dispatchant la commande `Duels\Command\MarkBettingOpen` sur le bus — ou plus simplement, l'écran lit l'état du marché. **Décision** : le duel n'a pas d'état `betting_open` ; c'est le **marché** qui a un état, et l'écran joueur compose `duel.status + market.status`. L'état est gardé dans le diagramme pour la lisibilité produit ; en base `duel_duel.status ∈ {announced, running, settled, cancelled, joker}`.
+Remarque : `betting_open` est un état du **duel** piloté par un autre module. Pour rester dans la règle « pas d'appel direct », Duels expose la transition `openBetting` que `Betting\OnDuelAnnounced` déclenche en dispatchant la commande `Duels\Command\MarkBettingOpen` sur le bus — ou plus simplement, l'écran lit l'état du marché. **Décision** : le duel n'a pas d'état `betting_open` ; c'est le **marché** qui a un état, et l'écran joueur compose `duel.status + market.status`. L'état est gardé dans le diagramme pour la lisibilité produit ; en base `duel_duel.status ∈ {announced, running, settled, cancelled}`.
 
-Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il est posé par `PublishRound` pour le joueur que l'effectif impair laisse sans adversaire — pas de repos, il joue son passage — et il ne compte pour rien : aucune manche ne s'y saisit, donc aucun verdict, aucun point, aucun jeton, aucun marché (ADR-022, §3, que ni ADR-025 ni #133 ne touchent).
+Le **duel joker** n'a plus d'état à lui (ADR-027, qui supplante ADR-022 §3). C'est un duel comme un autre — deux joueurs, un marché, des manches, un vainqueur — et il suit le même cycle. Ce qui le distingue est `duel_duel.joker_side`, qui dit lequel de ses deux camps **tient le joker** : celui-là joue sans enjeu et ne marque rien, ni point, ni jeton, ni place au Buchholz. L'application le nomme par un roulement quand l'effectif impair laisse un joueur sans adversaire ; le joueur d'en face, lui, joue un duel qui compte pour lui comme les autres.
 
 ### 3.1 Qui déclenche quoi
 
 | Transition | Acteur | Service | Évènement émis |
 |---|---|---|---|
-| → `announced` | Commissaire (« publier le tour ») | `Duels\Service\PublishRound` | `RoundPublished`, `DuelAnnounced` × n |
-| → `joker` | Commissaire (« publier le tour »), effectif impair | `Duels\Service\PublishRound` | `RoundPublished` seul — sans adversaire, il n'y a rien à annoncer |
+| → `announced` | Commissaire (« publier le tour ») | `Duels\Service\PublishRound` | `RoundPublished`, `DuelAnnounced` × n — **tous** les duels du tour, joker compris, l'annonce portant le camp joker |
 | → `running` | Greffier (première manche, ou bouton « démarrer ») | `Duels\Service\StartDuel` | `DuelStarted` → Betting ferme le marché |
 | manche saisie | Greffier | `Duels\Service\RecordLeg` | `LegRecorded` (interne) |
 | → `settled` | automatique quand `max(score) = legs_to_win` | `Duels\Service\SettleDuel` | `DuelSettled(winner, loser, 3-1…)` |
@@ -103,7 +100,7 @@ Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il 
 ```mermaid
 flowchart TD
     A[Commissaire : « Générer le tour n »<br/>jeu choisi parmi ceux pas encore joués] --> B[PlayerRoundRobin.round<br/>effectif du moment · rang du tour dans la partie]
-    B --> D[Aperçu : « le jeu »,<br/>ses duels dans leur ordre de passage,<br/>jokers et revanches déclarés]
+    B --> D[Aperçu : « le jeu »,<br/>ses duels dans leur ordre de passage,<br/>le joker nommé, revanches déclarées]
     D --> E[« Publier »<br/>tour → jeu, duels → announced]
     E --> F[Betting : marchés winner ouverts<br/>+ amorce maison, sur tous les duels du tour]
     F --> G[Écran maître : « Tour n · le jeu »<br/>Écran joueur : « ton duel », marché des autres]
