@@ -86,7 +86,7 @@ final class PenaltyCommandTest extends KernelTestCase
         $tester = $this->penalise(['pseudo' => 'Alice', '--motif' => 'Match arrangé.', '--par' => 'Arbitre']);
 
         $tester->assertCommandIsSuccessful();
-        // Alice gagne 2–0, soit 4 points au barème ; la sanction de référence
+        // Alice gagne 3–0, soit 4 points au barème ; la sanction de référence
         // lui en reprend 3.
         self::assertSame(1, $this->ranked('Alice')->points);
         self::assertSame(-3, $this->ranked('Alice')->penalty);
@@ -221,7 +221,7 @@ final class PenaltyCommandTest extends KernelTestCase
         $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 
@@ -235,6 +235,7 @@ final class PenaltyCommandTest extends KernelTestCase
         ));
 
         $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($duel, $winner, $winner);
         $recordLeg($duel, $winner, $winner);
         $recordLeg($duel, $winner, $winner);
     }

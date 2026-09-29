@@ -154,6 +154,7 @@ final class ChangePhaseTest extends KernelTestCase
         $winner = $duel->getParticipantA();
         $recordLeg($duel, $winner, $winner);
         $recordLeg($duel, $winner, $winner);
+        $recordLeg($duel, $winner, $winner);
         self::assertSame(DuelStatus::Settled, $duel->getStatus());
 
         $this->next();

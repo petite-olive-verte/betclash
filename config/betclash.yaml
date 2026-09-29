@@ -14,20 +14,30 @@ betclash:
         ends_at: '2026-10-11T19:00:00+02:00'
 
     duels:
-        legs_to_win: 2
+        # Un duel se gagne en 3 manches, donc il s'en joue 5 au plus (#134).
+        legs_to_win: 3
+        # Le barème couvre les six scores possibles, et il le doit : une ligne
+        # qui manque rendrait 0 point en silence, et la configuration refuse
+        # désormais de compiler plutôt que de le laisser passer. 3–1 et 3–2
+        # valent pareil ; c'est la différence de manches qui les départage au
+        # classement (doc/08-appariement-suisse.md §6).
         points:
-            '2-0': 4
-            '2-1': 3
-            '1-2': 1
-            '0-2': 0
+            '3-0': 4
+            '3-1': 3
+            '3-2': 3
+            '2-3': 1
+            '1-3': 1
+            '0-3': 0
         fixed_match_penalty: -3
 
     teams:
         count: 4
+        # Le dimanche reste en 2 manches gagnantes : la décision qui a fait
+        # passer les duels à 3 (#134) ne parle que du samedi.
         legs_to_win: 2
-        # Le barème du dimanche, celui des duels : doc/03-flow-partie.md §8
-        # départage l'« Équipe championne » aux points, et rien d'autre ne les
-        # produirait.
+        # Le barème du dimanche, qui n'est plus celui des duels depuis #134 :
+        # doc/03-flow-partie.md §8 départage l'« Équipe championne » aux
+        # points, et rien d'autre ne les produirait.
         points:
             '2-0': 4
             '2-1': 3

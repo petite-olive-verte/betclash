@@ -148,6 +148,7 @@ final class WithdrawParticipantTest extends KernelTestCase
         $recordLeg = self::getContainer()->get(RecordLeg::class);
         $recordLeg($duel, $this->players['Bob'], $this->players['Bob']);
         $recordLeg($duel, $this->players['Bob'], $this->players['Bob']);
+        $recordLeg($duel, $this->players['Bob'], $this->players['Bob']);
 
         $this->withdraws('Bob');
 
@@ -277,11 +278,12 @@ final class WithdrawParticipantTest extends KernelTestCase
             : $duel->getParticipantA()->getNickname();
     }
 
-    /** Deux manches au joueur nommé : il gagne le duel. */
+    /** Trois manches au joueur nommé : il gagne le duel (#134). */
     private function settlesInFavourOf(Duel $duel, string $nickname): void
     {
         $winner = $this->players[$nickname];
         $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($duel, $winner, $winner);
         $recordLeg($duel, $winner, $winner);
         $recordLeg($duel, $winner, $winner);
     }
@@ -320,6 +322,7 @@ final class WithdrawParticipantTest extends KernelTestCase
     private function settles(Duel $duel): string
     {
         $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
         $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
         $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
 

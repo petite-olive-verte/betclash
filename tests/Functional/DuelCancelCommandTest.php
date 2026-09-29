@@ -256,6 +256,7 @@ final class DuelCancelCommandTest extends KernelTestCase
         $recordLeg = self::getContainer()->get(RecordLeg::class);
         $recordLeg($this->duel, $winner, $winner);
         $recordLeg($this->duel, $winner, $winner);
+        $recordLeg($this->duel, $winner, $winner);
 
         self::assertSame(DuelStatus::Settled, $this->duel->getStatus());
     }
@@ -317,7 +318,7 @@ final class DuelCancelCommandTest extends KernelTestCase
         $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 

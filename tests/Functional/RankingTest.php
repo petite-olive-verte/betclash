@@ -78,7 +78,7 @@ final class RankingTest extends KernelTestCase
     #[TestDox('Un duel réglé réécrit le classement de toute l\'édition')]
     public function testASettledDuelRewritesTheRankingOfTheWholeEdition(): void
     {
-        $this->settle('Alice', 'Bob', 2, 1);
+        $this->settle('Alice', 'Bob', 3, 1);
 
         // Les quatre joueurs sont classés, pas seulement les deux qui ont joué :
         // le tableau du samedi montre la salle entière dès le premier duel.
@@ -87,10 +87,10 @@ final class RankingTest extends KernelTestCase
         self::assertSame(['Alice', 'Bob', 'Chloé', 'David'], \array_keys($snapshot));
         self::assertSame([1, 2, 3, 3], \array_column($snapshot, 'rank'));
 
-        // Barème de l'édition : 2–1 vaut 3 points au vainqueur, 1 au vaincu.
+        // Barème de l'édition : 3–1 vaut 3 points au vainqueur, 1 au vaincu.
         self::assertSame(3, $snapshot['Alice']['points']);
         self::assertSame([1, 0], [$snapshot['Alice']['wins'], $snapshot['Alice']['losses']]);
-        self::assertSame([2, 1], [$snapshot['Alice']['legs_for'], $snapshot['Alice']['legs_against']]);
+        self::assertSame([3, 1], [$snapshot['Alice']['legs_for'], $snapshot['Alice']['legs_against']]);
         self::assertSame(1, $snapshot['Alice']['buchholz']);
 
         self::assertSame(1, $snapshot['Bob']['points']);
@@ -101,10 +101,10 @@ final class RankingTest extends KernelTestCase
     #[TestDox('Un second duel remet les rangs dans l\'ordre')]
     public function testASecondDuelPutsTheRanksBackInOrder(): void
     {
-        $this->settle('Alice', 'Bob', 2, 1);
-        $this->settle('Chloé', 'David', 2, 0);
+        $this->settle('Alice', 'Bob', 3, 1);
+        $this->settle('Chloé', 'David', 3, 0);
 
-        // Chloé passe devant Alice : un 2–0 vaut 4 points, un 2–1 en vaut 3.
+        // Chloé passe devant Alice : un 3–0 vaut 4 points, un 3–1 en vaut 3.
         $snapshot = $this->snapshot();
 
         self::assertSame(1, $snapshot['Chloé']['rank']);
@@ -118,7 +118,7 @@ final class RankingTest extends KernelTestCase
     #[TestDox('Le verdict rejoué ne duplique pas le classement')]
     public function testTheReplayedVerdictDoesNotDuplicateTheRanking(): void
     {
-        $duel = $this->settle('Alice', 'Bob', 2, 0);
+        $duel = $this->settle('Alice', 'Bob', 3, 0);
 
         $verdicts = SpyBus::of(DuelSettled::class);
         self::assertCount(1, $verdicts);
@@ -134,14 +134,14 @@ final class RankingTest extends KernelTestCase
     #[TestDox('Un joueur forfait garde sa ligne et ses points')]
     public function testAWithdrawnPlayerKeepsTheirLineAndTheirPoints(): void
     {
-        $this->settle('Alice', 'Bob', 2, 0);
+        $this->settle('Alice', 'Bob', 3, 0);
 
         // Le forfait sort de l'appariement, pas du week-end : ses duels ont eu
         // lieu (`Participant::withdraw()`).
         $this->players['Alice']->withdraw();
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
-        $this->settle('Chloé', 'David', 2, 1);
+        $this->settle('Chloé', 'David', 3, 1);
 
         $snapshot = $this->snapshot();
 
@@ -155,7 +155,7 @@ final class RankingTest extends KernelTestCase
     #[TestDox('Le classement mis à jour part sur le canal ranking')]
     public function testTheUpdatedRankingGoesOutOnTheRankingChannel(): void
     {
-        $this->settle('Alice', 'Bob', 2, 0);
+        $this->settle('Alice', 'Bob', 3, 0);
 
         self::assertCount(1, SpyBus::of(IndividualRankingUpdated::class));
 
@@ -181,7 +181,7 @@ final class RankingTest extends KernelTestCase
         $catalogue = self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event);
         $game = $catalogue[$this->rounds % \count($catalogue)];
 
-        $duel = Duel::announce($this->round($game->id), $this->players[$winner], $this->players[$loser], $game->id, 1, 2);
+        $duel = Duel::announce($this->round($game->id), $this->players[$winner], $this->players[$loser], $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 

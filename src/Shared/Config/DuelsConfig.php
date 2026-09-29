@@ -14,7 +14,7 @@ namespace App\Shared\Config;
 final readonly class DuelsConfig
 {
     /**
-     * @param array<string, int> $points barème indexé par score en manches, « 2-0 » vue du vainqueur
+     * @param array<string, int> $points barème indexé par score en manches, « 3-0 » vue du vainqueur
      */
     public function __construct(
         public int $legsToWin,

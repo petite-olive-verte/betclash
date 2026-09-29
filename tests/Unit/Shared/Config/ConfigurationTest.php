@@ -31,12 +31,19 @@ final class ConfigurationTest extends TestCase
         self::assertSame('2026-10-10T10:00:00+02:00', $event['starts_at']);
 
         $duels = self::section($config, 'duels');
-        self::assertSame(2, $duels['legs_to_win']);
-        self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $duels['points']);
+        self::assertSame(3, $duels['legs_to_win']);
+        self::assertSame(
+            ['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0],
+            $duels['points'],
+        );
         self::assertSame(-3, $duels['fixed_match_penalty']);
 
+        // Le dimanche garde son format : la décision qui a fait passer les
+        // duels à 3 manches gagnantes (#134) ne parle que du samedi.
         $teams = self::section($config, 'teams');
         self::assertSame(4, $teams['count']);
+        self::assertSame(2, $teams['legs_to_win']);
+        self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $teams['points']);
 
         $betting = self::section($config, 'betting');
         self::assertSame(100, $betting['starting_tokens']);
@@ -71,7 +78,20 @@ final class ConfigurationTest extends TestCase
         self::assertSame('Europe/Paris', $event['timezone']);
         self::assertNull($event['ends_at']);
 
-        self::assertSame(2, self::section($config, 'duels')['legs_to_win']);
+        // Les défauts se tiennent entre eux : un barème par défaut écrit pour un
+        // autre format que le `legs_to_win` par défaut ferait refuser une
+        // édition minimale, qui ne demande pourtant rien.
+        $duels = self::section($config, 'duels');
+        self::assertSame(3, $duels['legs_to_win']);
+        self::assertSame(
+            ['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0],
+            $duels['points'],
+        );
+
+        $teams = self::section($config, 'teams');
+        self::assertSame(2, $teams['legs_to_win']);
+        self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $teams['points']);
+
         self::assertSame(0.20, self::section($config, 'betting')['max_stake_ratio']);
         self::assertCount(5, self::section($config, 'titles'));
     }
@@ -102,6 +122,27 @@ final class ConfigurationTest extends TestCase
         yield 'barème vide' => [self::edition(['duels' => ['points' => []]])];
         yield 'pénalité positive' => [self::edition(['duels' => ['fixed_match_penalty' => 3]])];
         yield 'zéro manche gagnante' => [self::edition(['duels' => ['legs_to_win' => 0]])];
+
+        // Un barème qui ne couvre pas son format rendrait 0 point en silence,
+        // sur tous les duels de la journée. Il se refuse à la compilation.
+        yield 'barème sans le côté du perdant' => [self::edition(['duels' => [
+            'legs_to_win' => 3,
+            'points' => ['3-0' => 4, '3-1' => 3, '3-2' => 3],
+        ]])];
+        yield 'barème écrit pour un autre format' => [self::edition(['duels' => [
+            'legs_to_win' => 3,
+            'points' => ['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0],
+        ]])];
+        yield 'barème avec un score impossible' => [self::edition(['duels' => [
+            'legs_to_win' => 2,
+            'points' => ['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0, '3-0' => 5],
+        ]])];
+
+        // Le dimanche a son propre format, donc sa propre cohérence à tenir.
+        yield "barème d'équipe écrit pour un autre format" => [self::edition(['teams' => [
+            'legs_to_win' => 3,
+            'points' => ['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0],
+        ]])];
     }
 
     /**

@@ -103,7 +103,7 @@ final class ExportCommandTest extends KernelTestCase
         self::assertCount(1, (array) $this->at('rounds'));
         self::assertSame('settled', $this->at('rounds.0.duels.0.status'));
         self::assertSame('Alice', $this->at('rounds.0.duels.0.winner'));
-        self::assertCount(2, (array) $this->at('rounds.0.duels.0.legs'));
+        self::assertCount(3, (array) $this->at('rounds.0.duels.0.legs'));
         self::assertSame(4, $this->at('rounds.0.duels.0.pointsA'));
     }
 
@@ -237,7 +237,7 @@ final class ExportCommandTest extends KernelTestCase
         $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 
@@ -251,6 +251,7 @@ final class ExportCommandTest extends KernelTestCase
         ));
 
         $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($duel, $this->alice, $this->alice);
         $recordLeg($duel, $this->alice, $this->alice);
         $recordLeg($duel, $this->alice, $this->alice);
     }

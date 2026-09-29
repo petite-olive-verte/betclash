@@ -73,19 +73,23 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await page.getByRole('button', { name: 'Annuler la dernière manche' }).click()
   await expect(page.locator('.tally__score')).toHaveText('0 – 0')
 
+  // Le duel se gagne en 3 manches (#134) : deux passent au pouce, la
+  // troisième est celle qui engage.
   await page.getByRole('button', { name: `Manche pour ${left}` }).click()
   await expect(page.locator('.tally__score')).toHaveText('1 – 0')
+  await page.getByRole('button', { name: `Manche pour ${left}` }).click()
+  await expect(page.locator('.tally__score')).toHaveText('2 – 0')
 
   // La manche décisive n'est pas un bouton mais un lien : elle mène d'abord à
   // l'écran qui dit ce qu'elle engage, et rien n'est écrit tant qu'on est là.
   await page.getByRole('link', { name: `Manche pour ${left}` }).click()
   await expect(page.locator('.verdict__who')).toHaveText(`${left} gagne`)
-  await expect(page.locator('.verdict__score')).toHaveText('2 – 0')
+  await expect(page.locator('.verdict__score')).toHaveText('3 – 0')
   await expect(page.locator('.verdict__meta')).toContainText('le marché se règle')
 
-  // On peut encore reculer, et l'écran de saisie retrouve son 1 – 0.
+  // On peut encore reculer, et l'écran de saisie retrouve son 2 – 0.
   await page.getByRole('link', { name: 'Revenir à la saisie' }).click()
-  await expect(page.locator('.tally__score')).toHaveText('1 – 0')
+  await expect(page.locator('.tally__score')).toHaveText('2 – 0')
 
   await page.getByRole('link', { name: `Manche pour ${left}` }).click()
   await page.getByRole('button', { name: 'Confirmer le résultat' }).click()

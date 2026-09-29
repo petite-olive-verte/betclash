@@ -129,6 +129,9 @@ final class DeskScoringTest extends WebTestCase
         $duel = $this->firstDuel();
         $alice = $duel->getParticipantA()->getNickname();
 
+        // L'édition se joue en 3 manches gagnantes (#134) : les deux premières
+        // passent sans confirmation, la troisième est celle qui engage.
+        $this->taps($duel, $alice);
         $this->taps($duel, $alice);
 
         $this->client->request('GET', $this->sheet($duel));
@@ -136,13 +139,82 @@ final class DeskScoringTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.verdict__who', $alice.' gagne');
-        self::assertSelectorTextContains('.verdict__score', '2 – 0');
-        // Le barème de l'édition : 2–0 vaut 4 points, et le terrain 10 jetons.
+        self::assertSelectorTextContains('.verdict__score', '3 – 0');
+        // Le barème de l'édition : 3–0 vaut 4 points, et le terrain 10 jetons.
         self::assertSelectorTextContains('.verdict__meta', '+4 pts');
         self::assertSelectorTextContains('.verdict__meta', '+10 jetons');
 
         // Rien n'est encore écrit : la confirmation n'a pas été donnée.
-        self::assertSame(1, $this->reload($duel)->getScoreA());
+        self::assertSame(2, $this->reload($duel)->getScoreA());
+    }
+
+    #[TestDox('Un duel mené à 3–2 se règle à la cinquième manche, et pas avant')]
+    public function testADuelTakenToThreeTwoSettlesOnTheFifthLegAndNotBefore(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA()->getNickname();
+        $bob = $duel->getParticipantB()?->getNickname() ?? '';
+
+        // Quatre manches, deux partout : en 2 manches gagnantes ce duel serait
+        // réglé depuis longtemps.
+        foreach ([$alice, $bob, $alice, $bob] as $leg) {
+            $this->taps($duel, $leg);
+        }
+
+        $running = $this->reload($duel);
+        self::assertSame(DuelStatus::Running, $running->getStatus());
+        self::assertSame([2, 2], [$running->getScoreA(), $running->getScoreB()]);
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->clickLink('Manche pour '.$alice);
+
+        self::assertSelectorTextContains('.verdict__score', '3 – 2');
+        // 3–2 paie comme 3–1 : 3 points au vainqueur, 1 au perdant.
+        self::assertSelectorTextContains('.verdict__meta', $alice.' +3 pts');
+        self::assertSelectorTextContains('.verdict__meta', $bob.' +1 pt');
+
+        $this->client->submitForm('Confirmer le résultat');
+        $this->client->followRedirect();
+
+        $settled = $this->reload($duel);
+
+        self::assertSame(DuelStatus::Settled, $settled->getStatus());
+        self::assertSame([3, 2], [$settled->getScoreA(), $settled->getScoreB()]);
+        self::assertSame([3, 1], [$settled->getPointsA(), $settled->getPointsB()]);
+    }
+
+    #[TestDox('Une sixième manche est refusée, le duel étant joué')]
+    public function testASixthLegIsRefusedTheDuelHavingBeenPlayed(): void
+    {
+        $duel = $this->firstDuel();
+        $alice = $duel->getParticipantA()->getNickname();
+        $bob = $duel->getParticipantB()?->getNickname() ?? '';
+
+        foreach ([$alice, $bob, $alice, $bob] as $leg) {
+            $this->taps($duel, $leg);
+        }
+
+        // Le jeton se prend tant que l'écran porte un formulaire : réglé, il
+        // n'en a plus.
+        $this->client->request('GET', $this->sheet($duel));
+        $token = $this->token();
+        $version = $this->reload($duel)->getVersion();
+
+        $this->taps($duel, $alice, deciding: true);
+
+        $this->client->request('POST', $this->sheet($duel).'/leg', [
+            '_csrf_token' => $token,
+            'winner' => $duel->getParticipantA()->getId()->toRfc4122(),
+            'version' => $version + 1,
+        ]);
+
+        // La cinquième manche a réglé le duel : la sixième se heurte à l'état,
+        // avant même d'avoir à se heurter au score.
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'ne prend pas de manche');
+
+        $refused = $this->reload($duel);
+        self::assertSame([3, 2], [$refused->getScoreA(), $refused->getScoreB()]);
     }
 
     #[TestDox('Confirmer règle le duel et affiche le verdict')]
@@ -151,6 +223,7 @@ final class DeskScoringTest extends WebTestCase
         $duel = $this->firstDuel();
         $alice = $duel->getParticipantA()->getNickname();
 
+        $this->taps($duel, $alice);
         $this->taps($duel, $alice);
         $this->client->request('GET', $this->sheet($duel));
         $this->client->clickLink('Manche pour '.$alice);
@@ -191,6 +264,7 @@ final class DeskScoringTest extends WebTestCase
         $duel = $this->firstDuel();
         $alice = $duel->getParticipantA()->getNickname();
 
+        $this->taps($duel, $alice);
         $this->taps($duel, $alice);
 
         // Le jeton se prend tant que l'écran porte encore un formulaire : une

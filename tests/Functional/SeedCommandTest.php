@@ -75,7 +75,7 @@ final class SeedCommandTest extends KernelTestCase
 
         self::assertSame('olympiade-2026', $config->event->slug);
         self::assertSame('2026-10-10T10:00:00+02:00', $config->event->startsAt->format(\DATE_ATOM));
-        self::assertSame(4, $config->duels->pointsFor(2, 0));
+        self::assertSame(4, $config->duels->pointsFor(3, 0));
         self::assertSame(4, $config->teams->count);
         self::assertSame(100, $config->betting->startingTokens);
         self::assertSame(0.20, $config->betting->maxStakeRatio);

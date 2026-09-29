@@ -121,7 +121,11 @@ final class CancelDuelTest extends KernelTestCase
     #[TestDox('Un duel réglé ne s\'annule pas depuis le desk')]
     public function testASettledDuelIsNotCancelledFromTheDesk(): void
     {
+        // Trois manches : le format de l'édition (#134). En deux, ce duel se
+        // réglerait sous un barème que la configuration ne connaît plus, et
+        // figerait 0 point en silence — le cas même que ce ticket écarte.
         $recordLeg = self::getContainer()->get(RecordLeg::class);
+        $recordLeg($this->duel, $this->alice, $this->alice);
         $recordLeg($this->duel, $this->alice, $this->alice);
         $recordLeg($this->duel, $this->alice, $this->alice);
 
@@ -225,7 +229,7 @@ final class CancelDuelTest extends KernelTestCase
         $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 
