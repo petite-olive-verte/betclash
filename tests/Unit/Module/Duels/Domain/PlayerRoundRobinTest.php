@@ -12,13 +12,17 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Le round-robin d'un jeu, joueur par joueur, calculé sans base (MVP-13c, #123).
+ * La rotation des adversaires, joueur par joueur, calculée sans base
+ * (MVP-13c #123, MVP-13d #133).
  *
  * Comme pour les équipes du dimanche, ce qui se vérifie ici n'est pas seulement
  * « chacun affronte tous les autres » : c'est la **méthode du cercle**, celle
  * qui fait jouer à intervalles réguliers. Le cercle est déroulé à la main dans
  * le premier test, parce qu'un produit croisé naïf passerait « chaque paire une
  * fois » en enchaînant trois duels au premier joueur.
+ *
+ * Le cran avance d'un jeu au suivant, et le catalogue peut dépasser le cercle :
+ * il **boucle** alors, et ce qu'il répète — une paire, un joker — se déclare.
  */
 final class PlayerRoundRobinTest extends TestCase
 {
@@ -58,19 +62,20 @@ final class PlayerRoundRobinTest extends TestCase
     public function testTheRoundTheDeskPublishesIsTakenFromTheCircleAtItsRank(): void
     {
         // Le desk publie un tour à la fois : le rang est le nombre de tours déjà
-        // publiés sur ce jeu.
+        // publiés sur toute la partie (#133).
         self::assertSame(
             [['A', 'C'], ['D', 'B']],
             self::pairs([PlayerRoundRobin::round(['A', 'B', 'C', 'D'], 1)])[0],
         );
     }
 
-    #[TestDox('Une paire déjà rencontrée sur ce jeu est déclarée, jamais silencieuse')]
-    public function testAPairAlreadyMetOnThisGameIsDeclaredRatherThanSilent(): void
+    #[TestDox('Une paire déjà rencontrée dans la partie est déclarée, jamais silencieuse')]
+    public function testAPairAlreadyMetInTheGameIsDeclaredRatherThanSilent(): void
     {
-        // Le cercle garantit une paire une fois — à effectif constant. Après un
-        // forfait, le cercle change et une paire peut revenir : le duel le porte
-        // et l'aperçu le dit (doc/08-appariement-suisse.md §4).
+        // Le cercle garantit une paire une fois — à effectif constant, et tant
+        // que le catalogue ne le dépasse pas. Après un forfait, le cercle change
+        // et une paire peut revenir : le duel le porte et l'aperçu le dit
+        // (doc/08-appariement-suisse.md §4).
         $round = PlayerRoundRobin::round(['A', 'B', 'C', 'D'], 1, ['A' => ['C'], 'C' => ['A']]);
 
         self::assertTrue($round->duels[0]->isRematch());
@@ -78,6 +83,29 @@ final class PlayerRoundRobinTest extends TestCase
         self::assertFalse($round->isClean());
         self::assertSame(['rematch' => 1], $round->relaxationCounts());
         self::assertSame(['1 duel entre joueurs qui se sont déjà rencontrés'], $round->warnings);
+    }
+
+    #[TestDox('Un joueur qui reprend le joker est déclaré, jamais silencieux')]
+    public function testAPlayerTakingTheJokerAgainIsDeclaredRatherThanSilent(): void
+    {
+        // Le cercle ne donne un joker à chacun qu'une fois par tour de cercle.
+        // Le catalogue peut le dépasser : trois joueurs, un cercle de trois
+        // tours, et un quatrième jeu qui redonne le joker à A (#133).
+        $round = PlayerRoundRobin::round(['A', 'B', 'C'], 3, [], ['A']);
+
+        self::assertTrue($round->duels[0]->isJoker());
+        self::assertSame(['repeated_joker' => 1], $round->relaxationCounts());
+        self::assertSame(['1 joueur reprend le joker'], $round->warnings);
+    }
+
+    #[TestDox('Un premier joker ne relâche rien')]
+    public function testAFirstJokerRelaxesNothing(): void
+    {
+        $round = PlayerRoundRobin::round(['A', 'B', 'C'], 0, [], ['B']);
+
+        self::assertTrue($round->duels[0]->isJoker());
+        self::assertTrue($round->isClean());
+        self::assertSame([], $round->relaxationCounts());
     }
 
     #[TestDox('À neuf joueurs, chacun joue chaque tour, chaque paire une fois, chacun un joker')]
@@ -155,29 +183,77 @@ final class PlayerRoundRobinTest extends TestCase
         );
     }
 
-    #[TestDox('Le nombre de tours d\'un jeu se compte sans dérouler le cercle')]
-    public function testTheNumberOfRoundsOfAGameIsCountedWithoutUnrollingTheCircle(): void
+    #[TestDox('La longueur du cercle se compte sans le dérouler')]
+    public function testTheLengthOfTheCircleIsCountedWithoutUnrollingIt(): void
     {
-        // Ce que le desk annonce avant de générer : N−1 tours à effectif pair,
-        // N à effectif impair — la place vide en ajoute un.
-        self::assertSame(0, PlayerRoundRobin::rounds(0));
-        self::assertSame(0, PlayerRoundRobin::rounds(1));
-        self::assertSame(1, PlayerRoundRobin::rounds(2));
-        self::assertSame(3, PlayerRoundRobin::rounds(3));
-        self::assertSame(3, PlayerRoundRobin::rounds(4));
-        self::assertSame(9, PlayerRoundRobin::rounds(9));
+        // Le nombre de jeux au bout duquel chacun a affronté tous les autres,
+        // et celui au-delà duquel la rotation boucle : N−1 tours à effectif
+        // pair, N à effectif impair — la place vide en ajoute un.
+        self::assertSame(0, PlayerRoundRobin::circleLength(0));
+        self::assertSame(0, PlayerRoundRobin::circleLength(1));
+        self::assertSame(1, PlayerRoundRobin::circleLength(2));
+        self::assertSame(3, PlayerRoundRobin::circleLength(3));
+        self::assertSame(3, PlayerRoundRobin::circleLength(4));
+        self::assertSame(9, PlayerRoundRobin::circleLength(9));
 
         // Et c'est bien le même nombre que le cercle déroulé.
-        self::assertCount(PlayerRoundRobin::rounds(7), PlayerRoundRobin::of(['A', 'B', 'C', 'D', 'E', 'F', 'G']));
+        self::assertCount(PlayerRoundRobin::circleLength(7), PlayerRoundRobin::of(['A', 'B', 'C', 'D', 'E', 'F', 'G']));
     }
 
-    #[TestDox('Un tour qui sort du round-robin est refusé')]
-    public function testARoundBeyondTheRoundRobinIsRefused(): void
+    #[TestDox('Quand le catalogue dépasse le cercle, la rotation boucle')]
+    public function testWhenTheCatalogueOutlastsTheCircleTheRotationWraps(): void
+    {
+        // Quatre joueurs : le cercle compte trois tours, et le catalogue en
+        // compte huit. Le quatrième jeu rejoue donc l'appariement du premier —
+        // la revanche est permise par la règle, et c'est `$pastOpponents` qui
+        // la déclare (#133).
+        $field = ['A', 'B', 'C', 'D'];
+
+        self::assertSame(
+            self::pairs([PlayerRoundRobin::round($field, 0)]),
+            self::pairs([PlayerRoundRobin::round($field, 3)]),
+        );
+
+        self::assertSame(
+            self::pairs([PlayerRoundRobin::round($field, 1)]),
+            self::pairs([PlayerRoundRobin::round($field, 7)]),
+        );
+
+        // Et le tour bouclé ne passe pas en silence : l'histoire de la partie
+        // dit que ces paires se sont déjà rencontrées, donc chaque duel porte
+        // sa revanche et le commissaire la lit.
+        $met = [];
+
+        foreach (PlayerRoundRobin::round($field, 0)->duels as $duel) {
+            \assert(null !== $duel->b);
+            $met[$duel->a][] = $duel->b;
+            $met[$duel->b][] = $duel->a;
+        }
+
+        $wrapped = PlayerRoundRobin::round($field, 3, $met);
+
+        self::assertSame(['rematch' => 2], $wrapped->relaxationCounts());
+        self::assertSame(['2 duels entre joueurs qui se sont déjà rencontrés'], $wrapped->warnings);
+    }
+
+    #[TestDox('Un rang négatif est refusé')]
+    public function testANegativeRankIsRefused(): void
     {
         $this->expectException(InvalidPairingInput::class);
-        $this->expectExceptionMessage('il n\'y a pas de tour 2');
+        $this->expectExceptionMessage('avant le premier');
 
-        PlayerRoundRobin::round(['A', 'B'], 1);
+        PlayerRoundRobin::round(['A', 'B'], -1);
+    }
+
+    #[TestDox('Un effectif trop court est refusé plutôt que bouclé')]
+    public function testAFieldTooShortIsRefusedRatherThanWrapped(): void
+    {
+        // Sous deux joueurs, le cercle est vide : il n'y a pas de tour où
+        // boucler, et le refus vaut mieux qu'une division par zéro.
+        $this->expectException(InvalidPairingInput::class);
+        $this->expectExceptionMessage('au moins deux joueurs');
+
+        PlayerRoundRobin::round(['A'], 0);
     }
 
     #[TestDox('Un effectif qui nomme deux fois le même joueur est refusé')]

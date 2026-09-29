@@ -12,11 +12,10 @@ use App\Module\Games\Repository\GameRepository;
 /**
  * Ce que le catalogue promet de samedi, avant le lancement (MVP-23b, #98).
  *
- * Un tour = un jeu (#99), et un jeu donne le round-robin de ses joueurs
- * (#123) : le catalogue borne les **jeux**, et c'est l'effectif qui dit combien
- * de tours chacun demande. Ce service ne refuse rien — `GenerateRound` s'en
- * charge le jour J — il montre les nombres là où le commissaire peut encore
- * ajouter un jeu.
+ * Un tour = un jeu (#99), et un jeu donne un seul tour (#133) : le catalogue
+ * borne les **jeux**, et donc les tours. Ce service ne refuse rien —
+ * `GenerateRound` s'en charge le jour J — il montre les nombres là où le
+ * commissaire peut encore ajouter un jeu.
  *
  * Il vit dans un service et non dans le contrôleur parce que c'est une règle et
  * non une mise en forme (doc/01-architecture.md §3.3), et dans Games plutôt que
@@ -46,7 +45,6 @@ final readonly class CatalogueOutlook
             \count($duelGames),
             $players,
             \intdiv($players, 2),
-            CatalogueReading::roundsPerGame($players),
         );
     }
 }

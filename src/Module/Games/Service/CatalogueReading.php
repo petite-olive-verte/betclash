@@ -6,12 +6,14 @@ namespace App\Module\Games\Service;
 
 /**
  * Les nombres que le desk lit avant de lancer la partie (MVP-23b #98,
- * MVP-13b #99, MVP-13c #123) : combien de jeux se jouent en duel, combien de
- * tours chacun demande au vu de l'effectif, combien cela fait de tours en tout,
- * et combien de duels chaque tour enchaînera.
+ * MVP-13b #99, MVP-13d #133) : combien de jeux se jouent en duel, combien cela
+ * fait de tours, et combien de duels chaque tour enchaînera.
  *
- * Le catalogue borne les **jeux**, pas les tours : un jeu donne son round-robin
- * entier, et « 8 jeux, donc 8 tours » était faux (#123).
+ * Le catalogue borne les **jeux**, et donc les tours : un jeu donne un seul
+ * tour, et la rotation des adversaires avance d'un jeu au suivant (#133). Il n'y
+ * a plus d'arithmétique de round-robin à recopier de Duels — ce que la frontière
+ * inter-module (doc/01-architecture.md §3.4) rendait pénible, la règle le rend
+ * inutile.
  *
  * `players` voyage avec les autres pour que la phrase affichée reste close :
  * « 2 duels par tour à 5 joueurs » se vérifie de tête, et les nombres ne
@@ -23,7 +25,6 @@ final readonly class CatalogueReading
         public int $duelGames,
         public int $players,
         public int $duelsPerRound,
-        public int $roundsPerGame,
     ) {
     }
 
@@ -38,26 +39,13 @@ final readonly class CatalogueReading
     }
 
     /**
-     * Les tours d'un jeu : N−1 à effectif pair, N à effectif impair — la place
-     * vide du cercle en ajoute un (doc/08-appariement-suisse.md §1).
+     * Tous les tours que le catalogue promet : un par jeu de duel (#133).
      *
-     * L'arithmétique est recopiée de `Duels\Domain\PlayerRoundRobin::rounds()`
-     * plutôt qu'importée : Games ne peut lire de Duels que ses évènements et ses
-     * contrats (doc/01-architecture.md §3.4), et Duels est optionnel. Un test
-     * unitaire oppose les deux pour que la copie ne dérive pas.
+     * Sous deux joueurs il n'y a personne à apparier, et le desk ne promet pas
+     * des tours qui ne se joueront pas.
      */
-    public static function roundsPerGame(int $players): int
-    {
-        if ($players < 2) {
-            return 0;
-        }
-
-        return 0 === $players % 2 ? $players - 1 : $players;
-    }
-
-    /** Tous les tours que le catalogue promet, au vu de l'effectif du moment. */
     public function rounds(): int
     {
-        return $this->duelGames * $this->roundsPerGame;
+        return $this->players < 2 ? 0 : $this->duelGames;
     }
 }

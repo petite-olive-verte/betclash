@@ -10,13 +10,12 @@ use App\Module\Games\Contract\CatalogueEntry;
 
 /**
  * De quoi nommer le jeu d'un tour quand le test s'intéresse au choix
- * (MVP-13b #99, MVP-13c #123).
+ * (MVP-13b #99, MVP-13d #133).
  *
- * Depuis #123, `GenerateRound` sait se passer de jeu : sans lui, il continue le
- * round-robin en cours, ou ouvre le premier jeu qui reste. Les tests qui ne
- * regardent pas le catalogue l'appellent donc les mains vides. Ceux qui
- * regardent lequel est joué, et ce que le desk refuse, nomment leur jeu : c'est
- * `RoundTest` et `DeskRoundTest`.
+ * `GenerateRound` sait se passer de jeu : sans lui, il ouvre le premier de ceux
+ * qui restent à jouer. Les tests qui ne regardent pas le catalogue l'appellent
+ * donc les mains vides. Ceux qui regardent lequel est joué, et ce que le desk
+ * refuse, nomment leur jeu : c'est `RoundTest` et `DeskRoundTest`.
  */
 trait ChoosesTheGameOfTheRound
 {

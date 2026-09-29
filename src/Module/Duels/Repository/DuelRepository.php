@@ -137,12 +137,11 @@ final class DuelRepository extends ServiceEntityRepository
 
     /**
      * Tous les duels de l'édition, jokers compris, du premier tour au dernier :
-     * c'est l'histoire dont le round-robin a besoin pour déclarer une revanche
-     * quand l'effectif a changé en cours de jeu
-     * (doc/08-appariement-suisse.md §4).
+     * c'est l'histoire dont la rotation a besoin pour déclarer une revanche ou
+     * un joker repris (doc/08-appariement-suisse.md §4).
      *
-     * Un duel annulé n'en fait pas partie : il n'a pas eu lieu, la paire et le
-     * jeu redeviennent disponibles.
+     * Un duel annulé n'en fait pas partie : il n'a pas eu lieu, et la paire
+     * redevient neuve.
      *
      * @return list<Duel>
      */

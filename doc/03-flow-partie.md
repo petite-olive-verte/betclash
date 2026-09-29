@@ -23,7 +23,7 @@ stateDiagram-v2
 | `finished` | Consulter, rattacher son compte | Toute écriture métier |
 | `archived` | Lecture seule, sessions révoquées | — |
 
-Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, pas les tours (ADR-022). Chaque jeu donne autant de tours qu'il en faut pour que chacun affronte tous les autres dessus — N−1 à effectif pair, N à effectif impair — et c'est l'onglet « Les jeux » du desk qui annonce, avant le lancement, les tours par jeu et le total au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux ne bouge plus après.
+Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, et donc les tours, un jeu n'en donnant qu'un (ADR-025). C'est la section « Les jeux » du desk qui annonce, avant le lancement, ce que le catalogue promet au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux ne bouge plus après.
 
 ## 2. Phases et programme
 
@@ -31,7 +31,7 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
-| 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu, son round-robin donne plusieurs tours, générés un par un |
+| 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu par tour, et la rotation des adversaires avance d'un jeu au suivant |
 | 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux `format IN (duel, both)` joués |
 | 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
 | 4 | Dimanche — matchs d'équipe | `team_matches` | Teams génère le round robin, calcule la rotation |
@@ -78,7 +78,7 @@ stateDiagram-v2
 
 Remarque : `betting_open` est un état du **duel** piloté par un autre module. Pour rester dans la règle « pas d'appel direct », Duels expose la transition `openBetting` que `Betting\OnDuelAnnounced` déclenche en dispatchant la commande `Duels\Command\MarkBettingOpen` sur le bus — ou plus simplement, l'écran lit l'état du marché. **Décision** : le duel n'a pas d'état `betting_open` ; c'est le **marché** qui a un état, et l'écran joueur compose `duel.status + market.status`. L'état est gardé dans le diagramme pour la lisibilité produit ; en base `duel_duel.status ∈ {announced, running, settled, cancelled, joker}`.
 
-Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il est posé par `PublishRound` pour le joueur que l'effectif impair laisse sans adversaire — pas de repos, il joue son passage — et il ne compte pour rien : aucune manche ne s'y saisit, donc aucun verdict, aucun point, aucun jeton, aucun marché (ADR-022).
+Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il est posé par `PublishRound` pour le joueur que l'effectif impair laisse sans adversaire — pas de repos, il joue son passage — et il ne compte pour rien : aucune manche ne s'y saisit, donc aucun verdict, aucun point, aucun jeton, aucun marché (ADR-022, §3, que ni ADR-025 ni #133 ne touchent).
 
 ### 3.1 Qui déclenche quoi
 
@@ -98,12 +98,12 @@ Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il 
 
 ## 4. Un tour de duels, de bout en bout
 
-**Un tour = un jeu, un jeu = plusieurs tours.** Tout le monde joue au même jeu, chacun une fois contre un adversaire, et les duels du tour **s'enchaînent** sur le terrain de ce jeu, dans l'ordre de la grille. On reste sur ce jeu tant que son **round-robin** n'est pas allé au bout — autant de tours qu'il en faut pour que chaque joueur ait affronté tous les autres dessus — et c'est seulement là que le desk en annonce un autre (ADR-022). Le samedi s'arrête quand le catalogue est épuisé, ou quand le commissaire clôt la phase.
+**Un tour = un jeu, un jeu = un tour.** Tout le monde joue au même jeu, chacun un seul duel, et les duels du tour **s'enchaînent** sur le terrain de ce jeu, dans l'ordre de la grille. Le tour publié consomme son jeu, et le suivant se joue sur un autre, que le desk choisit parmi ceux qui restent (ADR-025). D'un jeu au suivant, la **rotation** du cercle avance d'un cran : on préfère donner à chacun un adversaire qu'il n'a pas encore rencontré, sans que ce soit une interdiction. Le samedi s'arrête quand le catalogue est épuisé, ou quand le commissaire clôt la phase.
 
 ```mermaid
 flowchart TD
-    A[Commissaire : « Générer le tour n »<br/>jeu imposé si un round-robin est en cours,<br/>sinon choisi parmi ceux pas encore joués] --> B[PlayerRoundRobin.round<br/>effectif du moment · rang du tour dans le jeu]
-    B --> D[Aperçu : « le jeu · tour k sur K »,<br/>ses duels dans leur ordre de passage,<br/>jokers et revanches déclarés]
+    A[Commissaire : « Générer le tour n »<br/>jeu choisi parmi ceux pas encore joués] --> B[PlayerRoundRobin.round<br/>effectif du moment · rang du tour dans la partie]
+    B --> D[Aperçu : « le jeu »,<br/>ses duels dans leur ordre de passage,<br/>jokers et revanches déclarés]
     D --> E[« Publier »<br/>tour → jeu, duels → announced]
     E --> F[Betting : marchés winner ouverts<br/>+ amorce maison, sur tous les duels du tour]
     F --> G[Écran maître : « Tour n · le jeu »<br/>Écran joueur : « ton duel », marché des autres]
@@ -112,12 +112,12 @@ flowchart TD
     I --> J[DuelSettled → points, +10 jetons,<br/>règlement du marché, classement]
     J --> K{Tous les duels du tour settled/cancelled ?}
     K -- non --> H
-    K -- oui --> L[Tour closed · « Générer le tour n+1 »<br/>sur le même jeu tant que son round-robin dure]
+    K -- oui --> L[Tour closed · « Générer le tour n+1 »<br/>sur un autre jeu du catalogue]
 ```
 
 La **fenêtre de paris** vient de la file : les marchés des duels qui attendent leur passage sont ouverts, et la salle parie sur eux pendant que le premier se joue. C'est le cœur de l'expérience, et il tient désormais à l'intérieur du tour.
 
-Deux tours peuvent malgré tout se **chevaucher** : rien n'interdit au commissaire de publier le tour n+1 avant la fin du n. Le round-robin se recalcule alors sur l'**effectif du moment**, pas sur un classement — donc rien ne bouge sous les yeux du commissaire parce qu'un verdict vient de tomber (voir [08-appariement-suisse.md](08-appariement-suisse.md) §6). Ce qui est refusé, ce n'est pas le chevauchement de deux **tours**, c'est l'entrelacement de deux **jeux** : tant que le round-robin courant n'est pas publié jusqu'au bout, le desk n'a pas de jeu à choisir.
+Deux tours peuvent malgré tout se **chevaucher** : rien n'interdit au commissaire de publier le tour n+1 avant la fin du n. La rotation se recalcule alors sur l'**effectif du moment**, pas sur un classement — donc rien ne bouge sous les yeux du commissaire parce qu'un verdict vient de tomber (voir [08-appariement-suisse.md](08-appariement-suisse.md) §6). Ce qui est refusé, c'est de rejouer un jeu qu'un tour porte déjà.
 
 ## 5. Le draft
 

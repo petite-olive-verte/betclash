@@ -14,15 +14,15 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
  * Les jeux qu'il reste à jouer (MVP-13b, #99) : le catalogue des duels, moins
  * ceux qu'un tour porte déjà.
  *
- * Un jeu ne se joue qu'une fois, mais il donne **plusieurs** tours depuis
- * MVP-13c (#123) : le catalogue borne les jeux, pas les tours. Cette liste est
- * donc ce que le desk propose quand le round-robin courant est terminé, et ce
- * qui **refuse** un jeu déjà servi ; où en est le round-robin, c'est
- * `RoundRobinProgramme` qui le dit.
+ * Un jeu ne se joue qu'une fois, et il ne donne qu'**un** tour depuis MVP-13d
+ * (#133) : le catalogue borne les jeux, et donc les tours. Cette liste est ce
+ * que le desk propose à chaque tour, et ce qui **refuse** un jeu déjà servi.
+ * C'est la seule autorité sur le sujet — `GenerateRound` le choisit par elle, et
+ * `PublishRound` relit par elle l'aperçu qui a vieilli en session.
  *
  * Un tour publié consomme son jeu **définitivement**, même si tous ses duels
  * finissent annulés : c'est ce qui rend vraie la limite « autant de tours que
- * de jeux », et l'annulation ne rend pas le jeu.
+ * de jeux » (ADR-018), et l'annulation ne rend pas le jeu.
  */
 final readonly class UnplayedGames
 {

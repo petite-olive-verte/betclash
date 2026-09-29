@@ -21,13 +21,12 @@
         <section class="board-section">
             <h2 class="card__eyebrow">Le catalogue</h2>
             <p class="card__note">
-                {# Le catalogue borne les jeux, pas les tours (#123) : chaque jeu
-                   donne le round-robin de son effectif. C'est ici, là où le
-                   commissaire peut encore ajouter un jeu, qu'on dit ce que ça
-                   promet. Le refus du jour J reste celui de la génération. #}
-                {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel ·
-                {{ reading.roundsPerGame }} tour{{ reading.roundsPerGame > 1 ? 's' }} par jeu, donc
-                {{ reading.rounds }} tour{{ reading.rounds > 1 ? 's' }} en tout ·
+                {# Le catalogue borne les jeux, et donc les tours (#133) : un jeu
+                   donne un seul tour. C'est ici, là où le commissaire peut
+                   encore ajouter un jeu, qu'on dit ce que ça promet. Le refus du
+                   jour J reste celui de la génération. #}
+                {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel, donc
+                {{ reading.rounds }} tour{{ reading.rounds > 1 ? 's' }} ·
                 {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }}
                 {{- reading.hasJoker ? ' et un joker' }} par tour
                 à {{ reading.players }} joueur{{ reading.players > 1 ? 's' }}.

@@ -7,6 +7,7 @@ namespace App\Command;
 use App\Module\Duels\Domain\PairedDuel;
 use App\Module\Duels\Domain\Pairing;
 use App\Module\Duels\Domain\PlayerRoundRobin;
+use App\Module\Duels\Domain\Relaxation;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,19 +19,18 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Pose la journée sur le papier, sans base ni participant réel, pour la
  * dimensionner avant le jour J (doc/08-appariement-suisse.md §7).
  *
- * Depuis MVP-13c (#123) il n'y a plus de paramètre à explorer : un jeu donne le
- * round-robin de son effectif, donc N−1 tours à effectif pair, N à effectif
- * impair, et N(N−1)/2 duels. Elle imprime donc **les tours du jeu** — leurs
- * passages, leurs jokers — puis l'arithmétique de la journée : le nombre de
- * duels qu'un jeu demande à la salle est précisément ce qui décide combien de
- * jeux la journée tient.
+ * Depuis MVP-13d (#133), la journée est **un tour par jeu**, et la rotation des
+ * adversaires avance d'un cran d'un jeu au suivant. Elle imprime donc le samedi
+ * entier — qui affronte qui à chaque jeu, qui tient le joker — puis son
+ * arithmétique. Ce qu'on vient y chercher : combien de duels la salle doit
+ * enchaîner, et ce que le catalogue répète quand il dépasse le cercle.
  *
  * Il n'y a ni seed ni tirage : le cercle est déterministe, deux appels rendent
- * le même round-robin.
+ * la même journée.
  */
 #[AsCommand(
     name: 'betclash:simulate',
-    description: "Pose le round-robin d'un jeu et l'arithmétique de la journée",
+    description: 'Pose la journée du samedi, un tour par jeu, et son arithmétique',
 )]
 final class SimulateCommand extends Command
 {
@@ -38,9 +38,9 @@ final class SimulateCommand extends Command
     {
         $this
             ->addOption('players', null, InputOption::VALUE_REQUIRED, 'Nombre de joueurs', '10')
-            // Le nombre de jeux du catalogue : il ne borne plus les tours, il
-            // borne les jeux (ADR-018 revu par #123). Huit, comme le catalogue
-            // de l'Olympiade (doc/13-tickets.md §2).
+            // Le catalogue borne les jeux, et donc les tours : un jeu, un tour
+            // (#133). Huit, comme le catalogue de l'Olympiade
+            // (doc/13-tickets.md §2).
             ->addOption('games', null, InputOption::VALUE_REQUIRED, 'Nombre de jeux de duel au catalogue', '8')
         ;
     }
@@ -58,57 +58,107 @@ final class SimulateCommand extends Command
             return Command::INVALID;
         }
 
-        $rounds = PlayerRoundRobin::of(self::field($players));
-        $duels = \count($rounds) * \intdiv($players, 2);
-        $jokers = 0 === $players % 2 ? 0 : \count($rounds);
+        $field = self::field($players);
+        $rounds = $this->day($field, $games);
 
         $io->title(\sprintf('%d joueurs · %d jeu%s au catalogue', $players, $games, $games > 1 ? 'x' : ''));
 
-        // Le round-robin d'abord : c'est ce qu'on vient voir, et les totaux ne
-        // se lisent qu'une fois qu'on a la journée sous les yeux.
+        // La journée d'abord : c'est ce qu'on vient voir, et les totaux ne se
+        // lisent qu'une fois qu'on l'a sous les yeux.
         $this->detail($io, $rounds);
 
-        $io->section('Un jeu');
-        $io->definitionList(
-            ['Tours' => (string) \count($rounds)],
-            ['Duels' => (string) $duels],
-            ['Jokers' => \sprintf('%d (un par tour, donc un par joueur)', $jokers)],
-        );
+        $rematches = 0;
+        $jokers = 0;
 
-        $io->section('Le catalogue entier');
+        foreach ($rounds as $round) {
+            $counts = $round->relaxationCounts();
+            $rematches += $counts[Relaxation::Rematch->value] ?? 0;
+            $jokers += \count(\array_filter($round->duels, static fn (PairedDuel $duel): bool => $duel->isJoker()));
+        }
+
+        $io->section('Le samedi');
         $io->definitionList(
-            ['Tours' => \sprintf('%d', \count($rounds) * $games)],
-            ['Duels' => \sprintf('%d', $duels * $games)],
+            ['Tours' => (string) $games],
+            ['Duels' => (string) ($games * \intdiv($players, 2))],
+            ['Jokers' => (string) $jokers],
+            ['Revanches' => \sprintf('%d — le cercle compte %d tours', $rematches, PlayerRoundRobin::circleLength($players))],
         );
 
         $io->success(\sprintf(
-            'Chaque joueur affronte les %d autres une fois par jeu, et les duels d\'un tour s\'enchaînent sur le terrain : c\'est ce chiffre-là qui dit combien de jeux la journée tient.',
-            $players - 1,
+            'Un jeu donne un tour, et l\'adversaire tourne d\'un jeu au suivant : %d duels s\'enchaînent sur le terrain de chaque jeu.',
+            \intdiv($players, 2),
         ));
 
         return Command::SUCCESS;
     }
 
     /**
-     * Les tours du jeu : qui passe quand, et qui a le joker. C'est le corps de
-     * la commande, pas une option — c'est le round-robin qu'on vient lire.
+     * La journée : un tour par jeu, le cran de la rotation avançant avec le
+     * catalogue, et les revanches déclarées quand le cercle boucle.
+     *
+     * Les adversaires déjà rencontrés s'accumulent d'un tour au suivant, comme
+     * `GenerateRound` les accumule sur la partie.
+     *
+     * @param list<string> $field
+     *
+     * @return list<Pairing>
+     */
+    private function day(array $field, int $games): array
+    {
+        $rounds = [];
+        $opponents = [];
+        $jokers = [];
+
+        for ($rank = 0; $rank < $games; ++$rank) {
+            $round = PlayerRoundRobin::round($field, $rank, $opponents, $jokers);
+            $rounds[] = $round;
+
+            foreach ($round->duels as $duel) {
+                // `null === b` plutôt que `isJoker()` : c'est le même test, et
+                // celui-ci restreint le type de `b` pour la suite.
+                if (null === $duel->b) {
+                    $jokers[] = $duel->a;
+
+                    continue;
+                }
+
+                $opponents[$duel->a][] = $duel->b;
+                $opponents[$duel->b][] = $duel->a;
+            }
+        }
+
+        return $rounds;
+    }
+
+    /**
+     * Les tours de la journée : qui passe quand, qui a le joker, et ce que la
+     * rotation a dû relâcher.
      *
      * @param list<Pairing> $rounds
      */
     private function detail(SymfonyStyle $io, array $rounds): void
     {
         foreach ($rounds as $index => $round) {
-            $io->section(\sprintf('Tour %d', $index + 1));
+            // Le même nombre des deux côtés, et c'est le propos : un jeu donne
+            // un tour, donc le tour n se joue au jeu n (#133).
+            $number = $index + 1;
+
+            $io->section(\sprintf('Tour %d · jeu %d', $number, $number));
             $io->table(
-                ['Passage', 'Duel'],
+                ['Passage', 'Duel', 'Relâché'],
                 \array_map(
                     static fn (PairedDuel $duel): array => [
                         (string) $duel->position,
                         $duel->isJoker() ? \sprintf('%s — joker', $duel->a) : \sprintf('%s — %s', $duel->a, $duel->b),
+                        \implode(', ', $duel->relaxationValues()),
                     ],
                     $round->duels,
                 ),
             );
+
+            foreach ($round->warnings as $warning) {
+                $io->text(\sprintf('⚠️  %s', $warning));
+            }
         }
     }
 

@@ -198,10 +198,16 @@ class Duel
      *
      * Il naît dans un état **terminal** : c'est ce qui rend « ne compte pour
      * rien » structurel plutôt qu'une règle à faire respecter ailleurs.
+     *
+     * Il porte ses relaxations comme un duel ordinaire (#133) : un catalogue
+     * plus long que le cercle fait reprendre le joker à quelqu'un, et cette
+     * reprise ne passe pas en silence.
+     *
+     * @param list<string> $relaxations
      */
-    public static function joker(Round $round, Participant $participant, Uuid $gameId, int $position, int $legsToWin): self
+    public static function joker(Round $round, Participant $participant, Uuid $gameId, int $position, int $legsToWin, array $relaxations = []): self
     {
-        return new self($round, $participant, null, $gameId, $position, DuelStatus::Joker, $legsToWin);
+        return new self($round, $participant, null, $gameId, $position, DuelStatus::Joker, $legsToWin, $relaxations);
     }
 
     public function getId(): Uuid

@@ -37,8 +37,22 @@ final readonly class Pairing
      */
     public function relaxationCounts(): array
     {
+        return self::countRelaxations($this->duels);
+    }
+
+    /**
+     * Le même compte, sur des duels qu'aucun tour ne porte encore :
+     * l'appariement compte ce qu'il vient de marquer pour en tirer ses phrases,
+     * avant d'avoir un `Pairing` à interroger (#133).
+     *
+     * @param list<PairedDuel> $duels
+     *
+     * @return array<string, int>
+     */
+    public static function countRelaxations(array $duels): array
+    {
         $counts = [];
-        foreach ($this->duels as $duel) {
+        foreach ($duels as $duel) {
             foreach ($duel->relaxations as $relaxation) {
                 $counts[$relaxation->value] = ($counts[$relaxation->value] ?? 0) + 1;
             }
