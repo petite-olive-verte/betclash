@@ -224,9 +224,17 @@ final class DeskMenuTest extends WebTestCase
         $stale = (string) $crawler->filter('input[name="_csrf_token"]')->first()->attr('value');
         $other = (string) $crawler->filter('input[name="winner"]')->last()->attr('value');
 
-        $this->client->submitForm('Manche pour '.$leader);
+        // Le duel se gagne en 3 manches, le match d'équipe en 2 (#134) : on
+        // frappe jusqu'à ce que la suivante devienne décisive, plutôt que de
+        // compter les manches d'un format qu'on ne connaît pas ici. La
+        // décisive est un lien, les autres des boutons de formulaire.
+        for ($leg = 0; 0 === $crawler->filter('a.tap')->count(); ++$leg) {
+            self::assertLessThan(10, $leg, 'La manche décisive ne vient jamais.');
 
-        $this->client->request('GET', $sheet);
+            $this->client->submitForm('Manche pour '.$leader);
+            $crawler = $this->client->request('GET', $sheet);
+        }
+
         $crawler = $this->client->clickLink('Manche pour '.$leader);
         self::assertResponseIsSuccessful();
         $this->assertNoMenu($crawler, 'la confirmation '.$ofWhat);

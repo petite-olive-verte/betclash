@@ -112,7 +112,7 @@ final class PlayerRankingTest extends WebTestCase
 
         $this->opens('Alice');
 
-        // Alice gagne 2–0, soit 4 points ; la sanction lui en reprend 3, et
+        // Alice gagne 3–0, soit 4 points ; la sanction lui en reprend 3, et
         // la salle doit voir les deux nombres — un « 1 » seul n'explique rien
         // (doc/12-glossaire.md : la pénalité est publique).
         self::assertSelectorTextContains('#ranking-individual', '−3');

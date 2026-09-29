@@ -88,13 +88,13 @@ Le **joker** n'est pas un état qu'on traverse : un duel y naît et y reste. Il 
 | → `joker` | Commissaire (« publier le tour »), effectif impair | `Duels\Service\PublishRound` | `RoundPublished` seul — sans adversaire, il n'y a rien à annoncer |
 | → `running` | Greffier (première manche, ou bouton « démarrer ») | `Duels\Service\StartDuel` | `DuelStarted` → Betting ferme le marché |
 | manche saisie | Greffier | `Duels\Service\RecordLeg` | `LegRecorded` (interne) |
-| → `settled` | automatique quand `max(score) = legs_to_win` | `Duels\Service\SettleDuel` | `DuelSettled(winner, loser, 2-1…)` |
+| → `settled` | automatique quand `max(score) = legs_to_win` | `Duels\Service\SettleDuel` | `DuelSettled(winner, loser, 3-1…)` |
 | → `cancelled` | Commissaire, motif obligatoire | `Duels\Service\CancelDuel` | `DuelCancelled(reason, replay: bool)` |
 | correction de score | Commissaire | `Admin\Service\CorrectScore` → réouvre puis re-règle | `ScoreCorrected`, puis `DuelSettled` à nouveau (les listeners sont idempotents et gèrent le « re-settle » : voir [06-paris-et-cotes.md](06-paris-et-cotes.md) §7) |
 
 ### 3.2 Barème et points
 
-`DuelSettled` porte le score en manches ; **Duels** applique `config.points["2-1"]` et fige `points_a/points_b` sur le duel. Les points sont à Duels, les jetons sont à Betting — le même évènement alimente les deux, chacun dans sa colonne.
+`DuelSettled` porte le score en manches ; **Duels** applique `config.points["3-1"]` et fige `points_a/points_b` sur le duel. Les points sont à Duels, les jetons sont à Betting — le même évènement alimente les deux, chacun dans sa colonne.
 
 ## 4. Un tour de duels, de bout en bout
 

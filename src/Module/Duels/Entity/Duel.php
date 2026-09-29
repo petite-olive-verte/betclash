@@ -35,8 +35,10 @@ use Symfony\Component\Uid\Uuid;
  * pas, il joue son passage (MVP-13c, #123). Il ne compte pour rien — aucune
  * manche ne s'y saisit, donc aucun point, aucun jeton, aucun marché.
  *
- * `legs_to_win` est **copié** de la configuration à l'annonce : le duel reste
- * juste même si l'édition change de format en cours de route.
+ * `legs_to_win` est **copié** de la configuration à l'annonce : le duel garde
+ * son format même si l'édition en change en cours de route. Son *barème*, lui,
+ * se relit dans la configuration vivante au règlement (`Verdict::of()`) : on
+ * change donc de format entre deux tours, jamais pendant (#134).
  */
 #[ORM\Entity(repositoryClass: DuelRepository::class)]
 #[ORM\Table(name: 'duel_duel')]

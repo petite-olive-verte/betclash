@@ -116,6 +116,24 @@ final class IndividualRankingTest extends TestCase
         self::assertSame('alice', $ranking[1]->participantId);
     }
 
+    #[TestDox('Un 3–1 passe devant un 3–2, que le barème paie pareil')]
+    public function testAThreeOneComesAheadOfAThreeTwoThatTheScalePaysTheSame(): void
+    {
+        // Le barème de l'édition (#134) donne 3 points au vainqueur d'un 3–1
+        // comme à celui d'un 3–2, et 1 point aux deux perdants. Les deux issues
+        // ne sont pas confondues pour autant : la différence de manches les
+        // sépare, troisième cran du départage.
+        $ranking = IndividualRanking::of(['alice', 'bob', 'chloe'], [
+            new DuelOutcome('alice', 'chloe', 3, 2, 3, 1),
+            new DuelOutcome('bob', 'chloe', 3, 1, 3, 1),
+        ]);
+
+        self::assertSame([3, 3], [$ranking[0]->points, $ranking[1]->points]);
+        self::assertSame('bob', $ranking[0]->participantId);
+        self::assertSame('alice', $ranking[1]->participantId);
+        self::assertSame([2, 1], [$ranking[0]->legsDiff(), $ranking[1]->legsDiff()]);
+    }
+
     #[TestDox('Deux joueurs que rien ne sépare partagent leur rang')]
     public function testTwoPlayersThatNothingSeparatesShareTheirRank(): void
     {

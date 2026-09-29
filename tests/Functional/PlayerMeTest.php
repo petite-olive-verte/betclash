@@ -109,7 +109,7 @@ final class PlayerMeTest extends WebTestCase
         $this->opens('Alice');
 
         self::assertSelectorTextContains('#me-duels', 'Bob');
-        self::assertSelectorTextContains('#me-duels', '2–0');
+        self::assertSelectorTextContains('#me-duels', '3–0');
         self::assertSelectorTextContains('#me-duels', '+4 pt');
     }
 

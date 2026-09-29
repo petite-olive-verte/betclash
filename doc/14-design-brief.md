@@ -155,7 +155,7 @@ Deux blocs séparés visuellement : **Terrain** (points, rang, historique des du
 ### 6.13 Desk — saisie greffier
 
 - Liste des duels du tour dans l'ordre de passage, état, filtre « à saisir ».
-- Écran d'un duel : les deux pseudos, score en manches en grand, **deux boutons géants** « Manche pour Alice » / « Manche pour Bob » (moitié d'écran chacun), « annuler la dernière manche » en petit. Au dernier point : « Alice gagne 2–1 — confirmer ». Conflit : « déjà saisi par Karim il y a 10 s ».
+- Écran d'un duel : les deux pseudos, score en manches en grand, **deux boutons géants** « Manche pour Alice » / « Manche pour Bob » (moitié d'écran chacun), « annuler la dernière manche » en petit. Au dernier point : « Alice gagne 3–1 — confirmer ». Conflit : « déjà saisi par Karim il y a 10 s ».
 - Match d'équipe : idem + choix du meilleur joueur avant confirmation.
 
 ### 6.14 Desk — direction (commissaire)
@@ -193,7 +193,7 @@ Utiliser ces données, pas du lorem ipsum :
 - Joueurs : Alice (1re, 16 pts), Bob (12e, 7 pts), Zoé, Karim, Lina, Malo, Inès, Sacha, Noé, Léa, Tom, Yanis.
 - Jeux : Fléchettes molles, Palet breton, Mölkky, Tir à l'élastique, Curling de table, Lancer d'anneaux, Chamboule-tout, Puissance 4 géant.
 - Marché de référence : Alice 65 (dont 5 maison) vs Bob 25 (dont 5 maison) → cotes **1,38 / 3,60**. Je mise 10 sur Bob → **1,54 / 2,86**, gain potentiel **29** (+19 net), perte **−10**.
-- Barème : 2–0 → 4 pts, 2–1 → 3 pts, 1–2 → 1 pt, 0–2 → 0 pt. Jetons : 100 au départ, +10 par duel gagné, +10 par match gagné, +10 jeu retenu, +50 meilleur jeu. Plafond 20 %. Match arrangé : −3 pts.
+- Barème : 3–0 → 4 pts, 3–1 → 3 pts, 3–2 → 3 pts, 2–3 → 1 pt, 1–3 → 1 pt, 0–3 → 0 pt. Jetons : 100 au départ, +10 par duel gagné, +10 par match gagné, +10 jeu retenu, +50 meilleur jeu. Plafond 20 %. Match arrangé : −3 pts.
 - Feed : « Bob vient de lâcher 20 jetons sur l'outsider », « +26 pour Zoé », « ⚡ Cote boostée sur Malo », « Duel Karim–Lina annulé par le commissaire : match arrangé ».
 - Titres : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu.
 

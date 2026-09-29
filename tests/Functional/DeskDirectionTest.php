@@ -236,6 +236,7 @@ final class DeskDirectionTest extends WebTestCase
         $recordLeg = self::getContainer()->get(\App\Module\Duels\Service\RecordLeg::class);
         $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
         $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
+        $recordLeg($duel, $duel->getParticipantA(), $duel->getParticipantA());
 
         $this->client->request('GET', $this->disputes());
 

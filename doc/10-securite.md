@@ -61,4 +61,4 @@ Dans l'autre sens, la passerelle est explicite et unique : `Betting\EventListene
 
 - Pas de 2FA, pas d'OAuth (compte = optionnel et faible enjeu).
 - Pas de chiffrement au repos spécifique (rien de sensible).
-- Pas de détection automatique de match arrangé : c'est le commissaire, avec ses yeux. Une heuristique (« duel gagné 2–0 en 90 s par le 18e contre le 2e, avec 80 % des jetons sur l'outsider ») est un module futur, pas une promesse.
+- Pas de détection automatique de match arrangé : c'est le commissaire, avec ses yeux. Une heuristique (« duel gagné 3–0 en 90 s par le 18e contre le 2e, avec 80 % des jetons sur l'outsider ») est un module futur, pas une promesse.

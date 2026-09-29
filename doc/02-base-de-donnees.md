@@ -119,8 +119,8 @@ Exemple pour `duels` : pas de `rounds`, il y a autant de tours que de jeux de du
 ```json
 {
   "pairing": "swiss",
-  "legs_to_win": 2,
-  "points": {"2-0": 4, "2-1": 3, "1-2": 1, "0-2": 0},
+  "legs_to_win": 3,
+  "points": {"3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0},
   "fixed_match_penalty": -3,
   "constraints": {"no_rematch": true}
 }

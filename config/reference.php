@@ -1392,7 +1392,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         ends_at?: scalar|Param|null, // Default: null
  *     },
  *     duels?: array{
- *         legs_to_win?: int|Param, // Default: 2
+ *         legs_to_win?: int|Param, // Default: 3
  *         points?: array<string, int|Param>,
  *         fixed_match_penalty?: int|Param, // Default: -3
  *     },

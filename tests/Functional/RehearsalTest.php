@@ -12,6 +12,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
+use App\Shared\Config\BetclashConfig;
 use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
@@ -211,9 +212,9 @@ final class RehearsalTest extends WebTestCase
             $backedAWinner = \in_array($this->backed[$nickname], $winners, true);
 
             if ($wonADuel) {
-                // Deux manches à zéro : quatre points au barème, et la prime de
-                // terrain (`duels.points`, `rewards.duel_won`).
-                self::assertStringContainsString('gagné 2–0 · +4 pts', $crawler->filter('#me-duels')->text());
+                // Trois manches à zéro : quatre points au barème, et la prime
+                // de terrain (`duels.points`, `rewards.duel_won`).
+                self::assertStringContainsString('gagné 3–0 · +4 pts', $crawler->filter('#me-duels')->text());
             }
 
             self::assertStringContainsString(
@@ -588,9 +589,15 @@ final class RehearsalTest extends WebTestCase
     {
         $winner = \trim($crawler->filter('.tally__name--a')->text());
 
-        // Bornée par le format : deux manches à gagner, donc jamais plus de
-        // deux tours pour le camp qui les prend toutes.
-        for ($leg = 0; $leg < 3; ++$leg) {
+        // Bornée par le format de l'édition, qu'on lit plutôt que de le
+        // compter : le premier `.tap` est toujours celui du camp A, donc ce
+        // camp balaie, et il lui faut `legs_to_win` tours. La boucle sert les
+        // deux journées, qui n'ont pas le même format (#134) : on prend le
+        // plus long des deux, et la sortie par `.tap` absent arrête l'autre.
+        $config = self::getContainer()->get(BetclashConfig::class);
+        $legsToWin = \max($config->duels->legsToWin, $config->teams->legsToWin);
+
+        for ($leg = 0; $leg < $legsToWin; ++$leg) {
             $tap = $crawler->filter('.tap')->first();
 
             if (0 === $tap->count()) {

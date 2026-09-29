@@ -312,7 +312,7 @@ final class RoundTest extends KernelTestCase
             // Le jeu du tour est copié sur chaque duel, comme le format l'est
             // de la config : les deux restent justes si on relit plus tard.
             self::assertTrue($duel->getGameId()?->equals($game->id) ?? false);
-            self::assertSame(2, $duel->getLegsToWin());
+            self::assertSame(3, $duel->getLegsToWin());
             self::assertSame(0, $duel->getScoreA());
             self::assertSame([], $duel->getRelaxations());
         }

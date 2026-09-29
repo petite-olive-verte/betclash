@@ -105,6 +105,9 @@ final class PlayerDuelTest extends WebTestCase
         self::assertSelectorTextContains('.focus__opponent', 'Bob');
         self::assertSelectorTextContains('.focus__game', $game);
         self::assertSelectorTextContains('.focus__table', 'Passage '.$duel->getPosition());
+        // Le joueur sait ce qu'il joue avant de commencer, et l'écran lit le
+        // format sur le duel plutôt que de le coder en dur (#134).
+        self::assertSelectorTextContains('.focus__legs', 'Premier à 3 manches gagnantes');
     }
 
     #[TestDox('Chaque joueur voit son propre adversaire')]
@@ -197,14 +200,16 @@ final class PlayerDuelTest extends WebTestCase
         $this->joins('Bob');
         $duel = $this->publish()->getDuels()[0];
 
+        // L'édition se gagne en 3 manches (#134) : il en faut trois pour régler.
+        $this->leg($duel, 'Alice');
         $this->leg($duel, 'Alice');
         $this->leg($duel, 'Alice');
 
         $this->opens('Alice');
 
         self::assertSelectorTextContains('.focus__outcome', 'Tu gagnes');
-        self::assertSelectorTextContains('.focus__score', '2 – 0');
-        // Barème de l'édition : 2–0 vaut 4 points, et le terrain verse 10 jetons.
+        self::assertSelectorTextContains('.focus__score', '3 – 0');
+        // Barème de l'édition : 3–0 vaut 4 points, et le terrain verse 10 jetons.
         self::assertSelectorTextContains('.focus__points', '+4 pts');
         self::assertSelectorTextContains('.focus__tokens', '+10 jetons');
     }
@@ -216,6 +221,7 @@ final class PlayerDuelTest extends WebTestCase
         $this->joins('Bob');
         $duel = $this->publish()->getDuels()[0];
 
+        $this->leg($duel, 'Alice');
         $this->leg($duel, 'Alice');
         $this->leg($duel, 'Alice');
 

@@ -135,6 +135,31 @@ final class MasterScreenTest extends WebTestCase
         self::assertSelectorTextContains('.master-duel', $opponent->getNickname());
     }
 
+    #[TestDox('La vue « duel » projette une cinquième manche, sans plafond codé en dur')]
+    public function testTheDuelViewProjectsAFifthLegWithoutAHardCodedCeiling(): void
+    {
+        $this->threePlayers();
+        $round = $this->publishARound();
+        $duel = $this->playedDuelOf($round);
+        $alice = $duel->getParticipantA();
+        $bob = $duel->getParticipantB();
+        self::assertInstanceOf(Participant::class, $bob);
+
+        // Un duel mené à 3–2 : le mur doit suivre les cinq manches que le
+        // format de l'édition autorise (#134), et non s'arrêter à trois.
+        $recordLeg = self::getContainer()->get(RecordLeg::class);
+
+        foreach ([$alice, $bob, $alice, $bob, $alice] as $leg) {
+            $recordLeg($duel, $leg, $leg);
+        }
+
+        $this->shows(MasterView::Duel);
+
+        $this->wall();
+
+        self::assertSelectorTextContains('.master-duel__score', '3 – 2');
+    }
+
     #[TestDox('La vue « duel » suit le duel que le desk a épinglé')]
     public function testTheDuelViewFollowsTheDuelPinnedFromTheDesk(): void
     {

@@ -12,8 +12,9 @@ namespace App\Shared\Config;
  * Teams n'a pas le droit d'importer `Duels\Domain\Verdict`
  * (doc/01-architecture.md §3.4), et un module qui lirait la configuration d'un
  * autre pour se régler serait la même frontière franchie par la porte de
- * derrière. Il vaut par défaut celui des duels, qui partagent le même nombre
- * de manches gagnantes.
+ * derrière. Il ne coïncide plus avec celui des duels depuis #134 : le samedi se
+ * gagne en 3 manches, le dimanche en 2, et chaque barème se valide contre le
+ * `legs_to_win` de sa propre section.
  */
 final readonly class TeamsConfig
 {

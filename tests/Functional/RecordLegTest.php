@@ -125,11 +125,12 @@ final class RecordLegTest extends KernelTestCase
         $this->records($this->alice);
         $this->records($this->bob);
         $this->records($this->alice);
+        $this->records($this->alice);
 
         self::assertSame(DuelStatus::Settled, $this->duel->getStatus());
         self::assertSame($this->alice->getId()->toRfc4122(), $this->duel->getWinner()?->getId()->toRfc4122());
 
-        // Barème de l'édition : 2–1 vaut 3 points au vainqueur, 1 au vaincu.
+        // Barème de l'édition : 3–1 vaut 3 points au vainqueur, 1 au vaincu.
         self::assertSame(3, $this->duel->getPointsA());
         self::assertSame(1, $this->duel->getPointsB());
 
@@ -138,7 +139,7 @@ final class RecordLegTest extends KernelTestCase
         self::assertCount(1, $verdicts);
         self::assertTrue($verdicts[0]->winnerId->equals($this->alice->getId()));
         self::assertTrue($verdicts[0]->loserId->equals($this->bob->getId()));
-        self::assertSame([2, 1], [$verdicts[0]->winnerLegs, $verdicts[0]->loserLegs]);
+        self::assertSame([3, 1], [$verdicts[0]->winnerLegs, $verdicts[0]->loserLegs]);
         self::assertSame([3, 1], [$verdicts[0]->winnerPoints, $verdicts[0]->loserPoints]);
 
         // Les dix jetons du terrain, au vainqueur et à lui seul.
@@ -165,6 +166,7 @@ final class RecordLegTest extends KernelTestCase
     {
         $this->records($this->alice);
         $this->records($this->alice);
+        $this->records($this->alice);
 
         // Le verdict redistribué — un message rejoué depuis le journal
         // d'échec : la clé d'idempotence tient la deuxième écriture.
@@ -188,6 +190,7 @@ final class RecordLegTest extends KernelTestCase
         $entityManager->remove($market);
         $entityManager->flush();
 
+        $this->records($this->bob);
         $this->records($this->bob);
         $this->records($this->bob);
 
@@ -273,7 +276,7 @@ final class RecordLegTest extends KernelTestCase
         $round = Round::published($this->event, $phase, 1, $game->id);
         $entityManager->persist($round);
 
-        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 2);
+        $duel = Duel::announce($round, $this->alice, $this->bob, $game->id, 1, 3);
         $entityManager->persist($duel);
         $entityManager->flush();
 

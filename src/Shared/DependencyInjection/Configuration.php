@@ -13,6 +13,14 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  */
 final class Configuration implements ConfigurationInterface
 {
+    /**
+     * Le message d'un barème qui ne colle pas à son format. Le `%s` que le
+     * composant Config remplit est la section entière : c'est au déploiement
+     * qu'on lit ce message, sans le fichier sous les yeux, et voir le barème
+     * à côté de son `legs_to_win` évite un aller-retour.
+     */
+    private const string SCALE_MISMATCH = 'Le barème ne couvre pas exactement les scores de son « legs_to_win » : il lui faut une ligne par score possible, des deux côtés, et aucune autre. Lu : %s.';
+
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder('betclash');
@@ -57,15 +65,22 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->arrayNode('duels')
                     ->addDefaultsIfNotSet()
+                    ->validate()
+                        ->ifTrue(self::scaleMissesItsFormat(...))
+                        ->thenInvalid(self::SCALE_MISMATCH)
+                    ->end()
                     ->children()
-                        ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
+                        ->integerNode('legs_to_win')->min(1)->defaultValue(3)->end()
                         ->arrayNode('points')
                             // Sans quoi le composant Config transformerait la
-                            // clé « 2-0 » du barème en « 2_0 ».
+                            // clé « 3-0 » du barème en « 3_0 ».
                             ->normalizeKeys(false)
                             ->useAttributeAsKey('score')
                             ->integerPrototype()->end()
-                            ->defaultValue(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0])
+                            // Le défaut suit le `legs_to_win` par défaut, sans
+                            // quoi une édition minimale se ferait refuser par
+                            // la cohérence qu'on valide juste au-dessus.
+                            ->defaultValue(['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0])
                             ->validate()
                                 ->ifTrue(static fn (array $points): bool => [] === $points)
                                 ->thenInvalid('Le barème ne peut pas être vide.')
@@ -76,14 +91,20 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->arrayNode('teams')
                     ->addDefaultsIfNotSet()
+                    ->validate()
+                        ->ifTrue(self::scaleMissesItsFormat(...))
+                        ->thenInvalid(self::SCALE_MISMATCH)
+                    ->end()
                     ->children()
                         ->integerNode('count')->min(2)->defaultValue(4)->end()
                         ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
                         // Le barème du dimanche. doc/13-tickets.md §2 ne le
                         // montre pas, et doc/03-flow-partie.md §8 départage
                         // pourtant l'*Équipe championne* par des points que
-                        // rien d'autre ne produirait. Il vaut par défaut celui
-                        // des duels, que `teams.legs_to_win` partage.
+                        // rien d'autre ne produirait. Il ne suit plus celui des
+                        // duels depuis #134 : le samedi se joue en 3 manches
+                        // gagnantes, le dimanche en 2, et chaque barème se
+                        // valide contre le `legs_to_win` de sa propre section.
                         ->arrayNode('points')
                             ->normalizeKeys(false)
                             ->useAttributeAsKey('score')
@@ -132,5 +153,61 @@ final class Configuration implements ConfigurationInterface
     private static function isNotADate(?string $value): bool
     {
         return null !== $value && false === \strtotime($value);
+    }
+
+    /**
+     * Le barème couvre-t-il autre chose que les scores de son format ?
+     *
+     * Une clé manquante rendrait 0 point en silence — `pointsFor()` ne sait pas
+     * distinguer « ce score ne rapporte rien » de « ce score n'est pas au
+     * barème ». On préfère casser le cache du conteneur qu'une journée de
+     * classement. Une clé en trop se refuse aussi : elle ne peut que venir d'un
+     * format qu'on a cru changer.
+     *
+     * Chaque section se valide contre **son propre** `legs_to_win` : le samedi
+     * et le dimanche gardent des formats différents sans se gêner.
+     *
+     * @param array<mixed, mixed> $section
+     */
+    private static function scaleMissesItsFormat(array $section): bool
+    {
+        $legsToWin = $section['legs_to_win'] ?? null;
+        $points = $section['points'] ?? null;
+
+        // Inatteignable en pratique : `integerNode` et `arrayNode` ont déjà
+        // refusé tout ce qui n'a pas ces types quand cette validation-ci
+        // s'exécute. On ne juge pas la cohérence de ce qu'on n'a pas su lire —
+        // ce serait juger deux fois la même faute, et sous un message qui ne
+        // parlerait pas de la bonne.
+        if (!\is_int($legsToWin) || !\is_array($points)) {
+            return false;
+        }
+
+        $expected = self::scoresFor($legsToWin);
+        $written = \array_keys($points);
+
+        \sort($expected);
+        \sort($written);
+
+        return $expected !== $written;
+    }
+
+    /**
+     * Les scores qu'un duel en $legsToWin manches gagnantes peut rendre, des
+     * deux côtés : le vainqueur en prend $legsToWin, le perdant de 0 à
+     * $legsToWin − 1.
+     *
+     * @return list<string>
+     */
+    private static function scoresFor(int $legsToWin): array
+    {
+        $scores = [];
+
+        for ($loser = 0; $loser < $legsToWin; ++$loser) {
+            $scores[] = \sprintf('%d-%d', $legsToWin, $loser);
+            $scores[] = \sprintf('%d-%d', $loser, $legsToWin);
+        }
+
+        return $scores;
     }
 }
