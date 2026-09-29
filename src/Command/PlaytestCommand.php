@@ -26,11 +26,12 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * Elle porte le même programme et le même catalogue que l'édition, sous son
  * propre slug daté : rien n'est effacé, et deux répétitions cohabitent en base.
  *
- * Le commissaire de la répétition entre ici en **spectateur** — il parie et
- * vote, mais n'est pas apparié (doc/12-glossaire.md) — et reçoit un lien de
- * reprise : sa fenêtre s'ouvre dessus et le voilà connecté en un clic
- * (ADR-014). La session ainsi ouverte n'est pas staff : le desk se gagne
- * toujours par le mot de passe, et c'est voulu.
+ * Le commissaire de la répétition entre ici en **joueur**, comme celui de
+ * l'Olympiade, qui joue lui aussi (doc/04-flow-utilisateurs.md §2) : il est
+ * apparié, il parie et il vote. Il reçoit un lien de reprise : sa fenêtre
+ * s'ouvre dessus et le voilà connecté en un clic (ADR-014). La session ainsi
+ * ouverte n'est pas staff : le desk se gagne toujours par le mot de passe, et
+ * c'est voulu.
  *
  * ADR-014 veut ce lien montré en QR, sans lien cliquable : c'est une règle du
  * **desk**, où le QR se photographie par-dessus une épaule. Ici la salle est un
@@ -96,7 +97,7 @@ final class PlaytestCommand extends Command
         $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->event->timezone));
         $event = $this->fixtures->load($this->slug($now), $this->name($now));
 
-        $referee = ($this->join)($event, Nickname::fromString(self::REFEREE_NICKNAME), self::REFEREE_AVATAR, ParticipantRole::Spectator);
+        $referee = ($this->join)($event, Nickname::fromString(self::REFEREE_NICKNAME), self::REFEREE_AVATAR, ParticipantRole::Player);
 
         $values = $this->values($event, $this->links->issue($referee->participant));
 

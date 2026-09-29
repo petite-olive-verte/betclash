@@ -77,13 +77,13 @@ Stimulus sont servis depuis `assets/`.
 ## Tester une partie à plusieurs
 
 ```bash
-make playtest                       # 3 fenêtres joueurs + la fenêtre du commissaire
-make playtest joueurs=5 stade=tour1 # 5 joueurs, partie lancée et tour 1 publié
+make playtest                       # 5 fenêtres joueurs + la fenêtre du commissaire : 6 joueurs
+make playtest joueurs=3 stade=tour1 # 3 fenêtres, partie lancée et tour 1 publié
 make playtest-clean                 # supprime les profils Chrome de var/playtest/
 ```
 
 La cible monte une **partie de test jetable, à côté de l'Olympiade** — même programme,
-même catalogue, son propre code — inscrit un « Arbitre » spectateur, puis ouvre les
+même catalogue, son propre code — inscrit un « Arbitre » qui joue lui aussi, puis ouvre les
 fenêtres Chrome : une par joueur, au format téléphone, plus celle du commissaire avec
 l'onglet de reprise d'Arbitre et l'onglet écran maître. Chaque fenêtre a **son propre
 profil Chrome** : trois onglets d'un même Chrome partagent le cookie de session, et on y
@@ -92,8 +92,8 @@ verrait trois fois le même joueur.
 Deux gestes restent à la main, parce que ce sont eux qu'on veut tester : **inscrire les
 joueurs** dans chaque fenêtre, et **prendre le desk** en donnant `BETCLASH_STAFF_PASSWORD`
 sur la page Staff. Avec `stade=lancee` ou `stade=tour1`, le script attend que les joueurs
-soient entrés (« 2/3 joueurs… ») avant de lancer la partie ; un spectateur ne compte pas
-dans l'appariement, et le message le rappelle.
+soient entrés (« 4/6 joueurs… ») avant de lancer la partie. Arbitre compte dans
+l'effectif dès la création ; un spectateur n'y compte pas, et le message le rappelle.
 
 Le lien de reprise d'Arbitre vaut **dix minutes et un seul usage** : c'est l'onglet à
 confirmer en premier. Passé ce délai, relancez `make playtest` — une partie de test est
@@ -117,7 +117,7 @@ côté, l'écran qui se fige quand le hub se tait. Ça demande cinq téléphones
 vidéoprojecteur et un vrai hub Mercure — c'est cette check-list, et elle se tient à la
 main.
 
-Avant de commencer : `make playtest joueurs=5`, le mur ouvert sur le vidéoprojecteur, les
+Avant de commencer : `make playtest`, le mur ouvert sur le vidéoprojecteur, les
 cinq téléphones sur le réseau de la salle. Comptez une heure.
 
 | # | Qui | Écran | Le geste | Ce qu'on regarde |

@@ -151,12 +151,13 @@ check: cs stan test ## Ce que la CI dira, avant de pousser : style, types, tests
 e2e: ## Playwright sur Chromium — ici et jamais en CI (doc/09-ci-cd.md §5)
 	npm run e2e
 
-# Une partie de test à plusieurs : make playtest joueurs=3 stade=lobby|lancee|tour1
-joueurs ?= 3
+# Une partie de test à plusieurs : make playtest joueurs=5 stade=lobby|lancee|tour1
+# « joueurs » compte les fenêtres ; Arbitre joue aussi, donc six joueurs par défaut.
+joueurs ?= 5
 stade   ?= lobby
 
 .PHONY: playtest
-playtest: $(STACK) ## Partie de test + fenêtres Chrome : make playtest joueurs=3 stade=tour1
+playtest: $(STACK) ## Partie de test + fenêtres Chrome : make playtest joueurs=5 stade=tour1
 	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest $(joueurs) $(stade)
 
 .PHONY: playtest-clean

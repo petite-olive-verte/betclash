@@ -30,7 +30,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * Monter une partie de test à côté de l'Olympiade (MVP-27b, #118).
  *
  * La commande ne sert qu'aux répétitions : elle pose un évènement jetable,
- * son Arbitre spectateur, et imprime tout ce qu'il faut ouvrir.
+ * son Arbitre joueur, et imprime tout ce qu'il faut ouvrir.
  */
 final class PlaytestCommandTest extends KernelTestCase
 {
@@ -93,8 +93,8 @@ final class PlaytestCommandTest extends KernelTestCase
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->games($olympiade));
     }
 
-    #[TestDox('« Arbitre » entre en spectateur : il ne compte pas dans l\'appariement')]
-    public function testArbitreJoinsAsASpectator(): void
+    #[TestDox('« Arbitre » entre en joueur : il compte dans l\'appariement')]
+    public function testArbitreJoinsAsAPlayer(): void
     {
         $this->runCommand();
 
@@ -103,8 +103,8 @@ final class PlaytestCommandTest extends KernelTestCase
 
         self::assertCount(1, $participants);
         self::assertSame('Arbitre', $participants[0]->getNickname());
-        self::assertSame(ParticipantRole::Spectator, $participants[0]->getRole());
-        self::assertSame([], self::getContainer()->get(ParticipantRepository::class)->players($playtest));
+        self::assertSame(ParticipantRole::Player, $participants[0]->getRole());
+        self::assertCount(1, self::getContainer()->get(ParticipantRepository::class)->players($playtest));
     }
 
     #[TestDox('Deux lancements de suite donnent deux parties distinctes')]

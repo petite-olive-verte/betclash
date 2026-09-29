@@ -2,24 +2,30 @@
 #
 # Monte une partie de test et ouvre les fenêtres qui vont avec (MVP-27b, #118).
 #
-#   bin/playtest [joueurs] [stade]      — 3 joueurs, stade « lobby » par défaut
+#   bin/playtest [joueurs] [stade]      — 5 fenêtres, stade « lobby » par défaut
+#
+# « joueurs » compte les fenêtres à ouvrir. Arbitre est joueur lui aussi, et il
+# est inscrit par la commande : la partie compte donc une personne de plus que
+# de fenêtres, six par défaut.
 #
 # Il tourne sur le Mac, **jamais dans le conteneur** : PHP y vit, mais aucune
 # fenêtre Chrome ne s'y ouvre. Les commandes PHP passent donc par
 # PLAYTEST_CONSOLE, que « make playtest » remplit avec le runner détecté par le
 # Makefile (host ou docker).
 #
-# Deux autres variables, pour le rendre vérifiable sans Mac :
+# Trois autres variables, pour le rendre vérifiable sans Mac :
 #   PLAYTEST_DRY_RUN=1   imprime les commandes « open » au lieu de les lancer,
 #                        et n'écrit rien sur le disque
 #   PLAYTEST_CHROME=…    où trouver Chrome, pour exercer la branche « absent »
+#   PLAYTEST_LARGEUR=…   la largeur de l'écran, en points ; lue sur le Mac
+#                        quand elle n'est pas donnée
 #
 # Chaque fenêtre a son propre profil Chrome : trois onglets d'un même Chrome
 # partagent le cookie de session, et on y verrait trois fois le même joueur.
 
 set -euo pipefail
 
-players="${1:-3}"
+players="${1:-5}"
 stage="${2:-lobby}"
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -75,9 +81,12 @@ summary() {
   echo "  2. aller sur $staff_url et donner le mot de passe de BETCLASH_STAFF_PASSWORD."
 }
 
+# L'effectif à attendre : une personne par fenêtre, et Arbitre, déjà inscrit.
+expected=$(( players + 1 ))
+
 advance() {
   # shellcheck disable=SC2086
-  $console betclash:playtest:avance "$code" --stade="$stage" --joueurs="$players"
+  $console betclash:playtest:avance "$code" --stade="$stage" --joueurs="$expected"
 }
 
 if [ "$dry_run" != "1" ] && [ ! -d "$chrome" ]; then
@@ -87,7 +96,7 @@ if [ "$dry_run" != "1" ] && [ ! -d "$chrome" ]; then
   if [ "$stage" != "lobby" ]; then
     echo
     echo "Puis, les joueurs entrés, fais avancer la partie :"
-    echo "  $console betclash:playtest:avance $code --stade=$stage --joueurs=$players"
+    echo "  $console betclash:playtest:avance $code --stade=$stage --joueurs=$expected"
   fi
 
   exit 0
@@ -134,10 +143,35 @@ open_window() {
 # l'attente des joueurs peut en durer autant.
 open_window "$profiles/commissaire" "1280,900" "0,0" "$arbitre_url" "$master_url"
 
+# La largeur de l'écran : donnée, sinon lue sur le bureau du Mac, sinon celle
+# d'un portable de 14 pouces.
+screen_width="${PLAYTEST_LARGEUR:-}"
+
+if [ -z "$screen_width" ] && command -v osascript >/dev/null 2>&1; then
+  screen_width=$(osascript -e 'tell application "Finder" to get item 3 of (get bounds of window of desktop)' 2>/dev/null || true)
+fi
+
+case "$screen_width" in
+  ''|*[!0-9]*) screen_width=1512 ;;
+esac
+
+# Côte à côte tant que l'écran le permet. Au-delà, les fenêtres se chevauchent
+# pour que la dernière s'arrête au bord : une fenêtre hors de l'écran ne
+# s'inscrit pas.
+window_width=400
+step=420
+
+if [ "$players" -gt 1 ]; then
+  fitting=$(( (screen_width - window_width) / (players - 1) ))
+
+  if [ "$fitting" -lt "$step" ]; then
+    step="$fitting"
+  fi
+fi
+
 number=1
 while [ "$number" -le "$players" ]; do
-  # Côte à côte, au format téléphone.
-  open_window "$profiles/joueur$number" "400,860" "$(( (number - 1) * 420 )),60" "$join_url"
+  open_window "$profiles/joueur$number" "$window_width,860" "$(( (number - 1) * step )),60" "$join_url"
   number=$(( number + 1 ))
 done
 

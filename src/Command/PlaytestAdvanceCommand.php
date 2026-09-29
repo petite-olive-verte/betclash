@@ -59,7 +59,7 @@ final class PlaytestAdvanceCommand extends Command
         $this
             ->addArgument('code', InputArgument::REQUIRED, 'Le code de la partie de test')
             ->addOption('stade', null, InputOption::VALUE_REQUIRED, 'lancee ou tour1', self::STAGE_STARTED)
-            ->addOption('joueurs', null, InputOption::VALUE_REQUIRED, 'Combien de joueurs attendre', '3')
+            ->addOption('joueurs', null, InputOption::VALUE_REQUIRED, 'Combien de joueurs attendre, Arbitre compris', '6')
             ->addOption('attente', null, InputOption::VALUE_REQUIRED, "Le délai d'attente, en secondes", '600')
             ->addOption('intervalle', null, InputOption::VALUE_REQUIRED, 'Le temps entre deux lectures, en secondes', '1')
         ;
