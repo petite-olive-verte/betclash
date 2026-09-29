@@ -124,8 +124,8 @@ Voir [05-flow-invitation.md](05-flow-invitation.md) §5 pour le cas « j'ai perd
 
 | Écran | URL | Auth | Registre design | Contenu |
 |---|---|---|---|---|
-| **Maître** | `/e/{code}/master?t={jeton}` | jeton maître signé | « moment » (sombre, lu à 3 m) | Lobby, grille du tour, duel en cours + cotes, classements, draft, feed, cérémonie. Piloté par l'état de l'évènement, aucune interaction sauf navigation entre vues |
-| **Joueur** | `/e/{code}` | session anonyme | « marché » (dense, clair) | Onglets : Moi · Duels · Marché · Classements · Jeux · Équipe (selon modules) ; ticket de pari persistant en bas |
+| **Maître** | `/e/{code}/master?t={jeton}` | jeton maître signé | « moment » (lu à 3 m, clair le jour et sombre la nuit) | Lobby, grille du tour, duel en cours + cotes, classements, draft, feed, cérémonie. Piloté par l'état de l'évènement, aucune interaction sauf navigation entre vues |
+| **Joueur** | `/e/{code}` | session anonyme | « marché » (dense, clair le jour et sombre la nuit, ou au choix du joueur depuis « Moi ») | Onglets : Moi · Duels · Marché · Classements · Jeux · Équipe (selon modules) ; ticket de pari persistant en bas |
 | **Tableau de bord** | `/e/{code}/desk` | session + rôle staff | « marché » | Saisie, direction, litiges, audit |
 
 Le **routeur d'écrans** (`Core\Screen\ScreenComposer`) demande à chaque module actif ses onglets (`masterScreenTabs`, `playerScreenTabs`) et les assemble. Un module désactivé n'existe pas à l'écran.

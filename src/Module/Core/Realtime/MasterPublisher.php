@@ -7,6 +7,7 @@ namespace App\Module\Core\Realtime;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Core\Service\MasterScreen;
+use App\Module\Core\Service\ScreenTheme;
 use App\Module\Titles\Event\TitleRevealed;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
@@ -28,12 +29,18 @@ use Symfony\Component\Uid\Uuid;
  *
  * Le fragment est rendu par le même service que la page, donc le mur qui
  * recharge et le mur resté ouvert montrent exactement la même chose.
+ *
+ * Il est rendu **dans la requête de quelqu'un d'autre** — le POST du greffier
+ * qui saisit une manche fait republier la vue — et cette requête porte le
+ * cookie de son téléphone. C'est pourquoi le mode du mur se résout sur la
+ * partie et jamais sur la requête (#139).
  */
 final readonly class MasterPublisher
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
         private MasterScreen $screen,
+        private ScreenTheme $theme,
         private Publish $publish,
     ) {
     }
@@ -79,6 +86,10 @@ final readonly class MasterPublisher
                 'event' => $event,
                 'view' => $event->getMasterView(),
                 'screen' => $this->screen->body($event),
+                // Le fragment porte le mode du mur, sinon un forçage
+                // n'atteindrait jamais un vidéoprojecteur déjà allumé : il vit
+                // sur `<body>`, hors de la cible remplacée (#139).
+                'display' => $this->theme->onWall($event),
             ],
         );
     }

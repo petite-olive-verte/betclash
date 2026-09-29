@@ -19,6 +19,7 @@ final readonly class BetclashConfig
         public TeamsConfig $teams,
         public BettingConfig $betting,
         public array $titles,
+        public DisplayConfig $display,
     ) {
     }
 }

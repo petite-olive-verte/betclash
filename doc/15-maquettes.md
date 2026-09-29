@@ -78,7 +78,9 @@ ressemblent à des doublons inutiles.
 - `font-variant-numeric: tabular-nums` (classe `.tnum`) sur **toute** valeur qui bouge :
   cote, solde, chrono. Sinon les chiffres sautent.
 - **Anton** en capitales pour tout titre, cote héroïque, révélation. **Inter** partout ailleurs.
-- Boutons en **pilule**, primaire plein or, texte quasi noir. Appui = `scale(.97)`.
+- Boutons en **pilule**, primaire plein or. Texte quasi noir en sombre ; en clair l'or
+  est un ambre sombre — il le faut pour porter du texte ailleurs — et le texte posé
+  dessus repasse en clair (#139). Appui = `scale(.97)`.
 - Cartes : `--surface`, bordure 1 px `--line`, radius 14 px, `--shadow-card`.
   **Jamais** de barre d'accent colorée à gauche.
 - Icônes = **emoji natif** (🎯 duels · ⚔️ matchs d'équipe · 👥 équipes · 🎲 paris · 🏅🏆
@@ -89,8 +91,11 @@ ressemblent à des doublons inutiles.
 - Animation minimale : 120 → 420 ms, easing `cubic-bezier(.16,1,.3,1)`. Seul le badge
   « live » pulse.
 - Pas de photo, pas de motif, pas de grain, pas de dégradé multicolore.
-- White mode (`[data-theme="light"]`) réservé aux pages publiques, avant qu'il y ait un
-  solde à afficher. Le produit connecté reste sombre.
+- Le mode clair (`[data-theme="light"]`) est servi sur **tous** les écrans, le mur
+  compris, pendant les heures claires de la partie ; le sombre le reste du temps (#139).
+  Le joueur passe outre depuis « Moi ». La règle d'avant — mode clair réservé aux pages
+  publiques, produit connecté toujours sombre — est remplacée par la décision de
+  l'organisateur du 28 septembre 2026.
 
 ## 4. Le ton
 
@@ -109,8 +114,11 @@ produit. Voir [12-glossaire.md](12-glossaire.md).
 À trancher avant d'implémenter les écrans concernés :
 
 - Faut-il des avatars ou photos de joueurs ?
-- L'écran maître est-il sombre en toutes circonstances, ou faut-il une variante claire
-  selon le vidéoprojecteur de la salle ?
+- ~~L'écran maître est-il sombre en toutes circonstances, ou faut-il une variante claire
+  selon le vidéoprojecteur de la salle ?~~ **Tranché (#139)** : il suit l'heure de la
+  partie comme les autres écrans, et le commissaire peut le forcer depuis « L'écran »
+  quand la salle ou le vidéoprojecteur l'exigent. La maquette claire du mur reste à
+  dessiner — le code en porte une proposition.
 - Le sélecteur d'évènement vit-il dans l'en-tête partout, ou seulement sur l'accueil ?
 
 Les écrans du kit sont des maquettes cliquables simplifiées : pas de backend, pas de

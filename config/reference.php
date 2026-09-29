@@ -1413,6 +1413,10 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         },
  *     },
  *     titles?: list<scalar|Param|null>,
+ *     display?: array{
+ *         light_from?: scalar|Param|null, // Default: "08:00"
+ *         light_until?: scalar|Param|null, // Default: "19:00"
+ *     },
  * }
  * @psalm-type ConfigType = array{
  *     imports?: ImportsConfig,

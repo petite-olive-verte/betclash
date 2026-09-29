@@ -80,6 +80,7 @@ erDiagram
 | timezone | varchar(40) | `Europe/Paris` |
 | settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
 | master_view | enum `lobby · round · duel · ranking · draft · match · ceremony` | Ce que l'écran maître projette. Posé depuis le desk ou par un moment du programme (ADR-020), porté par la partie : le vidéoprojecteur rallumé retrouve son réglage |
+| master_theme | enum `light · dark`, nullable | Le mode d'affichage que le commissaire force sur le mur. `NULL` = il suit l'heure de la partie, ce qui est le défaut. Porté par la partie pour la même raison que `master_view` : le vidéoprojecteur rallumé retrouve son réglage (#139) |
 | master_focus_duel_id | uuid, **sans FK** | Le duel auquel le mur est accroché, s'il l'est : l'épingle du commissaire, ou le verdict que le greffier vient de confirmer (ADR-030). Sans contrainte : `duel_duel` est d'un autre module (§1.3) |
 | master_focus_match_id | uuid, **sans FK** | Le match d'équipe auquel le mur est accroché : le verdict tenu du dimanche, jusqu'à « Match suivant » (ADR-030). Sans contrainte, pour la même raison |
 | created_at, updated_at | | |

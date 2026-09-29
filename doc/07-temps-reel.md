@@ -81,6 +81,13 @@ L'écran maître est **piloté** par l'état de l'évènement, pas par un humain
 
 Le suivi automatique livré n'est pas ce mode auto : il est **piloté par les faits**, pas par une horloge — un tour publié, un coup d'envoi de duel, la naissance des équipes, le coup d'envoi d'un match d'équipe changent la vue, et le choix du commissaire tient jusqu'au fait suivant (ADR-020). Un cinquième fait s'y ajoute : la confirmation d'un score, qui met le verdict au mur et l'y **tient** jusqu'à « Duel suivant » ou jusqu'au coup d'envoi qui suit (ADR-030). L'alternance temporisée reste coupée.
 
+Le fragment poussé sur ce canal porte aussi le **mode d'affichage** du mur, clair
+ou sombre (#139). Il est résolu sur la **partie**, et jamais sur la requête qui
+publie : celle-ci est le plus souvent le POST d'un greffier, et elle porte le
+cookie de *son* téléphone. Le commissaire le force depuis l'onglet « Écran »,
+comme il pose une vue ; sans forçage, le mur suit les deux bornes horaires de
+`betclash.display` (ADR-033).
+
 ## 7. Dégradation
 
 Sans Mercure (hub tombé, réseau capricieux) : un contrôleur Stimulus `fallback-refresh` détecte l'absence de messages depuis 60 s alors que l'évènement est `running` et rafraîchit la page toutes les 30 s. Lent, mais l'Olympiade continue. L'écran maître affiche un point discret « hors ligne ».

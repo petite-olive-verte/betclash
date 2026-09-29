@@ -26,6 +26,34 @@
             {% endfor %}
         </div>
 
+        {# Le mur n'a pas de réglage joueur : personne, devant lui, ne choisit
+           rien. Ce forçage-ci est celui du commissaire, et il rattrape une
+           salle tamisée ou un vidéoprojecteur faible (#139). #}
+        <section class="board-section" id="screen-theme">
+            <h2 class="card__eyebrow">Le mode du mur</h2>
+
+            {% for choice in [
+                {value: '', label: "L'heure de la partie", hint: 'Clair le jour, sombre la nuit. Toute la salle bascule ensemble.'},
+                {value: 'light', label: 'Clair', hint: 'Pour une salle éclairée, ou un vidéoprojecteur qui délave le sombre.'},
+                {value: 'dark', label: 'Sombre', hint: 'Pour une salle tamisée, ou un vidéoprojecteur faible.'},
+            ] %}
+                {# `chosen`, et non `current` : celui-là nomme déjà la vue au
+                   mur, plus haut dans ce gabarit. #}
+                {% set chosen = choice.value == (theme ? theme.value : '') %}
+                {# `screen-mode` et non `screen-choice` : choisir une vue et
+                   choisir un mode sont deux listes distinctes, et les compter
+                   ensemble ne voudrait rien dire. #}
+                <form class="screen-mode{{ chosen ? ' screen-mode--current' }}"
+                      method="post" action="{{ path('desk_screen_theme', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <input type="hidden" name="theme" value="{{ choice.value }}">
+                    <button class="button{{ chosen ? '' : ' button--quiet' }}"
+                            type="submit" aria-pressed="{{ chosen ? 'true' : 'false' }}">{{ choice.label }}</button>
+                    <span class="screen-mode__hint">{{ choice.hint }}</span>
+                </form>
+            {% endfor %}
+        </section>
+
         <section class="board-section">
             <h2 class="card__eyebrow">Le duel suivi</h2>
 

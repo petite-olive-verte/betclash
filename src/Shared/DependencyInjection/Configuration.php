@@ -21,6 +21,15 @@ final class Configuration implements ConfigurationInterface
      */
     private const string SCALE_MISMATCH = 'Le barème ne couvre pas exactement les scores de son « legs_to_win » : il lui faut une ligne par score possible, des deux côtés, et aucune autre. Lu : %s.';
 
+    /**
+     * Les deux bornes du jour et de la nuit (#139), sur le même principe : on
+     * lit ces messages au déploiement, sans le fichier sous les yeux, donc ils
+     * redisent ce qui a été écrit.
+     */
+    private const string BOUND_UNREADABLE = 'Une borne du jour s\'écrit « HH:MM », de 00:00 à 23:59. Lu : %s.';
+
+    private const string BOUNDS_MISMATCH = 'La salle passe au clair puis au sombre dans la même journée : la borne du matin doit précéder celle du soir, et lui être différente. Lu : %s.';
+
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder('betclash');
@@ -147,10 +156,61 @@ final class Configuration implements ConfigurationInterface
                     ->scalarPrototype()->end()
                     ->defaultValue(['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'])
                 ->end()
+                ->arrayNode('display')
+                    ->addDefaultsIfNotSet()
+                    ->validate()
+                        ->ifTrue(static fn (array $display): bool => self::boundsDoNotMakeADay($display))
+                        ->thenInvalid(self::BOUNDS_MISMATCH)
+                    ->end()
+                    ->children()
+                        ->scalarNode('light_from')
+                            ->defaultValue('08:00')
+                            ->validate()
+                                ->ifTrue(static fn (string $bound): bool => !self::isAnHourOfTheDay($bound))
+                                ->thenInvalid(self::BOUND_UNREADABLE)
+                            ->end()
+                        ->end()
+                        ->scalarNode('light_until')
+                            ->defaultValue('19:00')
+                            ->validate()
+                                ->ifTrue(static fn (string $bound): bool => !self::isAnHourOfTheDay($bound))
+                                ->thenInvalid(self::BOUND_UNREADABLE)
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
             ->end()
         ;
 
         return $treeBuilder;
+    }
+
+    /**
+     * Une plage qui croise minuit, ou deux bornes confondues, est presque
+     * toujours une faute de frappe : une salle ne bascule pas au milieu de la
+     * nuit, et `Daylight` compte la borne du matin comme atteinte et celle du
+     * soir comme non atteinte — deux bornes égales ne laisseraient jamais le
+     * jour se lever.
+     *
+     * @param array<mixed, mixed> $display
+     */
+    private static function boundsDoNotMakeADay(array $display): bool
+    {
+        $from = $display['light_from'] ?? null;
+        $until = $display['light_until'] ?? null;
+
+        // Inatteignable en pratique : une borne illisible a déjà été refusée,
+        // sous un message qui parle d'elle. Même raison que pour le barème.
+        if (!\is_string($from) || !\is_string($until)) {
+            return false;
+        }
+
+        return $from >= $until;
+    }
+
+    private static function isAnHourOfTheDay(string $bound): bool
+    {
+        return 1 === \preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $bound);
     }
 
     private static function isNotADate(?string $value): bool

@@ -44,6 +44,9 @@
   text-decoration:none;
 }
 .tab--on{background:var(--gold); border-color:var(--gold); color:#181205; font-weight:700}
+/* Même raison que pour le bouton primaire du joueur : en clair, l'or est un
+   ambre sombre, et le texte quasi noir posé dessus disparaîtrait (#139). */
+[data-theme="light"] .tab--on{color:var(--bg)}
 
 .row--tap{text-decoration:none; color:inherit}
 .row__state{
@@ -124,10 +127,13 @@ a.tap{flex:1; text-decoration:none}
 /* ---- L'onglet « Écran » (MVP-18, artboard « Desk · Direction », bloc
        « Écran ») : le mur n'a pas un bouton, ils sont tous ici. ---- */
 
-.screen-choice{display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-2) 0}
-.screen-choice__hint{font-size:var(--text-xs); color:var(--text-muted)}
+.screen-choice,
+.screen-mode{display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-2) 0}
+.screen-choice__hint,
+.screen-mode__hint{font-size:var(--text-xs); color:var(--text-muted)}
 /* La vue au mur se reconnaît sans lire : son bouton est le seul plein. */
-.screen-choice--current .screen-choice__hint{color:var(--text)}
+.screen-choice--current .screen-choice__hint,
+.screen-mode--current .screen-mode__hint{color:var(--text)}
 
 /* ---- Le menu du desk (#124) ----
 

@@ -19,7 +19,19 @@
         <script src="https://cdn.jsdelivr.net/npm/frankenphp-hot-reload/+esm" type="module"></script>
         {% endif %}
     </head>
-    <body>
+    {#- Le mode d'affichage se pose sur `<body>`, et non sur `<html>` : Turbo
+        remplace l'élément `body` entier du nouveau document et ne touche pas
+        aux attributs de `documentElement` (#139). Posé plus haut, le choix du
+        joueur ne prendrait qu'au prochain rechargement dur.
+
+        Le mur ne passe pas par le défaut : son contrôleur et son publieur lui
+        passent un `display` qui ne lit aucune requête, sans quoi il suivrait
+        le cookie du dernier téléphone qui a écrit. -#}
+    {#- Un test d'existence, et non le filtre `default` : celui-ci évaluerait
+        le défaut même quand le mur a déjà passé le sien. -#}
+    {%- set display = display is defined ? display : display_on_device() -%}
+    <body data-theme="{{ display.theme.value }}"
+          {{ stimulus_controller('theme', {switches: display.switches}) }}>
         {% block body %}{% endblock %}
     </body>
 </html>

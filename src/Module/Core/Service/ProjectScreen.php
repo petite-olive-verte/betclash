@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Service;
 
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\Theme;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Event\MasterScreenChanged;
 use Doctrine\ORM\EntityManagerInterface;
@@ -83,6 +84,20 @@ final readonly class ProjectScreen
         }
 
         $event->releaseMatch();
+        $this->announce($event);
+    }
+
+    /**
+     * Forcer le mode du mur, ou le rendre à l'heure de la partie avec `null`
+     * (#139).
+     *
+     * Même paire de gestes que pour la vue : écrit sur la partie pour survivre
+     * au redémarrage du vidéoprojecteur, annoncé pour que le mur déjà projeté
+     * n'attende pas un rechargement.
+     */
+    public function forceTheme(Event $event, ?Theme $theme): void
+    {
+        $event->forceMasterTheme($theme);
         $this->announce($event);
     }
 

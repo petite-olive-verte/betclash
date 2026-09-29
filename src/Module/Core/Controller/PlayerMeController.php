@@ -6,11 +6,13 @@ namespace App\Module\Core\Controller;
 
 use App\Module\Betting\Contract\BalanceReaderInterface;
 use App\Module\Betting\Contract\PlayerBetsReaderInterface;
+use App\Module\Core\Domain\Theme;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
+use App\Module\Core\Security\ThemeCookie;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\PlayerHistoryReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
@@ -31,9 +33,15 @@ use Symfony\Component\Routing\Attribute\Route;
  *
  * Ce que le MVP coupe n'y est pas : les statistiques de parieur, l'équipe, les
  * jeux proposés et « garder mon historique » (doc/13-tickets.md §1, #21, #24).
+ *
+ * Depuis #139, elle porte aussi le seul réglage du téléphone : clair, sombre,
+ * ou l'heure de la partie. C'est ici parce que c'est la page du joueur, et que
+ * l'artboard « Joueur · Paramètres » du canvas y dessine déjà ce contrôle.
  */
 final class PlayerMeController extends AbstractController
 {
+    private const string CODE = '[A-Za-z0-9_-]{1,16}';
+
     public function __construct(
         private readonly EventFinder $events,
         private readonly ParticipantRepository $participants,
@@ -45,7 +53,7 @@ final class PlayerMeController extends AbstractController
     ) {
     }
 
-    #[Route('/e/{code}/me', name: 'player_me', requirements: ['code' => '[A-Za-z0-9_-]{1,16}'], methods: ['GET'])]
+    #[Route('/e/{code}/me', name: 'player_me', requirements: ['code' => self::CODE], methods: ['GET'])]
     public function __invoke(string $code, Request $request): Response
     {
         $event = $this->events->joinable($code);
@@ -58,6 +66,59 @@ final class PlayerMeController extends AbstractController
             return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
         }
 
+        return $this->page($event, $request);
+    }
+
+    /**
+     * Le joueur pose son mode, ou rend la main à l'heure de la partie (#139).
+     *
+     * Le choix part dans un cookie que le serveur relira au rendu suivant, et
+     * la redirection fait re-rendre le document : l'attribut est posé dès le
+     * premier octet, donc rien ne scintille.
+     */
+    #[Route('/e/{code}/me/theme', name: 'player_theme', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function theme(string $code, Request $request): Response
+    {
+        $event = $this->events->joinable($code);
+
+        if (null === $event) {
+            return $this->render('player/unknown-code.html.twig', [], new Response(status: Response::HTTP_NOT_FOUND));
+        }
+
+        if (!$this->isGranted(EventVoter::PARTICIPANT, $event)) {
+            return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
+        }
+
+        if (!$this->isCsrfTokenValid('me', $request->getPayload()->getString('_csrf_token'))) {
+            return $this->page($event, $request, 'Le formulaire a expiré. Recommence.');
+        }
+
+        try {
+            $chosen = Theme::chosen($request->getPayload()->getString('theme'));
+        } catch (\ValueError) {
+            // Le formulaire n'envoie que les trois valeurs qu'il affiche :
+            // autre chose vient d'une requête forgée, et prendre le défaut
+            // en silence lui donnerait raison.
+            return $this->page($event, $request, 'Ce mode d\'affichage n\'existe pas.');
+        }
+
+        $secure = $request->isSecure();
+
+        $response = $this->redirectToRoute('player_me', ['code' => $event->getJoinCode()->value]);
+        $response->headers->setCookie(
+            null === $chosen ? ThemeCookie::clear($secure) : ThemeCookie::create($chosen, $secure),
+        );
+
+        return $response;
+    }
+
+    /**
+     * La page, d'un seul endroit. Un refus la re-rend avec son message, en
+     * 422 — la même forme que les refus du desk, et non une page d'erreur : un
+     * téléphone resté en poche retrouve sa page, pas un mur.
+     */
+    private function page(Event $event, Request $request, ?string $error = null): Response
+    {
         $identity = $this->getUser();
         \assert($identity instanceof ParticipantIdentity);
 
@@ -74,7 +135,9 @@ final class PlayerMeController extends AbstractController
             'duels' => $this->history->historyOf($me),
             'bets' => $this->bets->betsOf($me),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
-        ]);
+            'chosen' => ThemeCookie::chosen($request),
+            'error' => $error,
+        ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
     private function standingOf(Event $event, string $me): ?RankedPlayer

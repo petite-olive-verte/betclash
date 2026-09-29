@@ -65,6 +65,12 @@ final class ConfigurationTest extends TestCase
             ['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'],
             $config['titles'],
         );
+
+        // Les deux bornes du jour et de la nuit (#139), lues dans le fuseau
+        // déjà déclaré pour la partie.
+        $display = self::section($config, 'display');
+        self::assertSame('08:00', $display['light_from']);
+        self::assertSame('19:00', $display['light_until']);
     }
 
     #[TestDox('Le strict minimum suffit, le reste a un défaut')]
@@ -102,6 +108,10 @@ final class ConfigurationTest extends TestCase
 
         self::assertSame(0.20, self::section($config, 'betting')['max_stake_ratio']);
         self::assertCount(5, self::section($config, 'titles'));
+
+        $display = self::section($config, 'display');
+        self::assertSame('08:00', $display['light_from']);
+        self::assertSame('19:00', $display['light_until']);
     }
 
     /**
@@ -145,6 +155,17 @@ final class ConfigurationTest extends TestCase
             'legs_to_win' => 2,
             'points' => ['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0, '3-0' => 5],
         ]])];
+
+        // Deux bornes égales, inversées ou mal écrites laisseraient la salle
+        // dans un mode qu'on ne comprendrait qu'en cours de partie. Elles se
+        // refusent à la compilation, comme un barème qui ne couvre pas son
+        // format (#134).
+        yield 'borne du matin illisible' => [self::edition(['display' => ['light_from' => 'le matin']])];
+        yield 'borne du soir sans les minutes' => [self::edition(['display' => ['light_until' => '19']])];
+        yield 'heure impossible' => [self::edition(['display' => ['light_from' => '25:00']])];
+        yield 'minutes impossibles' => [self::edition(['display' => ['light_until' => '19:60']])];
+        yield 'bornes égales' => [self::edition(['display' => ['light_from' => '08:00', 'light_until' => '08:00']])];
+        yield 'bornes inversées' => [self::edition(['display' => ['light_from' => '19:00', 'light_until' => '08:00']])];
 
         // Le dimanche a son propre format, donc sa propre cohérence à tenir.
         yield "barème d'équipe écrit pour un autre format" => [self::edition(['teams' => [
