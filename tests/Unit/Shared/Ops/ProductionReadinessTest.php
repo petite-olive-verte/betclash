@@ -126,6 +126,16 @@ final class ProductionReadinessTest extends TestCase
         self::assertStringContainsString('Secure', self::messages($findings));
     }
 
+    #[TestDox('Un mailer qui ne part nulle part est un avertissement : les organisateurs ne recevraient pas leur lien')]
+    public function testAMailerThatSendsNowhereWarnsThatOrganizersGetNoLink(): void
+    {
+        $findings = self::inspect(effective: ['MAILER_DSN' => 'null://null']);
+
+        self::assertCount(1, $findings);
+        self::assertFalse($findings[0]->blocking());
+        self::assertStringContainsString('MAILER_DSN', self::messages($findings));
+    }
+
     /**
      * Une installation saine, dont chaque test ne dérange qu'une pièce.
      *
@@ -164,6 +174,8 @@ final class ProductionReadinessTest extends TestCase
         'MERCURE_URL' => 'http://mercure/.well-known/mercure',
         'MERCURE_PUBLIC_URL' => 'http://localhost:3000/.well-known/mercure',
         'MERCURE_JWT_SECRET' => '!ChangeThisMercureHubJWTSecretKey!',
+        'MAILER_DSN' => 'null://null',
+        'MAILER_FROM' => 'BetClash <connexion@betclash.app>',
     ];
 
     /** @param list<ReadinessFinding> $findings */

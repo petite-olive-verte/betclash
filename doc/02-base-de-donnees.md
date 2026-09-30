@@ -54,22 +54,23 @@ erDiagram
 
 ## 3. Module Core
 
-### `core_user` — compte optionnel
+### `core_user` — le compte de l'organisateur
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| email | citext UNIQUE | |
-| password_hash | text | ou null si login magique |
-| display_name | varchar(40) | |
-| created_at | timestamptz | |
+| email | varchar(180) UNIQUE | en minuscules, écrite par `EmailAddress` (la casse ne distingue pas deux comptes) |
+| created_at | timestamptz | le premier lien de connexion suivi |
+| last_login_at | timestamptz null | la dernière connexion ; elle entre dans la signature du lien, qui ne sert donc qu'une fois (ADR-038) |
+
+Pas de mot de passe ni de nom : on se connecte par lien magique, et le nom qu'on montre est celui du participant (#169).
 
 ### `core_event`
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_user_id | uuid FK → core_user | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige) |
+| owner_user_id | uuid FK → core_user, nullable, `ON DELETE SET NULL` | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige). Vide pour une partie montée par `seed` ou `playtest`, que `betclash:event:owner` rattache (#170) ; la relance le recopie |
 | name | varchar(80) | « Olympiade de l'adresse » |
 | edition | varchar(40) | « Édition 2 » |
 | slug | varchar(80) UNIQUE | URL publique |

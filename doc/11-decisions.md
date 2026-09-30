@@ -471,11 +471,27 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-038 — L'organisateur a un compte, et il se connecte par lien magique
+
+**Contexte.** doc/13-tickets.md §1 coupait les comptes jusqu'à l'édition 3 : l'organisateur était un mot de passe dans `.env`, et une partie naissait par `betclash:seed`. Le 30 septembre 2026, l'organisateur a demandé que n'importe qui puisse monter sa propre partie, sur le modèle de la maquette « Organisateur Web » (#169 à #175). Il faut donc un compte, et un moyen d'y entrer.
+
+**Décision.**
+
+1. **Un compte, c'est une adresse.** `core_user` porte l'adresse, en minuscules, et la date de dernière connexion. Pas de mot de passe, pas de nom, pas d'avatar : l'avatar reste au participant.
+2. **Le lien magique de Symfony** (`login_link`), valable 15 minutes. Sa signature porte l'adresse et la date de dernière connexion : dès qu'un lien sert, la date bouge et tous les liens émis avant lui cessent de correspondre. C'est ce qui le rend à usage unique, sans table de jetons.
+3. **Le compte naît au premier lien suivi.** Demander un lien ne crée rien : le fournisseur rend un compte neuf non enregistré, le lien se signe sur lui, et `OnOrganizerLogin` ne l'écrit qu'à la connexion. La réponse est la même qu'on ait un compte ou non.
+4. **Deux pare-feu.** `main` reste sans état, sur le cookie de la salle. `organizer` couvre `/connexion`, `/deconnexion` et `/evenements`, avec une session PHP. Un organisateur qui rejoint sa partie par code y est un participant comme un autre.
+5. **Le lien part par `symfony/mailer`**, Mailpit en dev. En production, sans relais (`MAILER_DSN` resté à `null://`), `betclash:prod:check` avertit sans refuser : la salle joue sans e-mail.
+6. **Pas de « Continuer avec Google »** dans cette passe, malgré la maquette.
+
+**Conséquences.** La ligne « Comptes utilisateurs » de doc/13-tickets.md §1 est rouverte. Les pages de l'organisateur ne suivent pas l'heure de la partie (#139) : la connexion est en clair, le produit connecté en sombre, comme la maquette le dessine. Le mot de passe staff de `.env` reste la porte du desk des parties sans propriétaire (#174).
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |
 |---|---|---|
-| Lien magique vs mot de passe pour le compte optionnel | lien magique (recommandé) / les deux | Étape 1 |
 | `Buchholz` vs `Sonneborn-Berger` pour le départage | Buchholz (recommandé, plus simple à expliquer) | Étape 3 |
 | Hébergeur | VPS + compose (recommandé) / Fly.io / Clever Cloud | Étape 0 |
 | Sentry ou équivalent auto-hébergé | Sentry SaaS (gratuit à ce volume) | Étape 6 |

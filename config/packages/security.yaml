@@ -1,7 +1,13 @@
-# La sécurité du MVP : pas de compte, pas de mot de passe. Une session anonyme
-# posée à l'entrée par code identifie un participant, et un mot de passe unique
-# venu de `.env` promeut un téléphone au rang de staff
-# (doc/04-flow-utilisateurs.md §2 et §4.1, doc/13-tickets.md §1).
+# Deux mondes, deux pare-feu.
+#
+# La salle n'a pas de compte : une session anonyme posée à l'entrée par code
+# identifie un participant, et un mot de passe unique venu de `.env` promeut un
+# téléphone au rang de staff (doc/04-flow-utilisateurs.md §2 et §4.1).
+#
+# L'organisateur, lui, a un compte (#169, ADR-038) : une adresse e-mail, un lien
+# magique valable un quart d'heure, et une session PHP classique. Son pare-feu ne
+# couvre que ses pages ; rejoindre sa propre partie par code le remet dans la
+# salle, participant comme les autres.
 security:
     # Une identité de participant ne porte aucun secret : il n'y a rien à effacer,
     # et l'appel déprécié à `eraseCredentials()` n'a pas lieu d'être.
@@ -10,11 +16,29 @@ security:
     providers:
         participants:
             id: App\Module\Core\Security\ParticipantProvider
+        organizers:
+            id: App\Module\Core\Security\OrganizerProvider
 
     firewalls:
         dev:
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
+        organizer:
+            pattern: ^/(connexion|deconnexion|evenements)(/|$)
+            lazy: true
+            provider: organizers
+            entry_point: App\Module\Core\Security\OrganizerEntryPoint
+            login_link:
+                check_route: organizer_login_check
+                # La date de dernière connexion bouge dès qu'un lien sert :
+                # c'est elle qui rend chaque lien à usage unique.
+                signature_properties: [email, lastLoginAt]
+                lifetime: '%organizer.login_link_lifetime%'
+                default_target_path: organizer_events
+                failure_path: organizer_login
+            logout:
+                path: organizer_logout
+                target: organizer_login
         main:
             lazy: true
             stateless: true
@@ -23,5 +47,7 @@ security:
                 - App\Module\Core\Security\SessionCookieAuthenticator
 
     access_control:
-        # Les droits se jugent par évènement, dans `EventVoter` : une règle de
-        # chemin ne saurait pas distinguer deux parties.
+        # Les pages de l'organisateur exigent un compte. Celles de la salle se
+        # jugent par évènement, dans `EventVoter` : une règle de chemin ne
+        # saurait pas distinguer deux parties.
+        - { path: ^/evenements(/|$), roles: ROLE_ORGANIZER }

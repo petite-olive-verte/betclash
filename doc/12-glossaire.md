@@ -29,7 +29,11 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Vérification de mise en production** | `ProductionReadiness`, `betclash:prod:check` | Ce que le conteneur de production joue avant les migrations et avant de servir : chaque variable du `.env` versionné est classée « doit changer » ou « peut rester », et une sensible restée sur sa valeur d'exemple, vide, un `APP_ENV` autre que `prod`, trois clés Mercure divergentes ou des assets non compilés font sortir en code non nul (MVP-25, ADR-021). |
 | **Lobby** | topic `lobby` | La salle d'attente avant le lancement : liste vivante des participants. |
 | **Participant** | `Participant` | Une personne dans **un** évènement : pseudo, avatar, rôle. Porte les points et les jetons. |
-| **Compte** | `User` | Identité persistante optionnelle, rattachée à 0..n participants. Obligatoire pour l'organisateur. |
+| **Compte** | `User`, `EmailAddress` | Identité persistante, une adresse e-mail en minuscules. Obligatoire pour l'organisateur, qui s'y connecte par lien de connexion (ADR-038) ; les joueurs n'en ont pas encore. |
+| **Lien de connexion** | `login_link`, `SendLoginLink`, `OnOrganizerLogin` | L'e-mail qui connecte l'organisateur à son compte : valable 15 minutes, à usage unique, parce que sa signature porte la date de dernière connexion (ADR-038). Le compte naît au premier lien suivi. À ne pas confondre avec le **lien de reprise**, qui ramène un joueur à son participant. |
+| **Mes évènements** | `MyEvents`, `EventCard`, route `organizer_events` | La page où l'organisateur retrouve ses parties, une carte chacune : Brouillon, Lobby ouvert, En cours ou Terminé, et le geste qui va avec. Une partie est « Terminé » dès que sa cérémonie s'est ouverte ; une archive de relance n'y figure pas (#170). |
+| **Fiche d'une partie** | route `organizer_event`, `organizer/event.html.twig` | Ce que « Gérer » ouvre pour l'organisateur : le code de partie, son QR, l'URL signée de l'écran maître. Une partie d'un autre compte y répond comme un code inconnu (#170). |
+| **Assistant de création** | `SetupController`, route `organizer_event_new` | Les six étapes où l'organisateur monte sa partie, brouillon enregistré à chaque étape (#172 à #175). |
 | **Session anonyme** | `Session` | Cookie qui relie un téléphone à un participant sans compte. |
 | **Code de reprise** | `recovery_code` | 4 chiffres personnels pour retrouver son participant depuis un autre appareil. Coupé par le MVP au profit du lien de reprise (doc/13-tickets.md §1, ADR-014). |
 | **Lien de reprise** | `recovery_nonce` | URL signée valable 10 min, montrée en QR par le commissaire, à usage unique : le nonce est écrit sur le participant et effacé dès qu'il a servi. |
@@ -37,7 +41,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Liste du desk** | `roster` | Tous les participants d'un évènement, forfaits compris — la liste que le commissaire parcourt, à la différence du lobby. |
 | **Joueur** | `role = player` | Participant apparié dans les duels. |
 | **Spectateur / Public** | `role = spectator` | Participant qui parie et vote mais ne joue pas ; le dimanche, les équipes qui ne jouent pas sont le public. |
-| **Organisateur** | `owner_user_id` | Le compte qui a créé l'évènement. Commissaire de droit. |
+| **Organisateur** | `owner_user_id`, `Event::giveTo()`, `betclash:event:owner`, `ROLE_ORGANIZER`, module `Organizer`, pare-feu `organizer` | Le compte qui a créé l'évènement. Commissaire de droit. |
 | **Commissaire** | `COMMISSIONER` | Dirige l'évènement : phases, tours, litiges, annulations, pénalités, boosts. Décision finale. |
 | **Greffier** | `SCOREKEEPER` | Saisit manches et scores. Rôle délégué. |
 | **Parrain** | `sponsor_id` | Participant dont le jeu a été retenu ; porte matériel et règle le jour J. |

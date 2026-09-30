@@ -507,7 +507,7 @@ final class RehearsalTest extends WebTestCase
      */
     private function choosesTheGame(Crawler $crawler, Form $form): ?string
     {
-        $options = $crawler->filter('select[name="game"] option');
+        $options = $crawler->filter('input[name="game"]');
 
         if (0 === $options->count()) {
             self::assertFalse($form->has('game'), 'Le desk demande un jeu sans en proposer aucun.');
@@ -515,8 +515,8 @@ final class RehearsalTest extends WebTestCase
             return null;
         }
 
-        // Le dernier de la liste, et non le premier : la première option est
-        // celle qu'un navigateur enverrait tout seul, et l'assertion qui suit
+        // Le dernier de la liste, et non le premier : le premier est coché
+        // d'office, celui qu'un navigateur enverrait tout seul, et l'assertion qui suit
         // passerait même si le desk ignorait le champ.
         $last = $options->last();
 
@@ -524,7 +524,9 @@ final class RehearsalTest extends WebTestCase
 
         $form->setValues(['game' => (string) $last->attr('value')]);
 
-        return \trim($last->text());
+        // Le jeu se choisit en touchant sa carte (#166) : son nom est sur
+        // l'étiquette du bouton radio.
+        return \trim($crawler->filter(\sprintf('label[for="%s"] .pick__name', (string) $last->attr('id')))->text());
     }
 
     /**
