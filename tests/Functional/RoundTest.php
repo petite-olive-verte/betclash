@@ -636,8 +636,8 @@ final class RoundTest extends KernelTestCase
 
     /**
      * Une seconde partie, dont le programme n'ouvre pas sur les duels : un vote
-     * d'abord, les duels ensuite. Deux joueurs, un jeu de duel au catalogue,
-     * et la partie lancée — donc sur le vote.
+     * d'abord, les duels ensuite. Deux joueurs, trois jeux de duel au
+     * catalogue — le minimum du vote —, et la partie lancée — donc sur le vote.
      */
     private function otherProgramme(): Event
     {
@@ -650,9 +650,13 @@ final class RoundTest extends KernelTestCase
         $entityManager->persist(new Phase($event, 1, PhaseKind::Vote, 'Le vote d\'abord', new \DateTimeImmutable('2026-10-10 10:00'), ['scope' => 'duel_games']));
         $entityManager->persist(new Phase($event, 2, PhaseKind::Duels, 'Les duels ensuite', new \DateTimeImmutable('2026-10-10 11:00')));
 
-        $game = new Game($event, 'Le lancer de bouchon', 'un bouchon', 'le plus loin gagne', 'distance', GameFormat::Duel, 5);
-        $game->approve();
-        $entityManager->persist($game);
+        // Trois jeux : le minimum pour que la partie se lance, le vote en
+        // classant trois (#179). Le tour n'en joue qu'un.
+        foreach (['Le lancer de bouchon', 'Le lancer de galet', 'Le lancer d\'anneau'] as $name) {
+            $game = new Game($event, $name, 'un bouchon', 'le plus loin gagne', 'distance', GameFormat::Duel, 5);
+            $game->approve();
+            $entityManager->persist($game);
+        }
 
         foreach (['Ada', 'Blaise'] as $nickname) {
             $entityManager->persist(new Participant($event, Nickname::fromString($nickname), 'renard', ParticipantRole::Player));

@@ -718,3 +718,49 @@
 .button, .seg__choice, .segment__choice, .pill{gap:var(--sp-2)}
 .nav__glyph, .desk-bar__glyph, .desk-nav__glyph, .remote__glyph{display:flex; align-items:center; justify-content:center}
 .nav__glyph .icon, .desk-bar__glyph .icon, .desk-nav__glyph .icon{vertical-align:0}
+
+/* ---- L'onglet Vote, neuf (#179) ----
+   Une pastille sur l'onglet, et une bulle posée juste au-dessus de la barre,
+   qui mène au vote. Les deux disparaissent une fois la page de vote ouverte. */
+.nav__tab{position:relative}
+.nav__badge{
+  position:absolute;
+  top:2px;
+  right:50%;
+  transform:translateX(calc(50% + 18px));
+  padding:1px 6px;
+  border-radius:var(--radius-pill);
+  background:var(--error);
+  color:#fff;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+  animation:badge-pulse 1.6s infinite;
+}
+.vote-call{
+  position:fixed;
+  left:var(--sp-3);
+  right:var(--sp-3);
+  bottom:calc(92px + env(safe-area-inset-bottom, 0px));
+  z-index:5;
+  max-width:calc(var(--container-mobile) - 2 * var(--sp-3));
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);
+  border-radius:var(--radius-md);
+  background:var(--gold);
+  color:#181205;
+  box-shadow:var(--shadow-float);
+  text-decoration:none;
+  animation:vote-call-in var(--dur-slow) var(--ease-out);
+}
+.vote-call:hover{color:#181205}
+.vote-call__text{display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; font-size:var(--text-xs)}
+.vote-call__text strong{font-size:var(--text-sm)}
+/* La bulle pointe l'onglet Vote, le dernier de la barre. */
+.vote-call::after{content:""; position:absolute; bottom:-6px; right:10%; width:12px; height:12px; background:var(--gold); transform:rotate(45deg)}
+@keyframes vote-call-in{from{transform:translateY(12px); opacity:0} to{transform:none; opacity:1}}
+.screen--tabbed:has(.vote-call){padding-bottom:calc(var(--sp-6) + 150px)}

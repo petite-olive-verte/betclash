@@ -38,9 +38,6 @@ use App\Module\Titles\Contract\CeremonyReaderInterface;
  */
 final readonly class DeskGuide
 {
-    /** Le minimum de jeux au catalogue pour que le vote 3·2·1 ait un sens. */
-    public const int VOTE_MINIMUM = 3;
-
     public function __construct(
         private ParticipantRepository $participants,
         private CatalogueReaderInterface $catalogue,
@@ -88,9 +85,9 @@ final readonly class DeskGuide
             new GuideStep(
                 'game',
                 'Faire le catalogue',
-                \sprintf('%d jeu%s 1v1 · %d jeu%s d\'équipe. Il en faut au moins %d en tout pour le vote.', $duel, $duel > 1 ? 'x' : '', $team, $team > 1 ? 'x' : '', self::VOTE_MINIMUM),
+                \sprintf('%d jeu%s 1v1 · %d jeu%s d\'équipe. Il en faut au moins %d en tout pour le vote.', $duel, $duel > 1 ? 'x' : '', $team, $team > 1 ? 'x' : '', ChangePhase::VOTE_MINIMUM),
                 'desk_games',
-                $duel >= 1 && $duel + $team >= self::VOTE_MINIMUM,
+                $duel >= 1 && $duel + $team >= ChangePhase::VOTE_MINIMUM,
             ),
             new GuideStep(
                 'phone',

@@ -25,6 +25,13 @@
 
         {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
+        {# Le vote du meilleur jeu en classe trois : sous ce seuil, la partie
+           ne se lance pas (#179). On le dit ici, là où l'on ajoute. #}
+        {% set total = parts|reduce((sum, part) => sum + part.catalogue|length, 0) %}
+        {% if total < 3 %}
+            <p class="card__note">{{ icon('warning', 16) }} Le vote du meilleur jeu en demande au moins 3 : le catalogue en a {{ total }}. La partie ne se lance pas en dessous.</p>
+        {% endif %}
+
         {# Deux sections, une par format, dans l'ordre des onglets du desk
            (#149) : un jeu est 1v1 ou équipe, jamais les deux. Chacune porte
            son catalogue, puis ses jeux retirés, d'où on les remet. #}

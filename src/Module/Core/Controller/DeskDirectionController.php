@@ -446,6 +446,9 @@ final class DeskDirectionController extends AbstractController
             'event' => $event,
             'active' => $event->getActivePhase(),
             'following' => $this->changePhase->following($event),
+            // Ce qui refuserait le geste du programme, dit avant l'appui : un
+            // catalogue trop court pour le vote (#179).
+            'blocked' => $this->programmeRefusal($event),
             'losses' => $losses,
             'refunded' => $refunded,
             'participants' => $this->participants->roster($event),
@@ -515,5 +518,16 @@ final class DeskDirectionController extends AbstractController
             : 'Rien ne reste en suspens dans la phase en cours.';
 
         return $engages;
+    }
+
+    private function programmeRefusal(Event $event): ?string
+    {
+        $following = $this->changePhase->following($event);
+
+        if (EventStatus::Open === $event->getStatus()) {
+            return $this->changePhase->refusalToStart($event);
+        }
+
+        return null !== $following ? $this->changePhase->refusalToOpen($event, $following) : null;
     }
 }

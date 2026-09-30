@@ -49,6 +49,13 @@
                 </div>
             {% endif %}
 
+            {# Ce qui refuserait le geste, dit avant l'appui : un catalogue trop
+               court pour le vote (#179). Le chemin de sortie mène aux jeux. #}
+            {% if blocked %}
+                <p class="card__note">{{ icon('lock', 16) }} {{ blocked }}</p>
+                <a class="desk-link" href="{{ path('desk_games', {code: event.joinCode}) }}">Ajouter des jeux, dans Les jeux ›</a>
+            {% endif %}
+
             {# Un lien, pas un bouton : il mène à l'écran qui dit ce que le
                geste engage, et c'est là que se trouve le seul formulaire qui
                écrit (#147). Même forme que la manche décisive du greffier. #}
