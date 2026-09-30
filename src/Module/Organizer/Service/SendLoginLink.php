@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Entity\StaffMember;
 use App\Module\Core\Security\OrganizerProvider;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -59,6 +60,45 @@ final readonly class SendLoginLink
                 ->htmlTemplate('email/login-link.html.twig')
                 ->textTemplate('email/login-link.txt.twig')
                 ->context(['url' => $link->getUrl(), 'minutes' => \intdiv($this->lifetime, 60)]),
+        );
+
+        return true;
+    }
+
+    /**
+     * L'invitation d'un membre de l'équipe (#174) : un lien de connexion
+     * comme un autre, dans un e-mail qui dit qui invite, à quoi et pourquoi.
+     * Le suivre accepte l'invitation (`OnOrganizerLogin`).
+     *
+     * @return bool `false` si l'adresse ou le réseau a déjà trop reçu : rien n'est parti
+     */
+    public function sendInvitation(StaffMember $member, string $ip): bool
+    {
+        $email = $member->getEmail();
+
+        if (!$this->perAddress->create($email->value)->consume()->isAccepted()
+            || !$this->perIp->create($ip)->consume()->isAccepted()) {
+            return false;
+        }
+
+        $link = $this->links->createLoginLink($this->organizers->loadUserByIdentifier($email->value));
+        $event = $member->getEvent();
+
+        $this->mailer->send(
+            (new TemplatedEmail())
+                ->from(Address::create($this->from))
+                ->to($email->value)
+                ->subject(\sprintf('Rejoins l\'organisation de « %s »', $event->getName()))
+                ->htmlTemplate('email/invitation.html.twig')
+                ->textTemplate('email/invitation.txt.twig')
+                ->context([
+                    'url' => $link->getUrl(),
+                    'minutes' => \intdiv($this->lifetime, 60),
+                    'event' => $event->getName(),
+                    'role' => $member->getRole()->label(),
+                    'duty' => $member->getRole()->duty(),
+                    'inviter' => $member->getInvitedBy()?->getEmail()->value,
+                ]),
         );
 
         return true;

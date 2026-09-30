@@ -175,16 +175,19 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | user_agent_hint | varchar(120) | aide à la reconnexion (voir [05-flow-invitation.md](05-flow-invitation.md) §5) |
 | created_at, last_used_at, revoked_at | timestamptz | |
 
-### `core_event_staff` — délégation de rôles
+### `core_event_staff` — l'équipe d'organisation
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| event_id | uuid FK | |
-| participant_id | uuid FK | un greffier est d'abord un participant (il a rejoint par code) |
-| role | enum `commissioner · scorekeeper` | UNIQUE (event_id, participant_id, role) |
-| granted_by | uuid FK → core_participant | |
-| granted_at, revoked_at | | |
+| event_id | uuid FK → core_event, `ON DELETE CASCADE` | |
+| email | varchar(180) | l'adresse invitée, en minuscules. Une seule invitation vivante par partie et par adresse (`uniq_core_event_staff_active`, partiel : `WHERE revoked_at IS NULL`) |
+| role | enum `commissioner · scorekeeper` | les deux donnent le desk entier dans cette passe (ADR-042) |
+| user_id | uuid FK → core_user null | le compte de l'invité, posé quand il suit son lien |
+| invited_by_id | uuid FK → core_user null | |
+| invited_at, accepted_at, revoked_at | timestamptz | |
+
+On invite une **adresse**, avant que la personne ait rejoint la partie (#174) : c'est l'écart à la première version de ce document, qui rattachait le staff à un participant. Le desk, lui, se tient toujours depuis la session d'un téléphone entré dans la partie (`core_session.staff`).
 
 L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 

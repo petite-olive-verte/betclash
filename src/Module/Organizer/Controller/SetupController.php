@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Module\Organizer\Controller;
 
-use App\Module\Core\Domain\Exception\InvalidJoinCode;
-use App\Module\Core\Domain\JoinCode;
+use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\Exception\InvalidEmailAddress;
 use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
-use App\Module\Core\Repository\EventRepository;
 use App\Module\Games\Contract\CatalogueEditorInterface;
 use App\Module\Games\Contract\GameDraft;
 use App\Module\Organizer\Domain\EventDetails;
@@ -19,7 +19,9 @@ use App\Module\Organizer\Domain\PhasePlan;
 use App\Module\Organizer\Domain\Programme;
 use App\Module\Organizer\Domain\RulesForm;
 use App\Module\Organizer\Domain\SetupStep;
+use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\EventSetup;
+use App\Module\Organizer\Service\StaffTeam;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Config\InvalidRules;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -30,7 +32,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * L'assistant de création d'un évènement, étapes 1 à 4 (#172, #173) : la maquette
+ * L'assistant de création d'un évènement, étapes 1 à 5 (#172 à #174) : la maquette
  * « Organisateur Web », section 3. Chaque « Continuer » enregistre le
  * brouillon ; les boutons d'une étape (ajouter, monter, retirer une phase)
  * enregistrent aussi, puis rendent la même étape.
@@ -48,7 +50,8 @@ final class SetupController extends AbstractController
 
     public function __construct(
         private readonly EventSetup $setup,
-        private readonly EventRepository $events,
+        private readonly EventAccess $access,
+        private readonly StaffTeam $team,
         private readonly BetclashConfig $config,
         private readonly CatalogueEditorInterface $catalogue,
     ) {
@@ -79,14 +82,16 @@ final class SetupController extends AbstractController
     #[Route('/evenements/{code}/assistant/{step}', name: 'organizer_setup', requirements: ['code' => self::CODE, 'step' => '[a-z]+'], methods: ['GET', 'POST'])]
     public function step(string $code, string $step, Request $request): Response
     {
-        $event = $this->ownedEvent($code);
+        $event = $this->access->owned($code, $this->organizer());
         $current = SetupStep::fromSlug($step);
 
         if (null === $current || !$current->isOpen()) {
             throw new NotFoundHttpException('Cette étape de l\'assistant n\'existe pas.');
         }
 
-        if (!$this->setup->isEditable($event)) {
+        // L'équipe se compose même quand la salle est pleine : elle ne touche
+        // ni aux points ni aux jetons (#174).
+        if (SetupStep::Staff !== $current && !$this->setup->isEditable($event)) {
             return $this->redirectToRoute('organizer_event', ['code' => $event->getJoinCode()->value]);
         }
 
@@ -105,7 +110,9 @@ final class SetupController extends AbstractController
                 SetupStep::Event => $this->saveEvent($event, $form),
                 SetupStep::Format => $this->saveFormat($event, $request->request->getString('action'), $form),
                 SetupStep::Scoring => $this->saveScoring($event, $form),
-                default => $this->saveGames($event, $request->request->getString('action'), $form),
+                SetupStep::Games => $this->saveGames($event, $request->request->getString('action'), $form),
+                SetupStep::Staff => $this->saveStaff($event, $request->request->getString('action'), $form, $request->getClientIp() ?? ''),
+                SetupStep::Recap => throw new NotFoundHttpException('Le récap arrive avec #175.'),
             };
         } catch (InvalidSetup|InvalidRules $refused) {
             return SetupStep::Event === $current
@@ -182,13 +189,52 @@ final class SetupController extends AbstractController
         return $gesture;
     }
 
+    /**
+     * L'étape 5 : les rôles modifiés s'enregistrent à chaque envoi, puis le
+     * geste éventuel invite ou retire.
+     *
+     * @param array<array-key, mixed> $form
+     */
+    private function saveStaff(Event $event, string $gesture, array $form, string $ip): string
+    {
+        $rows = \is_array($form['members'] ?? null) ? $form['members'] : [];
+
+        // Indexés par identifiant et non par rang : un autre onglet a pu
+        // retirer quelqu'un entre l'affichage et l'envoi.
+        foreach ($this->team->of($event) as $member) {
+            $row = \is_array($rows[$member->getId()->toRfc4122()] ?? null) ? $rows[$member->getId()->toRfc4122()] : [];
+            $role = StaffRole::tryFrom(\is_string($row['role'] ?? null) ? $row['role'] : '');
+
+            if (null !== $role && $role !== $member->getRole()) {
+                $this->team->assign($event, $member->getId(), $role);
+            }
+        }
+
+        if ('staff:invite' === $gesture) {
+            $invite = \is_array($form['invite'] ?? null) ? $form['invite'] : [];
+
+            try {
+                $email = EmailAddress::fromString(\is_string($invite['email'] ?? null) ? $invite['email'] : '');
+            } catch (InvalidEmailAddress $refused) {
+                throw new InvalidSetup($refused->getMessage());
+            }
+
+            $role = StaffRole::tryFrom(\is_string($invite['role'] ?? null) ? $invite['role'] : '') ?? StaffRole::Scorekeeper;
+            $this->team->invite($event, $this->organizer(), $email, $role, $ip);
+        } elseif (1 === \preg_match('/^staff:revoke:(.+)$/', $gesture, $match) && Uuid::isValid($match[1])) {
+            $this->team->revoke($event, Uuid::fromString($match[1]));
+        }
+
+        return $gesture;
+    }
+
     private function onward(Event $event, SetupStep $step): Response
     {
         $next = $step->next();
 
         if (null === $next) {
-            // L'organisation et le récap arrivent avec #174 et #175 :
-            // d'ici là, l'assistant rend la fiche de la partie.
+            // Le récap arrive avec #175 : d'ici là, l'assistant rend la
+            // fiche de la partie.
             return $this->redirectToRoute('organizer_event', ['code' => $event->getJoinCode()->value]);
         }
 
@@ -261,6 +307,16 @@ final class SetupController extends AbstractController
             ];
         }
 
+        if (null !== $event && SetupStep::Staff === $step) {
+            $submitted = \is_array($context['submitted'] ?? null) ? $context['submitted'] : [];
+            $invite = \is_array($submitted['invite'] ?? null) ? $submitted['invite'] : [];
+            $context += [
+                'members' => $this->team->of($event),
+                'roles' => StaffRole::cases(),
+                'invite' => ['email' => \is_string($invite['email'] ?? null) ? $invite['email'] : '', 'role' => \is_string($invite['role'] ?? null) ? $invite['role'] : ''],
+            ];
+        }
+
         if (null !== $event && SetupStep::Scoring === $step) {
             $context += ['team_matches' => $this->setup->programmeOf($event)->has(PhaseKind::TeamMatches)];
         }
@@ -270,22 +326,6 @@ final class SetupController extends AbstractController
             $context,
             new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY),
         );
-    }
-
-    /** Un brouillon d'un autre compte n'existe pas, vu d'ici. */
-    private function ownedEvent(string $code): Event
-    {
-        try {
-            $event = $this->events->findOneByJoinCode(JoinCode::fromString($code));
-        } catch (InvalidJoinCode) {
-            $event = null;
-        }
-
-        if (null === $event || !$event->isOwnedBy($this->organizer())) {
-            throw new NotFoundHttpException('Aucune de tes parties ne porte ce code.');
-        }
-
-        return $event;
     }
 
     private function organizer(): User

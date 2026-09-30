@@ -543,6 +543,23 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-042 — L'équipe d'organisation s'invite par e-mail, et prend le desk sans mot de passe
+
+**Contexte.** Le desk s'ouvrait avec un mot de passe unique posé dans `.env`, le même pour toutes les parties (doc/13-tickets.md §1). Un organisateur qui monte sa partie depuis le web ne peut ni le choisir, ni le connaître (#174).
+
+**Décision.**
+
+1. **On invite une adresse**, avec un rôle : commissaire ou greffier (`core_event_staff`). L'invité reçoit un lien de connexion (ADR-038). Le suivre connecte son compte et accepte l'invitation. La partie apparaît alors dans ses évènements, avec son rôle. Toute connexion de cette adresse accepte ce qui l'attend, pas seulement le lien de l'invitation : un lien périmé ne fait pas perdre l'invitation.
+2. **Les deux rôles donnent le desk entier**, dans cette passe : le MVP n'a qu'un droit, `staff` (`EventVoter`). Séparer les droits du greffier touche tous les contrôleurs du desk. Ce sera une issue à part.
+3. **Le desk se tient toujours depuis un téléphone entré dans la partie.** « Prendre le desk sur cet appareil » (`/evenements/{code}/desk`) vit du côté organisateur, où l'on sait qui est connecté. La route lit le cookie de la salle et promeut cette session. Elle remplace la proposition de l'issue, qui passait par `/e/{code}/staff` : ce pare-feu-là ne connaît pas le compte. `/e/{code}/staff` renvoie au pont. C'est un geste qui engage (ADR-034) : le GET montre, seul le POST avec son jeton promeut. Le compte et la salle doivent partager le navigateur : un lien de connexion ouvert depuis l'application de messagerie peut atterrir ailleurs, et l'écran le dit.
+4. **La session promue retient l'invitation qui l'a ouverte** (`core_session.staff_member_id`). Retirer l'invitation rétrograde ce téléphone : un greffier retiré le jour J ne garde pas la main. Un desk ouvert par le mot de passe n'a pas d'invitation à retirer.
+5. **Le mot de passe de `.env` reste**, pour toutes les parties, et non seulement pour celles sans propriétaire comme l'issue le proposait : c'est la porte de secours d'une salle dont le réseau ne laisse pas passer les e-mails.
+6. **L'équipe se compose même quand la salle est pleine** : elle ne touche ni aux points ni aux jetons. L'étape 5 échappe donc au gel de l'assistant (ADR-041).
+
+**Conséquences.** doc/02 §3 : `core_event_staff` rattache une adresse et non un participant. doc/01 §3 : la délégation passe d'Admin à Core (l'équipe) et Organizer (l'écran). La colonne « joue » de la maquette, que l'issue proposait en lecture seule, n'est pas construite : un participant n'est pas relié à un compte, rien ne dirait qui joue.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

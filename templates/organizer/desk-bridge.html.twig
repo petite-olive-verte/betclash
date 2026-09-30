@@ -1,0 +1,24 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}Prendre le desk · {{ event.name }} · BetClash{% endblock %}
+
+{% block main %}
+    <main class="organizer-page organizer-empty">
+        <span class="organizer-empty__icon">{{ icon('phone', 40) }}</span>
+        {% if joined %}
+            {#- Le geste qui engage (ADR-034) : il dit ce qu'il fait, un seul
+                bouton agit, un lien permet de renoncer. -#}
+            <h1 class="organizer-empty__title">Prendre le desk</h1>
+            <p class="organizer-empty__lede">Ce téléphone, entré dans « {{ event.name }} » sous le nom de {{ nickname }}, devient le desk : il pilote les phases, génère les tours et saisit les manches. Il le reste jusqu'à ce que ton invitation soit retirée.</p>
+            <form method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_desk') }}">
+                <button class="button organizer-empty__action" type="submit">{{ icon('phone') }}Prendre le desk</button>
+            </form>
+            <a class="organizer-back" href="{{ path('organizer_event', {code: event.joinCode.value}) }}">Renoncer</a>
+        {% else %}
+            <h1 class="organizer-empty__title">Rejoins d'abord la partie</h1>
+            <p class="organizer-empty__lede">Le desk se tient depuis un téléphone entré dans « {{ event.name }} ». Rejoins-la avec cet appareil, dans ce navigateur, puis reviens ici : il deviendra le desk, sans mot de passe.</p>
+            <a class="button organizer-empty__action" href="{{ path('join', {code: event.joinCode.value}) }}">Rejoindre la partie</a>
+        {% endif %}
+    </main>
+{% endblock %}
