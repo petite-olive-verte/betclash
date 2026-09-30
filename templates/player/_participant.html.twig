@@ -1,6 +1,17 @@
-{# Une ligne de la liste « dans la partie », côté téléphone. #}
+{# Une ligne de la liste « dans la partie », côté téléphone. À droite, le rang
+   de qui en a un (artboard « Joueur · Lobby ») ; sinon ce qu'il est dans la
+   partie. Une arrivée poussée par Mercure n'a pas encore de rang. #}
+{% set standing = standings[participant.id.toRfc4122] ?? null %}
 <div class="row">
     <span class="row__avatar">{{ avatar_glyph(participant.avatar) }}</span>
     <span class="row__nickname">{{ participant.nickname }}</span>
-    <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}</span>
+    <span class="row__role tnum">
+        {%- if standing -%}
+            {# Les points du premier seulement, comme l'artboard : les
+               autres lignes n'ont besoin que de leur place. #}
+            {{- standing.rank == 1 ? '1re · ' ~ standing.points ~ ' pt' ~ (standing.points > 1 ? 's') : standing.rank ~ 'e' -}}
+        {%- else -%}
+            {{ participant.role.label }}
+        {%- endif -%}
+    </span>
 </div>

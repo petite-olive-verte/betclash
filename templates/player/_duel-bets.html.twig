@@ -1,0 +1,28 @@
+{# Les parts de la salle sur un duel, vues par l'un des deux joueurs (#184,
+   artboard « Joueur · Ton duel annoncé »). Le fragment part à tout le monde
+   quand une mise bouge (`realtime/_market-odds.html.twig`) : il ne sait pas qui
+   le lit. Il rend donc les deux lectures, et le conteneur `data-side` de la
+   carte « ton duel » dit laquelle montrer. L'adversaire à gauche, soi à droite. #}
+{% set a = market.camps[0] %}
+{% set b = market.camps[1] %}
+<div class="duel-bets__body" id="duel-bets-{{ market.marketId }}">
+    <div class="duel-bets__bar">
+        <div class="duel-bets__fill duel-bets__for-a" style="width:{{ b.percent }}%"></div>
+        <div class="duel-bets__fill duel-bets__for-b" style="width:{{ a.percent }}%"></div>
+    </div>
+    <p class="duel-bets__shares tnum duel-bets__for-a"><span>{{ b.label }} · {{ b.percent }} %</span><span>Toi · {{ a.percent }} %</span></p>
+    <p class="duel-bets__shares tnum duel-bets__for-b"><span>{{ a.label }} · {{ a.percent }} %</span><span>Toi · {{ b.percent }} %</span></p>
+    {% for side, pair in {a: [a, b], b: [b, a]} %}
+        {% set mine = pair[0].percent %}
+        {% set theirs = pair[1].percent %}
+        <p class="duel-bets__say duel-bets__for-{{ side }}">
+            {%- if theirs > mine -%}
+                {{ theirs }} % ne croient pas en toi. À toi de jouer.
+            {%- elseif mine > theirs -%}
+                {{ mine }} % croient en toi. Ne les déçois pas.
+            {%- else -%}
+                La salle hésite encore entre vous deux.
+            {%- endif -%}
+        </p>
+    {% endfor %}
+</div>

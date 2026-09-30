@@ -195,10 +195,33 @@
 }
 
 .schedule__row{
+  display:flex;
+  justify-content:space-between;
+  gap:var(--sp-3);
   margin:0;
   font-size:var(--text-sm);
   line-height:var(--lh-snug);
 }
+.schedule__when{color:var(--text-muted); white-space:nowrap}
+/* Le compte à rebours ferme la carte, sous un filet (composant `Countdown`,
+   variante compacte). */
+.schedule__countdown{
+  display:flex;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  margin:0;
+  padding-top:var(--sp-3);
+  border-top:1px solid var(--line);
+  font-size:var(--text-sm);
+  color:var(--text-muted);
+}
+.schedule__countdown-value{font-weight:800; color:var(--gold)}
+
+/* La salle sous « ton duel » : le programme et qui est là (`.lobby` est au
+   mur). Un duel qui attend
+   son joueur prend l'écran entier, et le lobby s'efface (#184). */
+.hall{display:flex; flex-direction:column; gap:var(--sp-5)}
+.screen:has(.focus--live) .hall{display:none}
 
 .lobby__header{display:flex; align-items:baseline; justify-content:space-between}
 .lobby__header .lobby-count{font-size:var(--text-xs); color:var(--text-muted)}
@@ -492,8 +515,45 @@
 .focus__avatar--big{width:64px; height:64px; font-size:var(--text-xl)}
 .focus__opponent{font-size:var(--text-md); font-weight:800}
 .focus__legs{font-size:var(--text-xs); color:var(--text-muted)}
+.focus__facing-who{display:flex; flex-direction:column; gap:2px; min-width:0}
+.focus__standing{font-size:var(--text-xs); color:var(--ink-terrain)}
 
-.focus__where{flex-direction:row; align-items:baseline; justify-content:space-between; gap:var(--sp-3)}
+.focus__game-card{gap:var(--sp-2)}
+.focus__rules summary{list-style:none; cursor:pointer; display:flex; flex-direction:column; gap:var(--sp-2)}
+.focus__rules summary::-webkit-details-marker{display:none}
+.focus__rules-text{
+  font-size:var(--text-sm);
+  line-height:var(--lh-normal);
+  color:var(--text-muted);
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow:hidden;
+}
+.focus__rules[open] .focus__rules-text{-webkit-line-clamp:unset}
+.focus__rules-more{font-size:var(--text-xs); font-weight:600; color:var(--info)}
+.focus__rules[open] .focus__rules-more{display:none}
+.focus__rules-win{margin:var(--sp-2) 0 0; font-size:var(--text-sm); line-height:var(--lh-normal); color:var(--text)}
+
+/* Les parts de la salle sur son duel, en lecture seule. Le fragment rend les
+   deux lectures ; `data-side` garde la sienne. */
+.duel-bets{gap:var(--sp-3)}
+.duel-bets__head{display:flex; justify-content:space-between; align-items:baseline; margin:0}
+.duel-bets__ro{font-size:var(--text-micro); color:var(--text-faint)}
+.duel-bets__body{display:flex; flex-direction:column; gap:var(--sp-2)}
+.duel-bets__bar{height:8px; border-radius:4px; overflow:hidden; display:flex; background:var(--surface-2)}
+.duel-bets__fill{height:100%; background:var(--ink-jeton); transition:width var(--dur-base) var(--ease-out)}
+.duel-bets__shares{display:flex; justify-content:space-between; margin:0; font-size:var(--text-sm)}
+.duel-bets__say{margin:0; font-size:var(--text-xs); color:var(--text-faint)}
+.duel-bets[data-side="a"] .duel-bets__for-b,
+.duel-bets[data-side="b"] .duel-bets__for-a{display:none}
+
+/* La pastille d'une économie, devant son libellé : bleu terrain, vert jeton. */
+.dot{display:inline-block; width:8px; height:8px; margin-right:var(--sp-2); border-radius:var(--radius-pill); vertical-align:.05em}
+.dot--terrain{background:var(--ink-terrain)}
+.dot--jeton{background:var(--ink-jeton)}
+
+.focus__where{display:flex; margin:0; flex-direction:row; align-items:baseline; justify-content:space-between; gap:var(--sp-3)}
 .focus__game{font-size:var(--text-sm); font-weight:700}
 .focus__table{font-size:var(--text-xs); color:var(--text-muted); white-space:nowrap}
 
@@ -502,14 +562,16 @@
   grid-template-columns:1fr auto 1fr;
   align-items:center;
   gap:var(--sp-3);
-  padding:var(--sp-4) 0;
+  padding:var(--sp-6) 0 var(--sp-2);
 }
+.focus__tally .focus__score{font-size:var(--display-lg)}
 .focus__side{display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
 /* Dans le face-à-face, les deux noms ont la même taille — « Toi » ne pèse pas
    moins que celui d'en face. La règle est portée par le conteneur pour passer
    devant `.focus__opponent`, qui est plus gros ailleurs. */
-.focus__tally .focus__who{font-size:var(--text-sm); font-weight:700}
+.focus__tally .focus__who{font-size:var(--text-md); font-weight:700}
 .focus__score{
+  margin:0;
   font-family:var(--font-display);
   font-size:var(--display-md);
   line-height:var(--lh-tight);
@@ -517,7 +579,8 @@
 }
 .focus__meta{margin:0; text-align:center; font-size:var(--text-sm); color:var(--text-muted)}
 
-.focus__verdict{display:flex; flex-direction:column; gap:var(--sp-2); text-align:center}
+.focus__verdict{display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-4); text-align:center}
+.focus__verdict .focus__score{font-size:var(--display-lg)}
 .focus__outcome{
   margin:0;
   font-family:var(--font-display);

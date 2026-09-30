@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Realtime;
 
+use App\Module\Betting\Contract\MarketLocatorInterface;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
 use App\Module\Duels\Entity\Duel;
@@ -38,6 +39,7 @@ final readonly class PlayerDuelPublisher
         private EntityManagerInterface $entityManager,
         private PlayerDuelReaderInterface $reader,
         private Publish $publish,
+        private MarketLocatorInterface $markets,
     ) {
     }
 
@@ -70,10 +72,19 @@ final readonly class PlayerDuelPublisher
     {
         foreach ([$duel->getParticipantA(), $duel->getParticipantB()] as $player) {
             if ($player instanceof Participant) {
+                $focus = $this->reader->duelOf($player);
+
                 $this->publish->stream(
                     Topic::participant($duel->getEvent()->getId(), $player->getId()),
                     'realtime/_player-duel.html.twig',
-                    ['duel' => $this->reader->duelOf($player)],
+                    [
+                        'duel' => $focus,
+                        // Les parts de la salle sur son duel (#184) : la carte
+                        // repoussée les emporte, sinon elle les effacerait.
+                        'duelMarket' => null === $focus?->duelId
+                            ? null
+                            : $this->markets->snapshotsOfDuels($duel->getEvent(), [$focus->duelId])[$focus->duelId] ?? null,
+                    ],
                 );
             }
         }
