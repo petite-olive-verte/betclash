@@ -96,6 +96,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ## ADR-016 — Le scrutin porte sur le catalogue, se départage tout seul, et son classement vit dans Games
 
+> **Supplantée sur la dernière conséquence par [ADR-031](#adr-031--un-jeu-est-1v1-ou-équipe-et-le-desk-parle-de-deux-parties)** : un jeu n'a plus qu'un format, donc il n'est que d'un scrutin, et ne paie qu'une fois le meilleur jeu.
+
 **Contexte.** `doc/03-flow-partie.md` §7 décrit le vote 3·2·1 avec trois choses que le MVP ne peut pas tenir telles quelles : le scrutin porte sur les jeux « **joués** », l'égalité finit par « le commissaire tranche (audité) », et le classement des créateurs revient à `Titles`. Or aucun contrat de Duels ni de Teams n'expose le jeu d'un duel joué ; le MVP n'a ni écran ni commande d'arbitrage (`doc/13-tickets.md` §1) ; et `Titles` n'existe pas — quand `doc/01-architecture.md` §3.4 attribue par ailleurs à Games « votes 3·2·1, classement créateurs ». Les deux documents se contredisent sur ce dernier point.
 
 **Décision.** Trois arbitrages, tous du côté du plus simple qui tienne le week-end :
@@ -316,6 +318,8 @@ Deux choses que le porteur du projet doit voir. **Le seuil est pris à la lettre
 
 ## ADR-029 — Le dimanche se tient comme le samedi : un jeu d'équipe, un tour, choisi au desk
 
+> **Supplantée sur la justification de son item 2 par [ADR-031](#adr-031--un-jeu-est-1v1-ou-équipe-et-le-desk-parle-de-deux-parties)** : un jeu n'a plus qu'un format, et les jeux « Les deux » ont été convertis. Le reste de l'entrée tient.
+
 **Contexte.** Depuis MVP-21, activer la phase des matchs d'équipe posait d'un coup tout un round robin, 6 matchs pour 4 équipes, et tirait le jeu de chaque match dans le catalogue d'équipe à tour de rôle. Le desk ne choisissait ni le jeu ni le moment, ne relisait rien avant l'ouverture des marchés, et un jeu se retrouvait éparpillé sur quelques matchs au lieu de faire jouer tout le monde. Un match se gagnait en 2 manches, quand les duels sont passés à 3 avec #134. L'organisateur l'a tranché le 29 septembre 2026 (#148) : le dimanche se tient comme le samedi. Le desk génère les tours, un jeu donne un seul tour où chaque équipe joue une fois, et un match se joue au format d'un duel.
 
 **Décision.** Six arbitrages.
@@ -350,6 +354,24 @@ Quatre conséquences que le porteur du projet doit voir. **Le repos rétablit le
 **Les téléphones du dimanche suivent le mur**, parce qu'ils lisent la même règle d'élection — c'est un invariant nommé au glossaire et dans le docblock de `ProjectedTeamMatchReader`, et le rompre ferait dire deux choses différentes à la salle et aux écrans. Conséquence assumée : si le greffier n'appuie pas et qu'aucun match ne démarre, la carte « ton match » des deux équipes attendues et la carte « tu es public : parie » de toute la salle restent sur le verdict précédent. C'est exactement la fenêtre de paris du dimanche qu'ADR-020 range déjà dans « ce qui reste à cliquer ».
 
 Trois choses que le porteur du projet doit voir. **Le samedi ne tient pas le verdict aussi longtemps que le titre de #146 le promet** : le filet est le coup d'envoi, et il se déclenche sur **n'importe quel** coup d'envoi, pas seulement celui du duel suivant de la file. Un tour du samedi fait jouer toutes les tables en même temps ([ADR-025](#adr-025--un-jeu-donne-un-seul-tour-et-la-rotation-avance-dun-jeu-au-suivant)), donc un verdict tenu à la table 3 peut tomber au coup d'envoi de la table 7. C'est ce que #146 propose, mot pour mot ; le séparer demanderait un second emplacement et amenderait ADR-020 item 3. **Le mur cesse d'afficher des cotes tant qu'un verdict est tenu** : c'est le seul écran où la salle en lit une sans naviguer, et il faut désormais ouvrir la grille puis la page marché sur son téléphone. Le marché, lui, reste ouvert jusqu'au coup d'envoi — c'est du spectacle perdu, pas de la fenêtre de pari. **Et l'onglet L'écran affichera une accroche en retard plus souvent qu'avant**, n'étant abonné à aucun topic : ADR-020 le disait déjà en conséquence, et il y a maintenant deux mains qui écrivent cette accroche.
+
+---
+
+## ADR-031 — Un jeu est 1v1 ou équipe, et le desk parle de deux parties
+
+**Contexte.** Le format « Les deux » mettait le même jeu des deux côtés du desk. À la partie de test du 30 septembre 2026, six des huit jeux l'avaient : le commissaire ne voyait pas quels jeux restaient pour le dimanche, et Les jeux rangeait tout dans une seule liste. L'organisateur a demandé le même jour de séparer les jeux 1v1 des jeux en équipe, jusque dans le catalogue, et a tranché que le format « Les deux » disparaît (#149). Le même ticket sépare « Duel 1v1 » et « Duel équipes » sur Les tours, Les duels et Les matchs, avec des glyphes qui aident à choisir.
+
+**Décision.** Cinq arbitrages.
+
+1. **Un jeu n'a qu'un format**, `duel` ou `team`. Un jeu qui se joue les deux jours est deux jeux. `GameFormat` porte le libellé et le glyphe de sa partie du desk : 🎯 « Duel 1v1 », ⚔️ « Duel équipes ».
+2. **Une migration convertit l'existant.** Chaque jeu `both` devient `duel`. Ceux qui étaient approuvés reçoivent un jumeau `team`, « <nom> en équipe », qui garde parrain et proposeur, puisque c'est par le parrain qu'un jeu est « le sien » et qu'on ne vote pas pour le sien (doc/10 §2). Il entre par SQL, sans `GameApproved` : aucune prime de validation. Le côté équipe suit le jumeau, c'est-à-dire les tours et matchs d'équipe et les bulletins des scrutins `team_games`. Le côté duel et les scrutins sans portée restent au jeu d'origine. Un nom de jumeau déjà pris ou trop long arrête la migration avant qu'elle écrive (doctrine d'ADR-025 item 4). Le retour arrière est refusé : rien ne dit plus quels jeux étaient des jumeaux.
+3. **Les deux parties sont les mêmes partout.** Les jeux en fait deux sections, Les tours deux onglets, et Les duels comme Les matchs portent le titre de la leur et un lien de tête vers l'autre. L'onglet de Les tours s'ouvre sur « Duel équipes » dès que la phase des matchs d'équipe a commencé, sur « Duel 1v1 » avant. Le libellé vient de `GameFormat` par la fonction Twig `desk_part()`, pour que Duels et Teams l'écrivent sans importer le domaine de Games (doc/01 §3.4).
+4. **Un glyphe est fonctionnel, en tête d'un élément, et suivi de son mot.** Titres de partie, états, boutons qui agissent, blocs vides et refus. Les glyphes d'état vivent dans leur énumération, à côté du libellé.
+5. **Un glyphe par jeu n'est pas fait.** Il demanderait une colonne et un champ, pour des jeux qui afficheraient tous le même.
+
+**Conséquences.** Cette entrée **supplante la justification d'ADR-029 item 2** : « un jeu est consommé par format » reste vrai, mais un jeu n'ayant plus qu'un format, il ne se consomme que d'un côté, et l'argument des six jeux « Les deux » de l'Olympiade tombe. Elle **supplante la conséquence d'ADR-016** selon laquelle un jeu `both` élu aux deux scrutins paie deux fois son parrain : chaque jumeau est élu dans son scrutin. Elle **supplante `doc/15-maquettes.md` §3** sur les glyphes : ils ne se limitent plus aux titres, et ⚔️ désigne les matchs d'équipe, 👥 restant aux équipes comme dans le menu du desk (#124).
+
+Trois conséquences que le porteur du projet doit voir. **Retirer puis remettre un jumeau le dimanche verse une prime de validation une fois**, sous la clé du jumeau : il a un parrain, et `game_approved` porte l'identifiant du jeu. **Un jeu « Les deux » retiré, proposé ou refusé n'a pas de jumeau** : s'il doit revenir le dimanche, le commissaire en crée un. **La commande `betclash:game:approve` ne connaît plus que `duel` et `team`**.
 
 ---
 

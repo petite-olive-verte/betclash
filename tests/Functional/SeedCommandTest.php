@@ -11,6 +11,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use App\Shared\Config\BetclashConfig;
@@ -98,15 +99,18 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(['scope' => 'duel_games'], $phases[1]->getSettings());
     }
 
-    #[TestDox('Le catalogue compte huit jeux retenus')]
-    public function testTheCatalogueHoldsEightSelectedGames(): void
+    #[TestDox('Le catalogue compte huit jeux 1v1 et six jeux d\'équipe, tous retenus')]
+    public function testTheCatalogueHoldsEightOneVersusOneGamesAndSixTeamGames(): void
     {
         $this->runCommand('betclash:seed');
 
         $games = $this->entityManager->getRepository(Game::class)->findAll();
 
         self::assertCount(OlympiadeFixtures::catalogueSize(), $games);
-        self::assertCount(8, $games);
+        // Un jeu n'a qu'un format (#149) : les six jeux qui se jouent aussi en
+        // équipe ont leur jumeau « … en équipe ».
+        self::assertCount(8, \array_filter($games, static fn (Game $game): bool => GameFormat::Duel === $game->getFormat()));
+        self::assertCount(6, \array_filter($games, static fn (Game $game): bool => GameFormat::Team === $game->getFormat()));
 
         foreach ($games as $game) {
             self::assertSame(GameStatus::Approved, $game->getStatus());
@@ -131,7 +135,7 @@ final class SeedCommandTest extends KernelTestCase
         self::assertStringContainsString('déjà en base', $tester->getDisplay());
         self::assertCount(1, $this->events()->findAll());
         self::assertCount(6, $this->entityManager->getRepository(Phase::class)->findAll());
-        self::assertCount(8, $this->entityManager->getRepository(Game::class)->findAll());
+        self::assertCount(OlympiadeFixtures::catalogueSize(), $this->entityManager->getRepository(Game::class)->findAll());
 
         $replayed = $this->events()->findOneBySlug('olympiade-2026');
         self::assertInstanceOf(Event::class, $replayed);

@@ -26,7 +26,7 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * un jeu sans proposeur n'a pas de parrain (doc/02-base-de-donnees.md §7).
  *
  * La clé d'idempotence porte la **phase**, pas le jeu : chaque scrutin est une
- * élection, et un jeu `both` qui gagne les deux touche deux fois. Un message
+ * élection, et un parrain élu aux deux touche deux fois. Un message
  * redistribué, lui, ne paie pas une seconde.
  */
 #[AsMessageHandler]

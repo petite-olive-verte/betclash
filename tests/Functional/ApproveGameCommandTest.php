@@ -142,6 +142,16 @@ final class ApproveGameCommandTest extends KernelTestCase
         self::assertSame(GameStatus::Approved, $game->getStatus());
     }
 
+    #[TestDox('Le format « Les deux » n\'existe plus, et la commande le refuse sans laisser de jeu en base')]
+    public function testTheBothFormatNoLongerExistsAndTheCommandRefusesIt(): void
+    {
+        $tester = $this->approves(['name' => 'Ricochets de bouchon', 'parrain' => 'Chloé', '--format' => 'both']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('duel ou team', $tester->getDisplay());
+        self::assertNull(self::getContainer()->get(GameRepository::class)->named($this->event, 'Ricochets de bouchon'));
+    }
+
     #[TestDox('Une fois la partie lancée, la commande refuse sans laisser de jeu en base')]
     public function testOnceTheEventIsRunningTheCommandRefusesWithoutLeavingAGameBehind(): void
     {

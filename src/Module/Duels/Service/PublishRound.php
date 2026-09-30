@@ -167,13 +167,23 @@ final readonly class PublishRound
             }
 
             if (PhaseStatus::Closed === $phase->getStatus()) {
-                throw new InvalidRound(\sprintf('La phase « %s » est close : on n\'y publie plus de tour.', $phase->getLabel()));
+                throw new InvalidRound(self::closedPhase($phase));
             }
 
             return $phase;
         }
 
         throw new InvalidRound('Le programme de cette partie ne compte aucune phase de duels.');
+    }
+
+    /**
+     * La phrase qui refuse un tour sur une phase de duels close. `GenerateRound`
+     * l'oppose aussi, pour que le desk ne compose pas un aperçu que la
+     * publication rejetterait (#149).
+     */
+    public static function closedPhase(Phase $phase): string
+    {
+        return \sprintf('La phase « %s » est close : on n\'y publie plus de tour.', $phase->getLabel());
     }
 
     /**

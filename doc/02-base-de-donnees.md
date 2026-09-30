@@ -195,7 +195,7 @@ L'organisateur (`core_event.owner_user_id`) est commissaire de droit.
 | status | enum `pending · published · running · closed` | |
 | published_at, closed_at | | |
 
-Un tour publié **consomme** son jeu : le desk ne propose plus que les jeux `approved` de format duel/both qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Le catalogue borne donc les **jeux**, et donc les tours (#133), et une annulation ne rend pas le jeu.
+Un tour publié **consomme** son jeu : le desk ne propose plus que les jeux `approved` de format `duel` qu'aucun tour ne porte (`Duels\Service\UnplayedGames`). Le catalogue borne donc les **jeux**, et donc les tours (#133), et une annulation ne rend pas le jeu.
 
 Contraintes : UNIQUE (phase_id, number), qui tient la course de deux publications simultanées — elles calculent forcément le **même** numéro, donc l'une des deux le heurte —, et UNIQUE (event_id, game_id), rétabli par #133 après que #123 l'eut fait sauter. Le second est le filet du « un jeu, un tour » ; la règle, elle, se lit dans `UnplayedGames`, qui la dit au commissaire avec ses mots. La migration qui le rétablit **s'arrête** si la base porte encore un jeu à deux tours, hérité de #123 : elle ne peut pas nettoyer d'elle-même, le livre de comptes refusant tout `DELETE` en cascade (ADR-003) et `bet_market` n'ayant pas de FK vers le duel.
 
@@ -281,7 +281,7 @@ Ces deux tables **ne sont pas créées** par le MVP : elles portent le draft en 
 | game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; UNIQUE (event_id, game_id) |
 | published_at | timestamptz | |
 
-Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équipe, et les matchs qui s'y enchaînent. Le second unique est le filet de « un jeu, un tour », **par format** : `duel_round` a le sien, donc un jeu « les deux » joué en duel le samedi reste jouable en équipe. `game_id` sans clé étrangère, Games étant un autre module. Pas de colonne d'état : il se lit de ses matchs.
+Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équipe, et les matchs qui s'y enchaînent. Le second unique est le filet de « un jeu, un tour », **par format** : `duel_round` a le sien. Depuis #149, un jeu n'a qu'un format, donc il n'est consommé que d'un côté. `game_id` sans clé étrangère, Games étant un autre module. Pas de colonne d'état : il se lit de ses matchs.
 
 ### `team_match`
 
@@ -422,7 +422,7 @@ Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient
 | material | text | |
 | rules | text | 3 lignes max (limite UI, pas base) |
 | win_condition | text | |
-| format | enum `duel · team · both` | |
+| format | enum `duel · team` | un jeu est 1v1 ou équipe, jamais les deux (#149, ADR-031) ; les `both` d'avant ont été convertis |
 | leg_duration_min | smallint | |
 | status | enum `proposed · approved · rejected · retired` | |
 | reviewed_by, reviewed_at | | |

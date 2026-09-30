@@ -103,9 +103,9 @@ final readonly class IdempotencyKey
 
     /**
      * La prime du meilleur jeu, **une par scrutin** : c'est la phase qui la
-     * nomme, et non le jeu. Un jeu `both` élu au samedi soir puis au dimanche
-     * gagne deux fois, et la clé par jeu avalerait silencieusement la seconde
-     * prime (MVP-23).
+     * nomme, et non le jeu. Un parrain peut être élu au samedi soir puis au
+     * dimanche, pour un jeu et son jumeau d'équipe (#149), et c'est la phase
+     * qui distingue les deux primes (MVP-23).
      */
     public static function bestGame(Uuid $phaseId): self
     {

@@ -52,4 +52,17 @@ enum RoundStatus: string
             self::Closed => 'Terminé',
         };
     }
+
+    /**
+     * Le glyphe de l'état, toujours suivi de son libellé : dehors, au soleil,
+     * un glyphe seul ne se lit pas (#149, doc/14-design-brief.md §5.4).
+     */
+    public function glyph(): string
+    {
+        return match ($this) {
+            self::Pending, self::Published => '⏳',
+            self::Running => '▶️',
+            self::Closed => '✅',
+        };
+    }
 }

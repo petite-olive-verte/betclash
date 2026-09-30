@@ -69,6 +69,9 @@ final class RehearsalTest extends WebTestCase
     /** Le jeu qu'il apporte, celui que la salle élira le samedi soir. */
     private const string GIFT = 'Ricochets de bouchon';
 
+    /** Le même jeu, apporté aussi pour le dimanche : un jeu n'a qu'un format (#149). */
+    private const string TEAM_GIFT = 'Ricochets de bouchon en équipe';
+
     private KernelBrowser $client;
 
     private string $code;
@@ -126,11 +129,13 @@ final class RehearsalTest extends WebTestCase
 
         $this->takesTheDesk();
 
-        // Un joueur a apporté un jeu : le desk l'inscrit au catalogue avant le
-        // lancement, et son parrain touche sa prime (ADR-017, `game_approved`).
-        $this->addsAGame(self::SPONSOR);
+        // Un joueur a apporté un jeu, qui se joue les deux jours : le desk
+        // l'inscrit deux fois avant le lancement, en 1v1 et en équipe (#149),
+        // et son parrain touche deux primes (ADR-017, `game_approved`).
+        $this->addsAGame(self::SPONSOR, self::GIFT, 'duel');
+        $this->addsAGame(self::SPONSOR, self::TEAM_GIFT, 'team');
 
-        self::assertSame(110, $this->balanceOf(self::SPONSOR), self::SPONSOR.' n\'a pas touché sa prime de parrain.');
+        self::assertSame(120, $this->balanceOf(self::SPONSOR), self::SPONSOR.' n\'a pas touché ses primes de parrain.');
 
         $crawler = $this->client->request('GET', $this->url('/desk/direction'));
 
@@ -338,7 +343,7 @@ final class RehearsalTest extends WebTestCase
         // Samedi soir, le scrutin : chacun classe trois jeux, et le jeu apporté
         // par son parrain passe premier sur tous les bulletins.
         foreach (self::ROOM as $nickname) {
-            $this->votes($nickname);
+            $this->votes($nickname, self::GIFT);
         }
 
         $sponsored = $this->balanceOf(self::SPONSOR);
@@ -424,12 +429,12 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('rien ne reste en suspens', $crawler->filter('.card__hint')->text());
 
-        // Second scrutin : le jeu apporté est « les deux », donc des deux
-        // scrutins, et il peut gagner les deux.
+        // Second scrutin : le jeu apporté pour le dimanche est de celui-là, et
+        // il peut le gagner comme l'autre a gagné le premier.
         $this->changesPhase("Dimanche — meilleur jeu d'équipe");
 
         foreach (self::ROOM as $nickname) {
-            $this->votes($nickname);
+            $this->votes($nickname, self::TEAM_GIFT);
         }
 
         $sponsored = $this->balanceOf(self::SPONSOR);
@@ -707,7 +712,7 @@ final class RehearsalTest extends WebTestCase
      * les Live Components étant coupés (doc/13 §1). Le parrain, lui, ne trouve
      * pas son jeu sur son propre bulletin : on ne vote pas pour soi.
      */
-    private function votes(string $nickname): void
+    private function votes(string $nickname, string $gift): void
     {
         $this->on($nickname);
         $crawler = $this->client->request('GET', $this->url('/vote'));
@@ -727,10 +732,10 @@ final class RehearsalTest extends WebTestCase
 
         self::assertSame(
             self::SPONSOR !== $nickname,
-            isset($games[self::GIFT]),
+            isset($games[$gift]),
             self::SPONSOR === $nickname
                 ? 'Le parrain se voit proposer son propre jeu.'
-                : $nickname.' ne se voit pas proposer '.self::GIFT.'.',
+                : $nickname.' ne se voit pas proposer '.$gift.'.',
         );
 
         // Le jeu apporté passe premier partout où il est proposé : il gagnera
@@ -738,7 +743,7 @@ final class RehearsalTest extends WebTestCase
         $order = \array_keys($games);
 
         if (self::SPONSOR !== $nickname) {
-            $order = \array_merge([self::GIFT], \array_diff($order, [self::GIFT]));
+            $order = \array_merge([$gift], \array_diff($order, [$gift]));
         }
 
         self::assertGreaterThanOrEqual(3, \count($order), 'Le scrutin ne propose pas trois jeux.');
@@ -1380,12 +1385,10 @@ final class RehearsalTest extends WebTestCase
     }
 
     /**
-     * Le desk inscrit au catalogue le jeu qu'un joueur a apporté.
-     *
-     * Format « les deux » : il sera des deux scrutins, celui du samedi soir
-     * comme celui du dimanche (`VoteScope`).
+     * Le desk inscrit au catalogue un jeu qu'un joueur a apporté, dans un
+     * format : il sera du scrutin de ce format (`VoteScope`).
      */
-    private function addsAGame(string $sponsor): void
+    private function addsAGame(string $sponsor, string $name, string $format): void
     {
         $this->onTheDesk();
         $this->client->request('GET', $this->url('/desk/games'));
@@ -1393,18 +1396,20 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $this->client->submitForm('Ajouter au catalogue', [
-            'name' => self::GIFT,
+            'name' => $name,
             'sponsor' => $this->participant($sponsor)->getId()->toRfc4122(),
             'material' => 'Un bouchon de liège, une planche inclinée, six pions.',
             'rules' => "Chacun lance son bouchon depuis la ligne.\nUn ricochet vaut double.",
             'win' => 'Le plus de pions touchés en six lancers.',
-            'format' => 'both',
+            'format' => $format,
             'duration' => '5',
         ]);
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString(self::GIFT, $crawler->filter('.list')->text());
+        // Le jeu entre dans la section de son format (#149) : on le cherche
+        // sur toute la page.
+        self::assertStringContainsString($name, $crawler->filter('.screen')->text());
     }
 
     /**

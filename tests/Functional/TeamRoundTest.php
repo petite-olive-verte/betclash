@@ -213,26 +213,37 @@ final class TeamRoundTest extends KernelTestCase
         self::assertSame([1, 2, 3, 4, 5, 6], \array_map(static fn (TeamMatch $match): int => $match->getNumber(), $matches));
     }
 
-    #[TestDox('Un jeu « les deux » joué en duel le samedi reste à jouer en équipe le dimanche')]
-    public function testABothGamePlayedInDuelOnSaturdayIsStillToBePlayedInTeamOnSunday(): void
+    #[TestDox('Le jeu joué en 1v1 le samedi n\'est pas au dimanche ; son jumeau d\'équipe, si, et reste à jouer')]
+    public function testTheGamePlayedOneVersusOneOnSaturdayIsNotOnSundayButItsTeamTwinIs(): void
     {
         $this->player('Figurante');
         $this->player('Figurant');
         self::getContainer()->get(ChangePhase::class)->start($this->event);
 
-        // Le samedi joue le premier jeu du catalogue, qui est « les deux ».
         $saturday = self::getContainer()->get(PublishRound::class)(
             $this->event,
             self::getContainer()->get(GenerateRound::class)($this->event),
         );
+        $played = \array_values(\array_filter(
+            self::getContainer()->get(CatalogueReaderInterface::class)->forDuels($this->event),
+            static fn (CatalogueEntry $game): bool => $game->id->equals($saturday->getGameId()),
+        ))[0];
 
         $this->reachesSunday();
         $this->composes('Alice', 'Bob');
 
-        $sunday = $this->publish($this->generate($saturday->getGameId()->toRfc4122()));
+        // Un jeu n'a qu'un format (#149) : le dimanche joue son jumeau.
+        $twin = \array_values(\array_filter(
+            $this->unplayed(),
+            static fn (CatalogueEntry $game): bool => $game->name === $played->name.' en équipe',
+        ));
+        self::assertCount(1, $twin, \sprintf('« %s en équipe » n\'est pas à jouer le dimanche.', $played->name));
+        self::assertSame($twin[0]->id->toRfc4122(), $this->publish($this->generate($twin[0]->id->toRfc4122()))->getGameId()->toRfc4122());
 
-        // Un jeu est consommé par format : le même jeu, deux tours, un par jour.
-        self::assertSame($saturday->getGameId()->toRfc4122(), $sunday->getGameId()->toRfc4122());
+        $this->expectException(InvalidTeamRound::class);
+        $this->expectExceptionMessage('Ce jeu n\'est pas au catalogue des jeux d\'équipe');
+
+        $this->generate($saturday->getGameId()->toRfc4122());
     }
 
     #[TestDox('Un jeu déjà joué en équipe est refusé, et le desk ne le propose plus')]
@@ -334,7 +345,7 @@ final class TeamRoundTest extends KernelTestCase
         $this->composes('Alice', 'Bob');
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired' WHERE format IN ('team', 'both')");
+        $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired' WHERE format = 'team'");
         $entityManager->clear();
         $this->event = self::getContainer()->get(EventRepository::class)->findOneByJoinCode($this->event->getJoinCode()) ?? $this->event;
 

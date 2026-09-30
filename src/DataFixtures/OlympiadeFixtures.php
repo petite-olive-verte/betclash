@@ -26,7 +26,11 @@ final readonly class OlympiadeFixtures
     /**
      * Le catalogue, tel qu'il est listé dans doc/14-design-brief.md §8.
      *
-     * @var list<array{name: string, material: string, rules: string, win: string, format: GameFormat, minutes: int}>
+     * Tous ces jeux se jouent en 1v1. Ceux qui se jouent aussi en équipe ont
+     * un jumeau, « <nom> en équipe », posé à côté : un jeu n'a qu'un format
+     * depuis #149, donc le même jeu les deux jours fait deux jeux.
+     *
+     * @var list<array{name: string, material: string, rules: string, win: string, format: GameFormat, alsoInTeam: bool, minutes: int}>
      */
     private const array CATALOGUE = [
         [
@@ -34,7 +38,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Une cible aimantée, six fléchettes molles, une ligne de tir à 2,37 m.',
             'rules' => "Trois fléchettes par joueur, à tour de rôle.\nOn additionne les points de la volée.\nUne fléchette tombée ne compte pas.",
             'win' => 'Le plus grand total sur trois volées.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 6,
         ],
         [
@@ -42,7 +47,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Une planche, six palets en laiton, un maître.',
             'rules' => "On lance le maître, puis chacun ses palets.\nLe palet le plus proche du maître marque.\nUn palet hors planche est perdu.",
             'win' => 'Le premier à 12 points.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 8,
         ],
         [
@@ -50,7 +56,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Douze quilles numérotées, un lanceur, une zone de 3 m.',
             'rules' => "Une seule quille tombée : on marque son numéro.\nPlusieurs quilles : on marque leur nombre.\nOn relève les quilles là où elles tombent.",
             'win' => 'Exactement 50 points ; au-delà, on retombe à 25.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 10,
         ],
         [
@@ -59,6 +66,7 @@ final readonly class OlympiadeFixtures
             'rules' => "Dix tirs par joueur, un gobelet tombé vaut un point.\nOn ne franchit pas la ligne.\nLes gobelets tombés ne sont pas remis.",
             'win' => 'Le plus de gobelets tombés en dix tirs.',
             'format' => GameFormat::Duel,
+            'alsoInTeam' => false,
             'minutes' => 5,
         ],
         [
@@ -66,7 +74,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Une table de 2 m, huit palets glissants, une cible tracée.',
             'rules' => "Chacun lance ses quatre palets en alternance.\nSeuls les palets dans la cible comptent.\nUn palet sorti de table est retiré.",
             'win' => 'Le meilleur total après deux tours de lancers.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 6,
         ],
         [
@@ -74,7 +83,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Un support à piquets, six anneaux de corde, une ligne à 2,5 m.',
             'rules' => "Six anneaux par joueur.\nChaque piquet vaut la valeur inscrite à son pied.\nUn anneau qui ressort ne compte pas.",
             'win' => 'Le plus grand total sur six lancers.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 5,
         ],
         [
@@ -82,7 +92,8 @@ final readonly class OlympiadeFixtures
             'material' => 'Douze boîtes en pyramide, trois balles lestées, une ligne à 4 m.',
             'rules' => "Trois balles par joueur.\nOn compte les boîtes sorties de la pyramide.\nLa pyramide est remontée entre les joueurs.",
             'win' => 'Le plus de boîtes tombées en trois balles.',
-            'format' => GameFormat::Both,
+            'format' => GameFormat::Duel,
+            'alsoInTeam' => true,
             'minutes' => 5,
         ],
         [
@@ -91,6 +102,7 @@ final readonly class OlympiadeFixtures
             'rules' => "On pose un jeton à tour de rôle.\nLe premier joueur est tiré au sort.\nGrille pleine sans alignement : on rejoue.",
             'win' => 'Quatre jetons alignés.',
             'format' => GameFormat::Duel,
+            'alsoInTeam' => false,
             'minutes' => 7,
         ],
     ];
@@ -102,11 +114,20 @@ final readonly class OlympiadeFixtures
     }
 
     /**
-     * Le nombre de jeux du catalogue de départ.
+     * Le nombre de jeux du catalogue de départ, jumeaux d'équipe compris.
      */
     public static function catalogueSize(): int
     {
-        return \count(self::CATALOGUE);
+        return \count(self::CATALOGUE) + \count(\array_filter(self::CATALOGUE, static fn (array $entry): bool => $entry['alsoInTeam']));
+    }
+
+    /**
+     * Le nom du jumeau d'équipe d'un jeu 1v1. La migration de #149 écrit le
+     * même, pour que les parties d'avant et les nouvelles se lisent pareil.
+     */
+    public static function teamTwinName(string $name): string
+    {
+        return $name.' en équipe';
     }
 
     /**
@@ -140,19 +161,23 @@ final readonly class OlympiadeFixtures
         }
 
         foreach (self::CATALOGUE as $entry) {
-            $game = new Game(
-                $event,
-                $entry['name'],
-                $entry['material'],
-                $entry['rules'],
-                $entry['win'],
-                $entry['format'],
-                $entry['minutes'],
-            );
-            // Le catalogue de départ vient de l'organisateur : il est retenu
-            // d'office, et sans parrain à créditer.
-            $game->approve();
-            $this->entityManager->persist($game);
+            $formats = $entry['alsoInTeam'] ? [$entry['format'], GameFormat::Team] : [$entry['format']];
+
+            foreach ($formats as $format) {
+                $game = new Game(
+                    $event,
+                    GameFormat::Team === $format && $entry['alsoInTeam'] ? self::teamTwinName($entry['name']) : $entry['name'],
+                    $entry['material'],
+                    $entry['rules'],
+                    $entry['win'],
+                    $format,
+                    $entry['minutes'],
+                );
+                // Le catalogue de départ vient de l'organisateur : il est
+                // retenu d'office, et sans parrain à créditer.
+                $game->approve();
+                $this->entityManager->persist($game);
+            }
         }
 
         $this->entityManager->flush();

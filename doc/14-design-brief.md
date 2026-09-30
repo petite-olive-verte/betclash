@@ -183,6 +183,8 @@ Deux blocs séparés visuellement : **Terrain** (points, rang, historique des du
 | `JoinCode` | maître, entrée | affichage, saisie |
 | `BigButton` | desk | primaire, destructif, avec confirmation |
 | `PhaseBanner` | joueur, desk | phase active, ce qui vient |
+| `DeskPart` | desk : Les jeux, Les tours, Les duels, Les matchs | 🎯 Duel 1v1 · ⚔️ Duel équipes ; en onglets dans Les tours, en sections dans Les jeux, en titre et lien de tête dans Les duels et Les matchs (#149) |
+| `StateGlyph` | desk | ⏳ à venir ou publié · ▶️ en cours · ✅ terminé · 🚫 annulé, toujours suivi de son mot ; 🗓️ générer · 📣 publier · ✍️ saisir · 💤 rien à faire · 🔒 ce qui bloque |
 | `Moment` | joueur | règlement d'un pari, révélation d'un titre |
 
 ## 8. Contenu de référence pour les maquettes

@@ -65,7 +65,7 @@ final class ApproveGameCommand extends Command
             ->addOption('materiel', null, InputOption::VALUE_REQUIRED, 'Le matériel à apporter', 'À apporter par le parrain.')
             ->addOption('regles', null, InputOption::VALUE_REQUIRED, 'Les règles, trois lignes au plus', 'Le parrain explique la règle sur place.')
             ->addOption('victoire', null, InputOption::VALUE_REQUIRED, 'La condition de victoire', 'Le meilleur score.')
-            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'duel, team ou both', GameFormat::Duel->value)
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'duel ou team', GameFormat::Duel->value)
             ->addOption('duree', null, InputOption::VALUE_REQUIRED, 'La durée d\'une manche, en minutes', '6')
         ;
     }
@@ -100,7 +100,7 @@ final class ApproveGameCommand extends Command
         $format = GameFormat::tryFrom(self::text($input->getOption('format')));
 
         if (!$format instanceof GameFormat) {
-            $io->error(\sprintf('Le format « %s » n\'existe pas : duel, team ou both.', self::text($input->getOption('format'))));
+            $io->error(\sprintf('Le format « %s » n\'existe pas : duel ou team.', self::text($input->getOption('format'))));
 
             return Command::FAILURE;
         }

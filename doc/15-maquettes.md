@@ -81,9 +81,11 @@ ressemblent à des doublons inutiles.
 - Boutons en **pilule**, primaire plein or, texte quasi noir. Appui = `scale(.97)`.
 - Cartes : `--surface`, bordure 1 px `--line`, radius 14 px, `--shadow-card`.
   **Jamais** de barre d'accent colorée à gauche.
-- Icônes = **emoji natif** (🎯 duels · 👥 équipes · 🎲 paris · 🏅🏆 titres). Pas de police
-  d'icônes, pas de Lucide. Uniquement en glyphe fonctionnel devant un titre, jamais en
-  décoration de phrase.
+- Icônes = **emoji natif** (🎯 duels · ⚔️ matchs d'équipe · 👥 équipes · 🎲 paris · 🏅🏆
+  titres). Pas de police d'icônes, pas de Lucide. Toujours un glyphe **fonctionnel**, en tête
+  d'un élément — titre, état, bouton qui agit, bloc vide ou refus — et suivi de son mot ;
+  jamais en décoration au milieu d'une phrase (#149, ADR-031). Le desk en fixe la liste au
+  §7 de doc/14.
 - Animation minimale : 120 → 420 ms, easing `cubic-bezier(.16,1,.3,1)`. Seul le badge
   « live » pulse.
 - Pas de photo, pas de motif, pas de grain, pas de dégradé multicolore.

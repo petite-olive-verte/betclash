@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Games\Domain\Exception;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Games\Domain\GameFormat;
 
 /**
  * Un refus opposé au desk qui touche au catalogue (MVP-23b, #98).
@@ -42,12 +43,11 @@ final class GameRefused extends \RuntimeException
 
     /**
      * Le dimanche, le catalogue s'ouvre pour les jeux d'équipe et pour eux
-     * seuls. Un jeu « les deux » entre aussi au catalogue des duels, donc il
-     * est refusé avec les jeux de duel.
+     * seuls (ADR-029).
      */
     public static function duelCatalogueClosed(): self
     {
-        return new self('La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu au format « En équipe » s\'ajoute ou se retire.');
+        return new self(\sprintf('La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu « %s » s\'ajoute ou se retire.', GameFormat::Team->label()));
     }
 
     /** Le premier tour d'équipes publié ferme la fenêtre du dimanche. */
@@ -98,7 +98,7 @@ final class GameRefused extends \RuntimeException
 
     public static function formatUnknown(): self
     {
-        return new self('Le format d\'un jeu est « duel », « équipe » ou « les deux ».');
+        return new self(\sprintf('Le format d\'un jeu est « %s » ou « %s ».', GameFormat::Duel->label(), GameFormat::Team->label()));
     }
 
     public static function durationUnusable(): self

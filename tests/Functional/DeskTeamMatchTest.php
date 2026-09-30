@@ -83,6 +83,21 @@ final class DeskTeamMatchTest extends WebTestCase
         $this->reachesTheTeamMatchesPhase();
     }
 
+    #[TestDox('Les matchs portent le titre de leur partie, et mènent aux duels par un lien de tête')]
+    public function testTheMatchesCarryTheirPartTitleAndLeadToTheDuels(): void
+    {
+        $crawler = $this->client->request('GET', $this->matchList());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__title', 'Les matchs');
+        self::assertSelectorTextContains('.desk-part', '⚔️ Duel équipes');
+
+        $link = $crawler->filter('a.desk-part__other');
+        self::assertStringContainsString('🎯 Duel 1v1', $link->text());
+        self::assertSame('/e/'.$this->code.'/desk/scoring', $link->attr('href'));
+        self::assertSelectorTextContains('.row__state', '⏳ À venir');
+    }
+
     #[TestDox("Un joueur sans le mot de passe n'atteint pas la saisie des matchs")]
     public function testAPlayerWithoutThePasswordDoesNotReachTheMatchScoring(): void
     {
@@ -124,6 +139,10 @@ final class DeskTeamMatchTest extends WebTestCase
         $this->client->followRedirect();
 
         self::assertSelectorTextContains('.tally__score', '1 – 0');
+
+        // Dans la liste, l'état en cours garde son mot à côté du score (#149).
+        $this->client->request('GET', $this->matchList().'?tab=running');
+        self::assertSelectorTextContains('.row__state', '▶️ En cours · 1–0');
         self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
     }
 
@@ -200,7 +219,7 @@ final class DeskTeamMatchTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertSelectorTextContains('.field__error', '🔒 Le formulaire a expiré');
         self::assertSame(0, $this->match()->getScoreA());
     }
 

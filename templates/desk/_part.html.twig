@@ -1,0 +1,9 @@
+{# La partie d'une page du desk, sous son titre (#149) : « 🎯 Duel 1v1 » ou
+   « ⚔️ Duel équipes », et le lien de tête vers la page de l'autre partie.
+   Le libellé et le glyphe viennent du format du jeu, par `desk_part()`. #}
+{% set mine = desk_part(part) %}
+{% set theirs = desk_part(part == 'duel' ? 'team' : 'duel') %}
+<p class="desk-part">
+    <span class="desk-part__name">{{ mine.glyph }} {{ mine.label }}</span>
+    <a class="desk-part__other" href="{{ other }}">{{ theirs.glyph }} {{ theirs.label }} ›</a>
+</p>

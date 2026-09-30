@@ -11,6 +11,8 @@
             <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
         </header>
 
+        {{ include('desk/_part.html.twig', {part: 'duel', other: path('desk_matches', {code: event.joinCode})}) }}
+
         <nav class="tabs">
             {% for key, label in {'todo': 'À saisir', 'running': 'En cours', 'done': 'Terminés'} %}
                 <a class="tab{{ tab == key ? ' tab--on' }}"
@@ -36,7 +38,7 @@
                                 <span class="row__nickname">{{ duel.participantA.nickname }}</span><br>
                                 <span class="row__role row__role--under">Tour {{ duel.round.number }} · sans adversaire</span>
                             </span>
-                            <span class="row__state">{{ duel.status.label }}</span>
+                            <span class="row__state">{{ duel.status.glyph }} {{ duel.status.label }}</span>
                         </p>
                     {% else %}
                         <a class="row row--duel row--tap"
@@ -50,7 +52,7 @@
                                 </span>
                             </span>
                             <span class="row__state row__state--{{ duel.status.value }}">
-                                {% if duel.status.value == 'running' %}{{ duel.scoreA }}–{{ duel.scoreB }}{% else %}{{ duel.status.label }}{% endif %}
+                                {{ duel.status.glyph }} {{ duel.status.label }}{% if duel.status.value == 'running' %} · {{ duel.scoreA }}–{{ duel.scoreB }}{% endif %}
                             </span>
                         </a>
                     {% endif %}
@@ -58,7 +60,7 @@
             {% endfor %}
 
             {% if shown == 0 %}
-                <p class="list__empty">Rien dans cet onglet. Le tour suivant t'attend ailleurs.</p>
+                <p class="list__empty">💤 Rien dans cet onglet. Le tour suivant t'attend ailleurs.</p>
             {% endif %}
         </div>
 

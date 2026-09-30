@@ -8,6 +8,10 @@ parameters:
     paths:
         - src
         - tests
+    # Les migrations ne sont pas dans l'autoload de Composer, Doctrine les
+    # charge lui-même. Un test en joue une (#149) : PHPStan doit la connaître.
+    scanDirectories:
+        - migrations
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
     doctrine:

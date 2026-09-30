@@ -1,4 +1,4 @@
-{# Ce qui se lit d'un jeu sur une ligne du desk : format, durée, parrain. #}
-{{- game.format.label }} ·
-{{ game.legDurationMin }} min ·
+{# Ce qui se lit d'un jeu sur une ligne du desk : durée, parrain. Le format
+   est le titre de la section qui la porte (#149). #}
+{{- game.legDurationMin }} min ·
 {{ game.sponsor ? 'parrain ' ~ game.sponsor.nickname : 'jeu de l\'organisateur' -}}

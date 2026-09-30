@@ -19,8 +19,8 @@ use App\Module\Teams\Repository\TeamRoundRepository;
  * `PublishTeamRound` relit par elle l'aperçu qui a vieilli en session.
  *
  * Un jeu est consommé **par format**. Ce service ne lit que les tours
- * d'équipes, donc un jeu « les deux » joué en duel le samedi reste à jouer le
- * dimanche. Un tour publié consomme son jeu pour de bon, même si tous ses
+ * d'équipes et le catalogue d'équipe, qui ne partagent aucun jeu avec le
+ * samedi depuis #149. Un tour publié consomme son jeu pour de bon, même si tous ses
  * matchs finissent annulés (ADR-018 item 1).
  */
 final readonly class UnplayedTeamGames

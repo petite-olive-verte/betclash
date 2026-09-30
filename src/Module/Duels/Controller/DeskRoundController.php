@@ -36,6 +36,11 @@ final class DeskRoundController extends DeskController
 {
     private const string TEAM_ROUNDS = 'App\\Module\\Teams\\Controller\\DeskTeamRoundController::rounds';
 
+    /** Les deux onglets de la section, par la valeur du format de jeu (#149). */
+    private const string DUEL = 'duel';
+
+    private const string TEAM = 'team';
+
     public function __construct(
         EventFinder $events,
         private readonly RoundRepository $rounds,
@@ -49,10 +54,10 @@ final class DeskRoundController extends DeskController
     #[Route('/e/{code}/desk', name: 'desk', requirements: ['code' => self::CODE], methods: ['GET'])]
     public function rounds(string $code, Request $request): Response
     {
-        return $this->onDesk($code, fn (Event $event): Response => $this->sundayHasBegun($event)
-            // Le dimanche, la section montre les tours d'équipes (#148). Teams
-            // les rend lui-même : Duels lui passe la main par le nom de son
-            // contrôleur, sans rien importer de lui.
+        return $this->onDesk($code, fn (Event $event): Response => self::TEAM === $this->part($request, $event)
+            // L'onglet « Duel équipes » montre les tours d'équipes (#148,
+            // #149). Teams les rend lui-même : Duels lui passe la main par le
+            // nom de son contrôleur, sans rien importer de lui.
             ? $this->forward(self::TEAM_ROUNDS, ['code' => $code])
             : $this->page($request, $event));
     }
@@ -134,8 +139,23 @@ final class DeskRoundController extends DeskController
     }
 
     /**
+     * L'onglet ouvert : celui que l'adresse demande, sinon celui de la phase
+     * en cours (#149).
+     */
+    private function part(Request $request, Event $event): string
+    {
+        $asked = $request->query->getString('part');
+
+        if (\in_array($asked, [self::DUEL, self::TEAM], true)) {
+            return $asked;
+        }
+
+        return $this->sundayHasBegun($event) ? self::TEAM : self::DUEL;
+    }
+
+    /**
      * La phase des matchs d'équipe a-t-elle été ouverte ? Active ou close, le
-     * samedi est derrière : la section est celle du dimanche.
+     * samedi est derrière : la section s'ouvre sur le dimanche.
      */
     private function sundayHasBegun(Event $event): bool
     {
@@ -168,6 +188,7 @@ final class DeskRoundController extends DeskController
             // distinction vient de `Launch`, comme la phrase.
             'launchable' => Launch::launchable($event->getStatus()),
             'preview' => $this->stored($request, $event),
+            'part' => self::DUEL,
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
@@ -185,6 +206,9 @@ final class DeskRoundController extends DeskController
     private function obstacle(Event $event): ?string
     {
         return Launch::obstacle($event->getStatus(), GenerateRound::GESTURE)
+            // Le dimanche, l'onglet « Duel 1v1 » relit le samedi sans offrir
+            // un geste que la génération refuserait (#149).
+            ?? GenerateRound::closedDuelsPhase($event)
             ?? $this->unplayedGames->obstacle($event);
     }
 
