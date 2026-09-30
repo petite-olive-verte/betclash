@@ -60,14 +60,21 @@ export async function fillJoinForm(page: Page, nickname: string, role: Role = 'p
  *
  * Il faut tenir le desk pour y arriver : à appeler après « Prendre le desk ».
  * Le navigateur en revient sur la liste des tours, là où le cas reprend.
+ *
+ * Deux appuis depuis #147 : le lancement passe par l'écran qui dit ce qu'il
+ * engage. Le premier est un **lien** — c'est cet écran-là qui porte le seul
+ * formulaire qui écrit.
  */
 export async function startTheGame(page: Page, joinCode: string): Promise<void> {
   await page.goto(`/e/${joinCode}/desk/direction`)
 
-  const start = page.getByRole('button', { name: 'Lancer la partie' })
+  // `exact` : « Relancer la partie » vit sur la même page depuis #147, et le
+  // nom accessible s'apparie par sous-chaîne.
+  const start = page.getByRole('link', { name: 'Lancer la partie', exact: true })
 
   if (0 < (await start.count())) {
     await start.click()
+    await page.getByRole('button', { name: 'Confirmer le lancement' }).click()
   }
 
   await page.goto(`/e/${joinCode}/desk`)

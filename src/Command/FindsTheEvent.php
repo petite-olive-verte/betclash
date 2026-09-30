@@ -23,6 +23,12 @@ use Symfony\Contracts\Service\Attribute\Required;
  * Elles passent par le dépôt et **non** par `EventFinder` : celui-ci est la
  * porte des joueurs, et il refuse une partie finie ou archivée. Une commande
  * de secours sert précisément quand le week-end est terminé.
+ *
+ * L'argument est un code de partie, **ou un slug** en repli (#147). La relance
+ * prend le code de l'ancienne partie, pour que téléphones et mur gardent leur
+ * adresse : ce code ne désigne alors plus l'archive, et son slug est la seule
+ * poignée qui reste. Sans ce repli, le livre de comptes d'une répétition
+ * deviendrait inexportable, contre ce que promet doc/03-flow-partie.md §9.
  */
 trait FindsTheEvent
 {
@@ -47,8 +53,12 @@ trait FindsTheEvent
             $event = null;
         }
 
+        // Un argument qui n'est pas un code lisible, ou un code qui ne désigne
+        // plus rien, est essayé comme slug avant qu'on abandonne.
+        $event ??= $this->eventRepository->findOneBySlug($code);
+
         if (!$event instanceof Event) {
-            $io->error(\sprintf('Aucune partie sous le code « %s ».', $code));
+            $io->error(\sprintf('Aucune partie sous le code ni le slug « %s ».', $code));
 
             return null;
         }

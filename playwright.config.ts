@@ -52,6 +52,13 @@ const LAUNCHED = [
   'master-screen.spec.ts',
 ]
 
+/**
+ * Le cas qui remet la partie à zéro (#147). Il passe **après** tous les
+ * autres : il archive la partie lancée et rend un lobby sous le même code, donc
+ * tout cas qui le suivrait sur une partie lancée deviendrait faux sans le dire.
+ */
+const RESTART = ['desk-restart.spec.ts']
+
 export default defineConfig({
   testDir: 'tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
@@ -89,17 +96,27 @@ export default defineConfig({
    * Seul `partie` est énuméré, et `salle` prend tout le reste : un cas neuf
    * tombe donc dans la salle plutôt que dans aucun projet — il tournerait
    * sinon nulle part, sans que rien ne le dise.
+   *
+   * `relance` ferme la marche, pour la même raison poussée d'un cran : il
+   * archive la partie et rend un lobby, donc rien ne peut passer après lui
+   * (#147).
    */
   projects: [
     {
       name: 'salle',
-      testIgnore: LAUNCHED,
+      testIgnore: [...LAUNCHED, ...RESTART],
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'partie',
       testMatch: LAUNCHED,
       dependencies: ['salle'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'relance',
+      testMatch: RESTART,
+      dependencies: ['partie'],
       use: { ...devices['Desktop Chrome'] },
     },
   ],

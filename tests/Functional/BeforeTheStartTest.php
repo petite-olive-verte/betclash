@@ -257,10 +257,16 @@ final class BeforeTheStartTest extends WebTestCase
         $this->client->followRedirect();
     }
 
-    /** Le jeton du desk, lu sur une page qui en porte un formulaire. */
+    /**
+     * Le jeton du desk, lu sur un écran qui en porte un.
+     *
+     * Depuis #147 la section Direction n'a plus de formulaire : ses gestes sont
+     * des liens vers l'écran qui dit ce qu'ils engagent, et c'est cet écran-là
+     * qui porte le seul formulaire qui écrit.
+     */
     private function csrf(): string
     {
-        $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
+        $this->client->request('GET', '/e/'.$this->code.'/desk/direction/engage/start');
 
         return (string) $this->client->getCrawler()->filter('input[name="_csrf_token"]')->first()->attr('value');
     }

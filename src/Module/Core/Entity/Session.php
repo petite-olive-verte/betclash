@@ -68,6 +68,19 @@ class Session
         return $this->id;
     }
 
+    /**
+     * Ce téléphone suit son joueur dans la partie relancée (#147).
+     *
+     * C'est tout ce qu'il faut pour que « personne ne retape rien » :
+     * l'identité d'une session se dérive de son participant, donc l'évènement
+     * en découle, et ni le cookie ni l'empreinte du jeton ne bougent. Le
+     * drapeau staff, qui vit ici, suit du même coup — le desk reste le desk.
+     */
+    public function moveTo(Participant $participant): void
+    {
+        $this->participant = $participant;
+    }
+
     public function getParticipant(): Participant
     {
         return $this->participant;

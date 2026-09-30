@@ -15,6 +15,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
 use App\Module\Core\Service\ChangePhase;
+use App\Module\Core\Service\RestartEvent;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelAnnounced;
@@ -255,6 +256,28 @@ final class ExportCommandTest extends KernelTestCase
 
         self::assertSame(EventStatus::Finished->value, $this->at('event.status'));
         self::assertNotEmpty($this->at('participants'));
+    }
+
+    #[TestDox('Une partie archivée par une relance s\'exporte par son slug')]
+    public function testAnEventArchivedByARestartIsExportedByItsSlug(): void
+    {
+        // La relance prend le code de partie de l'ancienne, pour que téléphones
+        // et mur gardent leur adresse (#147). Ce code ne désigne donc plus
+        // l'archive, et son slug est la seule poignée qui reste — sans quoi le
+        // livre de comptes d'une répétition serait perdu.
+        $slug = $this->event->getSlug();
+        self::getContainer()->get(RestartEvent::class)($this->event);
+
+        $tester = new CommandTester((new Application($this->testKernel))->find('betclash:export'));
+        $tester->execute(['code' => $slug.'-r1']);
+
+        $tester->assertCommandIsSuccessful();
+
+        $exported = \json_decode($tester->getDisplay(), true);
+        self::assertIsArray($exported);
+        self::assertIsArray($exported['event']);
+        self::assertSame(EventStatus::Archived->value, $exported['event']['status']);
+        self::assertSame($slug.'-r1', $exported['event']['slug']);
     }
 
     #[TestDox('Un code inconnu est refusé')]

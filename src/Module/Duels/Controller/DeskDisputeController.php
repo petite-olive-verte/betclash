@@ -43,6 +43,39 @@ final class DeskDisputeController extends DeskController
         return $this->onDesk($code, fn (Event $event): Response => $this->page($event));
     }
 
+    /**
+     * L'écran qui dit ce que l'arrêt d'un duel engage, avant de l'arrêter
+     * (#147).
+     *
+     * Un `GET`, comme celui de la Direction, et pour la même raison : Turbo
+     * avale une réponse `200` rendue depuis un `POST`. Le premier appui est
+     * donc un formulaire `GET` — le motif voyage dans l'adresse, et il est
+     * public par construction (« visible de tous ») — ce qui rend l'écran
+     * rechargeable sans boîte de dialogue de renvoi.
+     */
+    #[Route('/e/{code}/desk/disputes/engage', name: 'desk_dispute_engage', requirements: ['code' => self::CODE], methods: ['GET'])]
+    public function engage(string $code, Request $request): Response
+    {
+        return $this->onDesk($code, function (Event $event) use ($request): Response {
+            $duel = $this->duelOf($event, $request->query->getString('duel'));
+
+            if (!$duel instanceof Duel) {
+                return $this->redirectToRoute('desk_disputes', ['code' => $event->getJoinCode()->value]);
+            }
+
+            $reason = \trim($request->query->getString('reason'));
+
+            // Le motif est jugé **avant** l'écran de validation : il ne sert à
+            // rien de faire confirmer un geste qu'on refusera ensuite, et le
+            // commissaire garde son formulaire sous les yeux pour corriger.
+            if ('' === $reason) {
+                return $this->page($event, 'Un duel ne s\'annule pas sans motif : dis pourquoi.');
+            }
+
+            return $this->engagement($event, $duel, $reason, $request->query->getBoolean('replay'));
+        });
+    }
+
     #[Route('/e/{code}/desk/disputes/cancel', name: 'desk_dispute_cancel', requirements: ['code' => self::CODE], methods: ['POST'])]
     public function cancel(string $code, Request $request): Response
     {
@@ -59,14 +92,69 @@ final class DeskDisputeController extends DeskController
                 return $this->page($event, 'Ce duel n\'est pas dans cette partie.');
             }
 
+            $reason = \trim($payload->getString('reason'));
+            $replay = $payload->getBoolean('replay');
+
+            if ('' === $reason) {
+                return $this->page($event, 'Un duel ne s\'annule pas sans motif : dis pourquoi.');
+            }
+
+            // Un `POST` sans marqueur — un signet, un formulaire d'une version
+            // d'avant — repart vers l'écran qui annonce plutôt que d'agir en
+            // silence.
+            if ('' === $payload->getString('engage')) {
+                return $this->redirectToRoute('desk_dispute_engage', [
+                    'code' => $event->getJoinCode()->value,
+                    'duel' => $duel->getId()->toRfc4122(),
+                    'reason' => $reason,
+                    'replay' => $replay ? '1' : '',
+                ]);
+            }
+
             try {
-                ($this->cancelDuel)($duel, $payload->getString('reason'), $payload->getBoolean('replay'));
+                ($this->cancelDuel)($duel, $reason, $replay);
             } catch (InvalidDuel $refusal) {
                 return $this->page($event, $refusal->getMessage());
             }
 
             return $this->redirectToRoute('desk_disputes', ['code' => $event->getJoinCode()->value]);
         });
+    }
+
+    /**
+     * L'écran de validation de l'arrêt d'un duel : ce qu'il coûte à la salle,
+     * et le motif relu.
+     */
+    private function engagement(Event $event, Duel $duel, string $reason, bool $replay): Response
+    {
+        $code = $event->getJoinCode()->value;
+
+        return $this->render('desk/engage.html.twig', [
+            'event' => $event,
+            // `participantB` est nullable en base — un duel a pu perdre son
+            // second camp — et le titre ne doit pas s'y casser.
+            'title' => \sprintf(
+                'Annuler %s — %s',
+                $duel->getParticipantA()->getNickname(),
+                $duel->getParticipantB()?->getNickname() ?? 'l\'adversaire',
+            ),
+            'engages' => [
+                'Le duel s\'arrête : il ne sera pas joué, et il ne rapporte aucun point.',
+                'Les mises de son marché sont rendues à ceux qui les ont posées.',
+                'Motif, visible de tous : « '.$reason.' »',
+                $replay ? 'Annoncé comme à rejouer.' : 'Annoncé sans rejeu.',
+            ],
+            'button' => 'Confirmer l\'annulation',
+            'action' => $this->generateUrl('desk_dispute_cancel', ['code' => $code]),
+            'back' => $this->generateUrl('desk_disputes', ['code' => $code]),
+            'fields' => [
+                'engage' => 'cancel',
+                'duel' => $duel->getId()->toRfc4122(),
+                'reason' => $reason,
+                'replay' => $replay ? '1' : '',
+            ],
+            'error' => null,
+        ]);
     }
 
     private function duelOf(Event $event, string $id): ?Duel

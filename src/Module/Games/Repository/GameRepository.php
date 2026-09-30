@@ -56,6 +56,31 @@ final class GameRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les jeux proposés et retenus : ce qu'un catalogue emporte quand on le
+     * recopie dans une partie relancée (#147).
+     *
+     * Ni les refusés ni les retirés : le commissaire les a écartés, et l'entité
+     * n'offre aucun moyen de reproduire ces deux états sans réécrire leur date
+     * d'arbitrage.
+     *
+     * @return list<Game>
+     */
+    public function proposedAndApproved(Event $event): array
+    {
+        /** @var list<Game> $games */
+        $games = $this->createQueryBuilder('g')
+            ->andWhere('g.event = :event')
+            ->andWhere('g.status IN (:statuses)')
+            ->setParameter('event', $event)
+            ->setParameter('statuses', [GameStatus::Proposed, GameStatus::Approved])
+            ->orderBy('g.name', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $games;
+    }
+
+    /**
      * Le jeu de ce nom, **quel que soit son statut**.
      *
      * Tous les statuts, parce que c'est `uniq_game_game_name` que ça sert à

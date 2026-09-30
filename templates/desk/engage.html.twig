@@ -1,0 +1,50 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ title }} — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# L'écran de validation d'un geste qui engage (#147), sur le modèle de
+       « Desk · Confirmation » : ce que le geste fait au centre, ce qu'il coûte
+       en dessous, un seul bouton qui agit, et un lien pour renoncer.
+
+       Pas de boîte de dialogue du navigateur : le desk n'a pas de JavaScript
+       pour ses gestes, et une boîte de dialogue ne dit pas ce qu'on perd. #}
+    <main class="screen">
+        <a class="market__back" href="{{ back }}">‹ Renoncer</a>
+
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">{{ title }}</h1>
+        </header>
+
+        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+
+        <ul class="engage list">
+            {% for line in engages %}
+                <li class="notice">{{ line }}</li>
+            {% endfor %}
+        </ul>
+
+        <form class="push" method="post" action="{{ action }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            {% for name, value in fields %}
+                <input type="hidden" name="{{ name }}" value="{{ value }}">
+            {% endfor %}
+
+            {# La relance demande plus que les autres : le code de partie
+               retapé. C'est le seul garde-fou contre un mauvais appui sur un
+               geste qui balaie la soirée. #}
+            {% if retype is defined and retype %}
+                <label class="field">
+                    <span class="field__label">Retape le code de partie pour confirmer</span>
+                    <input class="field__input" type="text" name="code" autocapitalize="characters"
+                           autocomplete="off" maxlength="16" required>
+                </label>
+            {% endif %}
+
+            <button class="button" type="submit">{{ button }}</button>
+        </form>
+
+        <a class="button button--quiet" href="{{ back }}">Revenir</a>
+    </main>
+{% endblock %}
