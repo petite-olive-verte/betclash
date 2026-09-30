@@ -126,8 +126,8 @@ final class MasterTeamMatchTest extends WebTestCase
         self::assertSelectorTextContains('.master-duel__badge', 'Paris fermés');
     }
 
-    #[TestDox('Le mur passe au match suivant dès que celui-ci est réglé')]
-    public function testTheWallMovesToTheNextMatchAsSoonAsThisOneIsSettled(): void
+    #[TestDox('Le mur tient le verdict du match réglé, et le rend au coup d\'envoi suivant')]
+    public function testTheWallHoldsTheVerdictOfTheSettledMatchAndGivesItBackAtTheNextKickOff(): void
     {
         $this->reachesTheTeamMatchesPhase();
 
@@ -135,7 +135,16 @@ final class MasterTeamMatchTest extends WebTestCase
 
         $this->projects();
 
-        // Le verdict ne retient pas le mur : la salle a un match à parier.
+        // Le verdict tient le mur : la salle doit avoir le temps de lire qui a
+        // gagné, et c'est « Match suivant » qui tourne la page (#146).
+        self::assertSelectorTextContains('.master-duel__round', 'Match 1');
+
+        // Le greffier n'a pas appuyé et la table suivante démarre : le mur ne
+        // peut pas rester sur un verdict pendant qu'on joue.
+        $this->records($this->roundRobin()[1]);
+
+        $this->projects();
+
         self::assertSelectorTextContains('.master-duel__round', 'Match 2');
     }
 

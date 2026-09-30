@@ -13,19 +13,23 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\ChangePhase;
+use App\Module\Core\Service\ProjectScreen;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Shared\Realtime\Topic;
 use App\Tests\Support\PublishesTeamRounds;
+use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Le desk du greffier, côté dimanche (MVP-21).
@@ -257,6 +261,96 @@ final class DeskTeamMatchTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('#master-ranking-teams');
         self::assertSelectorTextContains('#master-ranking-teams', 'Équipe Alice');
+    }
+
+    #[TestDox('« Match suivant » rend le mur à la file, et ramène à la liste')]
+    public function testNextMatchGivesTheWallBackToTheQueueAndLeadsBackToTheList(): void
+    {
+        $this->settles();
+
+        self::assertTrue($this->event()->isFocusedOnMatch($this->match()->getId()));
+
+        $this->client->request('GET', $this->sheet());
+        $this->client->submitForm('Match suivant');
+
+        self::assertResponseRedirects($this->matchList());
+        self::assertNull($this->event()->getMasterFocusMatchId());
+    }
+
+    #[TestDox('Un second appui sur « Match suivant » ne fait rien de plus')]
+    public function testASecondPressOnNextMatchDoesNothingMore(): void
+    {
+        $this->settles();
+
+        $this->pressesNext();
+
+        // « Rien de plus » se lit sur le hub : le premier appui a relâché et
+        // annoncé, le second ne doit plus rien annoncer. Sans cette observation,
+        // le test passerait même si le geste n'était pas ciblé, l'accroche étant
+        // nulle dans les deux cas.
+        SpyHub::forget();
+
+        $this->pressesNext();
+
+        self::assertResponseRedirects($this->matchList());
+        self::assertNull($this->event()->getMasterFocusMatchId());
+        self::assertSame([], SpyHub::on(Topic::state($this->event()->getId())));
+    }
+
+    #[TestDox("« Match suivant » ne libère pas le verdict d'un autre match")]
+    public function testNextMatchDoesNotReleaseTheVerdictOfAnotherMatch(): void
+    {
+        $this->settles();
+
+        // Le mur s'est accroché ailleurs pendant que le greffier gardait sa
+        // feuille ouverte : son appui ne doit pas voler le verdict d'un autre.
+        $elsewhere = Uuid::v7();
+        self::getContainer()->get(ProjectScreen::class)->followMatch($this->event(), $elsewhere);
+
+        $this->pressesNext();
+
+        self::assertTrue($this->event()->isFocusedOnMatch($elsewhere));
+    }
+
+    #[TestDox('« Match suivant » ne reprend pas le mur à la vue que le commissaire a posée')]
+    public function testNextMatchDoesNotTakeTheWallBackFromTheCommissionerChoice(): void
+    {
+        $this->settles();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $event = $this->event();
+        $event->project(MasterView::Ranking);
+        $entityManager->flush();
+
+        $this->pressesNext();
+
+        self::assertSame(MasterView::Ranking, $this->event()->getMasterView());
+    }
+
+    #[TestDox('« Match suivant » sans jeton est refusé')]
+    public function testNextMatchWithoutATokenIsRefused(): void
+    {
+        $this->settles();
+
+        $this->client->request('POST', $this->sheet().'/next', ['_csrf_token' => 'faux']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertTrue($this->event()->isFocusedOnMatch($this->match()->getId()));
+    }
+
+    /** Le match joué jusqu'au verdict, gagné par le premier camp. */
+    private function settles(): void
+    {
+        while (TeamMatchStatus::Settled !== $this->match()->getStatus()) {
+            $this->records('Équipe Alice');
+        }
+    }
+
+    /** L'appui sur « Match suivant », depuis la feuille du match. */
+    private function pressesNext(): void
+    {
+        $this->client->request('POST', $this->sheet().'/next', ['_csrf_token' => $this->token()]);
     }
 
     /** Le geste du greffier : une manche pour une équipe. */

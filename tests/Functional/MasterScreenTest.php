@@ -219,6 +219,23 @@ final class MasterScreenTest extends WebTestCase
         self::assertSelectorNotExists('#master-duel-'.$second->getId()->toRfc4122());
     }
 
+    #[TestDox('Le vidéoprojecteur rallumé retrouve le verdict tenu, et son vainqueur')]
+    public function testTheRebootedProjectorFindsTheHeldVerdictAndItsWinner(): void
+    {
+        $this->threePlayers();
+        $round = $this->publishARound();
+        $played = $this->playedDuelOf($round);
+
+        $this->settle($played);
+
+        // Aucun geste au desk : la confirmation a tout écrit sur la partie,
+        // donc un mur qui recharge à froid retrouve le verdict (#146).
+        $crawler = $this->wall();
+
+        self::assertSelectorExists('#master-duel-'.$played->getId()->toRfc4122());
+        self::assertCount(1, $crawler->filter('.master-face--winner'));
+    }
+
     #[TestDox("Sans duel projetable, la vue duel le dit plutôt que d'afficher un mur vide")]
     public function testWithoutAProjectableDuelTheDuelViewSaysSo(): void
     {

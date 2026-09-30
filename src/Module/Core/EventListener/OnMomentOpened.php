@@ -7,8 +7,10 @@ namespace App\Module\Core\EventListener;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Service\ProjectScreen;
+use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Event\TeamMatchSettled;
 use App\Module\Teams\Event\TeamMatchStarted;
 use App\Module\Teams\Event\TeamsFormed;
 use Doctrine\ORM\EntityManagerInterface;
@@ -77,6 +79,46 @@ final readonly class OnMomentOpened
     }
 
     /**
+     * Un score confirmé : la salle veut lire qui a gagné, et avoir le temps
+     * de le lire.
+     *
+     * C'est le cinquième fait, celui qu'ADR-020 n'avait pas (ADR-030). Il pose
+     * la vue **et** l'accroche, en une écriture : sans l'accroche, le duel
+     * réglé laisserait aussitôt la place au duel annoncé suivant, et la salle
+     * ne verrait jamais le vainqueur. Le mur reste dessus jusqu'à « Duel
+     * suivant », ou jusqu'au coup d'envoi qui suit.
+     *
+     * L'accroche partage son emplacement avec l'épingle du commissaire, et le
+     * dernier écrivain gagne : un fait postérieur à son choix reprend le mur,
+     * un choix postérieur au fait le reprend (ADR-020 item 2).
+     *
+     * `priority: 100` place ce geste **devant** les écouteurs qui republient
+     * le mur sur le même verdict — le règlement du marché, puis le classement.
+     * Posée après eux, l'accroche laisserait passer une republication qui
+     * montre le duel suivant : le défaut qu'on corrige, en plus court.
+     */
+    #[AsMessageHandler(priority: 100)]
+    public function onDuelSettled(DuelSettled $settled): void
+    {
+        $event = $this->find($settled->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->follow($event, $settled->duelId);
+        }
+    }
+
+    /** Le même fait, côté dimanche. */
+    #[AsMessageHandler(priority: 100)]
+    public function onTeamMatchSettled(TeamMatchSettled $settled): void
+    {
+        $event = $this->find($settled->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->followMatch($event, $settled->teamMatchId);
+        }
+    }
+
+    /**
      * Les équipes viennent de naître : la salle veut voir les camps.
      *
      * `TeamsFormed`, et non `TeamsComposed` : celui-là part aussi quand un
@@ -93,14 +135,25 @@ final readonly class OnMomentOpened
      * Le coup d'envoi d'un match d'équipe : la vue phare du dimanche
      * après-midi.
      *
-     * Rien à épingler ici — il ne se joue qu'un match à la fois, et
-     * `TeamMatchFocus` élit celui du moment. `priority: -100` pour la même
-     * assurance d'ordre que le duel : Betting ferme le guichet sur ce fait.
+     * Le mur suit **le match du moment**, accroche défaite — exactement le
+     * geste du samedi. C'est le filet du greffier qui n'a pas appuyé sur
+     * « Match suivant » : sans lui, la salle resterait sur un verdict pendant
+     * qu'un match se joue (ADR-030). La vue et l'accroche se posent en une
+     * seule écriture, donc une seule republication.
+     *
+     * `priority: -100` pour la même assurance d'ordre que le duel : Betting
+     * ferme le guichet sur ce fait.
      */
     #[AsMessageHandler(priority: -100)]
     public function onTeamMatchStarted(TeamMatchStarted $started): void
     {
-        $this->project($started->eventId, MasterView::TeamMatch);
+        $event = $this->find($started->eventId);
+
+        if (!$event instanceof Event || $event->followsTheMatchOfTheMoment()) {
+            return;
+        }
+
+        $this->projector->followMatch($event, null);
     }
 
     /**

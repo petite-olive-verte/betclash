@@ -9,6 +9,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\ProjectScreen;
 use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidDuel;
@@ -56,6 +57,7 @@ final class DeskScoringController extends DeskController
         private readonly CatalogueReaderInterface $catalogue,
         private readonly RecordLeg $recordLeg,
         private readonly UndoLastLeg $undoLastLeg,
+        private readonly ProjectScreen $screen,
         private readonly BetclashConfig $config,
     ) {
         parent::__construct($events);
@@ -176,6 +178,43 @@ final class DeskScoringController extends DeskController
                 'code' => $event->getJoinCode()->value,
                 'duelId' => $duel->getId()->toRfc4122(),
             ]);
+        });
+    }
+
+    /**
+     * « Duel suivant » : le greffier rend le mur à la file.
+     *
+     * Le verdict qu'il vient de confirmer tient le mur, pour que la salle ait
+     * le temps de lire le vainqueur (ADR-030). C'est cet appui qui le relâche,
+     * et c'est pour ça que le bouton est un formulaire et non un lien : il
+     * écrit.
+     *
+     * Il ne relâche **que** l'accroche qui désigne ce duel-ci. Une fiche restée
+     * ouverte, un second desk, un double appui : tous postent un identifiant
+     * qui n'est plus celui tenu, et le geste ne fait alors rien plutôt que de
+     * voler le mur à un verdict plus frais. Aucune version à emporter — rien ne
+     * s'écrit sur le duel.
+     *
+     * La vue n'est pas touchée : si le commissaire a posé le classement entre
+     * temps, ce geste ne le lui reprend pas.
+     */
+    #[Route('/e/{code}/desk/scoring/{duelId}/next', name: 'desk_scoring_next', requirements: ['code' => self::CODE, 'duelId' => self::UUID], methods: ['POST'])]
+    public function next(string $code, string $duelId, Request $request): Response
+    {
+        return $this->onDesk($code, function (Event $event) use ($duelId, $request): Response {
+            $duel = $this->duelOf($event, $duelId);
+
+            if (!$duel instanceof Duel) {
+                return $this->redirectToRoute('desk_scoring', ['code' => $event->getJoinCode()->value]);
+            }
+
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->sheet($duel, 'Le formulaire a expiré. Recommence.');
+            }
+
+            $this->screen->releaseDuel($event, $duel->getId());
+
+            return $this->redirectToRoute('desk_scoring', ['code' => $event->getJoinCode()->value]);
         });
     }
 

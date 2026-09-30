@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Domain;
 
 use App\Module\Teams\Entity\TeamMatch;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Le match d'équipe que la salle regarde (MVP-22).
@@ -13,6 +14,11 @@ use App\Module\Teams\Entity\TeamMatch;
  * téléphone en tire sa carte — « ton match » pour les deux camps, « tu es
  * public : parie » pour les autres. Deux écrans, une règle, sans quoi ils
  * finiraient par ne pas parler du même match.
+ *
+ * Le mur peut être **accroché** à un match : c'est le verdict que le greffier
+ * vient de confirmer, tenu jusqu'à « Match suivant » (ADR-030). L'accroche est
+ * honorée tant que le match reste projetable ; un match annulé la laisse sans
+ * effet, sans qu'on ait à la défaire. C'est la jumelle de l'épingle du duel.
  *
  * La règle ne lit que des matchs déjà chargés : elle se vérifie sans base.
  */
@@ -24,14 +30,19 @@ final class TeamMatchFocus
 
     /**
      * @param list<TeamMatch> $matches les matchs de la phase, dans n'importe quel ordre
+     * @param ?Uuid           $focused le match auquel le mur est accroché, s'il l'est
      */
-    public static function of(array $matches): ?TeamMatch
+    public static function of(array $matches, ?Uuid $focused): ?TeamMatch
     {
         $chosen = null;
 
         foreach ($matches as $match) {
             if (TeamMatchStatus::Cancelled === $match->getStatus()) {
                 continue;
+            }
+
+            if (null !== $focused && $match->getId()->equals($focused)) {
+                return $match;
             }
 
             if (!$chosen instanceof TeamMatch || self::key($match) < self::key($chosen)) {

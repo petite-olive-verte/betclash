@@ -24,6 +24,7 @@ use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Tests\Support\PublishesTeamRounds;
 use Doctrine\ORM\EntityManagerInterface;
@@ -164,6 +165,54 @@ final class PlayerTeamMatchTest extends WebTestCase
         self::assertSelectorTextContains('#ton-match', 'Match 1');
     }
 
+    #[TestDox('Le verdict tenu garde le téléphone, jusqu\'au coup d\'envoi du match suivant')]
+    public function testTheHeldVerdictKeepsThePhoneUntilTheNextMatchKicksOff(): void
+    {
+        // Une troisième équipe, pour que la rotation change de camps d'un tour
+        // au suivant : un tour à trois équipes ne porte qu'un match, et la
+        // troisième se repose (#148).
+        $this->joins('Théo');
+        $this->client->getCookieJar()->clear();
+        $this->composes(['Théo']);
+
+        // La chronologie du dimanche, dans l'ordre où elle se vit : un tour
+        // publié, son match réglé, puis le tour suivant publié. Publier les
+        // deux d'avance ne jouerait pas le chemin réel.
+        $this->reachesTheTeamMatchesPhase();
+        $first = $this->onlyMatch();
+
+        $this->settlesMatch($first);
+
+        // Le mur et les téléphones lisent la même règle : la salle et les
+        // écrans ne doivent pas dire deux choses différentes (#146). Le public
+        // comme les deux camps le lisent, d'où les trois téléphones — Sonia,
+        // qui n'est dans aucune équipe, et les capitaines des deux camps.
+        $phones = [
+            'Sonia',
+            \str_replace('Équipe ', '', $first->getTeamA()->getName()),
+            \str_replace('Équipe ', '', $first->getTeamB()->getName()),
+        ];
+
+        foreach ($phones as $nickname) {
+            $this->assertPhoneShows($nickname, $first);
+        }
+
+        // Publier le tour suivant ne relâche rien : seul le coup d'envoi le
+        // fait (ADR-030). Entre l'annonce et la première manche, le téléphone
+        // reste donc sur le verdict.
+        $next = $this->nextMatchOfAFreshRound($first);
+
+        foreach ($phones as $nickname) {
+            $this->assertPhoneShows($nickname, $first);
+        }
+
+        self::getContainer()->get(RecordTeamMatchLeg::class)($next, $next->getTeamA());
+
+        foreach ($phones as $nickname) {
+            $this->assertPhoneShows($nickname, $next);
+        }
+    }
+
     #[TestDox('La première manche saisie ferme le guichet sur le téléphone du public')]
     public function testTheFirstRecordedLegClosesTheWindowOnTheCrowdPhone(): void
     {
@@ -230,6 +279,78 @@ final class PlayerTeamMatchTest extends WebTestCase
         self::getContainer()->get(RecordTeamMatchLeg::class)($match, $match->getTeamA());
     }
 
+    /**
+     * Le téléphone de ce pseudo-là parle-t-il de ce match-là ?
+     *
+     * On observe les deux noms d'équipe, et non le numéro : la carte d'un camp
+     * dit « Ton match », celle du public dit « Match n ». Les noms, eux, sont
+     * dans les deux, et une paire ne se répète pas dans un round robin.
+     */
+    private function assertPhoneShows(string $nickname, TeamMatch $match): void
+    {
+        $this->signsIn($nickname);
+        $this->client->request('GET', '/e/'.$this->code);
+
+        foreach ([$match->getTeamA()->getName(), $match->getTeamB()->getName()] as $name) {
+            self::assertSelectorTextContains('#ton-match', $name);
+        }
+    }
+
+    /** Le seul match du dimanche à ce stade : un tour, trois équipes. */
+    private function onlyMatch(): TeamMatch
+    {
+        $matches = self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event());
+        self::assertCount(1, $matches);
+
+        return $matches[0];
+    }
+
+    /**
+     * Le tour d'équipes suivant publié, et le match qu'il porte.
+     *
+     * `number` est continu d'un tour au suivant (#148) : ce match est bien le
+     * suivant dans l'ordre de passage.
+     */
+    private function nextMatchOfAFreshRound(TeamMatch $previous): TeamMatch
+    {
+        $published = self::publishTeamRounds($this->event());
+        self::assertCount(1, $published);
+
+        $next = $published[0];
+
+        // Les deux matchs doivent opposer des camps différents, sans quoi « le
+        // téléphone a suivi » serait indistinguable de « le téléphone n'a pas
+        // bougé » : les deux cartes se lisent par le nom des équipes.
+        self::assertNotSame(
+            $this->campsOf($previous),
+            $this->campsOf($next),
+        );
+
+        return $next;
+    }
+
+    /**
+     * Les deux camps d'un match, triés : une revanche aux camps inversés est la
+     * même rencontre.
+     *
+     * @return list<string>
+     */
+    private function campsOf(TeamMatch $match): array
+    {
+        $camps = [$match->getTeamA()->getId()->toRfc4122(), $match->getTeamB()->getId()->toRfc4122()];
+        \sort($camps);
+
+        return $camps;
+    }
+
+    /** Ce match-là joué jusqu'au verdict, gagné par son premier camp. */
+    private function settlesMatch(TeamMatch $match): void
+    {
+        while (TeamMatchStatus::Settled !== $match->getStatus()) {
+            self::getContainer()->get(RecordTeamMatchLeg::class)($match, $match->getTeamA());
+        }
+    }
+
     /** Le seul match du round robin : deux équipes n'en font qu'un. */
     private function theMatch(): TeamMatch
     {
@@ -240,8 +361,10 @@ final class PlayerTeamMatchTest extends WebTestCase
     }
 
     /**
-     * Le programme jusqu'au dimanche matin : c'est l'activation de la phase
-     * qui pose le round robin et ouvre son marché.
+     * Le programme jusqu'au dimanche matin, puis un tour d'équipes publié.
+     *
+     * Un tour d'équipes fait jouer chaque équipe une fois : à deux équipes il
+     * porte un match, à trois il en porte un et la troisième se repose (#148).
      */
     private function reachesTheTeamMatchesPhase(): void
     {
@@ -279,7 +402,9 @@ final class PlayerTeamMatchTest extends WebTestCase
     private function composes(array ...$rosters): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $seed = 1;
+        // Le rang reprend après les équipes déjà posées : un appel de plus
+        // ajoute une équipe, il ne renumérote pas celles d'avant.
+        $seed = \count(self::getContainer()->get(TeamRepository::class)->ofEvent($this->event())) + 1;
 
         foreach ($rosters as $roster) {
             $team = null;

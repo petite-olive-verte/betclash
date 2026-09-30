@@ -6,12 +6,17 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ProjectScreen;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
+use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -362,6 +367,83 @@ final class DeskScoringTest extends WebTestCase
         self::assertSame(0, $this->reload($duel)->getScoreA());
     }
 
+    #[TestDox('« Duel suivant » rend le mur à la file, et ramène à la liste')]
+    public function testNextDuelGivesTheWallBackToTheQueueAndLeadsBackToTheList(): void
+    {
+        $duel = $this->firstDuel();
+        $this->settles($duel);
+
+        self::assertTrue($this->event()->isFocusedOnDuel($duel->getId()));
+
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->submitForm('Duel suivant');
+
+        self::assertResponseRedirects('/e/'.$this->code.'/desk/scoring');
+        self::assertNull($this->event()->getMasterFocusDuelId());
+    }
+
+    #[TestDox('Un second appui sur « Duel suivant » ne fait rien de plus')]
+    public function testASecondPressOnNextDuelDoesNothingMore(): void
+    {
+        $duel = $this->firstDuel();
+        $this->settles($duel);
+
+        $this->pressesNext($duel);
+
+        // « Rien de plus » se lit sur le hub : le premier appui a relâché et
+        // annoncé, le second ne doit plus rien annoncer. Sans cette observation,
+        // le test passerait même si le geste n'était pas ciblé, l'accroche étant
+        // nulle dans les deux cas.
+        SpyHub::forget();
+
+        $this->pressesNext($duel);
+
+        self::assertResponseRedirects('/e/'.$this->code.'/desk/scoring');
+        self::assertNull($this->event()->getMasterFocusDuelId());
+        self::assertSame([], SpyHub::on(Topic::state($this->event()->getId())));
+    }
+
+    #[TestDox("« Duel suivant » ne libère pas le verdict d'un autre duel")]
+    public function testNextDuelDoesNotReleaseTheVerdictOfAnotherDuel(): void
+    {
+        $stale = $this->firstDuel();
+        $this->settles($stale);
+
+        // Le greffier garde sa fiche ouverte pendant qu'un second desk règle
+        // le duel d'à côté : son appui ne doit pas voler le mur.
+        $fresh = $this->duels()[1];
+        $this->settles($fresh);
+
+        $this->pressesNext($stale);
+
+        self::assertTrue($this->event()->isFocusedOnDuel($fresh->getId()));
+    }
+
+    #[TestDox('« Duel suivant » ne reprend pas le mur à la vue que le commissaire a posée')]
+    public function testNextDuelDoesNotTakeTheWallBackFromTheCommissionerChoice(): void
+    {
+        $duel = $this->firstDuel();
+        $this->settles($duel);
+
+        self::getContainer()->get(ProjectScreen::class)($this->event(), MasterView::Ranking);
+        $this->pressesNext($duel);
+
+        self::assertSame(MasterView::Ranking, $this->event()->getMasterView());
+    }
+
+    #[TestDox('« Duel suivant » sans jeton est refusé')]
+    public function testNextDuelWithoutATokenIsRefused(): void
+    {
+        $duel = $this->firstDuel();
+        $this->settles($duel);
+
+        $this->client->request('POST', $this->sheet($duel).'/next', ['_csrf_token' => 'faux']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'a expiré');
+        self::assertTrue($this->event()->isFocusedOnDuel($duel->getId()));
+    }
+
     #[TestDox("Une confirmation qui n'a plus lieu d'être ramène à la saisie")]
     public function testAConfirmationThatNoLongerAppliesLeadsBackToTheSheet(): void
     {
@@ -434,6 +516,34 @@ final class DeskScoringTest extends WebTestCase
         }
 
         self::fail('Le tour 2 n\'a pas de duel joker.');
+    }
+
+    /** Le duel joué jusqu'au verdict, gagné par son premier camp. */
+    private function settles(Duel $duel): void
+    {
+        $alice = $duel->getParticipantA()->getNickname();
+
+        $this->taps($duel, $alice);
+        $this->taps($duel, $alice);
+        $this->taps($duel, $alice, true);
+    }
+
+    /** L'appui sur « Duel suivant », depuis la fiche du duel. */
+    private function pressesNext(Duel $duel): void
+    {
+        $this->client->request('GET', $this->sheet($duel));
+        $this->client->request('POST', $this->sheet($duel).'/next', ['_csrf_token' => $this->token()]);
+    }
+
+    private function event(): Event
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->clear();
+
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['joinCode' => $this->code]);
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
     }
 
     private function sheet(Duel $duel): string

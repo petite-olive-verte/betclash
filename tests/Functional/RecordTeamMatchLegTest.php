@@ -197,8 +197,8 @@ final class RecordTeamMatchLegTest extends KernelTestCase
         self::assertSame(1, $loser->getLosses());
     }
 
-    #[TestDox('Le mur se repeint sur la manche saisie, puis une seconde fois sur le classement')]
-    public function testTheWallRepaintsOnTheRecordedLegThenAgainOnTheRanking(): void
+    #[TestDox('Le mur se repeint sur la manche saisie, et trois fois sur celle qui règle le match')]
+    public function testTheWallRepaintsOnTheRecordedLegAndThreeTimesOnTheDecidingOne(): void
     {
         // Le mur est déjà sur le match, comme le suivi automatique l'y met au
         // coup d'envoi (#97) : sans ça, la première manche poserait *aussi* la
@@ -217,13 +217,14 @@ final class RecordTeamMatchLegTest extends KernelTestCase
         $this->records($this->match(), 'Équipe Alice');
         SpyHub::forget();
 
-        // La manche décisive en fait bouger deux — le score, puis le classement
-        // par équipe une fois écrit —, donc **deux** repeintes. Compter est ce
-        // qui distingue les deux faits : sans la seconde, le mur projetterait
+        // La manche décisive en fait bouger trois — le mur s'accroche au
+        // verdict (#146), le classement par équipe se réécrit, et le score
+        // part en dernier —, donc **trois** repeintes. Compter est ce qui
+        // distingue les faits : sans celle du classement, le mur projetterait
         // le classement d'avant le verdict, et une simple assertion « quelque
         // chose est parti » ne le verrait pas.
         $this->records($this->match(), 'Équipe Alice');
-        self::assertCount(2, $this->wallUpdates(), 'Le classement réécrit n\'a pas repeint le mur.');
+        self::assertCount(3, $this->wallUpdates(), 'Le verdict n\'a pas repeint le mur trois fois.');
     }
 
     #[TestDox('Le greffier reprend la dernière manche tant que le match n\'est pas réglé')]

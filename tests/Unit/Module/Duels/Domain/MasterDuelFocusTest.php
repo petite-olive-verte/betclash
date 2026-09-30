@@ -23,20 +23,20 @@ use Symfony\Component\Uid\Uuid;
  * Quel duel prend le mur (MVP-18, artboard « Maître · Duel en cours »).
  *
  * C'est la sœur de `DuelFocus`, et elle ne dit pas la même chose : celle-là
- * regarde les duels d'**un joueur**, celle-ci ceux de **la salle**. Le mur
- * n'a donc pas les mêmes exclusions — un joker ne se projette pas, faute
- * d'adversaire, de score et de marché — et il lui faut un ordre **total** :
- * quinze duels se jouent en même temps, et l'écran ne doit pas clignoter
- * entre deux d'entre eux à chaque publication.
+ * regarde les duels d'**un joueur**, celle-ci ceux de **la salle**. Il faut
+ * donc au mur un ordre **total** : quinze duels se jouent en même temps, et
+ * l'écran ne doit pas clignoter entre deux d'entre eux à chaque publication.
  *
- * Le desk peut épingler un duel. La règle le respecte tant qu'il reste
- * projetable, et élit à sa place dès qu'il ne l'est plus — sans qu'on ait à
- * défaire l'épingle.
+ * L'ordre de passage change de sens avec l'état : le prochain à jouer tant
+ * qu'il reste à jouer, le dernier joué entre deux verdicts (ADR-030).
  *
- * L'éligibilité est dite **en positif** : annoncé, en cours, réglé. Le joker
- * et l'annulé en tombent par la même règle, ce qui permet de vérifier le
- * mécanisme sur le joker — le seul des deux qu'on sache construire tant que
- * l'annulation d'un duel n'existe pas (MVP-19).
+ * Le mur peut être accroché à un duel — l'épingle du commissaire, ou le
+ * verdict que le greffier vient de confirmer. La règle la respecte tant que
+ * le duel reste projetable, et élit à sa place dès qu'il ne l'est plus, sans
+ * qu'on ait à la défaire.
+ *
+ * L'éligibilité est dite **en positif** : annoncé, en cours, réglé. Seul
+ * l'annulé en tombe ; un duel joker se projette comme un autre (ADR-027).
  *
  * Pure : elle ne lit que des duels déjà chargés, et se vérifie sans base.
  */
@@ -99,6 +99,19 @@ final class MasterDuelFocusTest extends TestCase
         self::assertSame($joker, MasterDuelFocus::of([$joker], null));
     }
 
+    #[TestDox("Le verdict d'un duel joker se tient comme un autre")]
+    public function testTheVerdictOfAJokerDuelIsHeldLikeAnyOther(): void
+    {
+        $joker = $this->joker(3);
+        $joker->start();
+        $joker->recordLeg($this->alice);
+        $joker->recordLeg($this->alice);
+        $joker->settle(4, 0);
+        $next = $this->duel(3, 2);
+
+        self::assertSame($joker, MasterDuelFocus::of([$joker, $next], $joker->getId()));
+    }
+
     #[TestDox('À état égal, le tour le plus récent gagne')]
     public function testAtEqualStatusTheMostRecentRoundWins(): void
     {
@@ -121,6 +134,19 @@ final class MasterDuelFocusTest extends TestCase
         // republication.
         self::assertSame($first, MasterDuelFocus::of([$second, $first], null));
         self::assertSame($first, MasterDuelFocus::of([$first, $second], null));
+    }
+
+    #[TestDox('Entre deux verdicts du même tour, le mur garde le dernier joué')]
+    public function testBetweenTwoVerdictsOfTheSameRoundTheWallKeepsTheLastPlayed(): void
+    {
+        // Le tour est fini, il ne reste que des verdicts. Le glossaire promet
+        // « le dernier verdict » : c'est le passage le plus avancé, et non le
+        // premier de la file, qui raconte la fin du tour.
+        $first = $this->settled(3, 1);
+        $last = $this->settled(3, 4);
+
+        self::assertSame($last, MasterDuelFocus::of([$first, $last], null));
+        self::assertSame($last, MasterDuelFocus::of([$last, $first], null));
     }
 
     #[TestDox("À rang de passage égal, l'identifiant tranche : l'ordre reste total")]
@@ -156,6 +182,20 @@ final class MasterDuelFocusTest extends TestCase
         $running->start();
 
         self::assertSame($running, MasterDuelFocus::of([$running, $cancelled], $cancelled->getId()));
+    }
+
+    #[TestDox('Un verdict tenu puis annulé après règlement ne fige pas le mur')]
+    public function testAHeldVerdictCancelledAfterSettlementDoesNotFreezeTheWall(): void
+    {
+        // Le cas du récit 15 : le greffier a confirmé, le mur tient le verdict,
+        // puis le litige annule le duel. `cancelAfterSettlement()` est un autre
+        // chemin que `cancel()`, et c'est celui-là que le verdict tenu emprunte.
+        $held = $this->settled(3, 2);
+        $held->cancelAfterSettlement('Manche rejouée à tort', false);
+        $running = $this->duel(3, 1);
+        $running->start();
+
+        self::assertSame($running, MasterDuelFocus::of([$running, $held], $held->getId()));
     }
 
     #[TestDox("Une épingle qui ne désigne aucun duel connu n'empêche pas l'élection")]
