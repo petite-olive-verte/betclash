@@ -12,7 +12,7 @@ final readonly class BallotGame
 {
     public function __construct(
         public string $name,
-        public string $glyph,
+        public string $icon,
         public string $format,
         public ?string $sponsor,
     ) {

@@ -97,10 +97,10 @@ final class DeskScoringTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__title', 'Les duels');
-        self::assertSelectorTextContains('.desk-part', '🎯 Duel 1v1');
+        self::assertSelectorTextContains('.desk-part', 'Duel 1v1');
 
         $link = $crawler->filter('a.desk-part__other');
-        self::assertStringContainsString('⚔️ Duel équipes', $link->text());
+        self::assertStringContainsString('Duel équipes', $link->text());
         self::assertSame('/e/'.$this->code.'/desk/matches', $link->attr('href'));
     }
 
@@ -113,7 +113,7 @@ final class DeskScoringTest extends WebTestCase
         self::assertSelectorTextContains('.header__meta', '2 à saisir · 0 en cours');
         self::assertCount(2, $crawler->filter('.row--tap'));
         // L'état porte son glyphe, suivi de son mot (#149).
-        self::assertSelectorTextContains('.row__state', '⏳ À venir');
+        self::assertSelectorTextContains('.row__state', 'À venir');
 
         // Un tour = un jeu, et ses duels s'enchaînent : ce que le greffier lit,
         // c'est le rang du duel dans la file, et le jeu du tour à côté.
@@ -260,7 +260,7 @@ final class DeskScoringTest extends WebTestCase
         // La cinquième manche a réglé le duel : la sixième se heurte à l'état,
         // avant même d'avoir à se heurter au score.
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', '🔒');
+        self::assertSelectorExists('.field__error .icon--lock');
         self::assertSelectorTextContains('.field__error', 'ne prend pas de manche');
 
         $refused = $this->reload($duel);

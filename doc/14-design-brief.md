@@ -190,7 +190,7 @@ Un bloc **Affichage** ferme la page : trois pilules — clair, sombre, l'heure d
 | `PhaseBanner` | joueur, desk | phase active, ce qui vient |
 | `DeskPart` | desk : Les jeux, Les tours, Les duels, Les matchs | 🎯 Duel 1v1 · ⚔️ Duel équipes ; en onglets dans Les tours, en sections dans Les jeux, en interrupteur à deux positions dans Les duels et Les matchs (#149, #163) |
 | `DeskBar` | desk, toutes les sections | Barre fixe en bas : Tours, Saisie, Écran, Direction, « Plus » ouvre les dix sections en feuille (#163) |
-| `StateGlyph` | desk | ⏳ à venir ou publié · ▶️ en cours · ✅ terminé · 🚫 annulé, toujours suivi de son mot ; 🗓️ générer · 📣 publier · ✍️ saisir · 💤 rien à faire · 🔒 ce qui bloque |
+| `StateIcon` | desk | `pending` à venir ou publié · `live` en cours · `done` terminé · `cancelled` annulé, toujours suivi de son mot ; `rounds` générer · `publish` publier · `write` saisir · `empty` rien à faire · `lock` ce qui bloque — les clés de `icon()` (#165) |
 | `Moment` | joueur | règlement d'un pari, révélation d'un titre |
 | `Switch` (choix en pilules) | Moi (affichage), desk (mode du mur, taille des équipes, rejeu d'un litige) | 2 ou 3 choix, celui qui tient en or |
 

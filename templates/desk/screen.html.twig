@@ -14,7 +14,7 @@
 
         {# Une télécommande (#163) : les vues en grille, la vue au mur pleine
            d'or. Une tuile est un formulaire — elle écrit la vue projetée. #}
-        {% set glyphs = {lobby: '📲', round: '🗓️', duel: '🎯', ranking: '🏆', draft: '👥', match: '⚔️', vote: '🗳️', ceremony: '🥇'} %}
+        {% set icons = {lobby: 'phone', round: 'rounds', duel: 'duel', ranking: 'trophy', draft: 'team', match: 'match', vote: 'vote', ceremony: 'award'} %}
         <section class="board-section">
             <h2 class="card__eyebrow">La vue au mur</h2>
             <div class="remote">
@@ -24,7 +24,7 @@
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                         <input type="hidden" name="view" value="{{ view.value }}">
                         <button class="remote__tile" type="submit" aria-pressed="{{ view == current ? 'true' : 'false' }}">
-                            <span class="remote__glyph" aria-hidden="true">{{ glyphs[view.value] ?? '📺' }}</span>
+                            <span class="remote__glyph" aria-hidden="true">{{ icon(icons[view.value] ?? 'screen', 24) }}</span>
                             <span class="remote__label">{{ view.label }}</span>
                             <span class="screen-choice__hint">{{ view.hint }}</span>
                         </button>

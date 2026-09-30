@@ -40,5 +40,10 @@ services:
     # apporte le hasard.
     App\Module\Duels\Domain\JokerDraw: '@App\Module\Duels\Service\RandomJokerDraw'
 
+    # Les dessins Lucide des icônes (#165), rendus inline par `icon()`.
+    App\Shared\Twig\IconExtension:
+        arguments:
+            $directory: '%kernel.project_dir%/assets/icons/lucide'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

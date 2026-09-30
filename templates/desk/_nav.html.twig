@@ -20,24 +20,24 @@
    pas abonné à `state` (ADR-020). #}
 {% set sunday = event.activePhase and event.activePhase.kind.value in ['draft', 'team_matches'] %}
 {% set sections = [
-    {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', glyph: '🗓️'},
-    {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', glyph: '🎯'},
-    {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', glyph: '⚖️'},
-    {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', glyph: '👥'},
-    {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', glyph: '⚔️'},
-    {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', glyph: '🥇'},
-    {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', glyph: '📺'},
-    {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', glyph: '🧭'},
-    {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', glyph: '🎲'},
-    {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', glyph: '🏆'},
+    {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', icon: 'rounds'},
+    {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', icon: 'duel'},
+    {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', icon: 'dispute'},
+    {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', icon: 'team'},
+    {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', icon: 'match'},
+    {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', icon: 'award'},
+    {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', icon: 'screen'},
+    {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', icon: 'direction'},
+    {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', icon: 'game'},
+    {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', icon: 'trophy'},
 ] %}
 {% set tabs = [
-    {route: 'desk', key: 'rounds', label: 'Tours', glyph: '🗓️'},
+    {route: 'desk', key: 'rounds', label: 'Tours', icon: 'rounds'},
     sunday
-        ? {route: 'desk_matches', key: 'matches', label: 'Saisie', glyph: '⚔️'}
-        : {route: 'desk_scoring', key: 'duels', label: 'Saisie', glyph: '🎯'},
-    {route: 'desk_screen', key: 'screen', label: 'Écran', glyph: '📺'},
-    {route: 'desk_direction', key: 'direction', label: 'Direction', glyph: '🧭'},
+        ? {route: 'desk_matches', key: 'matches', label: 'Saisie', icon: 'match'}
+        : {route: 'desk_scoring', key: 'duels', label: 'Saisie', icon: 'duel'},
+    {route: 'desk_screen', key: 'screen', label: 'Écran', icon: 'screen'},
+    {route: 'desk_direction', key: 'direction', label: 'Direction', icon: 'direction'},
 ] %}
 {% set tabbed = section in tabs|map(tab => tab.key) %}
 <nav class="desk-bar" aria-label="Les sections du desk">
@@ -45,14 +45,14 @@
         <a class="desk-bar__tab{{ tab.key == section ? ' desk-bar__tab--current' }}"
            href="{{ path(tab.route, {code: event.joinCode}) }}"
            {%- if tab.key == section %} aria-current="page"{% endif %}>
-            <span class="desk-bar__glyph" aria-hidden="true">{{ tab.glyph }}</span>
+            <span class="desk-bar__glyph" aria-hidden="true">{{ icon(tab.icon, 22) }}</span>
             <span class="desk-bar__label">{{ tab.label }}</span>
         </a>
     {% endfor %}
 
     <details class="desk-menu">
         <summary class="desk-bar__tab{{ tabbed ? '' : ' desk-bar__tab--current' }}">
-            <span class="desk-bar__glyph" aria-hidden="true">☰</span>
+            <span class="desk-bar__glyph" aria-hidden="true">{{ icon('menu', 22) }}</span>
             <span class="desk-bar__label">Plus</span>
         </summary>
 
@@ -72,7 +72,7 @@
                     <a class="desk-nav__tile{{ tile.key == section ? ' desk-nav__tile--current' }}"
                        href="{{ path(tile.route, {code: event.joinCode}) }}"
                        {%- if tile.key == section %} aria-current="page"{% endif %}>
-                        <span class="desk-nav__glyph" aria-hidden="true">{{ tile.glyph }}</span>
+                        <span class="desk-nav__glyph" aria-hidden="true">{{ icon(tile.icon, 22) }}</span>
                         <span class="desk-nav__label">{{ tile.label }}</span>
                         <span class="desk-nav__hint">{{ tile.hint }}</span>
                     </a>

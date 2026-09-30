@@ -13,7 +13,7 @@
             <p class="focus__joker">Tu tiens le joker sur ce duel : il ne compte ni pour ni contre toi.</p>
         {% endif %}
         {% if duel.status.value == 'settled' %}
-            <p class="focus__eyebrow">🎯 Ton duel — terminé</p>
+            <p class="focus__eyebrow">{{ icon('duel', 16) }} Ton duel — terminé</p>
             <div class="focus__verdict">
                 <p class="focus__outcome">{{ duel.won ? 'Tu gagnes' : 'Tu perds' }}</p>
                 <p class="focus__score tnum">{{ duel.legs }} – {{ duel.opponentLegs }}</p>
@@ -41,7 +41,7 @@
             </p>
         {% elseif duel.status.value == 'running' %}
             <p class="focus__eyebrow">
-                🎯 Ton duel
+                {{ icon('duel', 16) }} Ton duel
                 <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
             </p>
             <div class="focus__tally">
@@ -60,7 +60,7 @@
             </p>
             <p class="card__note">Le greffier saisit les manches — ton score se met à jour tout seul.</p>
         {% else %}
-            <p class="focus__eyebrow">🎯 Ton duel — Tour {{ duel.round }}</p>
+            <p class="focus__eyebrow">{{ icon('duel', 16) }} Ton duel — Tour {{ duel.round }}</p>
             <div class="card focus__facing">
                 <span class="focus__avatar focus__avatar--big">{{ avatar_glyph(duel.opponentAvatar) }}</span>
                 <span>
@@ -69,7 +69,7 @@
                 </span>
             </div>
             <div class="card focus__where">
-                <span class="focus__game">🎲 {{ duel.game ?? 'Jeu à confirmer' }}</span>
+                <span class="focus__game">{{ icon('game', 16) }} {{ duel.game ?? 'Jeu à confirmer' }}</span>
                 {% if duel.position %}<span class="focus__table">Passage {{ duel.position }}</span>{% endif %}
             </div>
         {% endif %}

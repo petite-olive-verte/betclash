@@ -101,7 +101,7 @@ final class DeskGamesTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $sections = $crawler->filter('section[data-part]');
-        self::assertSame(['🎯 Duel 1v1', '⚔️ Duel équipes'], $sections->each(
+        self::assertSame(['Duel 1v1', 'Duel équipes'], $sections->each(
             static fn (Crawler $section): string => \trim($section->filter('h2')->text()),
         ));
 
@@ -132,7 +132,7 @@ final class DeskGamesTest extends WebTestCase
 
         $crawler = $this->client->request('GET', $this->games());
 
-        self::assertStringContainsString('💤 Aucun jeu « Duel équipes » au catalogue.', $crawler->filter('section[data-part="team"]')->text());
+        self::assertStringContainsString('Aucun jeu « Duel équipes » au catalogue.', $crawler->filter('section[data-part="team"]')->text());
     }
 
     #[TestDox('Une fois la partie lancée, la page ne propose plus d\'ajouter')]
@@ -224,7 +224,7 @@ final class DeskGamesTest extends WebTestCase
         $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.field__error', '🔒');
+        self::assertSelectorExists('.field__error .icon--lock');
         self::assertSelectorTextContains('.field__error', 'est déjà au catalogue');
         self::assertSame(10, $this->rewardOf('Chloé'));
     }

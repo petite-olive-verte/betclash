@@ -709,3 +709,12 @@
 .switch__choice:active{transform:scale(.97)}
 .switch__choice--on{background:var(--gold); color:#181205; font-weight:700}
 .switch__hint{margin:var(--sp-2) 0 0; font-size:var(--text-micro); color:var(--text-faint)}
+
+/* ---- Les icônes (#165) ----
+   Lucide, rendu inline par `icon()` : la couleur suit le texte, et l'icône
+   s'aligne sur la ligne qu'elle précède. */
+.icon{display:inline-block; flex:none; vertical-align:-.18em}
+/* Une icône devant un mot, dans un bouton ou une pastille, garde son écart. */
+.button, .seg__choice, .segment__choice, .pill{gap:var(--sp-2)}
+.nav__glyph, .desk-bar__glyph, .desk-nav__glyph, .remote__glyph{display:flex; align-items:center; justify-content:center}
+.nav__glyph .icon, .desk-bar__glyph .icon, .desk-nav__glyph .icon{vertical-align:0}

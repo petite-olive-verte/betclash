@@ -18,7 +18,7 @@
             manches · {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}
         </p>
 
-        {% if error %}<p class="field__error">🔒 {{ error }}</p>{% endif %}
+        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
         {% if match.status.value == 'settled' %}
             <div class="card">

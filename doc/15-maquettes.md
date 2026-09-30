@@ -82,11 +82,13 @@ ressemblent à des doublons inutiles.
   modes : l'or ne change pas en clair. Appui = `scale(.97)`.
 - Cartes : `--surface`, bordure 1 px `--line`, radius 14 px, `--shadow-card`.
   **Jamais** de barre d'accent colorée à gauche.
-- Icônes = **emoji natif** (🎯 duels · ⚔️ matchs d'équipe · 👥 équipes · 🎲 paris · 🏅🏆
-  titres). Pas de police d'icônes, pas de Lucide. Toujours un glyphe **fonctionnel**, en tête
-  d'un élément — titre, état, bouton qui agit, bloc vide ou refus — et suivi de son mot ;
-  jamais en décoration au milieu d'une phrase (#149, ADR-031). Le desk en fixe la liste au
-  §7 de doc/14.
+- Icônes = **Lucide**, comme la page publique de l'évènement : trait de 1,75 en épaisseur
+  absolue, `currentColor`, rendues inline par `icon('clé')` — une **clé sémantique** par
+  notion (`duel` la cible, `team` le groupe, `match` les épées, `game` les dés, `medal`,
+  `trophy`…), jamais le nom du dessin (#165, ADR-037). Pas de police d'icônes. Toujours une
+  icône **fonctionnelle**, en tête d'un élément — titre, état, bouton qui agit, bloc vide ou
+  refus — et suivie de son mot ; jamais en décoration au milieu d'une phrase (#149,
+  ADR-031). Les **avatars** restent des emoji : ce sont des identités, pas des icônes.
 - Animation minimale : 120 → 420 ms, easing `cubic-bezier(.16,1,.3,1)`. Seul le badge
   « live » pulse.
 - Pas de photo, pas de motif, pas de grain, pas de dégradé multicolore.

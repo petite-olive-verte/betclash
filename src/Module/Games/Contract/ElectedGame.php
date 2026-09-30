@@ -12,7 +12,7 @@ final readonly class ElectedGame
 {
     public function __construct(
         public string $name,
-        public string $glyph,
+        public string $icon,
         public string $format,
         public int $points,
         public ?string $sponsor,

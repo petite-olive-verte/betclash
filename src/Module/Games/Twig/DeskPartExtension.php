@@ -9,7 +9,7 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 /**
- * La partie du desk qu'un format nomme : « 🎯 Duel 1v1 » ou « ⚔️ Duel équipes »
+ * La partie du desk qu'un format nomme : « Duel 1v1 » ou « Duel équipes », avec leur icône
  * (#149).
  *
  * Quatre pages l'écrivent — Les jeux, Les tours, Les duels, Les matchs — et
