@@ -11,7 +11,7 @@
     <div class="organizer">
         <header class="organizer-bar">
             <a class="organizer-brand" href="{{ path('organizer_events') }}"><span class="organizer-brand__mark" aria-hidden="true"></span>BetClash</a>
-            <span class="organizer-bar__title">Mes évènements</span>
+            <a class="organizer-bar__title" href="{{ path('organizer_events') }}">Mes évènements</a>
             <div class="organizer-bar__account">
                 <span class="organizer-bar__email">{{ app.user.email }}</span>
                 <span class="organizer-bar__initial" aria-hidden="true">{{ app.user.email.value|first|upper }}</span>

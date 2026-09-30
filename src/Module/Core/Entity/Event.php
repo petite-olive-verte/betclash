@@ -9,6 +9,8 @@ use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Domain\Theme;
 use App\Module\Core\Repository\EventRepository;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -28,6 +30,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_core_event_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_core_event_join_code', columns: ['join_code'])]
 #[ORM\Index(name: 'idx_core_event_restarted_from', columns: ['restarted_from_id'])]
+#[ORM\Index(name: 'idx_core_event_owner', columns: ['owner_user_id'])]
 #[ORM\HasLifecycleCallbacks]
 class Event
 {
@@ -110,6 +113,15 @@ class Event
     #[ORM\JoinColumn(name: 'restarted_from_id', nullable: true, onDelete: 'SET NULL')]
     private ?self $restartedFrom = null;
 
+    /**
+     * L'organisateur, dont le compte a créé la partie (#170). Commissaire de
+     * droit. `null` pour une partie montée par `seed` ou `playtest` tant que
+     * personne ne l'a rattachée (`betclash:event:owner`).
+     */
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'owner_user_id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $owner = null;
+
     /** @var Collection<int, Phase> */
     #[ORM\OneToMany(targetEntity: Phase::class, mappedBy: 'event', cascade: ['persist'])]
     #[ORM\OrderBy(['position' => Criteria::ASC])]
@@ -182,6 +194,27 @@ class Event
     public function isRunning(): bool
     {
         return EventStatus::Running === $this->status;
+    }
+
+    /**
+     * La partie est-elle terminée ? Oui dès que sa cérémonie s'est ouverte
+     * (#170) : rien ne rend une partie `finished` aujourd'hui (voir
+     * `stepAside()`), et il n'y a plus rien à piloter une fois les titres
+     * lancés.
+     */
+    public function isOver(): bool
+    {
+        if (EventStatus::Finished === $this->status) {
+            return true;
+        }
+
+        foreach ($this->phases as $phase) {
+            if (PhaseKind::Ceremony === $phase->getKind() && PhaseStatus::Pending !== $phase->getStatus()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function getStartsAt(): \DateTimeImmutable
@@ -415,10 +448,27 @@ class Event
         }
     }
 
-    /** Cette partie est la relance de celle-là. */
+    /** Cette partie est la relance de celle-là, et elle en garde l'organisateur. */
     public function restarts(self $previous): void
     {
+        $this->owner = $previous->owner;
         $this->restartedFrom = $previous;
+    }
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->owner?->getId()->equals($user->getId()) ?? false;
+    }
+
+    /** La partie passe à ce compte : c'est lui qui la retrouve dans « Mes évènements ». */
+    public function giveTo(User $owner): void
+    {
+        $this->owner = $owner;
     }
 
     public function getRestartedFrom(): ?self
