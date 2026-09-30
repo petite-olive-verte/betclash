@@ -1,42 +1,67 @@
-{# Les deux tuiles de camp et la cagnotte totale (artboard « Joueur · Marché
-   ouvert »). Le fragment ne dépend de personne en particulier, donc il part
-   tel quel à toute la salle.
+{# Les deux tuiles de camp et la cagnotte totale (artboards « Joueur · Marché
+   ouvert », « ...fermé », « ...réglé »). Le fragment ne dépend de personne en
+   particulier, donc il part tel quel à toute la salle.
 
    L'identifiant porte celui du marché, et ce n'est pas décoratif : un
    téléphone est abonné à **tous** les marchés de la partie, par gabarit d'URI
    (`Topic::publicSelectors`). Sans cet identifiant, une mise posée sur le duel
-   d'à côté remplacerait le tableau que ce téléphone regarde. #}
-<div class="board{{ market.acceptsBets or market.winningOutcome is not null ? '' : ' board--dimmed' }}" id="market-odds-{{ market.id.toRfc4122 }}">
+   d'à côté remplacerait le tableau que ce téléphone regarde.
+
+   Chaque tuile est le `<label>` du bouton radio de son camp, sur le ticket :
+   toucher la tuile, c'est choisir le camp — sans JavaScript (#162). Le ticket
+   n'existe que pour qui peut parier ; ailleurs, le `for` ne désigne rien et la
+   tuile ne fait rien. Ce qui est propre au lecteur — la tuile choisie, le camp
+   verrouillé — est posé par le contrôleur « slip » sur la page, jamais ici :
+   ce fragment est le même pour toute la salle. Cagnotte et cote voyagent en
+   `data-` pour que le ticket recalcule son gain potentiel en direct. #}
+{% set settled = market.winningOutcome is not null %}
+{% set open = market.acceptsBets %}
+<div class="board{{ open or settled ? '' : ' board--dimmed' }}" id="market-odds-{{ market.id.toRfc4122 }}"
+     data-total="{{ board.total }}">
     <div class="board__camps">
         {% for row in board.rows %}
-            {% set winner = market.winningOutcome is not null and market.winningOutcome.id.toRfc4122 == row.outcomeId %}
-            <div class="camp{{ winner ? ' camp--winner' }}{{ market.winningOutcome is not null and not winner ? ' camp--beaten' }}"
-                 {{ stimulus_controller('odds', {key: row.outcomeId, decimal: row.decimal}) }}>
-                <div class="camp__head">
+            {% set winner = settled and market.winningOutcome.id.toRfc4122 == row.outcomeId %}
+            <label class="camp{{ winner ? ' camp--winner' }}{{ settled and not winner ? ' camp--beaten' }}"
+                   for="camp-{{ row.outcomeId }}"
+                   data-slip-target="camp"
+                   data-outcome="{{ row.outcomeId }}"
+                   data-label="{{ row.label }}"
+                   data-pool="{{ row.pool }}"
+                   data-decimal="{{ row.decimal }}"
+                   {{ stimulus_controller('odds', {key: row.outcomeId, decimal: row.decimal}) }}>
+                <span class="camp__head">
                     <span class="camp__label">{{ row.label }}</span>
                     {% if winner %}<span class="camp__crown">🏅 gagnant</span>{% endif %}
-                </div>
-                <div class="camp__odds tnum">
-                    {% if row.hasOdds %}
+                </span>
+                <span class="camp__odds tnum">
+                    {%- if row.hasOdds -%}
                         {{ row.decimal|number_format(2, ',', ' ') }}<span class="camp__arrow" {{ stimulus_target('odds', 'arrow') }}></span>
-                    {% else %}
+                    {%- else -%}
                         —
-                    {% endif %}
-                </div>
-                <div class="camp__foot">
-                    <div class="bar"><div class="bar__fill" style="width:{{ row.percent }}%"></div></div>
+                    {%- endif -%}
+                </span>
+                {% if winner %}
+                    <span class="camp__share">cote de fermeture</span>
+                {% elseif open %}
+                    <span class="camp__foot">
+                        <span class="bar"><span class="bar__fill" style="width:{{ row.percent }}%"></span></span>
+                        <span class="camp__share tnum">{{ row.percent }} % des jetons</span>
+                    </span>
+                {% elseif not settled %}
                     <span class="camp__share tnum">{{ row.percent }} % des jetons</span>
-                </div>
-            </div>
+                {% endif %}
+            </label>
         {% endfor %}
     </div>
 
-    {% if market.acceptsBets %}
+    {% if open %}
         <p class="board__caveat">Cote actuelle — la cote finale est celle de la fermeture du marché.</p>
     {% endif %}
 
-    <p class="board__pool">
-        <span>Cagnotte totale</span>
-        <span class="board__pool-value tnum">{{ board.total }} jetons</span>
-    </p>
+    {% if not settled and market.status.value != 'voided' %}
+        <p class="board__pool">
+            <span>Cagnotte totale</span>
+            <span class="board__pool-value tnum">{{ board.total }} jetons</span>
+        </p>
+    {% endif %}
 </div>

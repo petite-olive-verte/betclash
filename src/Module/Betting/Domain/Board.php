@@ -64,6 +64,16 @@ final readonly class Board
         return $this->odds->payout($outcomeId, $stake);
     }
 
+    /**
+     * Le gain qu'on affiche sur le ticket, **en comptant la mise qu'on
+     * s'apprête à poser** : c'est `Odds::potentialPayout()`, que le ticket
+     * refait en direct à chaque chiffre tapé (#162).
+     */
+    public function potentialPayout(string $outcomeId, int $stake): int
+    {
+        return $this->odds->potentialPayout($outcomeId, $stake);
+    }
+
     /** Ce camp est-il de ce tableau ? — la question que `row()` pose en levant. */
     public function has(string $outcomeId): bool
     {

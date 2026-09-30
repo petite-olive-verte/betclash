@@ -6,134 +6,269 @@
     {{ include('realtime/_subscription.html.twig') }}
 
     {% set open = market.acceptsBets %}
+    {% set status = market.status.value %}
+    {% set subject = teamMatch ? 'match' : 'duel' %}
     {# Le registre du badge suit l'état du marché ; son libellé vient du domaine. #}
     {% set badges = {'open': 'live', 'closed': 'info', 'settled': 'gold', 'voided': 'quiet'} %}
+    {% set canBet = open and not mine %}
+    {% set checkedRow = checked ? board.row(checked) : null %}
 
-    <main class="screen screen--market">
-        <header class="market__top">
-            {# La grille du tour arrive avec MVP-17 : le retour mène pour
-               l'instant à l'écran de la partie. #}
-            <a class="market__back" href="{{ path('player', {code: event.joinCode}) }}">‹ La partie</a>
-            <span class="wallet tnum">
-                {{ wallet }}<span class="wallet__unit">jetons</span>
-                {% if open and not mine %}<span class="wallet__cap">· max {{ allowance.remaining }}</span>{% endif %}
-            </span>
-        </header>
+    {# Artboards « Joueur · Marché ouvert », « Ticket déplié », « Ticket
+       erreur », « Marché fermé », « Marché réglé », « Marché, mon duel » (#162).
 
-        <div class="market__title">
-            <h1 class="market__duel">{{ title }}</h1>
-            <span class="badge badge--{{ badges[market.status.value] }}">
-                {%- if open %}<span class="badge__dot"></span>{% endif -%}
-                {{ market.status.label }}
-            </span>
-        </div>
+       Le contrôleur « slip » tient ce qui est propre au lecteur : la tuile
+       choisie, le camp verrouillé, et les chiffres du ticket — gain potentiel,
+       perte, solde après mise — refaits en direct à chaque chiffre tapé. Sans
+       JavaScript, la page reste entière : la tuile est le `<label>` du camp, le
+       tiroir est un `<details>`, et le serveur rend les chiffres du montant
+       par défaut. #}
+    <main class="screen screen--market{{ canBet ? ' screen--slip' }}"
+          {{ stimulus_controller('slip', {wallet: wallet, cap: allowance.remaining, subject: subject}) }}>
+        <div class="market__body">
+            <header class="market__top">
+                <a class="market__back" href="{{ path('player_round', {code: event.joinCode}) }}">‹ {{ teamMatch ? 'La grille' : 'Duels du tour' }}</a>
+                {# La `BalancePill` du design system, et son plafond par pari
+                   quand on peut encore parier. #}
+                <span class="wallet tnum">
+                    {{ wallet }}<span class="wallet__unit">jetons</span>
+                    {% if canBet %}<span class="wallet__cap">· max {{ allowance.remaining }}/pari</span>{% endif %}
+                </span>
+            </header>
 
-        {# Les tuiles se grisent pour un joueur du duel, et le fragment poussé
-           n'en sait rien : la nuance tient sur cette enveloppe, que Mercure ne
-           remplace pas. #}
-        <div class="board-holder{{ mine ? ' board-holder--mine' }}">
-            {{ include('market/_odds.html.twig') }}
-        </div>
-
-        {% if market.status.value == 'closed' %}
-            <p class="band">Paris fermés — dernières cotes</p>
-        {% elseif market.status.value == 'voided' %}
-            <p class="band band--void">Remboursé : {{ market.voidReason }}</p>
-        {% endif %}
-
-        {% if mine %}
-            {# Le marché d'un match du dimanche ne se dit pas « ton duel » :
-               le joueur refusé n'est pas sur le terrain, il est dans l'équipe
-               de ceux qui y sont. Aucun artboard « Joueur · Marché, match
-               d'équipe » n'existe : la formulation est dérivée de celle du
-               duel plutôt qu'inventée (design/README.md). #}
-            <p class="card__note">
-                {% if teamMatch %}
-                    C'est le match de ton équipe : tu ne paries pas dessus.<br>
-                    <span class="card__note-strong">Va plutôt les encourager.</span>
-                {% else %}
-                    Tu ne paries pas sur ton propre duel.<br>
-                    <span class="card__note-strong">Va plutôt gagner tes manches.</span>
-                {% endif %}
-            </p>
-        {% elseif open %}
-            <form class="slip" method="post" action="{{ path('market_bet', {code: event.joinCode, id: market.id}) }}"
-                  {{ stimulus_controller('stake') }}>
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
-
-                {# On parie sur quelqu'un, on ne parie pas sur les deux : dès
-                   qu'un camp est tenu, les autres se verrouillent ici — sur le
-                   bulletin, jamais sur le tableau des cotes, que Mercure
-                   repousse tel quel à toute la salle (MVP-10b). Le camp coché
-                   est décidé par le contrôleur. #}
-                <fieldset class="slip__camps">
-                    <legend class="card__eyebrow">Ta sélection</legend>
-                    {% for row in board.rows %}
-                        {% set locked = not commitment.allows(row.outcomeId) %}
-                        <input class="segment__radio" type="radio" name="outcome" id="camp-{{ row.outcomeId }}"
-                               value="{{ row.outcomeId }}"{{ checked == row.outcomeId ? ' checked' }}{{ locked ? ' disabled' }}>
-                        <label class="segment__choice" for="camp-{{ row.outcomeId }}">
-                            {{ row.label }}
-                            <span class="tnum segment__odds">{{ row.hasOdds ? row.decimal|number_format(2, ',', ' ') : '—' }}</span>
-                        </label>
-                    {% endfor %}
-                </fieldset>
-
-                {# Le camp tenu, dit avant l'essai. Quand la montrer est au
-                   contrôleur : l'écran ne décide pas de la nature d'un refus. #}
-                {% if campNotice %}
-                    <p class="slip__locked">{{ campNotice }}</p>
-                {% endif %}
-
-                <div class="slip__amount">
-                    <input class="slip__input tnum" type="number" inputmode="numeric" name="amount" min="1"
-                           step="1" value="{{ amount ?? 10 }}" aria-label="Mise en jetons"
-                           {{ stimulus_target('stake', 'amount') }}>
-                    {% for shortcut in [5, 10] %}
-                        <button class="slip__quick" type="button"
-                                {{ stimulus_action('stake', 'fill') }} data-stake-value-param="{{ shortcut }}">{{ shortcut }}</button>
-                    {% endfor %}
-                    <button class="slip__quick" type="button"
-                            {{ stimulus_action('stake', 'fill') }} data-stake-value-param="{{ allowance.remaining }}">max</button>
+            <div class="market__heading">
+                <div class="market__title">
+                    <h1 class="market__duel">{{ title }}</h1>
+                    <span class="badge badge--{{ badges[status] }}">
+                        {%- if open %}<span class="badge__dot"></span>{% endif -%}
+                        {{ market.status.label }}
+                    </span>
                 </div>
-
-                <p class="slip__line tnum">
-                    <span>Plafond restant sur ce {{ teamMatch ? 'match' : 'duel' }}</span>
-                    <span class="slip__line-value">{{ allowance.remaining }} jeton{{ allowance.remaining > 1 ? 's' }} max</span>
-                </p>
-
-                {% if error %}
-                    <p class="slip__error">{{ error }}</p>
+                {% if headline %}
+                    {% set duel = headline.duel %}
+                    <p class="market__meta tnum">
+                        {%- if status == 'settled' and market.winningOutcome -%}
+                            {{ market.winningOutcome.label }} gagne {{ max(duel.scoreA, duel.scoreB) }} – {{ min(duel.scoreA, duel.scoreB) }}
+                            {%- if headline.round.game %} · {{ headline.round.game }}{% endif %}
+                        {%- else -%}
+                            {{ headline.round.game ?? 'Jeu à venir' }} · Tour {{ headline.round.number }}
+                            {%- if duel.scoreA + duel.scoreB > 0 %} · {{ duel.scoreA }} – {{ duel.scoreB }} en manches{% endif %}
+                        {%- endif -%}
+                    </p>
                 {% endif %}
+            </div>
 
-                <button class="button" type="submit">Miser</button>
-            </form>
-        {% endif %}
+            {# Les tuiles se grisent pour un joueur du duel, et le fragment poussé
+               n'en sait rien : la nuance tient sur cette enveloppe, que Mercure ne
+               remplace pas. #}
+            <div class="board-holder{{ mine ? ' board-holder--mine' }}">
+                {{ include('market/_odds.html.twig') }}
+            </div>
 
-        {% if bets is not empty %}
-            <section class="mine">
-                <h2 class="card__eyebrow">Mes mises</h2>
-                {% for bet in bets %}
-                    <div class="mine__row">
-                        <span class="mine__what tnum">
-                            {{ bet.amount }} sur {{ bet.outcome.label }}
-                            <span class="mine__status">{{ bet.status.label }}</span>
-                        </span>
-                        {% if bet.status.value == 'active' %}
-                            <span class="mine__gain tnum">gain potentiel {{ board.payout(bet.outcome.id.toRfc4122, bet.amount) }}</span>
-                            {% if open %}
-                                <form method="post" action="{{ path('market_withdraw', {code: event.joinCode, id: market.id}) }}">
-                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
-                                    <input type="hidden" name="bet" value="{{ bet.id }}">
-                                    <button class="mine__withdraw" type="submit">Retirer</button>
-                                </form>
+            {% if status == 'closed' %}
+                <p class="band">Paris fermés — dernières cotes</p>
+            {% elseif status == 'voided' %}
+                <p class="band band--void">Remboursé : {{ market.voidReason }} — les mises sont rendues.</p>
+            {% endif %}
+
+            {% if mine %}
+                {# Le marché d'un match du dimanche ne se dit pas « ton duel » :
+                   le joueur refusé n'est pas sur le terrain, il est dans l'équipe
+                   de ceux qui y sont. Aucun artboard « Joueur · Marché, match
+                   d'équipe » n'existe : la formulation est dérivée de celle du
+                   duel plutôt qu'inventée (design/README.md). #}
+                <p class="card__note">
+                    {% if teamMatch %}
+                        C'est le match de ton équipe : tu ne paries pas dessus.<br>
+                        <span class="card__note-strong">Va plutôt les encourager.</span>
+                    {% else %}
+                        Tu ne paries pas sur ton propre duel.<br>
+                        <span class="card__note-strong">Va plutôt gagner tes manches — <a href="{{ path('player', {code: event.joinCode}) }}">ton duel</a> t'attend.</span>
+                    {% endif %}
+                </p>
+            {% endif %}
+
+            {# Mes mises, hors du ticket : quand on ne peut plus parier. Ouvert,
+               elles vivent dans le tiroir, sous le bouton « Miser ». #}
+            {% if not canBet and bets is not empty %}
+                {% if status == 'settled' %}
+                    <section class="card mine mine--result">
+                        <h2 class="card__eyebrow">Ton résultat</h2>
+                        {% for bet in bets %}
+                            <div class="mine__row">
+                                <span class="mine__what tnum">
+                                    Mise {{ bet.amount }} sur {{ bet.outcome.label }}
+                                    {% if bet.status.value in ['won', 'lost'] %}@ {{ board.row(bet.outcome.id.toRfc4122).decimal|number_format(2, ',', ' ') }}{% endif %}
+                                    {% if bet.status.value not in ['won', 'lost'] %}<span class="mine__status">{{ bet.status.label }}</span>{% endif %}
+                                </span>
+                                {% if bet.status.value == 'won' %}
+                                    <span class="mine__gain mine__gain--won tnum">+{{ bet.payout - bet.amount }} jetons</span>
+                                {% elseif bet.status.value == 'lost' %}
+                                    <span class="mine__gain mine__gain--lost tnum">−{{ bet.amount }} jetons</span>
+                                {% endif %}
+                            </div>
+                            {% if bet.status.value == 'won' %}
+                                <p class="mine__note tnum">Gain {{ bet.payout }} − mise {{ bet.amount }}. Réglé à la cote de fermeture.</p>
                             {% endif %}
-                        {% elseif bet.status.value == 'won' %}
-                            <span class="mine__gain mine__gain--won tnum">+{{ bet.payout - bet.amount }} jetons</span>
-                        {% endif %}
+                        {% endfor %}
+                    </section>
+                {% else %}
+                    <section class="mine">
+                        {% for bet in bets %}
+                            <div class="mine__row">
+                                <span class="mine__what tnum">
+                                    Ta mise : {{ bet.amount }} sur {{ bet.outcome.label }} @ {{ bet.oddsAtPlacement|number_format(2, ',', ' ') }}
+                                    <span class="mine__status">{{ bet.status.label }}</span>
+                                </span>
+                                {% if bet.status.value == 'active' %}
+                                    <span class="mine__gain mine__gain--won tnum">gain potentiel {{ board.payout(bet.outcome.id.toRfc4122, bet.amount) }}</span>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </section>
+                {% endif %}
+            {% endif %}
+
+            {% if status == 'settled' %}
+                <p class="board__pool">
+                    <span>Marché</span>
+                    <span class="market__summary tnum">
+                        {{ snapshot.paidBettors }} parieur{{ snapshot.paidBettors > 1 ? 's' }} payé{{ snapshot.paidBettors > 1 ? 's' }}
+                        · +{{ snapshot.paidTokens }} jetons distribués
+                    </span>
+                </p>
+            {% endif %}
+
+            {# « Sur ce duel » : les dernières mises posées, publiques comme au
+               mur (`MarketStake`). Le ticket de chacun reste à lui. #}
+            {% if status in ['open', 'closed'] and snapshot.lastStakes is not empty %}
+                <section class="feed">
+                    <h2 class="card__eyebrow">Sur ce {{ subject }}</h2>
+                    <ul class="feed__list">
+                        {% for stake in snapshot.lastStakes %}
+                            <li class="feed__item tnum">{{ stake.nickname }} mise {{ stake.amount }} sur {{ stake.camp }}</li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            {% endif %}
+        </div>
+
+        {% if canBet %}
+            {# Le ticket, en tiroir collé en bas (artboards « Marché ouvert » et
+               « Ticket déplié »). Un `<details>` : il s'ouvre et se ferme sans
+               JavaScript, et s'ouvre de lui-même sur un refus, pour qu'on lise
+               ce qui ne va pas. #}
+            <details class="slip"{{ error ? ' open' }} {{ stimulus_target('slip', 'sheet') }}>
+                <summary class="slip__bar">
+                    <span class="slip__grip" aria-hidden="true"></span>
+                    <span class="slip__summary tnum">
+                        1 sélection · <span {{ stimulus_target('slip', 'pickLabel') }}>{{ checkedRow ? checkedRow.label : '—' }}</span>
+                        @ <span {{ stimulus_target('slip', 'pickOdds') }}>{{ checkedRow and checkedRow.hasOdds ? checkedRow.decimal|number_format(2, ',', ' ') : '—' }}</span>
+                    </span>
+                    <span class="slip__open">Ouvrir</span>
+                </summary>
+
+                <form class="slip__form" method="post" action="{{ path('market_bet', {code: event.joinCode, id: market.id}) }}"
+                      {{ stimulus_action('slip', 'refresh', 'change') }} {{ stimulus_action('slip', 'refresh', 'input') }}>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
+
+                    {# On parie sur quelqu'un, on ne parie pas sur les deux : dès
+                       qu'un camp est tenu, les autres se verrouillent ici — sur le
+                       bulletin, jamais sur le tableau des cotes, que Mercure
+                       repousse tel quel à toute la salle (MVP-10b). Le camp coché
+                       est décidé par le contrôleur. Les boutons sont invisibles :
+                       on choisit en touchant sa tuile, qui en est le `<label>`. #}
+                    <fieldset class="slip__camps">
+                        <legend class="visually-hidden">Ton camp</legend>
+                        {% for row in board.rows %}
+                            {% set locked = not commitment.allows(row.outcomeId) %}
+                            <input class="segment__radio" type="radio" name="outcome" id="camp-{{ row.outcomeId }}"
+                                   value="{{ row.outcomeId }}" aria-label="{{ row.label }}"
+                                   {{- checked == row.outcomeId ? ' checked' }}{{ locked ? ' disabled' }}>
+                        {% endfor %}
+                    </fieldset>
+
+                    <div class="slip__head">
+                        <div>
+                            <p class="card__eyebrow">Ta sélection</p>
+                            <p class="slip__pick">
+                                <span {{ stimulus_target('slip', 'pickLabel') }}>{{ checkedRow ? checkedRow.label : '—' }}</span>
+                                <span class="slip__duel">· {{ title }}</span>
+                            </p>
+                        </div>
+                        <div class="slip__quote">
+                            <p class="slip__quote-label">cote actuelle</p>
+                            <p class="slip__odds tnum" {{ stimulus_target('slip', 'pickOdds') }}>{{ checkedRow and checkedRow.hasOdds ? checkedRow.decimal|number_format(2, ',', ' ') : '—' }}</p>
+                        </div>
                     </div>
-                {% endfor %}
-            </section>
+
+                    {# Le camp tenu, dit avant l'essai. Quand la montrer est au
+                       contrôleur : l'écran ne décide pas de la nature d'un refus. #}
+                    {% if campNotice %}
+                        <p class="slip__locked">{{ campNotice }}</p>
+                    {% endif %}
+
+                    <div class="slip__amount">
+                        <input class="slip__input tnum{{ error ? ' slip__input--error' }}" type="number" inputmode="numeric" name="amount" min="1"
+                               step="1" value="{{ stake }}" aria-label="Mise en jetons"
+                               {{ stimulus_target('slip', 'amount') }}>
+                        {% for shortcut in [5, 10] %}
+                            <button class="slip__quick" type="button"
+                                    {{ stimulus_action('slip', 'fill') }} data-slip-value-param="{{ shortcut }}">{{ shortcut }}</button>
+                        {% endfor %}
+                        <button class="slip__quick" type="button"
+                                {{ stimulus_action('slip', 'fill') }} data-slip-value-param="{{ allowance.remaining }}">max</button>
+                    </div>
+
+                    <p class="slip__line tnum">
+                        <span>Plafond restant sur ce {{ subject }}</span>
+                        <span class="slip__line-value">{{ allowance.remaining }} jeton{{ allowance.remaining > 1 ? 's' }} max</span>
+                    </p>
+
+                    {% if error %}
+                        <p class="slip__error">{{ error }}</p>
+                    {% endif %}
+                    {# Ce que le ticket voit avant l'envoi : un montant hors du
+                       plafond ou du solde. Le serveur garde le dernier mot. #}
+                    <p class="slip__error" hidden {{ stimulus_target('slip', 'problem') }}></p>
+
+                    <div class="slip__gain">
+                        <div class="slip__gain-text">
+                            <p class="slip__gain-label">Gain potentiel <span class="slip__gain-hint">· cote actuelle</span></p>
+                            <p class="slip__loss tnum" {{ stimulus_target('slip', 'loss') }}>
+                                {%- if checkedRow %}Si {{ checkedRow.label }} perd : −{{ stake }} jetons{% endif -%}
+                            </p>
+                        </div>
+                        <p class="slip__potential tnum"><span {{ stimulus_target('slip', 'potential') }}>{{ potential ?? '—' }}</span> jetons</p>
+                    </div>
+
+                    <p class="slip__line tnum">
+                        <span>Solde après mise</span>
+                        <span class="slip__line-value"><span {{ stimulus_target('slip', 'after') }}>{{ wallet - stake }}</span> jetons</span>
+                    </p>
+
+                    <button class="button" type="submit" {{ stimulus_target('slip', 'submit') }}>Miser {{ stake }}</button>
+                </form>
+
+                {% if bets is not empty %}
+                    <div class="mine">
+                        {% for bet in bets %}
+                            <div class="mine__row">
+                                <span class="mine__what tnum">
+                                    {% if bet.status.value == 'active' %}Mise active : {% endif %}{{ bet.amount }} sur {{ bet.outcome.label }} @ {{ bet.oddsAtPlacement|number_format(2, ',', ' ') }}
+                                    <span class="mine__status">{{ bet.status.label }}</span>
+                                </span>
+                                {% if bet.status.value == 'active' %}
+                                    <form class="mine__action" method="post" action="{{ path('market_withdraw', {code: event.joinCode, id: market.id}) }}">
+                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('market') }}">
+                                        <input type="hidden" name="bet" value="{{ bet.id }}">
+                                        <button class="mine__withdraw" type="submit">Retirer</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </details>
         {% endif %}
     </main>
 {% endblock %}

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Module\Betting\Service;
 
+use App\Module\Betting\Domain\MarketStatus;
 use App\Module\Betting\Domain\Odds;
+use App\Module\Betting\Entity\Bet;
 use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Repository\BetRepository;
 use App\Module\Betting\Repository\LedgerEntryRepository;
@@ -22,6 +24,13 @@ use Symfony\Component\Uid\Uuid;
  * ADR-024). La règle vit sur `Entity\Bet` ; ici on l'applique, et c'est le
  * seul calcul de cagnotte du module — la cote affichée et celle qui paie en
  * sortent toutes deux, donc l'écran et la caisse ne peuvent pas diverger.
+ *
+ * Un marché **réglé** garde sa cote de fermeture (#162). Au règlement, chaque
+ * mise de la cagnotte passe `won` ou `lost` et cesse d'être « encore posée » :
+ * lire les seules actives ne laisserait que l'amorce de la maison, et la tuile
+ * du gagnant afficherait 2,00. Les mises gagnées et perdues sont exactement
+ * celles que le règlement a comptées — les tardives, elles, ont été rendues —,
+ * donc la cagnotte de la fermeture se relit sans avoir été stockée.
  */
 final readonly class MarketPools
 {
@@ -29,6 +38,25 @@ final readonly class MarketPools
         private BetRepository $bets,
         private LedgerEntryRepository $entries,
     ) {
+    }
+
+    /**
+     * Les mises qui font la cagnotte : celles encore posées et admises par le
+     * guichet, ou, sur un marché réglé, celles que le règlement a payées ou
+     * perdues.
+     *
+     * @return list<Bet>
+     */
+    private function staked(Market $market): array
+    {
+        if (MarketStatus::Settled === $market->getStatus()) {
+            return $this->bets->settled($market);
+        }
+
+        return \array_values(\array_filter(
+            $this->bets->actives($market),
+            static fn (Bet $bet): bool => $bet->countsInPool(),
+        ));
     }
 
     public function odds(Market $market): Odds
@@ -48,11 +76,7 @@ final readonly class MarketPools
             $pools[$outcome->getId()->toRfc4122()] = 0;
         }
 
-        foreach ($this->bets->actives($market) as $bet) {
-            if (!$bet->countsInPool()) {
-                continue;
-            }
-
+        foreach ($this->staked($market) as $bet) {
             $outcome = $bet->getOutcome()->getId()->toRfc4122();
             $pools[$outcome] = ($pools[$outcome] ?? 0) + $bet->getAmount();
         }
