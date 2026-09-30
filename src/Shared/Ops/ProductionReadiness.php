@@ -49,6 +49,10 @@ final readonly class ProductionReadiness
     public const array MAY_KEEP = [
         'APP_SHARE_DIR',
         'MESSENGER_TRANSPORT_DSN',
+        // Sans relais, la salle joue quand même : seuls les liens de connexion
+        // de l'organisateur ne partent pas. Un avertissement, pas un refus.
+        'MAILER_DSN',
+        'MAILER_FROM',
     ];
 
     /**
@@ -143,6 +147,12 @@ final readonly class ProductionReadiness
                     $name,
                 ));
             }
+        }
+
+        if (\str_starts_with($effective['MAILER_DSN'] ?? 'null://', 'null://')) {
+            $findings[] = ReadinessFinding::warning(
+                'MAILER_DSN ne mène nulle part : les organisateurs ne recevront pas leur lien de connexion (#169). La salle, elle, joue sans.',
+            );
         }
 
         if (null === $compiledImports) {
