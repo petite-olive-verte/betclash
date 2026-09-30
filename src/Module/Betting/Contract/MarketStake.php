@@ -22,6 +22,8 @@ final readonly class MarketStake
         public string $avatar,
         public string $camp,
         public int $amount,
+        /** Quand elle est tombée : le fil « Sur ce duel » du téléphone dit « il y a 2 min » (#162). */
+        public ?\DateTimeImmutable $placedAt = null,
     ) {
     }
 }

@@ -116,7 +116,7 @@
                         {% for bet in bets %}
                             <div class="mine__row">
                                 <span class="mine__what tnum">
-                                    Ta mise : {{ bet.amount }} sur {{ bet.outcome.label }} @ {{ bet.oddsAtPlacement|number_format(2, ',', ' ') }}
+                                    Ta mise : {{ bet.amount }} sur {{ bet.outcome.label }} @ {{ (bet.status.value == 'active' ? board.row(bet.outcome.id.toRfc4122).decimal : bet.oddsAtPlacement)|number_format(2, ',', ' ') }}
                                     <span class="mine__status">{{ bet.status.label }}</span>
                                 </span>
                                 {% if bet.status.value == 'active' %}
@@ -139,15 +139,12 @@
             {% endif %}
 
             {# « Sur ce duel » : les dernières mises posées, publiques comme au
-               mur (`MarketStake`). Le ticket de chacun reste à lui. #}
-            {% if status in ['open', 'closed'] and snapshot.lastStakes is not empty %}
+               mur (`MarketStake`). Le ticket de chacun reste à lui. La liste
+               arrive par Mercure à chaque mise ; vide, le fil se cache. #}
+            {% if status in ['open', 'closed'] %}
                 <section class="feed">
                     <h2 class="card__eyebrow">Sur ce {{ subject }}</h2>
-                    <ul class="feed__list">
-                        {% for stake in snapshot.lastStakes %}
-                            <li class="feed__item tnum">{{ stake.nickname }} mise {{ stake.amount }} sur {{ stake.camp }}</li>
-                        {% endfor %}
-                    </ul>
+                    {{ include('market/_feed.html.twig') }}
                 </section>
             {% endif %}
         </div>

@@ -431,6 +431,8 @@
 .feed__list{display:flex; flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
 .feed__item{display:flex; align-items:center; gap:var(--sp-3); font-size:var(--text-sm)}
 .feed__item::before{content:""; flex:none; width:6px; height:6px; border-radius:var(--radius-pill); background:var(--ink-jeton)}
+.feed__when{margin-left:auto; font-size:var(--text-micro); color:var(--text-faint); white-space:nowrap}
+.feed:has(.feed__list:empty){display:none}
 
 /* Mes mises, hors du ticket : une ligne par mise, la carte du marché fermé. */
 .mine{display:flex; flex-direction:column; gap:var(--sp-2)}

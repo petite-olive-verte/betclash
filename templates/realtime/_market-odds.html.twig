@@ -31,6 +31,12 @@
     {% endif %}
 {% endif %}
 
+{# Le fil « Sur ce duel » du téléphone (#162) : les dernières mises, que le
+   mur lit dans le même instantané. #}
+<turbo-stream action="replace" target="market-feed-{{ snapshot.marketId }}">
+    <template>{{ include('market/_feed.html.twig') }}</template>
+</turbo-stream>
+
 <turbo-stream action="replace" target="master-card-market-{{ snapshot.marketId }}">
     <template>{{ include('master/_card-market.html.twig', {market: snapshot}) }}</template>
 </turbo-stream>

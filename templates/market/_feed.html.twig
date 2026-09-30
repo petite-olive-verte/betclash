@@ -1,0 +1,17 @@
+{# Les dernières mises d'un marché, publiques comme au mur (`MarketStake`) :
+   le fil « Sur ce duel » du téléphone (#162, artboard « Joueur · Marché
+   ouvert »). Il part à toute la salle à chaque mise, avec le tableau des
+   cotes. La liste reste collée à ses balises quand elle est vide : c'est ce
+   que la feuille de style lit pour cacher le fil. #}
+<ul class="feed__list" id="market-feed-{{ snapshot.marketId }}">
+    {%- for stake in snapshot.lastStakes -%}
+        <li class="feed__item tnum">
+            <span>{{ stake.nickname }} mise {{ stake.amount }} sur {{ stake.camp }}</span>
+            {% if stake.placedAt %}
+                <time class="feed__when" datetime="{{ stake.placedAt|date('c') }}" {{ stimulus_controller('ago') }}>
+                    {{- ago(stake.placedAt) -}}
+                </time>
+            {% endif %}
+        </li>
+    {%- endfor -%}
+</ul>

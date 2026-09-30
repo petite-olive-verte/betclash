@@ -58,7 +58,9 @@
         <p class="board__caveat">Cote actuelle — la cote finale est celle de la fermeture du marché.</p>
     {% endif %}
 
-    {% if not settled and market.status.value != 'voided' %}
+    {# La cagnotte ne se lit que tant qu'on peut y mettre : fermée, réglée ou
+       annulée, l'artboard ne la montre plus. #}
+    {% if open %}
         <p class="board__pool">
             <span>Cagnotte totale</span>
             <span class="board__pool-value tnum">{{ board.total }} jetons</span>
