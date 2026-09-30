@@ -57,6 +57,7 @@ flowchart LR
 | **Betting** | `App\Module\Betting` | Optionnel | Ledger, cagnottes, marchés, mises, cotes, règlement, remboursement, boost, feed | `MarketOpened`, `BetPlaced`, `BetWithdrawn`, `MarketClosed`, `MarketSettled`, `MarketVoided`, `TokensCredited` | `ParticipantJoined` (cagnotte initiale), `DuelAnnounced`/`TeamMatchAnnounced` (ouvre le marché), `DuelStarted`/`TeamMatchStarted` (ferme), `DuelSettled`/`TeamMatchSettled` (règle + crédite le gain de terrain), `DuelCancelled`/`TeamMatchCancelled` (rembourse), `GameApproved`, `BestGameElected` (bonus), `EventRestarted` (rend la cagnotte de départ) |
 | **Games** | `App\Module\Games` | Optionnel | Catalogue, propositions, validation, parrains, votes 3·2·1, classement créateurs | `GameProposed`, `GameApproved`, `GameRejected`, `VoteCast`, `BestGameElected` | `EventPhaseChanged` (ouverture/fermeture du vote), `EventRestarted` (recopie le catalogue) |
 | **Titles** | `App\Module\Titles` | Optionnel | Définition des titres, calcul, cérémonie | `TitleComputed`, `TitleRevealed` | `IndividualRankingUpdated`, `TeamMatchSettled`, `MarketSettled`, `BestGameElected` |
+| **Organizer** | `App\Module\Organizer` | Toujours actif | Les pages web de l'organisateur : connexion par lien magique, mes évènements, l'assistant de création, le tableau de bord (#169 à #175, ADR-038). Le compte (`User`) vit dans Core. | — | — |
 | **Admin** | `App\Module\Admin` | Toujours actif | Litiges, annulation, pénalités, correction de score, délégation greffier, journal d'audit | `PenaltyApplied`, `ScoreCorrected` | tout (journalisation) |
 
 ### 3.1 Le contrat de module
@@ -238,6 +239,7 @@ betclash/
 │       ├── Betting/
 │       ├── Games/
 │       ├── Titles/
+│       ├── Organizer/
 │       └── Admin/
 ├── templates/                   # layouts ; les templates de module vivent dans le module
 ├── tests/

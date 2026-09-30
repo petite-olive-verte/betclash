@@ -1,0 +1,19 @@
+{% extends 'organizer/_public.html.twig' %}
+
+{% block title %}Regarde tes e-mails · BetClash{% endblock %}
+
+{% block body %}
+    <main class="organizer-sent">
+        <span class="organizer-sent__icon">{{ icon('mail', 40) }}</span>
+        <h1 class="organizer-sent__title">Regarde tes e-mails</h1>
+        <p class="organizer-sent__lede">On a envoyé un lien à <strong>{{ email }}</strong>. Ouvre-le sur cet appareil pour arriver sur tes évènements.</p>
+        <div class="organizer-sent__actions">
+            <form method="post" action="{{ path('organizer_login') }}">
+                <input type="hidden" name="email" value="{{ email }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_login') }}">
+                <button class="button button--quiet" type="submit">Renvoyer le lien</button>
+            </form>
+            <a class="button button--quiet" href="{{ path('organizer_login') }}">Changer d'adresse</a>
+        </div>
+    </main>
+{% endblock %}

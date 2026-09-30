@@ -22,4 +22,13 @@ final class HomeControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('script[type="importmap"]');
     }
+
+    #[TestDox("L'accueil mène l'organisateur à la connexion")]
+    public function testTheHomeLeadsTheOrganizerToTheLogin(): void
+    {
+        $client = self::createClient();
+        $client->request('GET', '/');
+
+        self::assertSelectorExists('a[href="/connexion"]');
+    }
 }

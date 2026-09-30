@@ -17,6 +17,8 @@ services:
       MERCURE_PUBLIC_URL: 'http://localhost:3000/.well-known/mercure'
       MERCURE_JWT_SECRET: '!ChangeThisMercureHubJWTSecretKey!'
       DEFAULT_URI: 'http://localhost:8000'
+      # Les liens de connexion de l'organisateur tombent dans Mailpit (#169).
+      MAILER_DSN: 'smtp://mailer:1025'
     depends_on:
       database:
         condition: service_healthy
@@ -53,6 +55,18 @@ services:
         cors_origins http://localhost:8000
     ports:
       - '3000:80'
+
+  # La boîte aux lettres du développement : tout e-mail parti de l'app s'y lit
+  # sur http://localhost:8026, rien ne sort vers une vraie adresse. Le port
+  # 8025 habituel de Mailpit est laissé libre pour un autre projet.
+  mailer:
+    image: axllent/mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - '8026:8025'
 
 volumes:
   database_data:

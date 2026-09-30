@@ -52,6 +52,9 @@ final class IconExtension extends AbstractExtension
         'phone' => 'smartphone',
         'watch' => 'eye',
         'guide' => 'list-checks',
+        // Les pages de l'organisateur (#169).
+        'mail' => 'mail',
+        'logout' => 'log-out',
         // Les états d'un duel, d'un tour, d'un match.
         'pending' => 'clock',
         'live' => 'circle-play',
