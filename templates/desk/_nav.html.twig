@@ -40,7 +40,19 @@
     {route: 'desk_direction', key: 'direction', label: 'Direction', icon: 'direction'},
 ] %}
 {% set tabbed = section in tabs|map(tab => tab.key) %}
+{# La prochaine étape du guide (#167), au-dessus des onglets : où qu'on soit
+   dans le desk, on sait ce qui vient. Elle mène à la section qui fait le geste,
+   et le guide entier vit en tête de Direction. #}
+{% set next = desk_guide(event).next %}
 <nav class="desk-bar" aria-label="Les sections du desk">
+    {% if next %}
+        <a class="desk-next" href="{{ next.route ? path(next.route, {code: event.joinCode}) : path('desk_direction', {code: event.joinCode}) ~ '#guide' }}">
+            <span class="desk-next__lead">{{ icon('guide', 16) }} À faire</span>
+            <span class="desk-next__label">{{ next.label }}</span>
+            {{ icon('more', 16) }}
+        </a>
+    {% endif %}
+
     {% for tab in tabs %}
         <a class="desk-bar__tab{{ tab.key == section ? ' desk-bar__tab--current' }}"
            href="{{ path(tab.route, {code: event.joinCode}) }}"

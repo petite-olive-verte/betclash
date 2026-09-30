@@ -15,6 +15,7 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\UnplayedGames;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -47,6 +48,7 @@ final class DeskRoundController extends DeskController
         private readonly GenerateRound $generateRound,
         private readonly PublishRound $publishRound,
         private readonly UnplayedGames $unplayedGames,
+        private readonly CatalogueReaderInterface $catalogue,
     ) {
         parent::__construct($events);
     }
@@ -178,6 +180,9 @@ final class DeskRoundController extends DeskController
         return $this->render('desk/rounds.html.twig', [
             'event' => $event,
             'rounds' => $this->rounds->of($event),
+            // Le nom du jeu de chaque tour déjà joué : la liste des tours le
+            // dit, comme celle du dimanche (#166).
+            'games' => $this->gameNames($event),
             'unplayed' => $this->unplayedGames->of($event),
             // Ce qui empêche de générer, dit avec les mots du refus : l'écran
             // ne réécrit pas de son côté ce que la garde sait déjà dire.
@@ -230,5 +235,19 @@ final class DeskRoundController extends DeskController
     private function slot(Event $event): string
     {
         return 'duels.preview.jokerpariable.'.$event->getId()->toRfc4122();
+    }
+
+    /**
+     * @return array<string, string> identifiant du jeu => son nom
+     */
+    private function gameNames(Event $event): array
+    {
+        $names = [];
+
+        foreach ($this->catalogue->forDuels($event) as $game) {
+            $names[$game->id->toRfc4122()] = $game->name;
+        }
+
+        return $names;
     }
 }

@@ -17,55 +17,7 @@
 
         {{ include('desk/_round-tabs.html.twig') }}
 
-        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
-
-        <div class="list">
-            {% for round in rounds %}
-                <p class="row">
-                    <span class="row__nickname">
-                        Tour {{ round.number }}{% if games[round.gameId.toRfc4122] is defined %} · {{ games[round.gameId.toRfc4122] }}{% endif %}
-                    </span>
-                    <span class="row__role">
-                        {{ round.matches|length }} match{{ round.matches|length > 1 ? 's' }} ·
-                        {{ icon(round.state.icon, 16) }} {{ round.state.label }}
-                    </span>
-                </p>
-            {% else %}
-                <p class="list__empty">{{ icon('empty', 16) }} Aucun tour d'équipes publié. Le premier t'attend.</p>
-            {% endfor %}
-        </div>
-
-        {% if rounds is not empty %}
-            <a class="desk-link" href="{{ path('desk_matches', {code: event.joinCode}) }}">{{ icon('write', 16) }} Saisir les manches, dans Les matchs ›</a>
-        {% endif %}
-
-        {% if obstacle %}
-            {# La phrase vient de la garde, pas de l'écran. Le lien qui suit
-               mène au geste qui débloque, quand il y en a un. #}
-            <p class="card__note push">{{ icon('lock', 16) }} {{ obstacle }}</p>
-            {% if not event.running and launchable %}
-                <a class="desk-link" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie, dans Direction ›</a>
-            {% endif %}
-        {% elseif preview %}
-            <a class="button push" href="{{ path('desk_team_round_preview', {code: event.joinCode}) }}">
-                Reprendre l'aperçu du tour {{ preview.number }}
-            </a>
-        {% else %}
-            <form class="push" method="post" action="{{ path('desk_team_round_generate', {code: event.joinCode}) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-
-                <label class="field">
-                    <span class="field__label">Le jeu du tour</span>
-                    <select class="field__input" name="game">
-                        {% for game in unplayed %}
-                            <option value="{{ game.id }}">{{ game.name }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-
-                <button class="button" type="submit">{{ icon('rounds', 16) }} Générer le tour {{ rounds|length + 1 }}</button>
-            </form>
-        {% endif %}
+        {{ include('desk/_rounds.html.twig', {kind: 'team', generate: 'desk_team_round_generate', resume: 'desk_team_round_preview', scoring: 'desk_matches'}) }}
 
         {{ include('desk/_nav.html.twig', {section: 'rounds'}) }}
     </main>

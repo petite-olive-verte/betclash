@@ -113,7 +113,7 @@ final class BeforeTheStartTest extends WebTestCase
         // Le chemin de sortie, et pas la tuile « Direction » que le menu
         // porte de toute façon : c'est lui qui dit quoi faire. Un lien, et
         // non un bouton — il mène au geste, il ne le fait pas (#124).
-        self::assertSelectorTextSame('main > a[href="/e/'.$this->code.'/desk/direction"]', 'Lancer la partie, dans Direction ›');
+        self::assertSelectorTextSame('.round-next a[href="/e/'.$this->code.'/desk/direction"]', 'Lancer la partie, dans Direction ›');
         self::assertSelectorNotExists('a.button[href="/e/'.$this->code.'/desk/direction"]');
     }
 

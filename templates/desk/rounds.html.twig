@@ -18,49 +18,7 @@
 
         {{ include('desk/_round-tabs.html.twig') }}
 
-        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
-
-        <div class="list">
-            {% for round in rounds %}
-                <p class="row">
-                    <span class="row__nickname">Tour {{ round.number }}</span>
-                    <span class="row__role">{{ round.duels|length }} duels · {{ icon(round.status.icon, 16) }} {{ round.status.label }}</span>
-                </p>
-            {% else %}
-                <p class="list__empty">{{ icon('empty', 16) }} Aucun tour publié. Le premier t'attend.</p>
-            {% endfor %}
-        </div>
-
-        {% if obstacle %}
-            {# La phrase vient de la garde, pas de l'écran : partie non lancée,
-               phase close, catalogue vide ou épuisé (#96, #99, #149). Le lien
-               qui suit mène au geste qui débloque, quand il y en a un. #}
-            <p class="card__note push">{{ icon('lock', 16) }} {{ obstacle }}</p>
-            {% if not event.running and launchable %}
-                <a class="desk-link" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie, dans Direction ›</a>
-            {% endif %}
-        {% elseif preview %}
-            <a class="button push" href="{{ path('desk_round_preview', {code: event.joinCode}) }}">
-                Reprendre l'aperçu du tour {{ preview.number }}
-            </a>
-        {% else %}
-            {# Un jeu, un tour : le formulaire n'a qu'un état, le choix du jeu
-               parmi ceux qui restent (#133). #}
-            <form class="push" method="post" action="{{ path('desk_round_generate', {code: event.joinCode}) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-
-                <label class="field">
-                    <span class="field__label">Le jeu du tour</span>
-                    <select class="field__input" name="game">
-                        {% for game in unplayed %}
-                            <option value="{{ game.id }}">{{ game.name }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-
-                <button class="button" type="submit">{{ icon('rounds', 16) }} Générer le tour {{ rounds|length + 1 }}</button>
-            </form>
-        {% endif %}
+        {{ include('desk/_rounds.html.twig', {kind: 'duel', generate: 'desk_round_generate', resume: 'desk_round_preview', scoring: 'desk_scoring'}) }}
 
         {{ include('desk/_nav.html.twig', {section: 'rounds'}) }}
     </main>

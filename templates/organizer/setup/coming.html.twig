@@ -1,0 +1,12 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}Nouvel évènement · BetClash{% endblock %}
+
+{% block main %}
+    <main class="organizer-page organizer-empty">
+        <span class="organizer-empty__icon">{{ icon('add', 40) }}</span>
+        <h1 class="organizer-empty__title">Nouvel évènement</h1>
+        <p class="organizer-empty__lede">L'assistant de création n'est pas encore ouvert.</p>
+        <a class="button button--quiet organizer-empty__action" href="{{ path('organizer_events') }}">Retour à mes évènements</a>
+    </main>
+{% endblock %}
