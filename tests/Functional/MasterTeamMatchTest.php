@@ -20,6 +20,7 @@ use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\CancelTeamMatch;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -42,6 +43,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class MasterTeamMatchTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private const string TOKEN = 'jeton-de-l-ecran-maitre';
 
     private KernelBrowser $client;
@@ -198,6 +201,10 @@ final class MasterTeamMatchTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event, 3);
     }
 
     /** Une manche pour le premier camp, comme le greffier la saisit. */

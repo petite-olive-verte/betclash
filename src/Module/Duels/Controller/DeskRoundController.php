@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Duels\Controller;
 
 use App\Module\Core\Domain\Launch;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Domain\Exception\InvalidRound;
@@ -32,6 +34,8 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class DeskRoundController extends DeskController
 {
+    private const string TEAM_ROUNDS = 'App\\Module\\Teams\\Controller\\DeskTeamRoundController::rounds';
+
     public function __construct(
         EventFinder $events,
         private readonly RoundRepository $rounds,
@@ -45,7 +49,12 @@ final class DeskRoundController extends DeskController
     #[Route('/e/{code}/desk', name: 'desk', requirements: ['code' => self::CODE], methods: ['GET'])]
     public function rounds(string $code, Request $request): Response
     {
-        return $this->onDesk($code, fn (Event $event): Response => $this->page($request, $event));
+        return $this->onDesk($code, fn (Event $event): Response => $this->sundayHasBegun($event)
+            // Le dimanche, la section montre les tours d'équipes (#148). Teams
+            // les rend lui-même : Duels lui passe la main par le nom de son
+            // contrôleur, sans rien importer de lui.
+            ? $this->forward(self::TEAM_ROUNDS, ['code' => $code])
+            : $this->page($request, $event));
     }
 
     #[Route('/e/{code}/desk/round', name: 'desk_round_generate', requirements: ['code' => self::CODE], methods: ['POST'])]
@@ -122,6 +131,21 @@ final class DeskRoundController extends DeskController
 
             return $this->redirectToRoute('desk', ['code' => $event->getJoinCode()->value]);
         });
+    }
+
+    /**
+     * La phase des matchs d'équipe a-t-elle été ouverte ? Active ou close, le
+     * samedi est derrière : la section est celle du dimanche.
+     */
+    private function sundayHasBegun(Event $event): bool
+    {
+        foreach ($event->getPhases() as $phase) {
+            if (PhaseKind::TeamMatches === $phase->getKind()) {
+                return PhaseStatus::Pending !== $phase->getStatus();
+            }
+        }
+
+        return false;
     }
 
     /**

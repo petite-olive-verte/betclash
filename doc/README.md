@@ -34,7 +34,7 @@
 | 1 | Tronc commun : évènement, code de partie, lobby Mercure | [05-flow-invitation.md](05-flow-invitation.md), [07-temps-reel.md](07-temps-reel.md) |
 | 2 | Ledger + marché + cotes en direct (prototype du risque n°1) | [06-paris-et-cotes.md](06-paris-et-cotes.md) |
 | 3 | Duels : machine à états, saisie greffier, rotation des adversaires | [03-flow-partie.md](03-flow-partie.md), [08-appariement-suisse.md](08-appariement-suisse.md) |
-| 4 | Équipes : draft en direct, round robin, rotation public | [03-flow-partie.md](03-flow-partie.md) |
+| 4 | Équipes : draft en direct, tours d'équipes, rotation public | [03-flow-partie.md](03-flow-partie.md) |
 | 5 | Catalogue, votes, titres, cérémonie | [03-flow-partie.md](03-flow-partie.md) |
 | 6 | Administration, audit, répétition générale | [10-securite.md](10-securite.md) |
 | 7 | **10–11 octobre 2026** : Olympiade édition 2 | — |

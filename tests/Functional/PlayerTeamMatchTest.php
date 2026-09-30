@@ -25,6 +25,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
+use App\Tests\Support\PublishesTeamRounds;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -47,6 +48,8 @@ use Symfony\Component\BrowserKit\Cookie;
  */
 final class PlayerTeamMatchTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -252,6 +255,10 @@ final class PlayerTeamMatchTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event);
     }
 
     private function market(): Market

@@ -33,6 +33,7 @@ use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Module\Teams\Service\UndoLastTeamMatchLeg;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyBus;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,6 +54,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class RecordTeamMatchLegTest extends KernelTestCase
 {
+    use PublishesTeamRounds;
+
     private Event $event;
 
     /** @var array<string, Participant> */
@@ -74,8 +77,8 @@ final class RecordTeamMatchLegTest extends KernelTestCase
 
         $this->event = self::getContainer()->get(OlympiadeFixtures::class)->load();
 
-        // Deux équipes de deux : le round robin tient en un match, et la prime
-        // se compte sur deux joueurs plutôt qu'un.
+        // Deux équipes de deux : un tour d'équipes tient en un match, et la
+        // prime se compte sur deux joueurs plutôt qu'un.
         $this->composes(['Alice', 'Malo'], ['Zoé', 'Lina']);
         $this->reachesTheTeamMatchesPhase();
 
@@ -110,7 +113,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('La manche décisive règle le match et désigne l\'équipe gagnante')]
     public function testTheDecidingLegSettlesTheMatchAndNamesTheWinningTeam(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         $match = $this->match();
         self::assertSame(TeamMatchStatus::Settled, $match->getStatus());
@@ -121,7 +124,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Chaque membre de l\'équipe gagnante touche sa prime, capitaine compris')]
     public function testEveryMemberOfTheWinningTeamGetsTheirReward(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         $reward = self::getContainer()->get(BetclashConfig::class)->betting->rewards->teamMatchWon;
 
@@ -137,7 +140,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le verdict rejoué ne paie pas deux fois')]
     public function testAReplayedVerdictDoesNotPayTwice(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         $verdict = SpyBus::of(TeamMatchSettled::class)[0];
         self::getContainer()->get(MessageBusInterface::class)->dispatch($verdict);
@@ -151,7 +154,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le marché se règle sur le camp de l\'équipe gagnante')]
     public function testTheMarketIsSettledOnTheWinningTeamCamp(): void
     {
-        $this->plays('Équipe Zoé', 'Équipe Zoé');
+        $this->plays('Équipe Zoé', 'Équipe Zoé', 'Équipe Zoé');
 
         $market = $this->market();
 
@@ -162,7 +165,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le classement par équipe est réécrit au règlement')]
     public function testTheTeamRankingIsRewrittenOnSettlement(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         $ranking = self::getContainer()->get(TeamReaderInterface::class)->ranking($this->event);
 
@@ -176,7 +179,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le bilan de chaque équipe est écrit sur sa ligne, comme MVP-20 l\'avait promis')]
     public function testEachTeamBalanceIsWrittenOnItsOwnRow(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         // `team_team.points/wins/losses` est la trace **durable** — celle
         // qu'on relit dans un `psql` le dimanche matin, et que MVP-20 avait
@@ -209,6 +212,9 @@ final class RecordTeamMatchLegTest extends KernelTestCase
         $this->records($this->match(), 'Équipe Alice');
         self::assertCount(1, $this->wallUpdates(), 'La manche saisie n\'a pas repeint le mur.');
 
+        // Le match se gagne en trois manches (#148) : la deuxième n'est pas
+        // encore décisive.
+        $this->records($this->match(), 'Équipe Alice');
         SpyHub::forget();
 
         // La manche décisive en fait bouger deux — le score, puis le classement
@@ -235,7 +241,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Une manche de plus sur un match réglé est refusée')]
     public function testOneMoreLegOnASettledMatchIsRefused(): void
     {
-        $this->plays('Équipe Alice', 'Équipe Alice');
+        $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
         $this->expectException(\App\Module\Teams\Domain\Exception\InvalidTeamMatch::class);
 
@@ -243,8 +249,8 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     }
 
     /**
-     * Le programme jusqu'au dimanche matin. C'est l'activation de la phase qui
-     * pose le round robin — le chemin de production, et le seul.
+     * Le programme jusqu'au dimanche matin, puis le premier tour d'équipes
+     * publié : c'est lui qui pose le match (#148).
      */
     private function reachesTheTeamMatchesPhase(): void
     {
@@ -257,6 +263,10 @@ final class RecordTeamMatchLegTest extends KernelTestCase
         while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
             $phases->next($this->event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($this->event);
     }
 
     /** Jouer le match jusqu'au bout, manche par manche. */

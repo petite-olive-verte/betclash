@@ -24,7 +24,7 @@ interface CatalogueReaderInterface
     /**
      * Les jeux validés qui se jouent en équipe, dans l'ordre du catalogue.
      *
-     * Le round robin y puise le jeu de chaque match (MVP-21). Le catalogue
+     * Le desk y choisit le jeu de chaque tour d'équipes (#148). Le catalogue
      * sait déjà les distinguer — `format IN (team, both)` — il ne lui manquait
      * que cette porte de sortie.
      *

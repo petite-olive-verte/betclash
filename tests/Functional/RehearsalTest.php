@@ -359,10 +359,12 @@ final class RehearsalTest extends WebTestCase
         // capitaines proposés depuis le classement, puis répartit le reste.
         $this->composesTheTeams();
 
-        // Dimanche matin : le round robin des équipes se pose tout seul à
-        // l'activation de la phase — deux équipes, donc un match.
+        // Dimanche matin : la phase s'ouvre, et rien ne se pose tout seul. Le
+        // commissaire choisit le jeu d'équipe du premier tour, relit
+        // l'aperçu et publie, comme le samedi (#148). Deux équipes, donc un
+        // match.
         $this->changesPhase("Dimanche — matchs d'équipe");
-        $this->onTheDesk();
+        $this->publishesTheFirstTeamRound();
         $crawler = $this->client->request('GET', $this->url('/desk/matches'));
 
         self::assertResponseIsSuccessful();
@@ -414,7 +416,7 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(2, $crawler->filter('#ranking-teams .ranking__row'));
 
-        // Dimanche soir : le seul match du round robin est joué, et le
+        // Dimanche soir : le seul match du tour est joué, et le
         // commissaire lit qu'il ne laisse rien en suspens avant d'appuyer.
         $this->onTheDesk();
         $crawler = $this->client->request('GET', $this->url('/desk/direction'));
@@ -939,7 +941,7 @@ final class RehearsalTest extends WebTestCase
         // annonce ce que ça coûtera au dimanche avant qu'on pose quoi que ce
         // soit (#137).
         self::assertStringContainsString(
-            '2 équipes, et 1 match',
+            '2 équipes, donc 1 match par tour du dimanche',
             \preg_replace('/\s+/u', ' ', $crawler->filter('.board-section')->first()->text()) ?? '',
         );
 
@@ -1058,6 +1060,31 @@ final class RehearsalTest extends WebTestCase
      * Le commissaire ferme la phase en cours et ouvre la suivante, en assumant
      * ce que la clôture emporte.
      */
+    /**
+     * Le geste du dimanche matin, au desk : la section Les tours propose les
+     * jeux d'équipe, on génère le tour 1, on le relit, on le publie.
+     */
+    private function publishesTheFirstTeamRound(): void
+    {
+        $this->onTheDesk();
+        $this->client->request('GET', $this->url('/desk'));
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', "0 tour d'équipes publié");
+
+        $this->client->submitForm('Générer le tour 1');
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', '1 match à la suite');
+
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.header__meta', "1 tour d'équipes publié");
+    }
+
     private function changesPhase(string $following): void
     {
         $this->onTheDesk();

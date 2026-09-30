@@ -41,8 +41,8 @@ use Symfony\Component\Uid\Uuid;
  * Trois moments la déclenchent : la **manche saisie**, qui démarre le match,
  * fait bouger le score puis rend le verdict ; l'**annulation**, qui fait
  * passer la salle au match suivant ; et l'**annonce**, mais seulement celle du
- * match que la règle élit — le round robin en annonce six d'un coup, et six
- * salves identiques ne diraient pas six choses.
+ * match que la règle élit. Un tour d'équipes en annonce plusieurs d'un coup,
+ * et des salves identiques ne diraient pas plusieurs choses.
  */
 final readonly class PlayerTeamMatchPublisher
 {

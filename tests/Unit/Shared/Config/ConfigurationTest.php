@@ -38,14 +38,17 @@ final class ConfigurationTest extends TestCase
         );
         self::assertSame(-3, $duels['fixed_match_penalty']);
 
-        // Le dimanche garde son format : la décision qui a fait passer les
-        // duels à 3 manches gagnantes (#134) ne parle que du samedi. Ce qui se
-        // règle ici est la **taille** d'une équipe, dont le nombre d'équipes se
-        // déduit de l'effectif (#137).
+        // Le dimanche se joue au format du samedi : 3 manches gagnantes, et
+        // le barème des duels ligne pour ligne (#148). Ce qui se règle ici
+        // est la **taille** d'une équipe, dont le nombre d'équipes se déduit
+        // de l'effectif (#137).
         $teams = self::section($config, 'teams');
         self::assertSame(4, $teams['size']);
-        self::assertSame(2, $teams['legs_to_win']);
-        self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $teams['points']);
+        self::assertSame(3, $teams['legs_to_win']);
+        self::assertSame(
+            ['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0],
+            $teams['points'],
+        );
 
         $betting = self::section($config, 'betting');
         self::assertSame(100, $betting['starting_tokens']);
@@ -91,8 +94,11 @@ final class ConfigurationTest extends TestCase
         );
 
         $teams = self::section($config, 'teams');
-        self::assertSame(2, $teams['legs_to_win']);
-        self::assertSame(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0], $teams['points']);
+        self::assertSame(3, $teams['legs_to_win']);
+        self::assertSame(
+            ['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0],
+            $teams['points'],
+        );
 
         self::assertSame(0.20, self::section($config, 'betting')['max_stake_ratio']);
         self::assertCount(5, self::section($config, 'titles'));
@@ -144,6 +150,11 @@ final class ConfigurationTest extends TestCase
         yield "barème d'équipe écrit pour un autre format" => [self::edition(['teams' => [
             'legs_to_win' => 3,
             'points' => ['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0],
+        ]])];
+        // Les deux journées partagent un format, pas une section : le
+        // dimanche se valide toujours contre la sienne.
+        yield "format d'équipe changé sans son barème" => [self::edition(['teams' => [
+            'legs_to_win' => 2,
         ]])];
     }
 

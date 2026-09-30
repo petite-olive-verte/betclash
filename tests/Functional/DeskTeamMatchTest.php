@@ -19,6 +19,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Tests\Support\PublishesTeamRounds;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -38,6 +39,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskTeamMatchTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private const string PASSWORD = 'change-moi';
 
     private const string MASTER_TOKEN = 'jeton-de-l-ecran-maitre';
@@ -124,16 +127,17 @@ final class DeskTeamMatchTest extends WebTestCase
     public function testTheDecidingLegGoesThroughAScreenThatSaysWhatItCommits(): void
     {
         $this->records('Équipe Alice');
+        $this->records('Équipe Alice');
 
-        // Deuxième manche gagnante : le bouton devient un lien vers la
-        // confirmation, parce qu'il figerait des points, des jetons et le
+        // Troisième manche gagnante (#148) : le bouton devient un lien vers
+        // la confirmation, parce qu'il figerait des points, des jetons et le
         // marché de toute la salle.
         $this->client->request('GET', $this->sheet());
         $this->client->click($this->client->getCrawler()->selectLink('Manche pour')->link());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.verdict__who', 'Équipe Alice gagne');
-        self::assertSelectorTextContains('.verdict__score', '2 – 0');
+        self::assertSelectorTextContains('.verdict__score', '3 – 0');
         self::assertSelectorTextContains('.verdict__meta', '+4 pts');
         self::assertSelectorTextContains('.verdict__meta', '+10 jetons à chaque joueur de l\'équipe');
     }
@@ -141,6 +145,7 @@ final class DeskTeamMatchTest extends WebTestCase
     #[TestDox('Confirmer règle le match, et la feuille annonce le vainqueur')]
     public function testConfirmingSettlesTheMatchAndTheSheetAnnouncesTheWinner(): void
     {
+        $this->records('Équipe Alice');
         $this->records('Équipe Alice');
         $this->records('Équipe Alice');
 
@@ -236,6 +241,7 @@ final class DeskTeamMatchTest extends WebTestCase
     #[TestDox('Un match réglé fait apparaître le classement par équipe, sur le téléphone et sur le mur')]
     public function testASettledMatchBringsTheTeamRankingToThePhoneAndTheWall(): void
     {
+        $this->records('Équipe Alice');
         $this->records('Équipe Alice');
         $this->records('Équipe Alice');
 
@@ -357,6 +363,10 @@ final class DeskTeamMatchTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event);
     }
 
     private function event(): Event

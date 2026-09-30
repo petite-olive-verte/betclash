@@ -15,8 +15,8 @@ use Symfony\Component\Messenger\Attribute\AsMessageHandler;
  * Le coup d'envoi d'un match d'équipe ferme le guichet
  * (doc/06-paris-et-cotes.md §2).
  *
- * Les six marchés du round robin s'ouvrent ensemble à la génération ; ils se
- * ferment un par un, à la première manche de leur match. Un match sans marché
+ * Les marchés d'un tour d'équipes s'ouvrent ensemble à sa publication (#148) ;
+ * ils se ferment un par un, à la première manche de leur match. Un match sans marché
  * ne fait rien : ce n'est pas un incident, c'est une partie où l'on ne parie
  * pas.
  */

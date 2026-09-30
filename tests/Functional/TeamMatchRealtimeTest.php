@@ -23,6 +23,7 @@ use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\CancelTeamMatch;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -44,6 +45,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class TeamMatchRealtimeTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -173,6 +176,10 @@ final class TeamMatchRealtimeTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event, 3);
     }
 
     /** Un duel de samedi joué jusqu'au verdict, et le pseudo de son vainqueur. */

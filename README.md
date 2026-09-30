@@ -138,7 +138,7 @@ cinq téléphones sur le réseau de la salle. Comptez une heure.
 | 14 | les 5 | téléphone | classer trois jeux | on ne vote pas pour le sien |
 | 15 | commissaire | desk · Direction | clôturer le scrutin | le dépouillement tombe ; le parrain élu touche +50 |
 | 16 | commissaire | desk · Équipes | « Former les équipes », puis placer les restants | les capitaines viennent du classement ; « 0 joueur encore sans équipe » |
-| 17 | commissaire | desk · Direction | ouvrir la phase des matchs | le round robin est déjà généré, rien à calculer |
+| 17 | commissaire | desk · Direction, puis Les tours | ouvrir la phase des matchs, puis générer et publier le tour 1 | rien ne se pose à l'ouverture ; l'aperçu nomme les matchs, la publication ouvre leurs marchés |
 | 18 | les non-joueurs | téléphone | miser sur le match qui passe | les membres des deux camps ne sont pas invités |
 | 19 | greffier | desk · Matchs | saisir les manches | même écran que les duels ; chaque vainqueur touche sa prime |
 | 20 | les 5 | téléphone | second scrutin, puis clôture | le parrain du jeu élu du dimanche est payé |

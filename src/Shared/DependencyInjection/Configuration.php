@@ -101,19 +101,18 @@ final class Configuration implements ConfigurationInterface
                         // (#137). Ce que le fichier règle ici n'est que la
                         // valeur proposée au commissaire.
                         ->integerNode('size')->min(2)->defaultValue(4)->end()
-                        ->integerNode('legs_to_win')->min(1)->defaultValue(2)->end()
-                        // Le barème du dimanche. doc/13-tickets.md §2 ne le
-                        // montre pas, et doc/03-flow-partie.md §8 départage
-                        // pourtant l'*Équipe championne* par des points que
-                        // rien d'autre ne produirait. Il ne suit plus celui des
-                        // duels depuis #134 : le samedi se joue en 3 manches
-                        // gagnantes, le dimanche en 2, et chaque barème se
+                        ->integerNode('legs_to_win')->min(1)->defaultValue(3)->end()
+                        // Le barème du dimanche. doc/03-flow-partie.md §8
+                        // départage l'*Équipe championne* par des points que
+                        // rien d'autre ne produirait. Il vaut celui des duels
+                        // depuis #148, où le dimanche a pris le format du
+                        // samedi, mais il reste le sien : chaque barème se
                         // valide contre le `legs_to_win` de sa propre section.
                         ->arrayNode('points')
                             ->normalizeKeys(false)
                             ->useAttributeAsKey('score')
                             ->integerPrototype()->end()
-                            ->defaultValue(['2-0' => 4, '2-1' => 3, '1-2' => 1, '0-2' => 0])
+                            ->defaultValue(['3-0' => 4, '3-1' => 3, '3-2' => 3, '2-3' => 1, '1-3' => 1, '0-3' => 0])
                             ->validate()
                                 ->ifTrue(static fn (array $points): bool => [] === $points)
                                 ->thenInvalid('Le barème ne peut pas être vide.')

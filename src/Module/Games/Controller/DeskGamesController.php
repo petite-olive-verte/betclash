@@ -16,6 +16,7 @@ use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\AddGame;
 use App\Module\Games\Service\ApproveGame;
 use App\Module\Games\Service\CatalogueOutlook;
+use App\Module\Games\Service\CatalogueWindow;
 use App\Module\Games\Service\RetireGame;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,11 +32,13 @@ use Symfony\Component\Uid\Uuid;
  * de terminal. C'est ici qu'un ami arrivé avec un jeu sous le bras entre au
  * catalogue, et que son parrain touche ses 10 jetons.
  *
- * **Avant le lancement seulement.** Le catalogue est l'entrée de l'appariement
- * et la portée des scrutins : une fois la partie lancée il ne bouge plus sous
- * eux, et l'écran devient une liste. La règle vit dans `AddGame`, `ApproveGame`
- * et `RetireGame` — l'écran n'en montre que la conséquence, en retirant les
- * gestes qu'il ne peut plus offrir (doc/01-architecture.md §3.3 : un contrôleur
+ * **Avant le lancement, et pour les jeux d'équipe le dimanche.** Le catalogue
+ * est l'entrée de l'appariement et la portée des scrutins : une fois la partie
+ * lancée il ne bouge plus sous eux, sauf un jeu d'équipe tant que la phase du
+ * dimanche est ouverte et qu'aucun tour d'équipes n'est publié (#148). La règle
+ * vit dans `CatalogueWindow`, que `AddGame`, `ApproveGame` et `RetireGame`
+ * posent tous les trois. L'écran n'en montre que la conséquence, en retirant
+ * les gestes qu'il ne peut plus offrir (doc/01-architecture.md §3.3 : un contrôleur
  * reçoit, valide la forme, délègue, affiche).
  *
  * Retirer est un statut, jamais une suppression, et se défait depuis la liste
@@ -54,6 +57,7 @@ final class DeskGamesController extends AbstractController
         private readonly AddGame $add,
         private readonly ApproveGame $approve,
         private readonly RetireGame $retire,
+        private readonly CatalogueWindow $window,
     ) {
     }
 
@@ -173,19 +177,37 @@ final class DeskGamesController extends AbstractController
      */
     private function page(Event $event, ?string $error = null, ?array $draft = null): Response
     {
-        // Une seule écriture de la règle, la même que celle des services : la
-        // partie est ouverte, ou l'écran n'offre plus de geste (ADR-017).
-        $open = EventStatus::Open === $event->getStatus();
+        // Une seule écriture de la règle, la même que celle des services :
+        // `CatalogueWindow` dit quel format peut encore bouger, et l'écran
+        // n'offre que les gestes qui passeront (ADR-017, ADR-029).
+        $formats = \array_values(\array_filter(
+            GameFormat::cases(),
+            fn (GameFormat $format): bool => $this->window->isOpenFor($event, $format),
+        ));
+        $catalogue = $this->games->catalogue($event);
+        $retired = $this->games->retired($event);
+        $movable = [];
+
+        foreach ([...$catalogue, ...$retired] as $game) {
+            $movable[$game->getId()->toRfc4122()] = \in_array($game->getFormat(), $formats, true);
+        }
 
         return $this->render('desk/games.html.twig', [
             'event' => $event,
-            'catalogue' => $this->games->catalogue($event),
-            'retired' => $this->games->retired($event),
+            'catalogue' => $catalogue,
+            'retired' => $retired,
+            // Les jeux que le desk peut encore retirer ou remettre.
+            'movable' => $movable,
+            // Avant le lancement, tout le catalogue se fait. Le dimanche, il
+            // ne reste que la fenêtre des jeux d'équipe.
+            'beforeLaunch' => EventStatus::Open === $event->getStatus(),
+            // Ce qui ferme le catalogue, dit avec les mots du refus. Le format
+            // « équipe » a la fenêtre la plus large : s'il est fermé, tout l'est.
+            'closedBecause' => $this->window->obstacleFor($event, GameFormat::Team),
             // Le lobby : la liste des parrains possibles. Un spectateur peut
             // parrainer, donc elle ne se confond pas avec celle des joueurs.
             'lobby' => $this->participants->lobby($event),
-            'open' => $open,
-            'formats' => GameFormat::cases(),
+            'formats' => $formats,
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :
             // l'appariement garde le sien, chiffré.

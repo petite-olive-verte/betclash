@@ -6,12 +6,10 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
-use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
-use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Domain\RankingRow;
 use App\Module\Duels\Entity\RankingSnapshot;
@@ -121,8 +119,15 @@ final class DeskTeamsTest extends WebTestCase
         $crawler = $this->client->request('GET', $this->teams().'?size=2');
         $notes = $crawler->filter('.card__note')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
 
-        // Trois équipes se rencontrent toutes une fois : trois matchs.
-        self::assertContains('3 équipes, et 3 matchs au round robin du dimanche.', $notes);
+        // Trois équipes : un match par tour, et une équipe qui se repose à
+        // chaque tour. Le nombre de tours vient du catalogue d'équipe, pas de
+        // la taille (#148).
+        self::assertContains('3 équipes, donc 1 match par tour du dimanche, et une équipe au repos à chaque tour.', $notes);
+
+        $crawler = $this->client->request('GET', $this->teams().'?size=4');
+        $notes = $crawler->filter('.card__note')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
+
+        self::assertContains('2 équipes, donc 1 match par tour du dimanche.', $notes);
     }
 
     #[TestDox('Une taille qui ne laisserait qu\'une équipe est ramenée à deux équipes')]
@@ -546,61 +551,17 @@ final class DeskTeamsTest extends WebTestCase
         self::assertNull($this->teamOf('Eva'));
     }
 
-    #[TestDox("Tant que le dimanche n'est pas ouvert, le bouton dit pourquoi il ne génère rien")]
-    public function testTheButtonSaysWhyItGeneratesNothingBeforeSunday(): void
+    #[TestDox('Une fois les équipes posées, un lien mène aux tours du dimanche, et rien ne se génère ici')]
+    public function testOnceTheTeamsArePosedALinkLeadsToTheSundayRoundsAndNothingIsGeneratedHere(): void
     {
         $this->forms('Alice', 'Bob', 'Chloé');
 
         $this->client->request('GET', $this->teams());
-        $this->client->submitForm('Générer les matchs');
 
-        // Les équipes se saisissent le samedi soir : générer maintenant
-        // ouvrirait six marchés pour la nuit (MVP-21).
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'n\'est pas ouverte');
-    }
-
-    #[TestDox('Une fois le dimanche ouvert, un lien mène à la saisie des matchs')]
-    public function testOnceSundayIsOpenALinkLeadsToTheMatchScoring(): void
-    {
-        $this->forms('Alice', 'Bob', 'Chloé');
-        $this->opensTheTeamMatchesPhase();
-
-        // L'activation a déjà généré : l'écran propose donc la saisie, et non
-        // plus un bouton qui poserait le round robin une seconde fois.
-        $this->client->request('GET', $this->teams());
-
-        self::assertSelectorExists('a:contains("Saisir les manches, dans Les matchs ›")');
+        // Les matchs naissent tour par tour, dans la section Les tours, une
+        // fois le dimanche ouvert (#148). Plus de bouton de rattrapage.
+        self::assertSelectorExists('a:contains("Générer les tours du dimanche, dans Les tours ›")');
         self::assertSelectorNotExists('button:contains("Générer les matchs")');
-    }
-
-    #[TestDox('Le commissaire en retard rattrape la génération depuis les équipes')]
-    public function testALateCommissionerCatchesUpFromTheTeamsTab(): void
-    {
-        // Il a lancé le dimanche avant d'avoir saisi les équipes : rien n'a été
-        // généré, et le bouton est là pour ça.
-        $this->opensTheTeamMatchesPhase();
-        $this->forms('Alice', 'Bob', 'Chloé');
-
-        $this->client->request('GET', $this->teams());
-        $this->client->submitForm('Générer les matchs');
-
-        self::assertResponseRedirects('/e/'.$this->code.'/desk/matches');
-    }
-
-    /** Le programme jusqu'au dimanche matin. */
-    private function opensTheTeamMatchesPhase(): void
-    {
-        $event = $this->event();
-        $phases = self::getContainer()->get(ChangePhase::class);
-
-        // La partie est déjà lancée depuis la mise en place (#96) : ici on ne
-        // fait que dérouler le programme jusqu'au dimanche.
-        self::startTheGame($event);
-
-        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
-            $phases->next($event);
-        }
     }
 
     /**

@@ -10,14 +10,20 @@ use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Event\ParticipantJoined;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelAnnounced;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Entity\TeamMember;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -43,6 +49,7 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class ExportCommandTest extends KernelTestCase
 {
+    use PublishesTeamRounds;
     use StartsTheGame;
 
     private KernelInterface $testKernel;
@@ -90,6 +97,7 @@ final class ExportCommandTest extends KernelTestCase
         // lieu : une clé absente et une clé vide ne disent pas la même chose
         // à qui re-simule.
         self::assertSame([], $this->at('teams'));
+        self::assertSame([], $this->at('teamRounds'));
         self::assertSame([], $this->at('teamMatches'));
         self::assertSame([], $this->at('penalties'));
         self::assertSame([], $this->at('titles'));
@@ -105,6 +113,71 @@ final class ExportCommandTest extends KernelTestCase
         self::assertSame('Alice', $this->at('rounds.0.duels.0.winner'));
         self::assertCount(3, (array) $this->at('rounds.0.duels.0.legs'));
         self::assertSame(4, $this->at('rounds.0.duels.0.pointsA'));
+    }
+
+    #[TestDox('Les tours d\'équipes sortent avec leur jeu, et chaque match avec son tour et ses relaxations')]
+    public function testTeamRoundsComeOutWithTheirGameAndEachMatchWithItsRoundAndRelaxations(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        foreach ([$this->alice, $this->bob] as $seed => $captain) {
+            $team = new Team($this->event, $captain, $seed + 1);
+            $entityManager->persist($team);
+            $entityManager->persist(new TeamMember($team, $captain));
+        }
+
+        $entityManager->flush();
+
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
+            $phases->next($this->event);
+        }
+
+        // Deux équipes : le cercle n'a qu'un tour, donc le deuxième jeu les
+        // oppose à nouveau, et le match porte sa revanche.
+        [$first] = self::publishTeamRounds($this->event, 2);
+        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forTeams($this->event)[0];
+
+        self::assertCount(2, (array) $this->at('teamRounds'));
+        self::assertSame(1, $this->at('teamRounds.0.number'));
+        self::assertSame($game->id->toRfc4122(), $this->at('teamRounds.0.gameId'));
+        self::assertSame($first->getRound()?->getId()->toRfc4122(), $this->at('teamRounds.0.id'));
+
+        self::assertSame($this->at('teamRounds.0.id'), $this->at('teamMatches.0.roundId'));
+        self::assertSame([], $this->at('teamMatches.0.relaxations'));
+        self::assertSame($this->at('teamRounds.1.id'), $this->at('teamMatches.1.roundId'));
+        self::assertSame(['rematch'], $this->at('teamMatches.1.relaxations'));
+    }
+
+    #[TestDox('Un match du round robin d\'avant sort sans tour')]
+    public function testAMatchOfTheFormerRoundRobinComesOutWithoutARound(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $teams = [];
+
+        foreach ([$this->alice, $this->bob] as $seed => $captain) {
+            $teams[] = $team = new Team($this->event, $captain, $seed + 1);
+            $entityManager->persist($team);
+            $entityManager->persist(new TeamMember($team, $captain));
+        }
+
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
+            $phases->next($this->event);
+        }
+
+        // Posé d'un bloc à l'activation, avant #148 : pas de tour.
+        $phase = $this->event->getActivePhase();
+        self::assertNotNull($phase);
+        $game = self::getContainer()->get(CatalogueReaderInterface::class)->forTeams($this->event)[0];
+        $entityManager->persist(new TeamMatch($phase, 1, $teams[0], $teams[1], $game->id, 2));
+        $entityManager->flush();
+
+        self::assertSame([], $this->at('teamRounds'));
+        self::assertNull($this->at('teamMatches.0.roundId'));
+        self::assertSame([], $this->at('teamMatches.0.relaxations'));
     }
 
     #[TestDox('Les mises sortent sous leur marché')]

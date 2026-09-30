@@ -26,6 +26,7 @@ use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\ComposeTeams;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,6 +50,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class MasterFollowsTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -259,6 +262,10 @@ final class MasterFollowsTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event, 3);
     }
 
     private function firstMatch(): TeamMatch

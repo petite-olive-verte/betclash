@@ -14,6 +14,7 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\ChangePhase;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -34,6 +35,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskMenuTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     use StartsTheGame;
 
     private const string PASSWORD = 'change-moi';
@@ -305,6 +308,10 @@ final class DeskMenuTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event);
     }
 
     private function event(): Event

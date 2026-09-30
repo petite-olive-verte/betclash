@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Module\Teams\Service;
+
+use App\Module\Core\Entity\Event;
+use App\Module\Teams\Domain\Exception\InvalidTeamRound;
+use App\Module\Teams\Domain\TeamRoundPreview;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Event\TeamMatchAnnounced;
+use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Repository\TeamRoundRepository;
+use App\Shared\Config\BetclashConfig;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
+
+/**
+ * Publier l'aperçu : le tour d'équipes, son jeu et ses matchs entrent en base,
+ * et la salle l'apprend (#148, doc/03-flow-partie.md §6).
+ *
+ * C'est ici, et nulle part ailleurs, qu'un match d'équipe naît. Chacun part
+ * `announced` et emporte son `TeamMatchAnnounced` : Betting l'écoute et ouvre
+ * le marché avec l'amorce de la maison. Les marchés d'un tour s'ouvrent
+ * ensemble et se ferment un par un au coup d'envoi, comme le samedi.
+ *
+ * Tout est écrit dans une transaction : un tour à moitié publié laisserait
+ * des équipes sans match et des marchés sans sujet.
+ */
+final readonly class PublishTeamRound
+{
+    public const string GESTURE = 'de publier un tour d\'équipes';
+
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private SundayPhase $sunday,
+        private TeamRoundRepository $rounds,
+        private UnplayedTeamGames $unplayedGames,
+        private TeamRepository $teams,
+        private TeamMatchRepository $matches,
+        private BetclashConfig $config,
+        private MessageBusInterface $bus,
+    ) {
+    }
+
+    public function __invoke(Event $event, TeamRoundPreview $preview): TeamRound
+    {
+        $phase = $this->sunday->refuseUnlessOpen($event, self::GESTURE);
+
+        if ($this->rounds->lastNumber($event) >= $preview->number) {
+            throw new InvalidTeamRound(\sprintf('Le tour %d est déjà publié. Régénère l\'aperçu.', $preview->number));
+        }
+
+        // L'aperçu a vécu en session entre les deux gestes : un second onglet
+        // a pu prendre le jeu depuis qu'on l'a choisi.
+        $this->unplayedGames->refuseUnlessPlayable($event, $preview->game->id->toRfc4122());
+
+        $teams = $this->teamsById($event);
+
+        foreach ($preview->pairing->matches as $pairing) {
+            if (!isset($teams[$pairing->a], $teams[$pairing->b])) {
+                throw new InvalidTeamRound('Une équipe de l\'aperçu n\'existe plus. Régénère le tour.');
+            }
+        }
+        $legsToWin = $this->config->teams->legsToWin;
+        // L'ordre de passage se compte sur la phase, d'un tour au suivant :
+        // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
+        $played = $this->matches->lastNumber($phase);
+
+        $round = $this->entityManager->wrapInTransaction(
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played): TeamRound {
+                $round = new TeamRound($phase, $preview->number, $preview->game->id);
+                $entityManager->persist($round);
+
+                foreach ($preview->pairing->matches as $pairing) {
+                    $entityManager->persist(new TeamMatch(
+                        $phase,
+                        $played + $pairing->number,
+                        $teams[$pairing->a],
+                        $teams[$pairing->b],
+                        $preview->game->id,
+                        $legsToWin,
+                        $round,
+                        $pairing->relaxations,
+                    ));
+                }
+
+                $entityManager->flush();
+
+                return $round;
+            },
+        );
+
+        foreach ($round->getMatches() as $match) {
+            $this->bus->dispatch(new TeamMatchAnnounced(
+                $match->getId(),
+                $event->getId(),
+                $match->getTeamA()->getId(),
+                $match->getTeamA()->getName(),
+                $match->getTeamB()->getId(),
+                $match->getTeamB()->getName(),
+            ));
+        }
+
+        return $round;
+    }
+
+    /**
+     * @return array<string, Team>
+     */
+    private function teamsById(Event $event): array
+    {
+        $teams = [];
+
+        foreach ($this->teams->ofEvent($event) as $team) {
+            $teams[$team->getId()->toRfc4122()] = $team;
+        }
+
+        return $teams;
+    }
+}

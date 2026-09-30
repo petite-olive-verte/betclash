@@ -27,9 +27,11 @@ use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMatchLeg;
 use App\Module\Teams\Entity\TeamMember;
+use App\Module\Teams\Entity\TeamRound;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Repository\TeamRoundRepository;
 use App\Module\Titles\Entity\Title;
 use App\Module\Titles\Repository\TitleRepository;
 use App\Shared\Config\BetclashConfig;
@@ -63,6 +65,7 @@ final readonly class ExportEvent
         private TeamRepository $teams,
         private TeamMemberRepository $teamMembers,
         private TeamMatchRepository $teamMatches,
+        private TeamRoundRepository $teamRounds,
         private TitleRepository $titles,
     ) {
     }
@@ -81,6 +84,7 @@ final readonly class ExportEvent
             'games' => \array_map($this->game(...), $this->games->findBy(['event' => $event], ['id' => 'ASC'])),
             'rounds' => \array_map($this->round(...), $this->rounds->of($event)),
             'teams' => $this->teams($event),
+            'teamRounds' => \array_map($this->teamRound(...), $this->teamRounds->of($event)),
             'teamMatches' => \array_map($this->teamMatch(...), $this->teamMatches->findBy(['event' => $event], ['number' => 'ASC'])),
             'markets' => \array_map($this->market(...), $this->markets->findBy(['event' => $event], ['id' => 'ASC'])),
             'ledger' => \array_map($this->entry(...), $this->ledger->findBy(['event' => $event], ['id' => 'ASC'])),
@@ -280,13 +284,32 @@ final readonly class ExportEvent
     }
 
     /**
+     * Un tour d'équipes (#148). Ses matchs sortent à plat, sous `teamMatches`,
+     * et le nomment : un match du round robin d'avant n'a pas de tour.
+     *
+     * @return array<string, mixed>
+     */
+    private function teamRound(TeamRound $round): array
+    {
+        return [
+            'id' => $round->getId()->toRfc4122(),
+            'number' => $round->getNumber(),
+            'phaseId' => $round->getPhase()->getId()->toRfc4122(),
+            'gameId' => $round->getGameId()->toRfc4122(),
+            'publishedAt' => $round->getPublishedAt()->format(\DATE_ATOM),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function teamMatch(TeamMatch $match): array
     {
         return [
             'id' => $match->getId()->toRfc4122(),
+            'roundId' => $match->getRound()?->getId()->toRfc4122(),
             'number' => $match->getNumber(),
+            'relaxations' => $match->getRelaxations(),
             'status' => $match->getStatus()->value,
             'teamA' => $match->getTeamA()->getName(),
             'teamB' => $match->getTeamB()->getName(),

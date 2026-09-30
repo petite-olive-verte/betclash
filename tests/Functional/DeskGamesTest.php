@@ -9,6 +9,7 @@ use App\Module\Betting\Domain\LedgerKind;
 use App\Module\Betting\Entity\LedgerEntry;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\LedgerEntryRepository;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
@@ -18,11 +19,16 @@ use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamMember;
+use App\Module\Teams\Service\GenerateTeamRound;
+use App\Module\Teams\Service\PublishTeamRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * L'onglet « Les jeux » du desk (MVP-23b, #98).
@@ -337,6 +343,94 @@ final class DeskGamesTest extends WebTestCase
         self::assertSelectorTextContains('.field__error', 'La partie est lancée');
         self::assertNull(self::getContainer()->get(GameRepository::class)
             ->named($this->event(), 'Ricochets de bouchon'));
+    }
+
+    #[TestDox("Le dimanche, avant le premier tour d'équipes, la page propose d'ajouter un jeu d'équipe, et lui seul")]
+    public function testOnSundayBeforeTheFirstTeamRoundThePageOffersToAddATeamGameOnly(): void
+    {
+        $this->opensSunday();
+
+        $crawler = $this->client->request('GET', $this->games());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('button:contains("Ajouter au catalogue")');
+        // Le catalogue des duels est figé depuis le lancement : le formulaire
+        // n'offre que le format qui peut encore entrer.
+        self::assertSame(
+            ['En équipe'],
+            $crawler->filter('select[name="format"] option')->each(static fn (Crawler $option): string => \trim($option->text())),
+        );
+        self::assertSelectorTextContains('.header__meta', 'Un jeu d\'équipe s\'ajoute encore, jusqu\'au premier tour d\'équipes publié.');
+    }
+
+    #[TestDox("Le dimanche, un jeu d'équipe ajouté au desk entre au catalogue et se retire ; un jeu « les deux » ne se retire pas")]
+    public function testOnSundayATeamGameAddedAtTheDeskEntersTheCatalogueAndCanBeRetired(): void
+    {
+        $this->opensSunday();
+
+        $this->adds(['name' => 'Tir à la corde', 'format' => 'team', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+
+        self::assertResponseRedirects($this->games());
+        self::assertSame(GameFormat::Team, $this->game('Tir à la corde')->getFormat());
+        self::assertSame(10, $this->rewardOf('Chloé'));
+
+        $this->client->request('GET', $this->games());
+
+        // Un seul geste de retrait à l'écran : celui du jeu d'équipe. Les jeux
+        // « les deux » des fixtures n'en ont pas.
+        self::assertSelectorExists('button:contains("Retirer Tir à la corde")');
+        self::assertSelectorNotExists('button:contains("Retirer Mölkky")');
+
+        $this->retires('Tir à la corde');
+
+        self::assertSame(GameStatus::Retired, $this->game('Tir à la corde')->getStatus());
+    }
+
+    #[TestDox("Une fois un tour d'équipes publié, la page redevient une liste")]
+    public function testOnceATeamRoundIsPublishedThePageIsAListAgain(): void
+    {
+        $this->opensSunday();
+        $this->publishesATeamRound();
+
+        $this->client->request('GET', $this->games());
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('button:contains("Ajouter au catalogue")');
+        self::assertSelectorNotExists('button:contains("Retirer")');
+        self::assertSelectorTextContains('body', 'Un tour d\'équipes est publié : le catalogue ne bouge plus.');
+    }
+
+    /** Le programme jusqu'au dimanche matin : duels, vote, draft, matchs. */
+    private function opensSunday(): void
+    {
+        $event = $this->event();
+        $phases = self::getContainer()->get(ChangePhase::class);
+        $phases->start($event);
+
+        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
+    }
+
+    /** Deux équipes, capitaines seuls, et leur premier tour publié. */
+    private function publishesATeamRound(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $event = $this->event();
+
+        foreach (['Alice', 'Bob'] as $seed => $nickname) {
+            $captain = $this->participant($nickname);
+            $team = new Team($event, $captain, $seed + 1);
+            $entityManager->persist($team);
+            $entityManager->persist(new TeamMember($team, $captain));
+        }
+
+        $entityManager->flush();
+
+        self::getContainer()->get(PublishTeamRound::class)(
+            $event,
+            self::getContainer()->get(GenerateTeamRound::class)($event),
+        );
     }
 
     /**

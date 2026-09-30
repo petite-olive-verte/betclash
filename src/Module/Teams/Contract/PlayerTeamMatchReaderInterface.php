@@ -12,7 +12,7 @@ use App\Module\Core\Entity\Participant;
  *
  * Le pendant de `Duels\Contract\PlayerDuelReaderInterface` : une seule
  * lecture, tournée du côté de qui la demande. L'écran de la partie affiche
- * « ton match » ou « tu es public » sans rien savoir du round robin ni des
+ * « ton match » ou « tu es public » sans rien savoir des tours d'équipes ni des
  * manches.
  */
 interface PlayerTeamMatchReaderInterface

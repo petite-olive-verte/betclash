@@ -14,8 +14,8 @@ namespace App\Module\Teams\Domain;
  *     └──────────────────────▶ cancelled ◀── settled (annulation après coup)
  * ```
  *
- * Pas d'exempt : le round robin fait jouer tout le monde contre tout le
- * monde, personne n'attend son tour sans adversaire. Pas de `betting_open`
+ * Pas d'exempt : à nombre impair, l'équipe au repos n'a simplement pas de
+ * match ce tour-là (#148). Pas de `betting_open`
  * non plus, pour la raison du §3 : l'état du marché appartient à Betting, et
  * l'écran compose les deux.
  */

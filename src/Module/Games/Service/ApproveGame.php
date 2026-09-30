@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Module\Games\Service;
 
-use App\Module\Core\Domain\EventStatus;
-use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Event\GameApproved;
@@ -36,22 +34,23 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * La garde vit ici pour qu'elle ne dépende pas de l'écran par lequel on passe.
  * Ses appelants la pré-vérifient quand même, pour en donner un message lisible
- * **avant** d'avoir rien écrit : `doc/03-flow-partie.md` §1 ne gèle pas le
- * catalogue de lui-même — il n'y a que ce ticket pour le faire.
+ * **avant** d'avoir rien écrit. Elle s'ouvre le dimanche pour les seuls jeux
+ * d'équipe, tant qu'aucun tour d'équipes n'est publié, et le parrain d'un jeu
+ * ajouté alors touche sa prime comme un autre (#148, ADR-029) : c'est
+ * `CatalogueWindow` qui le dit.
  */
 final readonly class ApproveGame
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
+        private CatalogueWindow $window,
     ) {
     }
 
     public function __invoke(Game $game): void
     {
-        if (EventStatus::Open !== $game->getEvent()->getStatus()) {
-            throw GameRefused::catalogueClosed($game->getEvent()->getStatus());
-        }
+        $this->window->refuseUnlessOpenFor($game->getEvent(), $game->getFormat());
 
         if (GameStatus::Approved !== $game->getStatus()) {
             $game->approve();
