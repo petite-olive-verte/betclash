@@ -11,13 +11,16 @@ use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Service\CloseMarket;
 use App\Module\Betting\Service\OpenMarket;
 use App\Module\Betting\Service\PlaceBet;
+use App\Module\Betting\Service\SettleMarket;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Module\Games\Service\AddGame;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -123,9 +126,48 @@ final class PlayerMeTest extends WebTestCase
 
         $this->opens('Chloé');
 
-        self::assertSelectorTextContains('#me-bets', 'Alice');
-        self::assertSelectorTextContains('#me-bets', '10');
-        self::assertSelectorTextContains('#me-bets', 'en jeu');
+        // En jeu, la mise se lit à la cote actuelle, avec ce qu'elle
+        // rapporterait si le marché fermait là : 20 / 15, ceil(10 × 20 / 15).
+        self::assertSelectorTextContains('#me-bets', 'En cours · 10 sur Alice @ 1,33');
+        self::assertSelectorTextContains('#me-bets', 'gain pot. 14');
+    }
+
+    #[TestDox('Le bloc Cagnotte fait le bilan du parieur : plus gros gain, paris gagnés')]
+    public function testTheWalletBlockSumsUpTheBettor(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Chloé', 'spectator');
+        $market = $this->bets('Chloé', 'Alice', 10);
+        self::getContainer()->get(CloseMarket::class)($market);
+        self::getContainer()->get(SettleMarket::class)($market, $this->outcomeOf($market, 'Alice'));
+
+        $this->opens('Chloé');
+
+        self::assertSelectorTextContains('#me-wallet', '+4 plus gros gain');
+        self::assertSelectorTextContains('#me-wallet', '1/1 paris gagnés');
+        // Réglée, la mise se lit à la cote de fermeture, avec son net.
+        self::assertSelectorTextContains('#me-bets', 'Réglé · 10 sur Alice @ 1,33 +4');
+    }
+
+    #[TestDox('Sous le pseudo, le jeu que le joueur a apporté')]
+    public function testUnderTheNicknameTheGameThePlayerBrought(): void
+    {
+        $this->joins('Alice');
+
+        self::getContainer()->get(AddGame::class)($this->participant('Alice')->getEvent(), [
+            'name' => 'Lancer de bottes',
+            'material' => 'planche et palets',
+            'rules' => 'Au plus près du maître.',
+            'win' => 'Premier à 11.',
+            'format' => 'duel',
+            'duration' => '8',
+            'sponsor' => $this->participant('Alice')->getId()->toRfc4122(),
+        ]);
+
+        $this->opens('Alice');
+
+        self::assertSelectorTextSame('.identity__role', 'ton jeu : Lancer de bottes');
     }
 
     #[TestDox('Sans rien avoir fait, chaque liste dit pourquoi elle est vide')]
@@ -160,7 +202,7 @@ final class PlayerMeTest extends WebTestCase
         }
     }
 
-    private function bets(string $bettor, string $on, int $amount): void
+    private function bets(string $bettor, string $on, int $amount): Market
     {
         // Aucun guichet n'ouvre avant le lancement (MVP-19b, #96).
         self::startTheGame($this->participant($on)->getEvent());
@@ -181,6 +223,8 @@ final class PlayerMeTest extends WebTestCase
             $this->outcomeOf($market, $on),
             $amount,
         );
+
+        return $market;
     }
 
     private function outcomeOf(Market $market, string $label): Outcome

@@ -857,7 +857,8 @@
 .me__legend{font-size:var(--text-micro); color:var(--text-faint)}
 .me__lines{display:flex; flex-direction:column; gap:var(--sp-2); border-top:1px solid var(--line); padding-top:var(--sp-3)}
 .me__line{display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-3); margin:0; font-size:var(--text-sm)}
-.me__line-what{color:var(--text-muted)}
+.me__line-what{color:var(--text)}
+.me__line-value--quiet{font-weight:400; color:var(--text-muted)}
 .me__line-value{font-weight:700; white-space:nowrap}
 .me__line-value--won{color:var(--gold)}
 .me__line-value--gain{color:var(--ink-jeton)}

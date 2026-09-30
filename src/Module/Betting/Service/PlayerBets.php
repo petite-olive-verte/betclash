@@ -6,6 +6,8 @@ namespace App\Module\Betting\Service;
 
 use App\Module\Betting\Contract\PlacedTicket;
 use App\Module\Betting\Contract\PlayerBetsReaderInterface;
+use App\Module\Betting\Domain\BetStatus;
+use App\Module\Betting\Domain\Board;
 use App\Module\Betting\Entity\Bet;
 use App\Module\Betting\Repository\BetRepository;
 use App\Module\Core\Entity\Participant;
@@ -19,21 +21,38 @@ use App\Module\Core\Entity\Participant;
  */
 final readonly class PlayerBets implements PlayerBetsReaderInterface
 {
-    public function __construct(private BetRepository $bets)
-    {
+    public function __construct(
+        private BetRepository $bets,
+        private MarketBoard $board,
+    ) {
     }
 
     public function betsOf(Participant $participant): array
     {
+        /** @var array<string, Board> $boards un tableau par marché, lu une fois */
+        $boards = [];
+
         return \array_map(
-            static fn (Bet $bet): PlacedTicket => new PlacedTicket(
-                $bet->getMarket()->getId()->toRfc4122(),
-                $bet->getOutcome()->getLabel(),
-                $bet->getAmount(),
-                $bet->getStatus(),
-                $bet->getPayout(),
-                $bet->getOddsAtPlacement(),
-            ),
+            function (Bet $bet) use (&$boards): PlacedTicket {
+                $market = $bet->getMarket();
+                $board = $boards[$market->getId()->toRfc4122()] ??= $this->board->of($market);
+                $outcome = $bet->getOutcome()->getId()->toRfc4122();
+                // Une mise retirée ou remboursée n'a plus de cote à elle :
+                // elle garde celle de sa pose.
+                $counts = \in_array($bet->getStatus(), [BetStatus::Active, BetStatus::Won, BetStatus::Lost], true)
+                    && $board->has($outcome) && $board->row($outcome)->hasOdds();
+
+                return new PlacedTicket(
+                    $market->getId()->toRfc4122(),
+                    $bet->getOutcome()->getLabel(),
+                    $bet->getAmount(),
+                    $bet->getStatus(),
+                    $bet->getPayout(),
+                    $bet->getOddsAtPlacement(),
+                    $counts ? $board->row($outcome)->decimal : $bet->getOddsAtPlacement(),
+                    $counts && BetStatus::Active === $bet->getStatus() ? $board->payout($outcome, $bet->getAmount()) : null,
+                );
+            },
             $this->bets->ofPlayer($participant),
         );
     }

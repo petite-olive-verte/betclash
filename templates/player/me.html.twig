@@ -7,18 +7,22 @@
 
     {# Artboard « Joueur · Moi ». Deux blocs qui ne se touchent pas : le
        terrain et la cagnotte (doc/14-design-brief.md §6.10). Les points font
-       le classement, les jetons font la cagnotte — jamais l'inverse. #}
+       le classement, les jetons font la cagnotte — jamais l'inverse. Chaque
+       bloc porte ses chiffres, puis son historique sous un filet (#187). #}
     <main class="screen screen--tabbed">
         <header class="identity">
             <span class="identity__avatar">{{ avatar_glyph(identity.avatar) }}</span>
             <span>
                 <span class="identity__nickname">{{ identity.nickname }}</span><br>
-                <span class="identity__role">Ta partie, en deux économies</span>
+                <span class="identity__role">
+                    {%- set about = [team ? 'Équipe ' ~ team, game ? 'ton jeu : ' ~ game]|filter(part => part) -%}
+                    {{- about is empty ? 'Ta partie, en deux économies' : about|join(' · ') -}}
+                </span>
             </span>
         </header>
 
         <section class="card" id="me-terrain">
-            <h2 class="card__eyebrow">Terrain</h2>
+            <h2 class="card__eyebrow"><span class="dot dot--terrain"></span>Terrain</h2>
             <div class="me__stats">
                 <span class="me__stat">
                     <span class="me__value me__value--terrain tnum">{{ standing ? standing.points : 0 }} <span class="me__unit">pts</span></span>
@@ -35,11 +39,7 @@
                     <span class="me__legend">duels gagnés</span>
                 </span>
             </div>
-        </section>
-
-        <section class="card" id="me-duels">
-            <h2 class="card__eyebrow">Mes duels</h2>
-            <div class="me__lines">
+            <div class="me__lines" id="me-duels">
                 {% for duel in duels %}
                     <p class="me__line tnum">
                         <span class="me__line-what">
@@ -48,12 +48,12 @@
                             T{{ duel.round }} · {{ duel.opponent ? 'vs ' ~ camp(duel.opponent, duel.opponentHoldsJoker) : 'sans adversaire' }}{{ duel.holdsJoker ? ' · tu tiens le joker' }}
                         </span>
                         {% if duel.status.value == 'settled' %}
-                            <span class="me__line-value{{ duel.won ? ' me__line-value--won' }}">
+                            <span class="me__line-value{{ duel.won ? ' me__line-value--won' : ' me__line-value--quiet' }}">
                                 {{- duel.won ? 'gagné' : 'perdu' }} {{ duel.legs }}–{{ duel.opponentLegs }}
                                 · {{ duel.points > 0 ? '+' }}{{ duel.points }} pt{{ duel.points > 1 ? 's' -}}
                             </span>
                         {% else %}
-                            <span class="me__line-value me__line-what">{{ duel.status.label|lower }}</span>
+                            <span class="me__line-value me__line-value--quiet">{{ duel.status.label|lower }}</span>
                         {% endif %}
                     </p>
                 {% else %}
@@ -65,35 +65,40 @@
         </section>
 
         <section class="card" id="me-wallet">
-            <h2 class="card__eyebrow">Cagnotte</h2>
+            <h2 class="card__eyebrow"><span class="dot dot--jeton"></span>Cagnotte</h2>
             <div class="me__stats">
                 <span class="me__stat">
                     <span class="me__value me__value--jeton tnum">{{ wallet }}</span>
                     <span class="me__legend">jetons</span>
                 </span>
+                <span class="me__stat">
+                    <span class="me__value me__value--jeton tnum">{{ record.bestGain is not null ? '+' ~ record.bestGain : '—' }}</span>
+                    <span class="me__legend">plus gros gain</span>
+                </span>
+                <span class="me__stat">
+                    <span class="me__value tnum">{{ record.won }}/{{ record.settled }}</span>
+                    <span class="me__legend">paris gagnés</span>
+                </span>
             </div>
-        </section>
-
-        <section class="card" id="me-bets">
-            <h2 class="card__eyebrow">Mes paris</h2>
-            <div class="me__lines">
+            <div class="me__lines" id="me-bets">
+                {% set states = {active: 'En cours', won: 'Réglé', lost: 'Réglé', withdrawn: 'Retiré', refunded: 'Remboursé'} %}
                 {% for bet in bets %}
                     <p class="me__line tnum">
                         <span class="me__line-what">
-                            {{ bet.amount }} sur {{ bet.side }} @ {{ bet.oddsAtPlacement|number_format(2, ',') }}
+                            {{ states[bet.status.value] }} · {{ bet.amount }} sur {{ bet.side }} @ {{ (bet.odds ?? bet.oddsAtPlacement)|number_format(2, ',') }}
                         </span>
                         {% set net = bet.net %}
                         {% if net is null %}
-                            {# Une mise encore posée n'est ni gagnée ni perdue : les
-                               jetons sont partis, le gain n'arrive qu'au règlement. #}
-                            <span class="me__line-value me__line-what">en jeu</span>
+                            {# Une mise encore posée n'est ni gagnée ni perdue : ce
+                               qu'elle rapporterait si le marché fermait là. #}
+                            <span class="me__line-value me__line-value--quiet">{{ bet.potential is not null ? 'gain pot. ' ~ bet.potential : 'en jeu' }}</span>
                         {% elseif net == 0 %}
                             {# Retirée ou remboursée : les jetons sont revenus entiers,
                                il n'y a pas de « +0 » à écrire. #}
-                            <span class="me__line-value me__line-what">{{ bet.status.label }}</span>
+                            <span class="me__line-value me__line-value--quiet">rendu</span>
                         {% else %}
                             <span class="me__line-value{{ net > 0 ? ' me__line-value--gain' : ' me__line-value--loss' }}">
-                                {{- bet.status.label }} · {{ net > 0 ? '+' }}{{ net|replace({'-': '−'}) -}}
+                                {{- net > 0 ? '+' }}{{ net|replace({'-': '−'}) -}}
                             </span>
                         {% endif %}
                     </p>
