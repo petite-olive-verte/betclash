@@ -1,0 +1,66 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}{{ event.name }} · BetClash{% endblock %}
+
+{% set step = enum('App\\Module\\Organizer\\Domain\\SetupStep') %}
+
+{% block main %}
+    <main class="organizer-page organizer-overview">
+        <div class="organizer-page__head">
+            <div>
+                <a class="organizer-back" href="{{ path('organizer_events') }}">Mes évènements</a>
+                <h1 class="organizer-page__title">{{ event.name }}</h1>
+            </div>
+            <span class="organizer-state">
+                <span class="organizer-dot organizer-dot--jeton"></span>{{ event.status.value == 'draft' ? 'Brouillon' : (event.over ? 'Terminé' : (event.running ? 'En cours' : 'Lobby ouvert')) }}
+            </span>
+        </div>
+
+        {% if owner %}
+            <nav class="organizer-tabs" aria-label="Réglages de la partie">
+                {#- Pas d'onglet « Joueurs » : la liste de la salle est ici même,
+                    et l'organisateur n'a rien à y régler (ADR-043). -#}
+                {% if editable %}
+                    <a class="organizer-tab" href="{{ path('organizer_setup', {code: event.joinCode.value, step: step.Event.slug}) }}">{{ icon('settings', 16) }}Réglages</a>
+                    <a class="organizer-tab" href="{{ path('organizer_setup', {code: event.joinCode.value, step: step.Games.slug}) }}">{{ icon('game', 16) }}Jeux</a>
+                {% endif %}
+                <a class="organizer-tab" href="{{ path('organizer_setup', {code: event.joinCode.value, step: step.Staff.slug}) }}">{{ icon('team', 16) }}L'organisation</a>
+            </nav>
+        {% endif %}
+
+        <div class="organizer-columns organizer-columns--overview">
+            <div class="organizer-stack">
+                {#- La salle se recharge toute seule, un cadre à la fois. -#}
+                <turbo-frame id="organizer-room" src="{{ path('organizer_event_room', {code: event.joinCode.value}) }}"
+                             {{ stimulus_controller('poll', {every: 15000}) }}>
+                    {{ include('organizer/_room-body.html.twig') }}
+                </turbo-frame>
+            </div>
+
+            <div class="organizer-stack">
+                <section class="organizer-panel organizer-panel--gold">
+                    <h2 class="organizer-label">{{ icon('screen') }}Écran maître</h2>
+                    <p class="organizer-muted">Ouvre-le sur l'ordinateur branché au projecteur. Il affiche le code et suit les phases tout seul.</p>
+                    <a class="button" href="{{ master_url }}" target="_blank" rel="noopener">Ouvrir l'écran maître</a>
+                    <p class="organizer-faint tnum">Code {{ event.joinCode.value }} · {{ join_url }}</p>
+                </section>
+
+                {% if next %}
+                    <section class="organizer-panel organizer-next">
+                        <h2 class="organizer-label">Prochaine phase</h2>
+                        <p class="organizer-next__title">{{ icon(next.kind.icon) }} {{ next.label }}</p>
+                        {{ include('organizer/_launch-effects.html.twig', {first: next}) }}
+                        {% if launch_refusal %}<p class="organizer-error">{{ icon('warning') }}{{ launch_refusal }}</p>{% endif %}
+                        <a class="button button--quiet" href="{{ path('organizer_launch', {code: event.joinCode.value}) }}">{{ icon('play') }}Lancer la partie</a>
+                    </section>
+                {% endif %}
+
+                <section class="organizer-panel">
+                    <h2 class="organizer-label">{{ icon('phone') }}Le desk</h2>
+                    <p class="organizer-muted">{{ event.running ? 'La partie est lancée : le pilotage passe sur le Desk commissaire.' : 'Une fois lancée, le pilotage passe sur le Desk commissaire.' }} Depuis un téléphone entré dans la partie, ce bouton en fait le desk, sans mot de passe.</p>
+                    <a class="button button--quiet" href="{{ path('organizer_desk', {code: event.joinCode.value}) }}">Prendre le desk sur cet appareil</a>
+                </section>
+            </div>
+        </div>
+    </main>
+{% endblock %}

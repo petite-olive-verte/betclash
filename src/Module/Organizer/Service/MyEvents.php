@@ -61,7 +61,7 @@ final readonly class MyEvents
                 $dates,
                 \sprintf('Étape %d / %d', $event->getSetupStep(), \count(SetupStep::cases())),
                 'Reprendre',
-                self::resumeAt($event)->slug(),
+                SetupStep::reachedIn($event->getSetupStep())->slug(),
             );
         }
 
@@ -73,18 +73,6 @@ final readonly class MyEvents
         };
 
         return new EventCard($event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action, role: $role);
-    }
-
-    /** L'étape atteinte, ou la dernière qui a déjà son écran. */
-    private static function resumeAt(Event $event): SetupStep
-    {
-        $step = SetupStep::tryFrom($event->getSetupStep()) ?? SetupStep::Event;
-
-        while (!$step->isOpen()) {
-            $step = $step->previous() ?? SetupStep::Event;
-        }
-
-        return $step;
     }
 
     /**

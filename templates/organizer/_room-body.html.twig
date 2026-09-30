@@ -1,0 +1,23 @@
+{#- La salle de la vue d'ensemble (#175) : trois chiffres et les derniers
+    arrivés, le plus récent en tête. -#}
+<div class="organizer-stats">
+    <div class="organizer-stat"><span class="organizer-muted">Dans la partie</span><span class="organizer-stat__value tnum">{{ room }}</span></div>
+    <div class="organizer-stat"><span class="organizer-muted">Jeux au catalogue</span><span class="organizer-stat__value tnum">{{ games ?? '—' }}</span></div>
+    <div class="organizer-stat"><span class="organizer-muted">Lancement</span><span class="organizer-stat__value organizer-stat__value--small tnum">{{ starts_in ?? event.startsAt|date('d/m · H:i', event.timezone) }}</span></div>
+</div>
+
+<h2 class="organizer-label">{{ icon('team') }}Derniers arrivés</h2>
+{% if arrivals is empty %}
+    <p class="organizer-faint">Personne encore. Le code et le QR sont sur l'écran maître.</p>
+{% else %}
+    <ul class="organizer-panel organizer-arrivals" role="list">
+        {% for arrival in arrivals %}
+            <li class="organizer-arrival">
+                <span class="organizer-arrival__avatar" aria-hidden="true">{{ avatar_glyph(arrival.participant.avatar) }}</span>
+                <span class="organizer-arrival__name">{{ arrival.participant.nickname }}</span>
+                <span class="organizer-faint">{{ arrival.participant.role.value == 'player' ? 'joue' : 'regarde et parie' }}</span>
+                <span class="organizer-faint organizer-arrival__since">{{ arrival.since }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}

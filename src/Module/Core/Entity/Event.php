@@ -580,6 +580,24 @@ class Event
         return $lineage;
     }
 
+    /** Le programme compte-t-il une phase de ce type ? */
+    public function hasPhase(PhaseKind $kind): bool
+    {
+        foreach ($this->phases as $phase) {
+            if ($kind === $phase->getKind()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** La phase que le lancement ouvrira. */
+    public function getFirstPhase(): ?Phase
+    {
+        return $this->phaseAt(1);
+    }
+
     /** La phase en cours, s'il y en a une. */
     public function getActivePhase(): ?Phase
     {
