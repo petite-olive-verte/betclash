@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Functional;
+
+use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\Nickname;
+use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
+use App\Module\Core\Entity\User;
+use App\Module\Core\Repository\EventRepository;
+use App\Tests\Support\StartsTheGame;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * L'assistant de création, étapes 1 à 3 (#172) : l'évènement, le format, les
+ * points et les jetons, avec le brouillon enregistré à chaque étape.
+ */
+final class OrganizerSetupTest extends WebTestCase
+{
+    use StartsTheGame;
+
+    private KernelBrowser $client;
+
+    private User $camille;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+
+        $entityManager = $this->entityManager();
+        $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
+        $schemaTool = new SchemaTool($entityManager);
+        $schemaTool->dropSchema($metadata);
+        $schemaTool->createSchema($metadata);
+
+        $this->camille = $this->account('camille@exemple.fr');
+        $this->client->loginUser($this->camille, 'organizer');
+    }
+
+    #[TestDox('Le premier « Continuer » crée un brouillon à son organisateur, avec le programme et les règles par défaut')]
+    public function testTheFirstContinueCreatesADraftForItsOrganizer(): void
+    {
+        $this->client->request('GET', '/evenements/nouveau');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.organizer-steps', 'Points & jetons');
+
+        $this->client->submitForm('Continuer', $this->details('Tournoi de Noël'));
+
+        $draft = $this->draftNamed('Tournoi de Noël');
+        self::assertResponseRedirects('/evenements/'.$draft->getJoinCode()->value.'/assistant/format');
+        self::assertSame(EventStatus::Draft, $draft->getStatus());
+        self::assertTrue($draft->isOwnedBy($this->camille));
+        self::assertSame('Le jardin de Malo', $draft->getVenue());
+        self::assertSame(PhaseKind::Ceremony, \array_reverse($this->kinds($draft))[0]);
+        self::assertSame(100, $draft->getRules()->betting->startingTokens);
+        self::assertSame(2, $draft->getSetupStep());
+    }
+
+    #[TestDox('Un nom manquant se refuse, et la saisie reste')]
+    public function testAMissingNameIsRefusedAndTheInputStays(): void
+    {
+        $this->client->request('GET', '/evenements/nouveau');
+        $this->client->submitForm('Continuer', ['venue' => 'Le jardin de Malo'] + $this->details(''));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'nom');
+        self::assertSelectorExists('input[name="venue"][value="Le jardin de Malo"]');
+    }
+
+    #[TestDox("Le brouillon d'un autre compte n'existe pas, vu d'ici")]
+    public function testAnotherAccountsDraftDoesNotExistFromHere(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->loginUser($this->account('karim@exemple.fr'), 'organizer');
+
+        $this->client->request('GET', $this->step($draft, 'format'));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+    }
+
+    #[TestDox("L'étape 1 se reprend et s'enregistre")]
+    public function testStepOneIsResumedAndSaved(): void
+    {
+        $draft = $this->aDraft();
+
+        $this->client->request('GET', $this->step($draft, 'evenement'));
+        self::assertSelectorExists('input[name="name"][value="Tournoi de Noël"]');
+        $this->client->submitForm('Continuer', ['name' => 'Tournoi du Nouvel An', 'subtitle' => 'Édition 1']);
+
+        $draft = $this->reloaded($draft);
+        self::assertSame('Tournoi du Nouvel An', $draft->getName());
+        self::assertSame('Édition 1', $draft->getEdition());
+    }
+
+    #[TestDox('Une phase ajoutée se glisse avant la cérémonie, une phase se retire et se déplace')]
+    public function testAPhaseIsAddedRemovedAndMoved(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'format'));
+
+        $this->client->submitForm('Retirer « Draft des équipes »');
+        $this->client->followRedirect();
+        $this->client->submitForm('Ajouter', ['add' => PhaseKind::Duels->value]);
+        $this->client->followRedirect();
+        $this->client->submitForm('Monter « Duels » (4)');
+
+        self::assertSame(
+            [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Duels, PhaseKind::Vote, PhaseKind::Ceremony],
+            $this->kinds($this->reloaded($draft)),
+        );
+        self::assertSelectorNotExists('button:contains("Retirer « Remise des prix »")');
+    }
+
+    #[TestDox('Deux manches gagnantes au lieu de trois redonnent un barème à quatre lignes')]
+    public function testTwoLegsToWinInsteadOfThreeGiveAFourLineScale(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'format'));
+
+        $this->client->submitForm('Continuer', ['duel_legs_to_win' => '2', 'team_size' => '3']);
+
+        self::assertResponseRedirects($this->step($draft, 'points'));
+        $rules = $this->reloaded($draft)->getRules();
+        self::assertSame(['2-0', '2-1', '1-2', '0-2'], \array_keys($rules->duels->points));
+        self::assertSame(3, $rules->teams->size);
+
+        $this->client->followRedirect();
+        self::assertCount(4, $this->client->getCrawler()->filter('input[name^="duel_points"]'));
+    }
+
+    #[TestDox("L'étape 3 enregistre le barème, les jetons et le plafond")]
+    public function testStepThreeSavesTheScaleTheTokensAndTheCap(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'points'));
+
+        $this->client->submitForm('Continuer', [
+            'duel_points[3-0]' => '5',
+            'fixed_match_penalty' => '-4',
+            'starting_tokens' => '50',
+            'duel_won' => '12',
+            'max_stake_percent' => '25',
+        ]);
+
+        $rules = $this->reloaded($draft)->getRules();
+        self::assertSame(5, $rules->duels->pointsFor(3, 0));
+        self::assertSame(-4, $rules->duels->fixedMatchPenalty);
+        self::assertSame(50, $rules->betting->startingTokens);
+        self::assertSame(12, $rules->betting->rewards->duelWon);
+        self::assertSame(0.25, $rules->betting->maxStakeRatio);
+    }
+
+    #[TestDox("Les libellés et les heures des phases s'enregistrent et se relisent")]
+    public function testPhaseLabelsAndTimesAreSavedAndReadBack(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'format'));
+
+        $this->client->submitForm('Continuer', ['phases[0][label]' => 'Samedi, les duels', 'phases[0][starts_at]' => '2026-12-19T09:30']);
+        $this->client->request('GET', $this->step($draft, 'format'));
+
+        self::assertSelectorExists('input[name="phases[0][label]"][value="Samedi, les duels"]');
+        self::assertSelectorExists('input[name="phases[0][starts_at]"][value="2026-12-19T09:30"]');
+    }
+
+    #[TestDox("L'étape 3 relit ce qu'elle a enregistré")]
+    public function testStepThreeReadsBackWhatItSaved(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'points'));
+        $this->client->submitForm('Continuer', ['starting_tokens' => '80', 'duel_points[3-1]' => '2']);
+
+        $this->client->request('GET', $this->step($draft, 'points'));
+
+        self::assertSelectorExists('input[name="starting_tokens"][value="80"]');
+        self::assertSelectorExists('input[name="duel_points[3-1]"][value="2"]');
+    }
+
+    #[TestDox('Une ligne de barème vidée se refuse, et rien ne s\'enregistre')]
+    public function testAnEmptiedScaleLineIsRefusedAndNothingIsSaved(): void
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'points'));
+
+        $this->client->submitForm('Continuer', ['duel_points[3-2]' => '', 'starting_tokens' => '80']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.organizer-error', '3 – 2');
+        self::assertSame(100, $this->reloaded($draft)->getRules()->betting->startingTokens);
+    }
+
+    #[TestDox("Une partie ouverte où personne n'est entré se règle encore")]
+    public function testAnOpenGameNobodyEnteredCanStillBeSetUp(): void
+    {
+        $event = self::getContainer()->get(OlympiadeFixtures::class)->load('olympiade-camille', 'Olympiade de Camille');
+        $event->giveTo($this->camille);
+        $this->entityManager()->flush();
+
+        $this->client->request('GET', $this->step($event, 'points'));
+
+        self::assertResponseIsSuccessful();
+    }
+
+    #[TestDox('Une partie où des joueurs sont entrés ne se modifie plus')]
+    public function testAGameWithPlayersInsideCannotBeChangedAnymore(): void
+    {
+        $event = self::getContainer()->get(OlympiadeFixtures::class)->load('olympiade-camille', 'Olympiade de Camille');
+        $event->giveTo($this->camille);
+        $participant = new Participant($event, Nickname::fromString('Alice'), 'renard', ParticipantRole::Player);
+        $event->addParticipant($participant);
+        $this->entityManager()->persist($participant);
+        $this->entityManager()->flush();
+
+        $this->client->request('GET', $this->step($event, 'points'));
+        self::assertResponseRedirects('/evenements/'.$event->getJoinCode()->value);
+
+        $this->client->request('POST', $this->step($event, 'points'), ['starting_tokens' => '1']);
+        self::assertResponseRedirects('/evenements/'.$event->getJoinCode()->value);
+        self::assertSame(100, $this->reloaded($event)->getRules()->betting->startingTokens);
+    }
+
+    #[TestDox('« Reprendre » ramène un brouillon à son étape')]
+    public function testResumeBringsADraftBackToItsStep(): void
+    {
+        $draft = $this->aDraft();
+
+        $this->client->request('GET', '/evenements');
+
+        $card = $this->client->getCrawler()->filter('.organizer-card');
+        self::assertStringContainsString('Étape 2 / 6', $card->text());
+        self::assertSame($this->step($draft, 'format'), $card->selectLink('Reprendre')->attr('href'));
+    }
+
+    private function aDraft(): Event
+    {
+        $this->client->request('GET', '/evenements/nouveau');
+        $this->client->submitForm('Continuer', $this->details('Tournoi de Noël'));
+
+        return $this->draftNamed('Tournoi de Noël');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function details(string $name): array
+    {
+        return [
+            'name' => $name,
+            'subtitle' => '',
+            'starts_at' => '2026-12-19T10:00',
+            'ends_at' => '2026-12-20T19:00',
+            'venue' => 'Le jardin de Malo',
+        ];
+    }
+
+    private function step(Event $event, string $slug): string
+    {
+        return '/evenements/'.$event->getJoinCode()->value.'/assistant/'.$slug;
+    }
+
+    /**
+     * @return list<PhaseKind>
+     */
+    private function kinds(Event $event): array
+    {
+        return \array_values(\array_map(static fn ($phase): PhaseKind => $phase->getKind(), $event->getPhases()->toArray()));
+    }
+
+    private function draftNamed(string $name): Event
+    {
+        $this->entityManager()->clear();
+        $event = self::getContainer()->get(EventRepository::class)->findOneBy(['name' => $name]);
+        self::assertInstanceOf(Event::class, $event);
+
+        return $event;
+    }
+
+    private function reloaded(Event $event): Event
+    {
+        $this->entityManager()->clear();
+        $reloaded = self::getContainer()->get(EventRepository::class)->find($event->getId());
+        self::assertInstanceOf(Event::class, $reloaded);
+
+        return $reloaded;
+    }
+
+    private function account(string $address): User
+    {
+        $user = new User(EmailAddress::fromString($address));
+        $this->entityManager()->persist($user);
+        $this->entityManager()->flush();
+
+        return $user;
+    }
+
+    private function entityManager(): EntityManagerInterface
+    {
+        return self::getContainer()->get(EntityManagerInterface::class);
+    }
+}
