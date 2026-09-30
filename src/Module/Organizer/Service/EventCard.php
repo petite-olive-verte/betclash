@@ -7,7 +7,8 @@ namespace App\Module\Organizer\Service;
 /**
  * Une carte de « Mes évènements » (#170), telle que la maquette la dessine :
  * l'état, le nom, les dates, une ligne de méta, et le geste qui convient.
- * Un brouillon porte en plus l'étape de l'assistant où le reprendre (#172).
+ * Un brouillon porte en plus l'étape de l'assistant où le reprendre (#172),
+ * et la partie d'un autre le rôle que ce compte y tient (#174).
  */
 final readonly class EventCard
 {
@@ -28,6 +29,7 @@ final readonly class EventCard
         public string $meta,
         public string $action,
         public ?string $resumeStep = null,
+        public ?string $role = null,
     ) {
     }
 }

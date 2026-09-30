@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace App\Module\Organizer\Controller;
 
-use App\Module\Core\Domain\Exception\InvalidJoinCode;
-use App\Module\Core\Domain\JoinCode;
-use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
-use App\Module\Core\Repository\EventRepository;
+use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\MyEvents;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -28,7 +24,7 @@ final class EventsController extends AbstractController
 
     public function __construct(
         private readonly MyEvents $myEvents,
-        private readonly EventRepository $events,
+        private readonly EventAccess $access,
         #[Autowire('%env(BETCLASH_MASTER_TOKEN)%')]
         private readonly string $masterToken,
     ) {
@@ -47,7 +43,7 @@ final class EventsController extends AbstractController
     #[Route('/evenements/{code}', name: 'organizer_event', requirements: ['code' => self::CODE], methods: ['GET'])]
     public function show(string $code): Response
     {
-        $event = $this->mine($code);
+        $event = $this->access->managed($code, $this->organizer());
 
         return $this->render('organizer/event.html.twig', [
             'event' => $event,
@@ -55,23 +51,8 @@ final class EventsController extends AbstractController
             // branché au projecteur, sans avoir à connaître le jeton.
             'master_url' => $this->generateUrl('master', ['code' => $event->getJoinCode()->value, 't' => $this->masterToken], UrlGeneratorInterface::ABSOLUTE_URL),
             'join_url' => $this->generateUrl('join', ['code' => $event->getJoinCode()->value], UrlGeneratorInterface::ABSOLUTE_URL),
+            'owner' => $event->isOwnedBy($this->organizer()),
         ]);
-    }
-
-    /** Une partie d'un autre compte n'existe pas, vue d'ici. */
-    private function mine(string $code): Event
-    {
-        try {
-            $event = $this->events->findOneByJoinCode(JoinCode::fromString($code));
-        } catch (InvalidJoinCode) {
-            $event = null;
-        }
-
-        if (null === $event || !$event->isOwnedBy($this->organizer())) {
-            throw new NotFoundHttpException('Aucune de tes parties ne porte ce code.');
-        }
-
-        return $event;
     }
 
     private function organizer(): User

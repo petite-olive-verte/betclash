@@ -8,6 +8,8 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Session;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * @extends ServiceEntityRepository<Session>
@@ -42,6 +44,23 @@ final class SessionRepository extends ServiceEntityRepository
             ->andWhere('s.participant = :participant')
             ->andWhere('s.revokedAt IS NULL')
             ->setParameter('participant', $participant)
+            ->getQuery()
+            ->getResult();
+
+        return $sessions;
+    }
+
+    /**
+     * Les sessions dont le desk a été ouvert par cette invitation (#174).
+     *
+     * @return list<Session>
+     */
+    public function promotedBy(Uuid $staffMemberId): array
+    {
+        /** @var list<Session> $sessions */
+        $sessions = $this->createQueryBuilder('s')
+            ->andWhere('s.staffMemberId = :member')
+            ->setParameter('member', $staffMemberId, UuidType::NAME)
             ->getQuery()
             ->getResult();
 
