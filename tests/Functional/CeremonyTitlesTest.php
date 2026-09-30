@@ -26,6 +26,7 @@ use App\Module\Titles\Domain\TitleStatus;
 use App\Module\Titles\Event\TitleComputed;
 use App\Module\Titles\Repository\TitleRepository;
 use App\Module\Titles\Service\ComputeTitles;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyBus;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
@@ -43,6 +44,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
  */
 final class CeremonyTitlesTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -344,6 +347,9 @@ final class CeremonyTitlesTest extends WebTestCase
             $changePhase->next($event);
 
             if ($withATeamMatch && PhaseKind::TeamMatches === $event->getActivePhase()?->getKind()) {
+                // Les matchs naissent à la publication d'un tour d'équipes,
+                // plus à l'activation de la phase (#148).
+                self::publishTeamRounds($event);
                 $this->settlesATeamMatch();
             }
 

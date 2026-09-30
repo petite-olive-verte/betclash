@@ -25,13 +25,15 @@ erDiagram
     duel_duel ||--o{ duel_leg : "manches"
     core_participant ||--o{ duel_duel : "joue (a, b)"
     game_game ||--o{ duel_round : "jeu du tour"
+    game_game ||--o{ team_round : "jeu du tour"
     game_game ||--o{ duel_duel : "sur, copié du tour"
 
     core_event ||--o{ team_team : "forme"
     team_team ||--o{ team_member : "compte"
     core_event ||--|| team_draft : "draft"
     team_draft ||--o{ team_draft_pick : "choix"
-    core_phase ||--o{ team_match : "round robin"
+    core_phase ||--o{ team_round : "tours d'équipes"
+    team_round ||--o{ team_match : "matchs"
     team_match ||--o{ team_match_leg : "manches"
 
     core_event ||--o{ bet_market : "ouvre"
@@ -268,13 +270,27 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 
 Ces deux tables **ne sont pas créées** par le MVP : elles portent le draft en direct, coupé par ADR-015. Les modes `random` et `free` supposent le même objet.
 
+### `team_round`
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid | |
+| number | smallint | 1..N, UNIQUE (phase_id, number) |
+| game_id | uuid | le jeu du tour → `game_game`, sans FK inter-module ; UNIQUE (event_id, game_id) |
+| published_at | timestamptz | |
+
+Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équipe, et les matchs qui s'y enchaînent. Le second unique est le filet de « un jeu, un tour », **par format** : `duel_round` a le sien, donc un jeu « les deux » joué en duel le samedi reste jouable en équipe. `game_id` sans clé étrangère, Games étant un autre module. Pas de colonne d'état : il se lit de ses matchs.
+
 ### `team_match`
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
 | event_id, phase_id | uuid | |
-| number | smallint | ordre dans le round robin |
+| round_id | uuid FK nullable | le tour d'équipes qui l'a posé ; nul pour un match du round robin d'avant #148 |
+| number | smallint | ordre de passage sur la phase, continu d'un tour au suivant |
+| relaxations | json | ce que la rotation a relâché, `rematch` ; liste vide par défaut |
 | team_a_id, team_b_id | uuid FK | |
 | game_id | uuid | |
 | status | enum `announced · betting_open · running · settled · cancelled` | même machine que `duel_duel` |

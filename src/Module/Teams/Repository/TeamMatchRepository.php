@@ -40,15 +40,45 @@ final class TeamMatchRepository extends ServiceEntityRepository
         return $matches;
     }
 
-    /** Le round robin d'une phase existe-t-il déjà ? */
-    public function phaseHasMatches(Phase $phase): bool
+    /**
+     * Le numéro du dernier match posé sur la phase, 0 quand elle n'en a aucun.
+     * L'ordre de passage continue d'un tour d'équipes au suivant (#148).
+     */
+    public function lastNumber(Phase $phase): int
     {
-        return 0 < (int) $this->createQueryBuilder('m')
-            ->select('COUNT(m.id)')
+        /** @var int|null $last */
+        $last = $this->createQueryBuilder('m')
+            ->select('MAX(m.number)')
             ->andWhere('m.phase = :phase')
             ->setParameter('phase', $phase)
             ->getQuery()
             ->getSingleScalarResult();
+
+        return $last ?? 0;
+    }
+
+    /**
+     * Les matchs qui ont eu lieu ou vont avoir lieu : c'est l'histoire dont la
+     * rotation a besoin pour déclarer une revanche (#148).
+     *
+     * Un match annulé n'en fait pas partie : il n'a pas eu lieu, et la paire
+     * redevient neuve. Un match du round robin d'avant, lui, en fait partie.
+     *
+     * @return list<TeamMatch>
+     */
+    public function history(Event $event): array
+    {
+        /** @var list<TeamMatch> $matches */
+        $matches = $this->createQueryBuilder('m')
+            ->andWhere('m.event = :event')
+            ->andWhere('m.status <> :cancelled')
+            ->setParameter('event', $event)
+            ->setParameter('cancelled', TeamMatchStatus::Cancelled)
+            ->orderBy('m.number', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $matches;
     }
 
     /**

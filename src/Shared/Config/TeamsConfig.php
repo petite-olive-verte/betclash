@@ -16,14 +16,14 @@ namespace App\Shared\Config;
  * Teams n'a pas le droit d'importer `Duels\Domain\Verdict`
  * (doc/01-architecture.md §3.4), et un module qui lirait la configuration d'un
  * autre pour se régler serait la même frontière franchie par la porte de
- * derrière. Il ne coïncide plus avec celui des duels depuis #134 : le samedi se
- * gagne en 3 manches, le dimanche en 2, et chaque barème se valide contre le
- * `legs_to_win` de sa propre section.
+ * derrière. Il vaut celui des duels depuis #148, où le dimanche a pris le
+ * format du samedi, 3 manches gagnantes. Chaque barème se valide quand même
+ * contre le `legs_to_win` de sa propre section.
  */
 final readonly class TeamsConfig
 {
     /**
-     * @param array<string, int> $points barème indexé par score en manches, « 2-0 » vue de l'équipe gagnante
+     * @param array<string, int> $points barème indexé par score en manches, « 3-0 » vue de l'équipe gagnante
      */
     public function __construct(
         public int $size,

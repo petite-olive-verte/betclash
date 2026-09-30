@@ -129,7 +129,7 @@ class Phase
 
     /**
      * Le commissaire ouvre cette tranche du programme. Ce qu'elle déclenche —
-     * les tours de duels, un scrutin, le round robin — est l'affaire des
+     * les tours de duels, un scrutin, les tours d'équipes — est l'affaire des
      * modules qui écoutent (doc/03-flow-partie.md §2).
      */
     public function activate(): void

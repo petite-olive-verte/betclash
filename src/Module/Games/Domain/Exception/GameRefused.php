@@ -31,6 +31,31 @@ final class GameRefused extends \RuntimeException
             : \sprintf('Une partie %s n\'a pas de catalogue à modifier.', $status->label()));
     }
 
+    /**
+     * Le samedi, un jeu d'équipe attend : sa fenêtre s'ouvre avec la phase du
+     * dimanche, pas avant (#148, ADR-029).
+     */
+    public static function teamCatalogueNotOpenYet(): self
+    {
+        return new self('La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.');
+    }
+
+    /**
+     * Le dimanche, le catalogue s'ouvre pour les jeux d'équipe et pour eux
+     * seuls. Un jeu « les deux » entre aussi au catalogue des duels, donc il
+     * est refusé avec les jeux de duel.
+     */
+    public static function duelCatalogueClosed(): self
+    {
+        return new self('La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu au format « En équipe » s\'ajoute ou se retire.');
+    }
+
+    /** Le premier tour d'équipes publié ferme la fenêtre du dimanche. */
+    public static function teamRoundPublished(): self
+    {
+        return new self('Un tour d\'équipes est publié : le catalogue ne bouge plus.');
+    }
+
     public static function nameMissing(): self
     {
         return new self('Un jeu a besoin d\'un nom.');

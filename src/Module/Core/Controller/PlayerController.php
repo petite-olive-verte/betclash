@@ -63,7 +63,7 @@ final class PlayerController extends AbstractController
         $lobby = $this->participants->lobby($event);
 
         // Le dimanche, le match du moment prend la tête de l'écran : Core ne
-        // sait rien du round robin, il lit un contrat de Teams comme il lit
+        // sait rien des tours d'équipes, il lit un contrat de Teams comme il lit
         // celui de Duels (doc/01-architecture.md §3.4).
         $teamMatch = $this->teamMatches->matchOf($me);
         $duel = $this->duels->duelOf($me);

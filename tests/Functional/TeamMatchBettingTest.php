@@ -19,6 +19,7 @@ use App\Module\Core\Service\ChangePhase;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Tests\Support\PublishesTeamRounds;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -42,6 +43,8 @@ use Symfony\Component\BrowserKit\Cookie;
  */
 final class TeamMatchBettingTest extends WebTestCase
 {
+    use PublishesTeamRounds;
+
     private KernelBrowser $client;
 
     private string $code;
@@ -175,6 +178,10 @@ final class TeamMatchBettingTest extends WebTestCase
         while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($event);
     }
 
     /** Poser une mise, et rendre son montant. */

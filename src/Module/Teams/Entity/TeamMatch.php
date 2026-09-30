@@ -18,11 +18,13 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Deux équipes, un jeu, un rang dans le round robin
+ * Deux équipes, un jeu, un rang dans l'ordre de passage
  * (doc/02-base-de-donnees.md §5).
  *
- * Il porte sa **phase** et non un tour : le round robin n'a pas de tours, il a
- * un ordre. `number` est cet ordre de passage, et il ne se joue qu'un match à
+ * Il porte sa **phase**, et depuis #148 le tour d'équipes qui l'a posé. Un
+ * match du round robin d'avant, posé d'un bloc à l'activation de la phase,
+ * n'a pas de tour. `number` est l'ordre de passage sur la phase, continu d'un
+ * tour au suivant, et il ne se joue qu'un match à
  * la fois — c'est ce que suppose la rotation `public = toutes les équipes −
  * {a, b}` de doc/03-flow-partie.md §6, et c'est ce qui laisse la moitié de la
  * salle parier.
@@ -65,7 +67,15 @@ class TeamMatch
     #[ORM\JoinColumn(name: 'phase_id', nullable: false, onDelete: 'CASCADE')]
     private Phase $phase;
 
-    /** Le rang dans le round robin, donc l'ordre de passage. */
+    /**
+     * Le tour d'équipes qui l'a posé (#148). Nul pour un match du round robin
+     * d'avant, que l'activation de la phase posait d'un bloc.
+     */
+    #[ORM\ManyToOne(targetEntity: TeamRound::class, inversedBy: 'matches')]
+    #[ORM\JoinColumn(name: 'round_id', nullable: true, onDelete: 'CASCADE')]
+    private ?TeamRound $round;
+
+    /** L'ordre de passage sur la phase, continu d'un tour au suivant. */
     #[ORM\Column(type: Types::SMALLINT)]
     private int $number;
 
@@ -86,6 +96,16 @@ class TeamMatch
 
     #[ORM\Column(name: 'legs_to_win', type: Types::SMALLINT)]
     private int $legsToWin;
+
+    /**
+     * Ce que la rotation a relâché pour poser ce match, `rematch` quand les
+     * deux équipes se sont déjà rencontrées. Une liste de chaînes, comme
+     * `duel_duel.relaxations` (ADR-018 item 3).
+     *
+     * @var list<string>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
+    private array $relaxations;
 
     /** @var Collection<int, TeamMatchLeg> */
     #[ORM\OneToMany(targetEntity: TeamMatchLeg::class, mappedBy: 'match', cascade: ['persist'], orphanRemoval: true)]
@@ -117,6 +137,9 @@ class TeamMatch
     #[ORM\Column(type: Types::INTEGER)]
     private int $version = 1;
 
+    /**
+     * @param list<string> $relaxations
+     */
     public function __construct(
         Phase $phase,
         int $number,
@@ -124,6 +147,8 @@ class TeamMatch
         Team $teamB,
         Uuid $gameId,
         int $legsToWin,
+        ?TeamRound $round = null,
+        array $relaxations = [],
     ) {
         if ($teamA->getId()->equals($teamB->getId())) {
             throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
@@ -141,7 +166,11 @@ class TeamMatch
         $this->teamB = $teamB;
         $this->gameId = $gameId;
         $this->legsToWin = $legsToWin;
+        $this->round = $round;
+        $this->relaxations = $relaxations;
         $this->legs = new ArrayCollection();
+
+        $round?->addMatch($this);
     }
 
     public function getId(): Uuid
@@ -159,9 +188,20 @@ class TeamMatch
         return $this->phase;
     }
 
+    public function getRound(): ?TeamRound
+    {
+        return $this->round;
+    }
+
     public function getNumber(): int
     {
         return $this->number;
+    }
+
+    /** @return list<string> */
+    public function getRelaxations(): array
+    {
+        return $this->relaxations;
     }
 
     public function getTeamA(): Team

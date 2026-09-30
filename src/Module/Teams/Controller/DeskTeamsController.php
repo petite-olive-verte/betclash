@@ -5,20 +5,16 @@ declare(strict_types=1);
 namespace App\Module\Teams\Controller;
 
 use App\Module\Core\Controller\DeskPage;
-use App\Module\Core\Domain\Launch;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Teams\Domain\Exception\InvalidTeam;
-use App\Module\Teams\Domain\RoundRobin;
 use App\Module\Teams\Domain\TeamFormation;
 use App\Module\Teams\Entity\Team;
-use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\ComposeTeams;
-use App\Module\Teams\Service\GenerateTeamMatches;
 use App\Shared\Config\BetclashConfig;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -58,8 +54,6 @@ final class DeskTeamsController extends AbstractController
         private readonly TeamRepository $teams,
         private readonly TeamMemberRepository $members,
         private readonly ComposeTeams $compose,
-        private readonly GenerateTeamMatches $generate,
-        private readonly TeamMatchRepository $matches,
         private readonly BetclashConfig $config,
     ) {
     }
@@ -152,44 +146,6 @@ final class DeskTeamsController extends AbstractController
             $this->compose->assign($event, $participant, $team);
 
             return $this->back($event);
-        });
-    }
-
-    /**
-     * Le rattrapage du commissaire en retard : il a lancé la phase du dimanche
-     * avant d'avoir fini de saisir les équipes, et rien n'a été généré.
-     *
-     * Le bouton appelle le service que l'activation de phase appelle déjà, et
-     * ce service est idempotent : un double appui ne pose pas six matchs de
-     * plus. Le geste est ici plutôt que sur l'écran des matchs parce que c'est
-     * ici qu'on vient de finir les équipes.
-     */
-    #[Route('/e/{code}/desk/teams/matches', name: 'desk_teams_matches', requirements: ['code' => self::CODE], methods: ['POST'])]
-    public function matches(string $code, Request $request): Response
-    {
-        return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
-            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
-                return $this->page($event, null, 'Le formulaire a expiré. Recommence.');
-            }
-
-            // La partie non lancée passe avant l'énumération : c'est la seule
-            // des causes qui se corrige ailleurs, et la seule que le service
-            // ne saurait pas distinguer en rendant zéro (MVP-19b, #96).
-            $obstacle = Launch::obstacle($event->getStatus(), GenerateTeamMatches::GESTURE);
-
-            if (null !== $obstacle) {
-                return $this->page($event, null, $obstacle);
-            }
-
-            if ([] === ($this->generate)($event)) {
-                // La cause la plus probable un samedi soir est la première :
-                // les équipes viennent d'être saisies, mais le dimanche n'a
-                // pas commencé. Générer alors ouvrirait six marchés pour la
-                // nuit, et le commissaire doit lire pourquoi on ne le fait pas.
-                return $this->page($event, null, 'Aucun match à générer : la phase des matchs d\'équipe n\'est pas ouverte, le round robin est déjà posé, ou il manque des équipes ou des jeux d\'équipe.');
-            }
-
-            return $this->redirectToRoute('desk_matches', ['code' => $event->getJoinCode()->value]);
         });
     }
 
@@ -328,14 +284,12 @@ final class DeskTeamsController extends AbstractController
             'size' => $size,
             'sizeChoices' => TeamFormation::sizeChoices(\count($roster)),
             'roster' => \count($roster),
-            'matchCount' => RoundRobin::matchCount($composed),
+            // Chaque équipe joue une fois par tour : la moitié d'entre elles,
+            // arrondie en dessous quand l'une se repose.
+            'matchesPerRound' => \intdiv($composed, 2),
             // Sous le seuil, la section ne propose rien : elle dit pourquoi.
             'minimumPlayers' => TeamFormation::MINIMUM_PLAYERS,
             'minimumSize' => TeamFormation::MINIMUM_SIZE,
-            // Le round robin est-il déjà posé ? Le bouton de rattrapage ne
-            // s'offre que tant qu'il ne l'est pas, et une fois qu'il l'est
-            // c'est vers la saisie qu'on renvoie.
-            'generated' => [] !== $this->matches->ofEvent($event),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

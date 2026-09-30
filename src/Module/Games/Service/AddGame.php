@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Module\Games\Service;
 
-use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -41,6 +40,7 @@ final readonly class AddGame
         private GameRepository $games,
         private ParticipantRepository $participants,
         private ApproveGame $approve,
+        private CatalogueWindow $window,
     ) {
     }
 
@@ -51,9 +51,10 @@ final readonly class AddGame
      */
     public function __invoke(Event $event, array $draft): Game
     {
-        if (EventStatus::Open !== $event->getStatus()) {
-            throw GameRefused::catalogueClosed($event->getStatus());
-        }
+        // La fenêtre dépend du format, et le format vient de la saisie. Un
+        // format illisible est jugé comme un jeu de duel : c'est la fenêtre
+        // la plus étroite, et le refus de format tombera plus bas.
+        $this->window->refuseUnlessOpenFor($event, GameFormat::tryFrom($draft['format']) ?? GameFormat::Duel);
 
         $name = $draft['name'];
 

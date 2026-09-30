@@ -1,0 +1,53 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Tour {{ preview.number }} — aperçu{% endblock %}
+
+{% block body %}
+    {# L'aperçu d'un tour d'équipes (#148), dans la forme de celui du samedi :
+       ce qu'il faut savoir en haut, les matchs au milieu, le bouton qui engage
+       tout en bas. #}
+    <main class="screen">
+        <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
+        <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
+        <p class="header__meta">
+            {{ preview.game.name }} ·
+            {{ preview.pairing.matches|length }} match{{ preview.pairing.matches|length > 1 ? 's' }} à la suite
+        </p>
+
+        {% if preview.pairing.resting %}
+            {# À nombre impair, une équipe reste sans adversaire. Le
+               commissaire lit laquelle avant de l'annoncer à la salle. #}
+            <p class="notice">{{ preview.nameOf(preview.pairing.resting) }} se repose ce tour-ci.</p>
+        {% endif %}
+
+        {% for warning in preview.pairing.warnings %}
+            <p class="notice">⚠️ {{ warning }}</p>
+        {% endfor %}
+
+        <div class="list">
+            {% for match in preview.pairing.matches %}
+                <p class="row row--duel">
+                    <span class="row__what">
+                        <span class="row__nickname">
+                            {{- preview.nameOf(match.a) }} — {{ preview.nameOf(match.b) -}}
+                        </span><br>
+                        <span class="row__role row__role--under">
+                            Passage {{ match.number }}{% if match.rematch %} · revanche{% endif %}
+                        </span>
+                    </span>
+                </p>
+            {% endfor %}
+        </div>
+
+        <form class="push" method="post" action="{{ path('desk_team_round_publish', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <button class="button" type="submit">Publier le tour {{ preview.number }}</button>
+        </form>
+
+        {# Changer d'avis ne laisse aucune trace : l'aperçu n'est qu'en session. #}
+        <form method="post" action="{{ path('desk_team_round_abandon', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <button class="button button--quiet" type="submit">Abandonner l'aperçu</button>
+        </form>
+    </main>
+{% endblock %}

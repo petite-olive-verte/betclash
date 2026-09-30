@@ -30,6 +30,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Tests\Support\PublishesTeamRounds;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -48,6 +49,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  */
 final class TeamMatchPhaseClosingTest extends KernelTestCase
 {
+    use PublishesTeamRounds;
+
     private Event $event;
 
     /** @var array<string, Participant> */
@@ -123,6 +126,7 @@ final class TeamMatchPhaseClosingTest extends KernelTestCase
         $record = self::getContainer()->get(\App\Module\Teams\Service\RecordTeamMatchLeg::class);
         $record($match, $this->teamOf('Équipe Alice'));
         $record($this->matchOfTheDay(), $this->teamOf('Équipe Alice'));
+        $record($this->matchOfTheDay(), $this->teamOf('Équipe Alice'));
 
         $this->reachesAndLeavesTheTeamMatchesPhase();
 
@@ -181,6 +185,13 @@ final class TeamMatchPhaseClosingTest extends KernelTestCase
 
         while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
             $phases->next($this->event);
+        }
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148). L'aide est rappelée par
+        // les tests après la mise en place, et un seul tour suffit.
+        if ([] === self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event)) {
+            self::publishTeamRounds($this->event);
         }
     }
 

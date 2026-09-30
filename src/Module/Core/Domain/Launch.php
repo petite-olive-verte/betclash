@@ -14,7 +14,7 @@ namespace App\Module\Core\Domain;
  * quatre mises posées.
  *
  * La règle vit ici, une fois, parce que trois modules la posent — Duels avant
- * de composer un tour, Teams avant de poser le round robin, et le desk avant
+ * de composer un tour, Teams avant de composer un tour d'équipes, et le desk avant
  * d'afficher un formulaire. Le **geste**, lui, appartient à l'appelant : ce qui
  * change d'un desk à l'autre n'est pas la règle, c'est ce qu'on allait faire.
  *

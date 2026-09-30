@@ -50,8 +50,12 @@
                     <button class="button button--quiet" type="submit">Recalculer</button>
                 </form>
 
+                {# Ce que la taille coûte au dimanche : les matchs d'un tour, et
+                   le repos quand le nombre d'équipes est impair. Le nombre de
+                   tours vient du catalogue d'équipe, pas de la taille (#148). #}
                 <p class="card__note">
-                    {{ slots }} équipes, et {{ matchCount }} match{{ matchCount > 1 ? 's' }} au round robin du dimanche.
+                    {{ slots }} équipes, donc {{ matchesPerRound }} match{{ matchesPerRound > 1 ? 's' }} par tour du dimanche
+                    {{- slots is odd ? ', et une équipe au repos à chaque tour' }}.
                 </p>
             </section>
 
@@ -133,19 +137,11 @@
         {% endif %}
 
         {% if teams|length >= 2 %}
+            {# Les matchs naissent tour par tour, une fois la phase du dimanche
+               ouverte, dans la section Les tours (#148). Rien ne les pose ici. #}
             <section class="board-section">
                 <h2 class="card__eyebrow">Les matchs du dimanche</h2>
-                {% if generated %}
-                    <a class="desk-link" href="{{ path('desk_matches', {code: event.joinCode}) }}">Saisir les manches, dans Les matchs ›</a>
-                {% else %}
-                    {# Le round robin se pose tout seul à l'activation de la
-                       phase du dimanche. Ce bouton est là pour le cas où elle
-                       a été lancée avant que les équipes soient saisies. #}
-                    <form method="post" action="{{ path('desk_teams_matches', {code: event.joinCode}) }}">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                        <button class="button" type="submit">Générer les matchs</button>
-                    </form>
-                {% endif %}
+                <a class="desk-link" href="{{ path('desk', {code: event.joinCode}) }}">Générer les tours du dimanche, dans Les tours ›</a>
             </section>
         {% endif %}
 

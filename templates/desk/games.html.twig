@@ -13,7 +13,15 @@
         <header class="header">
             <p class="header__brand">Desk</p>
             <h1 class="header__title">Les jeux</h1>
-            <p class="header__meta">Le catalogue de la partie. Il se fait avant le lancement.</p>
+            <p class="header__meta">
+                {%- if beforeLaunch or formats is empty -%}
+                    Le catalogue de la partie. Il se fait avant le lancement.
+                {%- else -%}
+                    {# La fenêtre du dimanche (#148) : le catalogue des duels
+                       est figé, celui des équipes bouge encore. #}
+                    Un jeu d'équipe s'ajoute encore, jusqu'au premier tour d'équipes publié.
+                {%- endif -%}
+            </p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
@@ -34,9 +42,9 @@
 
             <div class="list">
                 {% for game in catalogue %}
-                    {# Une fois la partie lancée, la ligne n'est plus un
-                       formulaire : elle n'a plus de geste à offrir. #}
-                    {% if open %}
+                    {# Un jeu qui ne peut plus bouger n'a plus de geste à
+                       offrir : sa ligne n'est plus un formulaire. #}
+                    {% if movable[game.id.toRfc4122] %}
                         <form class="row" method="post" action="{{ path('desk_games_retire', {code: event.joinCode}) }}">
                             <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                             <input type="hidden" name="game" value="{{ game.id }}">
@@ -61,12 +69,12 @@
                 <h2 class="card__eyebrow">Les jeux retirés</h2>
                 <p class="card__note">
                     Ils gardent leur nom, qu'on ne peut pas redonner à un autre jeu.
-                    {% if open %}Remets-les d'ici : leur parrain ne sera pas repayé.{% endif %}
+                    {% if formats is not empty %}Remets-les d'ici : leur parrain ne sera pas repayé.{% endif %}
                 </p>
 
                 <div class="list">
                     {% for game in retired %}
-                        {% if open %}
+                        {% if movable[game.id.toRfc4122] %}
                             <form class="row" method="post" action="{{ path('desk_games_restore', {code: event.joinCode}) }}">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                                 <input type="hidden" name="game" value="{{ game.id }}">
@@ -85,7 +93,7 @@
             </section>
         {% endif %}
 
-        {% if open %}
+        {% if formats is not empty %}
             <section class="board-section">
                 <h2 class="card__eyebrow">Ajouter un jeu</h2>
                 <p class="card__note">
@@ -135,7 +143,7 @@
                         <select class="field__input" name="format">
                             {% for format in formats %}
                                 <option value="{{ format.value }}"
-                                        {{ draft.format|default('duel') == format.value ? 'selected' }}>
+                                        {{ draft.format|default(formats[0].value) == format.value ? 'selected' }}>
                                     {{ format.label }}
                                 </option>
                             {% endfor %}
@@ -153,9 +161,8 @@
             </section>
         {% else %}
             <section class="board-section">
-                <p class="card__note">
-                    La partie est lancée : le catalogue ne bouge plus. C'est ce qu'on joue.
-                </p>
+                {# La phrase vient de la garde, pas de l'écran. #}
+                <p class="card__note">{{ closedBecause }} C'est ce qu'on joue.</p>
             </section>
         {% endif %}
 

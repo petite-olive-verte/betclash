@@ -30,7 +30,7 @@ Le nombre de tours ne se règle pas ici : un tour = un jeu (MVP-13b, ADR-018) et
 betclash:
   event: { name: "Olympiade de l'adresse", edition: "Édition 2", starts_at: "2026-10-10T10:00:00+02:00" }
   duels: { legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 }, fixed_match_penalty: -3 }
-  teams: { count: 4, legs_to_win: 2 }
+  teams: { size: 4, legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 } }
   betting: { starting_tokens: 100, max_stake_ratio: 0.20, house_seed: 5,
              rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 50 } }
   titles: [duel_champion, team_champion, best_bettor, best_creator, absolute_champion]
@@ -84,7 +84,7 @@ Un ticket = un commit ou deux. Ordre = dépendances. Les tailles sont en heures.
 | ID | Ticket | h |
 |---|---|---|
 | MVP-20 | `Team`, `TeamMember` : saisie des équipes par le commissaire (capitaines pré-remplis depuis le classement), affichage maître en direct | 1,5 |
-| MVP-21 | `TeamMatch` : round robin généré à l'activation de la phase, même écran greffier, marché `winner` par équipe, interdiction pour les membres, +10 par joueur de l'équipe gagnante, classement par équipe | 2,5 |
+| MVP-21 | `TeamMatch` : un tour d'équipes par jeu, généré et publié au desk comme le samedi (#148, ADR-029), même écran greffier, marché `winner` par équipe, interdiction pour les membres, +10 par joueur de l'équipe gagnante, classement par équipe | 2,5 |
 | MVP-22 | Joueur : « mon match » / « tu es public : parie » ; maître : match en cours | 1,5 |
 | MVP-23 | Votes 3·2·1 (pas le sien, modifiable pendant la phase), dépouillement à la clôture, +50 au parrain, classement créateurs ; +10 au parrain à la validation d'un jeu (commande console ou desk) | 2 |
 | MVP-24 | Titres : calcul des cinq (rank_sum pour l'absolu), page maître « titres » révélée un par un depuis le desk | 1,5 |
@@ -113,7 +113,7 @@ Total ≈ **52 h**. C'est serré pour 6 jours seuls ; la marge est dans le jour 
 1. Le classement créateurs et le titre Meilleur créateur → dépouillé à la main, saisi par commande.
 2. La vue « duel en cours » du maître → la grille du tour suffit.
 3. « Ton duel » avec focus → la grille du tour et un bandeau.
-4. Le round robin automatique → le commissaire saisit les matchs.
+4. La génération des tours d'équipes → le commissaire saisit les matchs.
 
 Ce qui ne se coupe **jamais** : rejoindre par code, le marché avec cotes en direct, la saisie greffier, le classement, le remboursement à l'annulation.
 

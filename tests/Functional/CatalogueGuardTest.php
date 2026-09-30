@@ -12,9 +12,12 @@ use App\Module\Betting\Repository\LedgerEntryRepository;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Service\ChangePhase;
+use App\Module\Games\Contract\CatalogueEntry;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
@@ -22,9 +25,14 @@ use App\Module\Games\Entity\Game;
 use App\Module\Games\Service\AddGame;
 use App\Module\Games\Service\ApproveGame;
 use App\Module\Games\Service\RetireGame;
+use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamMember;
+use App\Module\Teams\Service\GenerateTeamRound;
+use App\Module\Teams\Service\PublishTeamRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -165,6 +173,114 @@ final class CatalogueGuardTest extends KernelTestCase
         );
     }
 
+    #[TestDox("Le dimanche, avant le premier tour d'équipes, un jeu d'équipe s'ajoute et paie son parrain")]
+    public function testOnSundayBeforeTheFirstTeamRoundATeamGameIsAddedAndPaysItsSponsor(): void
+    {
+        $sponsor = $this->player('Noé');
+        $this->opensSunday();
+
+        $game = self::getContainer()->get(AddGame::class)(
+            $this->event,
+            ['format' => 'team', 'sponsor' => $sponsor->getId()->toRfc4122()] + $this->draft(),
+        );
+
+        self::assertSame(GameStatus::Approved, $game->getStatus());
+        self::assertContains('Ricochets de bouchon', $this->teamCatalogue());
+        // Le parrain du dimanche vaut celui du samedi : 10 jetons.
+        self::assertSame(10, $this->rewards());
+    }
+
+    #[TestDox("Le samedi, un jeu d'équipe ne s'ajoute pas : la fenêtre s'ouvre avec la phase du dimanche")]
+    public function testOnSaturdayATeamGameIsNotAdded(): void
+    {
+        $this->starts();
+
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.');
+
+        self::getContainer()->get(AddGame::class)($this->event, ['format' => 'team'] + $this->draft());
+    }
+
+    #[TestWith(['duel'])]
+    #[TestWith(['both'])]
+    #[TestDox('Le dimanche, un jeu qui se joue en duel reste refusé')]
+    public function testOnSundayAGameThatIsPlayedInDuelIsStillRefused(string $format): void
+    {
+        $this->opensSunday();
+
+        try {
+            self::getContainer()->get(AddGame::class)($this->event, ['format' => $format] + $this->draft());
+            self::fail('Le catalogue des duels a bougé après le lancement.');
+        } catch (GameRefused $refusal) {
+            self::assertSame(
+                'La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu au format « En équipe » s\'ajoute ou se retire.',
+                $refusal->getMessage(),
+            );
+        }
+
+        self::assertNotContains('Ricochets de bouchon', $this->teamCatalogue());
+    }
+
+    #[TestDox("Une fois un tour d'équipes publié, le catalogue d'équipe ne bouge plus")]
+    public function testOnceATeamRoundIsPublishedTheTeamCatalogueNoLongerMoves(): void
+    {
+        $this->opensSunday();
+        $this->publishesATeamRound();
+
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('Un tour d\'équipes est publié : le catalogue ne bouge plus.');
+
+        self::getContainer()->get(AddGame::class)($this->event, ['format' => 'team'] + $this->draft());
+    }
+
+    #[TestDox("Une fois la phase du dimanche close, le catalogue d'équipe ne bouge plus")]
+    public function testOnceTheSundayPhaseIsClosedTheTeamCatalogueNoLongerMoves(): void
+    {
+        // Aucun tour publié, et le scrutin du dimanche est ouvert : un jeu
+        // ajouté maintenant entrerait dans sa portée.
+        $this->opensSunday();
+        self::getContainer()->get(ChangePhase::class)->next($this->event);
+
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('La partie est lancée : le catalogue ne bouge plus.');
+
+        self::getContainer()->get(AddGame::class)($this->event, ['format' => 'team'] + $this->draft());
+    }
+
+    #[TestDox("Le dimanche, un jeu d'équipe saisi par erreur se retire, puis se remet sans repayer")]
+    public function testOnSundayATeamGameEnteredByMistakeIsRetiredThenRestoredWithoutPayingAgain(): void
+    {
+        $sponsor = $this->player('Noé');
+        $this->opensSunday();
+
+        $game = self::getContainer()->get(AddGame::class)(
+            $this->event,
+            ['format' => 'team', 'sponsor' => $sponsor->getId()->toRfc4122()] + $this->draft(),
+        );
+
+        self::getContainer()->get(RetireGame::class)($game);
+
+        self::assertSame(GameStatus::Retired, $game->getStatus());
+        self::assertNotContains('Ricochets de bouchon', $this->teamCatalogue());
+
+        self::getContainer()->get(ApproveGame::class)($game);
+
+        self::assertContains('Ricochets de bouchon', $this->teamCatalogue());
+        self::assertSame(10, $this->rewards());
+    }
+
+    #[TestDox('Le dimanche, un jeu « les deux » ne se retire pas : il sortirait du catalogue des duels')]
+    public function testOnSundayABothGameIsNotRetired(): void
+    {
+        $game = $this->game('Ricochets de bouchon', 'both');
+        $this->opensSunday();
+
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('le catalogue des duels ne bouge plus');
+
+        self::getContainer()->get(RetireGame::class)($game);
+    }
+
     /** Ce que la prime de validation a versé en tout, tous parrains confondus. */
     private function rewards(): int
     {
@@ -208,10 +324,54 @@ final class CatalogueGuardTest extends KernelTestCase
         ];
     }
 
-    /** Un jeu au catalogue, posé par le chemin du desk. */
-    private function game(string $name): Game
+    /**
+     * Les jeux qui se jouent en équipe, par leur nom.
+     *
+     * @return list<string>
+     */
+    private function teamCatalogue(): array
     {
-        $game = self::getContainer()->get(AddGame::class)($this->event, ['name' => $name] + $this->draft());
+        return \array_map(
+            static fn (CatalogueEntry $game): string => $game->name,
+            self::getContainer()->get(CatalogueReaderInterface::class)->forTeams($this->event),
+        );
+    }
+
+    /** Le programme jusqu'au dimanche matin : duels, vote, draft, matchs. */
+    private function opensSunday(): void
+    {
+        $this->starts();
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
+            $phases->next($this->event);
+        }
+    }
+
+    /** Deux équipes, capitaines seuls, et leur premier tour publié. */
+    private function publishesATeamRound(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        foreach (['Alice', 'Bob'] as $seed => $nickname) {
+            $captain = $this->player($nickname);
+            $team = new Team($this->event, $captain, $seed + 1);
+            $entityManager->persist($team);
+            $entityManager->persist(new TeamMember($team, $captain));
+        }
+
+        $entityManager->flush();
+
+        self::getContainer()->get(PublishTeamRound::class)(
+            $this->event,
+            self::getContainer()->get(GenerateTeamRound::class)($this->event),
+        );
+    }
+
+    /** Un jeu au catalogue, posé par le chemin du desk. */
+    private function game(string $name, string $format = 'duel'): Game
+    {
+        $game = self::getContainer()->get(AddGame::class)($this->event, ['name' => $name, 'format' => $format] + $this->draft());
         self::assertSame(GameStatus::Approved, $game->getStatus());
 
         return $game;

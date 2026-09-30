@@ -83,8 +83,10 @@ final class ApproveGameCommand extends Command
             return Command::FAILURE;
         }
 
-        // Le catalogue est figé au lancement (#98). La garde vit dans
-        // `ApproveGame`, mais on la pré-vérifie ici : plus bas, le jeu est
+        // Le catalogue est figé au lancement (#98). La console ne rouvre pas
+        // la fenêtre des jeux d'équipe du dimanche (#148) : ce geste-là passe
+        // par la section Les jeux du desk. La garde vit dans `ApproveGame`,
+        // mais on la pré-vérifie ici, plus stricte : plus bas, le jeu est
         // `persist()` puis `flush()` **avant** l'appel au service, et laisser
         // l'exception remonter de là écrirait une ligne `proposed` que rien ne
         // rattrape — un jeu fantôme dont `uniq_game_game_name` retiendrait le

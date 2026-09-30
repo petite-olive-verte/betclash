@@ -23,7 +23,7 @@ stateDiagram-v2
 | `finished` | Consulter, rattacher son compte | Toute écriture métier |
 | `archived` | Lecture seule, sessions révoquées | — |
 
-Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, et donc les tours, un jeu n'en donnant qu'un (ADR-025). C'est la section « Les jeux » du desk qui annonce, avant le lancement, ce que le catalogue promet au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux ne bouge plus après.
+Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, et donc les tours, un jeu n'en donnant qu'un (ADR-025). C'est la section « Les jeux » du desk qui annonce, avant le lancement, ce que le catalogue promet au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux de duel ne bouge plus après. Seule exception : un jeu au format « équipe » s'ajoute encore le dimanche, tant que la phase des matchs d'équipe est active et qu'aucun tour d'équipes n'est publié (ADR-029).
 
 ## 2. Phases et programme
 
@@ -34,7 +34,7 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 | 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu par tour, et la rotation des adversaires avance d'un jeu au suivant |
 | 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux `format IN (duel, both)` joués |
 | 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
-| 4 | Dimanche — matchs d'équipe | `team_matches` | Teams génère le round robin, calcule la rotation |
+| 4 | Dimanche — matchs d'équipe | `team_matches` | Rien ne se pose : le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
 | 5 | Dimanche — vote meilleur jeu d'équipe | `vote` | Games, jeux `format IN (team, both)` |
 | 6 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
 
@@ -142,11 +142,30 @@ sequenceDiagram
 - Un capitaine absent : le commissaire peut « choisir pour lui » (audité).
 - Le draft est un Live Component pour les capitaines, un Turbo Stream pour le reste.
 
-## 6. Un match d'équipe
+## 6. Le dimanche : les tours d'équipes
 
-Même machine à états que le duel (§3). Différences :
+Le dimanche se tient comme le samedi (§4, ADR-029). **Un jeu d'équipe donne un tour, et un tour, un jeu.** Chaque équipe y joue une fois, les matchs du tour s'enchaînent, et le tour publié consomme son jeu. Un jeu est consommé **par format** : un jeu « les deux » joué en duel le samedi reste jouable en équipe le dimanche.
 
-- Généré par `Teams\Domain\RoundRobin` : pour N équipes, N(N−1)/2 matchs, ordonnés par la méthode du cercle pour que chaque équipe joue à intervalles réguliers. La **rotation joueurs/public** est déduite : pour chaque match, `public = toutes les équipes − {a, b}`.
+```mermaid
+flowchart TD
+    A[Commissaire : « Générer le tour n »<br/>jeu d'équipe choisi parmi ceux pas encore joués] --> B[RoundRobin.round<br/>équipes dans l'ordre de leur rang · rang du tour]
+    B --> D[Aperçu : le jeu, ses matchs dans leur ordre de passage,<br/>l'équipe au repos, les revanches déclarées]
+    D --> E[« Publier » : tour → jeu, matchs → announced]
+    E --> F[Betting : un marché winner par match,<br/>amorce maison, tous ouverts ensemble]
+    F --> H[Greffier saisit la manche 1 du match qui passe<br/>→ match running, marché closed]
+    H --> I[Manches jusqu'à legs_to_win = 3]
+    I --> J[TeamMatchSettled → points d'équipe,<br/>+10 jetons par membre, règlement du marché]
+```
+
+- Rien ne se pose à l'activation de la phase. Le desk génère un tour dans la section Les tours, qui montre les tours d'équipes dès que la phase du dimanche a commencé. Générer et publier exigent la phase **active**.
+- La rotation est la **méthode du cercle** de `Teams\Domain\RoundRobin` : le cran avance d'un tour au suivant, et chaque équipe rencontre une équipe nouvelle tant que le catalogue d'équipe ne dépasse pas le cercle. Au-delà, il boucle, et la revanche se déclare.
+- À nombre impair, **une équipe se repose** à chaque tour, et le repos tourne. Il n'y a pas d'équipe joker.
+- Un match se gagne en **3 manches**, avec le barème des duels (§3.2). La machine à états est celle du duel (§3).
+- La **rotation joueurs/public** est déduite : pour chaque match, `public = toutes les équipes − {a, b}`.
+- Le catalogue d'équipe s'ouvre le dimanche, tant qu'aucun tour d'équipes n'est publié (§1).
+
+Ce qui reste d'un match d'équipe, tour ou pas :
+
 - Le marché `winner` a deux camps (équipes). Les paris annexes (`exact_score`, `margin`, `best_player`) sont des marchés séparés sur le même `subject_id`, ouverts en même temps si `config.betting.side_markets` les inclut.
 - Interdiction de parier pour les membres des deux équipes en lice (`forbid_own_team_match`).
 - `TeamMatchSettled` → Betting crédite `rewards.team_match_won` **à chaque membre** de l'équipe gagnante (une entrée ledger par joueur, clé d'idempotence `reward:team_match:{id}:participant:{id}`), Teams met à jour le classement par équipe, Betting règle les 1 à 4 marchés du match.

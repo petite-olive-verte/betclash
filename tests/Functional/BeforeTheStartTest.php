@@ -32,9 +32,7 @@ use App\Module\Duels\Event\RoundPublished;
 use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMatchRepository;
-use App\Module\Teams\Service\GenerateTeamMatches;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -166,32 +164,19 @@ final class BeforeTheStartTest extends WebTestCase
         self::assertSame([], SpyBus::of(RoundPublished::class));
     }
 
-    #[TestDox("Le rattrapage des matchs d'équipe dit la même chose, avec son geste à lui")]
-    public function testTheTeamMatchesFallbackSaysTheSameThing(): void
+    #[TestDox("Le tour d'équipes dit la même chose, avec son geste à lui")]
+    public function testTheTeamRoundSaysTheSameThing(): void
     {
         $this->takesTheDesk();
 
-        $this->client->request('POST', '/e/'.$this->code.'/desk/teams/matches', ['_csrf_token' => $this->csrf()]);
+        $this->client->request('POST', '/e/'.$this->code.'/desk/team-round', ['_csrf_token' => $this->csrf()]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains(
             '.field__error',
-            'La partie n\'est pas lancée : lance-la depuis la direction avant de poser les matchs d\'équipe.',
+            'La partie n\'est pas lancée : lance-la depuis la direction avant de générer un tour d\'équipes.',
         );
-    }
-
-    #[TestDox("Le round robin ne se pose pas, même avec les équipes et les jeux qu'il faut")]
-    public function testTheRoundRobinIsNotLaidDown(): void
-    {
-        $event = $this->event();
-        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-
-        $entityManager->persist(new Team($event, $this->bettor($event, 'Alice'), 1));
-        $entityManager->persist(new Team($event, $this->bettor($event, 'Bob'), 2));
-        $entityManager->flush();
-
-        self::assertSame([], self::getContainer()->get(GenerateTeamMatches::class)($event));
-        self::assertSame([], self::getContainer()->get(TeamMatchRepository::class)->ofEvent($event));
+        self::assertSame([], self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event()));
     }
 
     #[TestDox('Une mise est refusée, et le livre de comptes ne bouge pas')]
