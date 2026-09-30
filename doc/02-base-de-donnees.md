@@ -70,7 +70,7 @@ Pas de mot de passe ni de nom : on se connecte par lien magique, et le nom qu'on
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_user_id | uuid FK → core_user | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige) |
+| owner_user_id | uuid FK → core_user, nullable, `ON DELETE SET NULL` | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige). Vide pour une partie montée par `seed` ou `playtest`, que `betclash:event:owner` rattache (#170) ; la relance le recopie |
 | name | varchar(80) | « Olympiade de l'adresse » |
 | edition | varchar(40) | « Édition 2 » |
 | slug | varchar(80) UNIQUE | URL publique |
