@@ -6,25 +6,29 @@
     {# Artboard « Desk · Direction » : où en est le programme, et les gestes
        qui touchent aux personnes (doc/14-design-brief.md §6.14). #}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">Direction</h1>
-            <p class="header__meta">Le programme, les forfaits, les reprises.</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
-        <section class="board-section">
-            <h2 class="card__eyebrow">Phase active</h2>
+        {# La carte de phase de l'artboard « Desk · Direction » : la phase en
+           cours, ce que la suivante emporte, et le seul bouton qui fait
+           avancer le programme — dans la carte, sous ce qu'il engage. #}
+        <section class="card phase-card">
+            <div class="phase-card__top">
+                <h2 class="card__eyebrow">Phase active</h2>
+                {% if active %}<span class="phase-card__live">en cours</span>{% endif %}
+            </div>
 
             {% if active %}
-                <p class="card__title">{{ active.label }}</p>
+                <p class="phase-card__title">{{ active.label }}</p>
             {% else %}
-                <p class="list__empty">La partie n'est pas lancée.</p>
+                <p class="phase-card__title">La partie n'est pas lancée.</p>
             {% endif %}
 
             {% if following %}
-                <div class="card">
+                <div class="phase-card__next">
                     <p class="card__eyebrow">Phase suivante : {{ following.label }}</p>
                     {# Ce que le commissaire perd en appuyant. On le dit avant,
                        parce que c'est irréversible (doc/03-flow-partie.md §2).
@@ -49,20 +53,16 @@
             <a class="button" href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: active ? 'next' : 'start'}) }}">
                 {{ active ? 'Passer à la phase suivante' : 'Lancer la partie' }}
             </a>
+        </section>
 
-            {# « Relancer la partie » : tout repart de zéro, les joueurs
-               restent (#147). Il est en bas de la section, à l'écart du geste
-               qui fait avancer le programme, et son écran de validation fait
-               retaper le code de partie. #}
-            <a class="button button--quiet" href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'restart'}) }}">
-                Relancer la partie
-            </a>
-
-            <ol class="list">
+        {# Le programme, en frise : fait, en cours, à venir. #}
+        <section class="board-section">
+            <h2 class="card__eyebrow">Le programme</h2>
+            <ol class="timeline">
                 {% for phase in event.phases %}
-                    <li class="row">
-                        <span class="row__nickname">{{ phase.label }}</span>
-                        <span class="row__role">{{ phase.status.label }}</span>
+                    <li class="timeline__step timeline__step--{{ phase.status.value }}">
+                        <span class="timeline__label">{{ phase.label }}</span>
+                        <span class="timeline__status">{{ phase.status.label }}</span>
                     </li>
                 {% endfor %}
             </ol>
@@ -99,29 +99,44 @@
         <section class="board-section">
             <h2 class="card__eyebrow">Les participants</h2>
 
+            {# Une ligne par personne, et ses deux gestes en pastilles courtes :
+               le libellé entier reste pour les lecteurs d'écran. #}
             {% for participant in participants %}
                 <div class="row roster__row">
-                    <span class="row__nickname">{{ avatar_glyph(participant.avatar) }} {{ participant.nickname }}</span>
-                    <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
+                    <span class="roster__who">
+                        <span class="roster__avatar" aria-hidden="true">{{ avatar_glyph(participant.avatar) }}</span>
+                        <span class="roster__name">
+                            <span class="row__nickname">{{ participant.nickname }}</span>
+                            <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
+                        </span>
+                    </span>
 
-                    <a class="button button--quiet"
-                       href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'link', participant: participant.id}) }}">
-                        Nouveau lien pour {{ participant.nickname }}
-                    </a>
+                    <span class="roster__actions">
+                        <a class="pill"
+                           href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'link', participant: participant.id}) }}">Nouveau lien<span class="visually-hidden"> pour {{ participant.nickname }}</span></a>
 
-                    {# Un spectateur n'est pas apparié, un forfait l'a déjà
-                       quitté : le bouton ne se propose qu'à qui il change
-                       quelque chose. #}
-                    {% if participant.role.value == 'player' and participant.status.value != 'withdrawn' %}
-                        <a class="button button--quiet"
-                           href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'forfeit', participant: participant.id}) }}">
-                            Forfait de {{ participant.nickname }}
-                        </a>
-                    {% endif %}
+                        {# Un spectateur n'est pas apparié, un forfait l'a déjà
+                           quitté : le bouton ne se propose qu'à qui il change
+                           quelque chose. #}
+                        {% if participant.role.value == 'player' and participant.status.value != 'withdrawn' %}
+                            <a class="pill pill--danger"
+                               href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'forfeit', participant: participant.id}) }}">Forfait<span class="visually-hidden"> de {{ participant.nickname }}</span></a>
+                        {% endif %}
+                    </span>
                 </div>
             {% else %}
                 <p class="list__empty">Personne n'est encore entré.</p>
             {% endfor %}
+        </section>
+
+        {# « Relancer la partie » : tout repart de zéro, les joueurs restent
+           (#147). Tout en bas, loin du bouton qui fait avancer le programme,
+           et son écran de validation fait retaper le code de partie. #}
+        <section class="board-section danger-zone">
+            <h2 class="card__eyebrow">Tout recommencer</h2>
+            <a class="button button--quiet button--danger-quiet" href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'restart'}) }}">
+                Relancer la partie
+            </a>
         </section>
 
         {{ include('desk/_nav.html.twig', {section: 'direction'}) }}

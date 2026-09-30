@@ -10,8 +10,7 @@
        second n'est pas une archive — c'est de là qu'on remet un jeu retiré par
        erreur, et sans lui l'unicité du nom ferait du retrait un mur. #}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">Les jeux</h1>
             <p class="header__meta">
                 {%- if beforeLaunch or formats is empty -%}
@@ -35,7 +34,7 @@
                 <h2 class="card__eyebrow">{{ format.glyph }} {{ format.label }}</h2>
 
                 {% if format.value == 'duel' %}
-                    <p class="card__note">
+                    <p class="desk-stat">
                         {# Le catalogue borne les jeux, et donc les tours (#133) : un
                            jeu donne un seul tour. C'est ici, là où le commissaire
                            peut encore ajouter un jeu, qu'on dit ce que ça promet. #}
@@ -55,14 +54,18 @@
                             <form class="row" method="post" action="{{ path('desk_games_retire', {code: event.joinCode}) }}">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                                 <input type="hidden" name="game" value="{{ game.id }}">
-                                <span class="row__nickname">{{ game.name }}</span>
-                                <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
-                                <button class="button button--quiet" type="submit">Retirer {{ game.name }}</button>
+                                <span class="row__what">
+                                    <span class="row__nickname">{{ game.name }}</span><br>
+                                    <span class="row__role row__role--under">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                </span>
+                                <button class="pill pill--danger" type="submit">Retirer<span class="visually-hidden"> {{ game.name }}</span></button>
                             </form>
                         {% else %}
                             <p class="row">
-                                <span class="row__nickname">{{ game.name }}</span>
-                                <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                <span class="row__what">
+                                    <span class="row__nickname">{{ game.name }}</span><br>
+                                    <span class="row__role row__role--under">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                </span>
                             </p>
                         {% endif %}
                     {% else %}
@@ -83,14 +86,18 @@
                                 <form class="row" method="post" action="{{ path('desk_games_restore', {code: event.joinCode}) }}">
                                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                                     <input type="hidden" name="game" value="{{ game.id }}">
-                                    <span class="row__nickname">{{ game.name }}</span>
-                                    <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
-                                    <button class="button button--quiet" type="submit">Remettre {{ game.name }}</button>
+                                    <span class="row__what">
+                                        <span class="row__nickname">{{ game.name }}</span><br>
+                                        <span class="row__role row__role--under">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                    </span>
+                                    <button class="pill" type="submit">Remettre<span class="visually-hidden"> {{ game.name }}</span></button>
                                 </form>
                             {% else %}
                                 <p class="row">
-                                    <span class="row__nickname">{{ game.name }}</span>
-                                    <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                    <span class="row__what">
+                                        <span class="row__nickname">{{ game.name }}</span><br>
+                                        <span class="row__role row__role--under">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                    </span>
                                 </p>
                             {% endif %}
                         {% endfor %}
@@ -100,14 +107,17 @@
         {% endfor %}
 
         {% if formats is not empty %}
-            <section class="board-section">
-                <h2 class="card__eyebrow">Ajouter un jeu</h2>
-                <p class="card__note">
+            {# Replié derrière un bouton : on lit le catalogue bien plus souvent
+               qu'on n'y ajoute. Il s'ouvre de lui-même sur un refus, avec la
+               saisie rendue (#163). #}
+            <details class="board-section add-game"{{ error or draft is not empty ? ' open' }}>
+                <summary class="button button--quiet add-game__open">＋ Ajouter un jeu</summary>
+                <p class="card__hint">
                     Le parrain apporte le matériel et arbitre la règle. Il touche 10 jetons.
                     Sans parrain, c'est un jeu de l'organisateur.
                 </p>
 
-                <form method="post" action="{{ path('desk_games_add', {code: event.joinCode}) }}">
+                <form class="add-game__form" method="post" action="{{ path('desk_games_add', {code: event.joinCode}) }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
 
                     <label class="field">
@@ -169,7 +179,7 @@
 
                     <button class="button" type="submit">Ajouter au catalogue</button>
                 </form>
-            </section>
+            </details>
         {% else %}
             <section class="board-section">
                 {# La phrase vient de la garde, pas de l'écran. #}

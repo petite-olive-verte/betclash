@@ -5,43 +5,59 @@
 {% block body %}
     {# Artboard « Desk · Litiges » : motif obligatoire, visible de tous. #}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">Litiges</h1>
-            <p class="header__meta">Arrêter un duel, et dire pourquoi.</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
-        {% for duel in duels %}
-            {# Un formulaire `GET` : il n'écrit rien, il mène à l'écran qui dit
-               ce que l'arrêt engage et qui relit le motif (#147). Le motif est
-               public par construction, son passage dans l'adresse ne révèle
-               rien que la salle ne lise déjà. #}
-            <form class="card" method="get" action="{{ path('desk_dispute_engage', {code: event.joinCode}) }}">
-                <input type="hidden" name="duel" value="{{ duel.id }}">
+        {# Artboard « Desk · Litiges » (#163) : on choisit d'abord le duel, et
+           seul son formulaire s'ouvre — un `<details>`, sans JavaScript. Le
+           bouton est rouge : arrêter un duel est un geste qui détruit. #}
+        <div class="disputes">
+            {% for duel in duels %}
+                {# Un formulaire `GET` : il n'écrit rien, il mène à l'écran qui
+                   dit ce que l'arrêt engage et qui relit le motif (#147). Le
+                   motif est public par construction, son passage dans
+                   l'adresse ne révèle rien que la salle ne lise déjà. #}
+                <details class="dispute">
+                    <summary class="row row--tap dispute__summary">
+                        <span class="row__what">
+                            <span class="row__nickname">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</span><br>
+                            <span class="row__role row__role--under">{{ duel.position ? 'Passage ' ~ duel.position : '—' }} · {{ duel.status.label }}</span>
+                        </span>
+                        <span class="dispute__open" aria-hidden="true">Arrêter ›</span>
+                    </summary>
 
-                <p class="card__title">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</p>
-                <p class="card__eyebrow">{{ duel.position ? 'Passage ' ~ duel.position : '—' }} · {{ duel.status.label }}</p>
+                    <form class="dispute__form" method="get" action="{{ path('desk_dispute_engage', {code: event.joinCode}) }}">
+                        <input type="hidden" name="duel" value="{{ duel.id }}">
 
-                <label class="field">
-                    <span class="field__label">Motif — visible de tous</span>
-                    <input class="field__input" type="text" name="reason" maxlength="500" required
-                           placeholder="Match arrangé, blessure, terrain inondé…">
-                </label>
+                        <label class="field">
+                            <span class="field__label">Motif — visible de tous</span>
+                            <textarea class="field__input" name="reason" rows="2" maxlength="500" required
+                                      placeholder="Match arrangé, blessure, terrain inondé…"></textarea>
+                        </label>
 
-                {# Une intention annoncée à la salle, pas une mécanique : la
-                   paire redevient appariable de toute façon au tour suivant. #}
-                <label class="field field--inline">
-                    <input type="checkbox" name="replay" value="1">
-                    <span class="field__label">À rejouer</span>
-                </label>
+                        {# Une intention annoncée à la salle, pas une mécanique :
+                           la paire redevient appariable de toute façon au tour
+                           suivant. #}
+                        <fieldset class="seg">
+                            <legend class="visually-hidden">Rejouer ce duel ?</legend>
+                            <input class="seg__radio" type="radio" name="replay" value="" id="replay-no-{{ duel.id }}" checked>
+                            <label class="seg__choice" for="replay-no-{{ duel.id }}">Ne pas rejouer</label>
+                            <input class="seg__radio" type="radio" name="replay" value="1" id="replay-yes-{{ duel.id }}">
+                            <label class="seg__choice" for="replay-yes-{{ duel.id }}">À rejouer</label>
+                        </fieldset>
 
-                <button class="button" type="submit">Annuler ce duel</button>
-            </form>
-        {% else %}
-            <p class="list__empty">Aucun duel en cours ou à venir. Un duel réglé s'annule par la commande console.</p>
-        {% endfor %}
+                        <p class="card__hint">Ce que l'arrêt engage s'affiche avant de confirmer.</p>
+
+                        <button class="button button--danger" type="submit">Annuler ce duel</button>
+                    </form>
+                </details>
+            {% else %}
+                <p class="list__empty">Aucun duel en cours ou à venir. Un duel réglé s'annule par la commande console.</p>
+            {% endfor %}
+        </div>
 
         {% if cancelled %}
             <section class="board-section">

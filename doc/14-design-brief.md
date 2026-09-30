@@ -188,10 +188,11 @@ Un bloc **Affichage** ferme la page : trois pilules — clair, sombre, l'heure d
 | `JoinCode` | maître, entrée | affichage, saisie |
 | `BigButton` | desk | primaire, destructif, avec confirmation |
 | `PhaseBanner` | joueur, desk | phase active, ce qui vient |
-| `DeskPart` | desk : Les jeux, Les tours, Les duels, Les matchs | 🎯 Duel 1v1 · ⚔️ Duel équipes ; en onglets dans Les tours, en sections dans Les jeux, en titre et lien de tête dans Les duels et Les matchs (#149) |
+| `DeskPart` | desk : Les jeux, Les tours, Les duels, Les matchs | 🎯 Duel 1v1 · ⚔️ Duel équipes ; en onglets dans Les tours, en sections dans Les jeux, en interrupteur à deux positions dans Les duels et Les matchs (#149, #163) |
+| `DeskBar` | desk, toutes les sections | Barre fixe en bas : Tours, Saisie, Écran, Direction, « Plus » ouvre les dix sections en feuille (#163) |
 | `StateGlyph` | desk | ⏳ à venir ou publié · ▶️ en cours · ✅ terminé · 🚫 annulé, toujours suivi de son mot ; 🗓️ générer · 📣 publier · ✍️ saisir · 💤 rien à faire · 🔒 ce qui bloque |
 | `Moment` | joueur | règlement d'un pari, révélation d'un titre |
-| `Switch` (choix en pilules) | Moi (affichage), desk (mode du mur) | 2 ou 3 choix, celui qui tient en or |
+| `Switch` (choix en pilules) | Moi (affichage), desk (mode du mur, taille des équipes, rejeu d'un litige) | 2 ou 3 choix, celui qui tient en or |
 
 ## 8. Contenu de référence pour les maquettes
 

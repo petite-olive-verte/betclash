@@ -441,6 +441,21 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-036 — Le desk se tient d'une main : une barre en bas, et le premier geste sans défiler
+
+**Contexte.** Retour de l'organisateur le 30 septembre 2026 : l'interface du desk « n'est pas folle ». Sur une partie lancée, à 390 px, le constat était net. Le menu (#124) vivait en pied de chaque section — dix tuiles qu'on n'atteignait qu'en défilant jusqu'en bas. Chaque page s'ouvrait sur un surtitre, un titre et une phrase d'accroche. Les gestes s'empilaient en boutons pleine largeur, et les Litiges montraient un formulaire entier par duel, avec une case à cocher sans style et un bouton **or** pour arrêter un duel.
+
+**Décision.** Quatre arbitrages (#163).
+
+1. **Une barre fixe en bas, par phase.** Quatre onglets — Tours, Saisie, Écran, Direction — et « Plus ». La saisie suit la phase : les duels, puis les matchs à partir du draft ; le greffier n'a qu'un onglet à connaître. « Plus » est un `<details>` : il ouvre en feuille les dix sections, l'état de la partie et la sortie, sans JavaScript. Les écrans de geste n'ont toujours pas de barre (#125).
+2. **Le premier geste visible sans défiler.** Plus de surtitre « Desk » ni de phrase d'accroche ; le titre et une ligne d'état sur la même ligne, comme l'artboard « Desk · Liste greffier ». Les explications deviennent une ligne d'état (`desk-stat`), plus un encart centré.
+3. **Les artboards Direction et Litiges.** Direction : la carte de phase avec son bouton dedans, le programme en frise, une ligne par participant et ses deux gestes en pastilles courtes, la relance à l'écart. Litiges : on choisit un duel, seul son formulaire s'ouvre, le rejeu est un interrupteur. L'écran devient une télécommande : les vues en grille, le mode du mur en interrupteur.
+4. **Un geste qui détruit est rouge.** Arrêter un duel, déclarer un forfait, relancer la partie : `button--danger`, le rouge du design system. L'or reste au geste qui fait avancer.
+
+**Conséquences.** Les libellés complets restent dans le texte des liens et des boutons, en partie pour les seuls lecteurs d'écran (« Forfait » à l'œil, « Forfait de Alice » lu) : les tests, qui cliquent par libellé, n'ont pas changé de geste. Les classements larges défilent seuls à l'horizontale, sur le téléphone comme au desk, et la page ne déborde plus.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

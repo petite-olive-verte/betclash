@@ -954,7 +954,7 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         // Deux capitaines posés, trois joueurs à répartir derrière eux.
-        self::assertStringContainsString('3 joueurs encore sans équipe', $crawler->filter('.card__note')->text());
+        self::assertStringContainsString('3 joueurs encore sans équipe', $crawler->filter('.desk-stat')->text());
 
         // Deux d'entre eux rejoignent une équipe chacun ; le dernier reste au
         // bandeau des restants — un joueur qu'aucune équipe ne prend est permis
@@ -967,7 +967,7 @@ final class RehearsalTest extends WebTestCase
             self::assertResponseIsSuccessful();
         }
 
-        self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.card__note')->text());
+        self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.desk-stat')->text());
 
         // Deux équipes à deux joueurs, là où la taille figée à quatre équipes
         // donnait une équipe à deux et trois à un seul joueur (#137).

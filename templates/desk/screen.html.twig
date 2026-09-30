@@ -6,25 +6,32 @@
     {# Artboard « Desk · Direction », bloc « Écran ». Le mur n'a pas un bouton
        (doc/14-design-brief.md §5.2) : ils sont tous ici. #}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">L'écran</h1>
-            <p class="header__meta">Ce que la salle voit au mur.</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
-        <div class="list">
-            {% for view in views %}
-                <form class="screen-choice{{ view == current ? ' screen-choice--current' }}"
-                      method="post" action="{{ path('desk_screen_choose', {code: event.joinCode}) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                    <input type="hidden" name="view" value="{{ view.value }}">
-                    <button class="button{{ view == current ? '' : ' button--quiet' }}" type="submit">{{ view.label }}</button>
-                    <span class="screen-choice__hint">{{ view.hint }}</span>
-                </form>
-            {% endfor %}
-        </div>
+        {# Une télécommande (#163) : les vues en grille, la vue au mur pleine
+           d'or. Une tuile est un formulaire — elle écrit la vue projetée. #}
+        {% set glyphs = {lobby: '📲', round: '🗓️', duel: '🎯', ranking: '🏆', draft: '👥', match: '⚔️', vote: '🗳️', ceremony: '🥇'} %}
+        <section class="board-section">
+            <h2 class="card__eyebrow">La vue au mur</h2>
+            <div class="remote">
+                {% for view in views %}
+                    <form class="screen-choice{{ view == current ? ' screen-choice--current' }}"
+                          method="post" action="{{ path('desk_screen_choose', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <input type="hidden" name="view" value="{{ view.value }}">
+                        <button class="remote__tile" type="submit" aria-pressed="{{ view == current ? 'true' : 'false' }}">
+                            <span class="remote__glyph" aria-hidden="true">{{ glyphs[view.value] ?? '📺' }}</span>
+                            <span class="remote__label">{{ view.label }}</span>
+                            <span class="screen-choice__hint">{{ view.hint }}</span>
+                        </button>
+                    </form>
+                {% endfor %}
+            </div>
+        </section>
 
         {# Le mur n'a pas de réglage joueur : personne, devant lui, ne choisit
            rien. Ce forçage-ci est celui du commissaire, et il rattrape une
@@ -32,25 +39,31 @@
         <section class="board-section" id="screen-theme">
             <h2 class="card__eyebrow">Le mode du mur</h2>
 
-            {% for choice in [
+            {% set modes = [
                 {value: '', label: "L'heure de la partie", hint: 'Clair le jour, sombre la nuit. Toute la salle bascule ensemble.'},
                 {value: 'light', label: 'Clair', hint: 'Pour une salle éclairée, ou un vidéoprojecteur qui délave le sombre.'},
                 {value: 'dark', label: 'Sombre', hint: 'Pour une salle tamisée, ou un vidéoprojecteur faible.'},
             ] %}
-                {# `chosen`, et non `current` : celui-là nomme déjà la vue au
-                   mur, plus haut dans ce gabarit. #}
-                {% set chosen = choice.value == (theme ? theme.value : '') %}
-                {# `screen-mode` et non `screen-choice` : choisir une vue et
-                   choisir un mode sont deux listes distinctes, et les compter
-                   ensemble ne voudrait rien dire. #}
-                <form class="screen-mode{{ chosen ? ' screen-mode--current' }}"
-                      method="post" action="{{ path('desk_screen_theme', {code: event.joinCode}) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                    <input type="hidden" name="theme" value="{{ choice.value }}">
-                    <button class="button{{ chosen ? '' : ' button--quiet' }}"
-                            type="submit" aria-pressed="{{ chosen ? 'true' : 'false' }}">{{ choice.label }}</button>
-                    <span class="screen-mode__hint">{{ choice.hint }}</span>
-                </form>
+            <div class="seg">
+                {% for choice in modes %}
+                    {# `chosen`, et non `current` : celui-là nomme déjà la vue au
+                       mur, plus haut dans ce gabarit. `screen-mode` et non
+                       `screen-choice` : choisir une vue et choisir un mode sont
+                       deux listes distinctes. #}
+                    {% set chosen = choice.value == (theme ? theme.value : '') %}
+                    <form class="screen-mode{{ chosen ? ' screen-mode--current' }}"
+                          method="post" action="{{ path('desk_screen_theme', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <input type="hidden" name="theme" value="{{ choice.value }}">
+                        <button class="seg__choice{{ chosen ? ' seg__choice--on' }}"
+                                type="submit" aria-pressed="{{ chosen ? 'true' : 'false' }}">{{ choice.label }}</button>
+                    </form>
+                {% endfor %}
+            </div>
+            {% for choice in modes %}
+                {% if choice.value == (theme ? theme.value : '') %}
+                    <p class="card__hint screen-mode__hint">{{ choice.hint }}</p>
+                {% endif %}
             {% endfor %}
         </section>
 
@@ -60,18 +73,22 @@
             {# Sans épingle, la vue duel élit celui qui mérite le mur : en cours
                d'abord, puis annoncé, puis le dernier verdict. C'est ce qu'on
                laisse quand personne ne tient le desk. #}
-            <form class="screen-choice{{ pinned ? '' : ' screen-choice--current' }}"
+            <form class="screen-choice follow{{ pinned ? '' : ' screen-choice--current' }}"
                   method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                 <input type="hidden" name="duel" value="">
-                <button class="button{{ pinned ? ' button--quiet' : '' }}" type="submit">Le duel du moment</button>
-                <span class="screen-choice__hint">
-                    {%- if pinned -%}
-                        Un duel est épinglé. Il laissera la place tout seul s'il n'est plus projetable.
-                    {%- else -%}
-                        Le mur suit ce qui se joue : en cours d'abord, puis annoncé, puis le dernier verdict.
-                    {%- endif -%}
-                </span>
+                <button class="row row--tap follow__auto{{ pinned ? '' : ' follow__auto--on' }}" type="submit">
+                    <span class="row__what">
+                        <span class="row__nickname">Le duel du moment</span><br>
+                        <span class="row__role row__role--under screen-choice__hint">
+                            {%- if pinned -%}
+                                Un duel est épinglé. Il laissera la place tout seul s'il n'est plus projetable.
+                            {%- else -%}
+                                Le mur suit ce qui se joue : en cours, puis annoncé, puis le dernier verdict.
+                            {%- endif -%}
+                        </span>
+                    </span>
+                </button>
             </form>
 
             {# Un duel joker s'épingle comme un autre depuis #135 : il est
@@ -82,11 +99,13 @@
                     <form class="row" method="post" action="{{ path('desk_screen_follow', {code: event.joinCode}) }}">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                         <input type="hidden" name="duel" value="{{ duel.duelId }}">
-                        <span class="row__nickname">
-                            {{- camp(duel.playerA, duel.holdsJoker(duel.playerAId)) }} — {{ camp(duel.playerB, duel.holdsJoker(duel.playerBId)) -}}
+                        <span class="row__what">
+                            <span class="row__nickname">
+                                {{- camp(duel.playerA, duel.holdsJoker(duel.playerAId)) }} — {{ camp(duel.playerB, duel.holdsJoker(duel.playerBId)) -}}
+                            </span><br>
+                            <span class="row__role row__role--under">{% if duel.position %}Passage {{ duel.position }} · {% endif %}{{ duel.status.label }}</span>
                         </span>
-                        <span class="row__role">{% if duel.position %}Passage {{ duel.position }} · {% endif %}{{ duel.status.label }}</span>
-                        <button class="button{{ duel.duelId == pinned ? '' : ' button--quiet' }}" type="submit">Suivre ce duel</button>
+                        <button class="pill{{ duel.duelId == pinned ? ' pill--on' : '' }}" type="submit">Suivre<span class="visually-hidden"> ce duel</span></button>
                     </form>
                 {% endif %}
             {% else %}

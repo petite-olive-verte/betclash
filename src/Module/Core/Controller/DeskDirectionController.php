@@ -353,6 +353,9 @@ final class DeskDirectionController extends AbstractController
             'back' => $this->generateUrl('desk_direction', ['code' => $code]),
             'fields' => $fields,
             'retype' => self::RESTART === $gesture,
+            // Un geste qui détruit — sortir un joueur, tout relancer — a le
+            // bouton rouge du design system, jamais l'or (#163).
+            'danger' => \in_array($gesture, [self::FORFEIT, self::RESTART], true),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

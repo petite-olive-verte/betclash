@@ -1,59 +1,85 @@
-{# Le menu du desk (#124) : les dix sections, au même endroit et dans le même
-   ordre, en pied de chacune d'elles. Le pendant de `player/_nav.html.twig`.
+{# La barre du desk (#163) : fixée en bas, sous le pouce, sur chaque section.
+   Le pendant de `player/_nav.html.twig`.
 
-   Une grille et non une barre fixe : dix cases dans 360 px ne laissent
-   pas la place d'écrire « Cérémonie ». Elle se lit par rangée — le samedi, le
-   dimanche, puis ce qui sert toute la partie — et le greffier trouve ses deux
-   saisies l'une sous l'autre, au milieu. Classements (#138) ouvre seule une
-   quatrième rangée : on n'y fait aucun geste, on y lit.
+   Elle remplace la grille de dix tuiles en pied de page (#124), qu'on
+   n'atteignait qu'en défilant jusqu'en bas : changer de section coûtait un
+   défilement complet, à chaque fois.
 
-   Le libellé d'une tuile est mot pour mot le titre de la page qu'elle ouvre ;
-   l'indice dit le geste qu'on y fait, pour qu'on choisisse avant d'entrer.
+   Quatre onglets, les gestes de toute la journée, puis « Plus ». La saisie
+   suit la phase : les duels le samedi, les matchs d'équipe le dimanche — le
+   greffier n'a qu'un onglet à connaître. « Plus » ouvre en feuille les dix
+   sections, l'état de la partie et la sortie ; c'est un `<details>`, il
+   s'ouvre sans JavaScript. Une section qui n'a pas d'onglet allume « Plus ».
 
    Seules les sections l'incluent. Les écrans qu'on atteint dans une section
    pour y faire un geste — saisie, confirmation, conflit, aperçu — n'ont rien
    en pied, comme l'a posé #125 : rien ne passe devant les boutons de manche.
 
    La ligne d'état ne dit que ce que Core sait : la partie est-elle lancée, et
-   quelle phase est active. Le tour en cours appartient à Duels, et il se lit
-   dans sa section. Elle date du chargement de la page — le desk n'est pas
-   abonné à `state` (ADR-020).
+   quelle phase est active. Elle date du chargement de la page — le desk n'est
+   pas abonné à `state` (ADR-020). #}
+{% set sunday = event.activePhase and event.activePhase.kind.value in ['draft', 'team_matches'] %}
+{% set sections = [
+    {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', glyph: '🗓️'},
+    {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', glyph: '🎯'},
+    {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', glyph: '⚖️'},
+    {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', glyph: '👥'},
+    {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', glyph: '⚔️'},
+    {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', glyph: '🥇'},
+    {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', glyph: '📺'},
+    {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', glyph: '🧭'},
+    {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', glyph: '🎲'},
+    {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', glyph: '🏆'},
+] %}
+{% set tabs = [
+    {route: 'desk', key: 'rounds', label: 'Tours', glyph: '🗓️'},
+    sunday
+        ? {route: 'desk_matches', key: 'matches', label: 'Saisie', glyph: '⚔️'}
+        : {route: 'desk_scoring', key: 'duels', label: 'Saisie', glyph: '🎯'},
+    {route: 'desk_screen', key: 'screen', label: 'Écran', glyph: '📺'},
+    {route: 'desk_direction', key: 'direction', label: 'Direction', glyph: '🧭'},
+] %}
+{% set tabbed = section in tabs|map(tab => tab.key) %}
+<nav class="desk-bar" aria-label="Les sections du desk">
+    {% for tab in tabs %}
+        <a class="desk-bar__tab{{ tab.key == section ? ' desk-bar__tab--current' }}"
+           href="{{ path(tab.route, {code: event.joinCode}) }}"
+           {%- if tab.key == section %} aria-current="page"{% endif %}>
+            <span class="desk-bar__glyph" aria-hidden="true">{{ tab.glyph }}</span>
+            <span class="desk-bar__label">{{ tab.label }}</span>
+        </a>
+    {% endfor %}
 
-   La sortie vient en dernier, sous la grille : ce n'est pas une section, c'est
-   un changement d'écran. #}
-<footer class="desk-foot">
-    <p class="desk-foot__state">
-        {%- if not event.running -%}
-            La partie n'est pas lancée
-        {%- elseif event.activePhase -%}
-            {{ event.activePhase.label }}
-        {%- else -%}
-            Aucune phase active
-        {%- endif -%}
-    </p>
+    <details class="desk-menu">
+        <summary class="desk-bar__tab{{ tabbed ? '' : ' desk-bar__tab--current' }}">
+            <span class="desk-bar__glyph" aria-hidden="true">☰</span>
+            <span class="desk-bar__label">Plus</span>
+        </summary>
 
-    <nav class="desk-nav" aria-label="Les sections du desk">
-        {% for tile in [
-            {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', glyph: '🗓️'},
-            {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', glyph: '🎯'},
-            {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', glyph: '⚖️'},
-            {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', glyph: '👥'},
-            {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', glyph: '⚔️'},
-            {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', glyph: '🥇'},
-            {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', glyph: '📺'},
-            {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', glyph: '🧭'},
-            {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', glyph: '🎲'},
-            {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', glyph: '🏆'},
-        ] %}
-            <a class="desk-nav__tile{{ tile.key == section ? ' desk-nav__tile--current' }}"
-               href="{{ path(tile.route, {code: event.joinCode}) }}"
-               {%- if tile.key == section %} aria-current="page"{% endif %}>
-                <span class="desk-nav__glyph" aria-hidden="true">{{ tile.glyph }}</span>
-                <span class="desk-nav__label">{{ tile.label }}</span>
-                <span class="desk-nav__hint">{{ tile.hint }}</span>
-            </a>
-        {% endfor %}
-    </nav>
+        <div class="desk-menu__sheet">
+            <p class="desk-menu__state">
+                {%- if not event.running -%}
+                    La partie n'est pas lancée
+                {%- elseif event.activePhase -%}
+                    {{ event.activePhase.label }}
+                {%- else -%}
+                    Aucune phase active
+                {%- endif -%}
+            </p>
 
-    {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
-</footer>
+            <div class="desk-nav">
+                {% for tile in sections %}
+                    <a class="desk-nav__tile{{ tile.key == section ? ' desk-nav__tile--current' }}"
+                       href="{{ path(tile.route, {code: event.joinCode}) }}"
+                       {%- if tile.key == section %} aria-current="page"{% endif %}>
+                        <span class="desk-nav__glyph" aria-hidden="true">{{ tile.glyph }}</span>
+                        <span class="desk-nav__label">{{ tile.label }}</span>
+                        <span class="desk-nav__hint">{{ tile.hint }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+
+            {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
+        </div>
+    </details>
+</nav>
