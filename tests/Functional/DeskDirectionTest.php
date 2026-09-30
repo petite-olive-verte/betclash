@@ -69,6 +69,35 @@ final class DeskDirectionTest extends WebTestCase
         $this->takesTheDesk();
     }
 
+    #[TestDox('Avant le lancement, le guide coche le catalogue, le lobby et les joueurs, et la barre rappelle de lancer la partie')]
+    public function testBeforeTheLaunchTheGuideTicksWhatIsReadyAndTheBarAsksToLaunch(): void
+    {
+        $crawler = $this->client->request('GET', $this->direction());
+
+        self::assertSelectorTextContains('#guide .guide__moment', 'Avant le lancement');
+        // Quatorze jeux au catalogue, le mur sur le lobby, quatre joueurs : prêt.
+        self::assertStringContainsString('Faire le catalogue', $crawler->filter('#guide .guide__step--done')->eq(0)->text());
+        self::assertSelectorTextContains('#guide .guide__step--next', 'Lancer la partie');
+
+        // Où qu'on soit dans le desk, la barre dit ce qui vient.
+        $this->client->request('GET', '/e/'.$this->code.'/desk/games');
+        self::assertSelectorTextContains('.desk-next__label', 'Lancer la partie');
+    }
+
+    #[TestDox('Un tour publié, le guide passe à la saisie et compte les duels réglés')]
+    public function testOnceARoundIsPublishedTheGuideMovesOnToScoring(): void
+    {
+        $this->starts();
+        $round = $this->publishARound();
+
+        $this->client->request('GET', $this->direction());
+
+        self::assertSelectorTextContains('#guide .guide__moment', 'Samedi — duels');
+        self::assertSelectorTextContains('#guide .guide__step--next', 'Saisir les manches');
+        self::assertSelectorTextContains('#guide .guide__step--next', \sprintf('Tour 1 : 0 / %d duels réglés.', \count($round->getDuels())));
+        self::assertSelectorTextContains('.desk-next__label', 'Saisir les manches');
+    }
+
     #[TestDox("Un joueur sans le mot de passe n'atteint pas la Direction")]
     public function testAPlayerWithoutThePasswordDoesNotReachTheDirection(): void
     {

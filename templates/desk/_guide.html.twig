@@ -1,0 +1,37 @@
+{# Le guide du desk (#167) : ce qu'il faut régler et ce qu'il reste à faire
+   au moment de la partie où l'on est, chaque étape menant à sa section.
+
+   Coché d'après l'état réel de la partie (`DeskGuide`), jamais d'après ce
+   qu'on a cliqué. Une étape sans état lisible — un réglage à vérifier, un
+   geste « si besoin » — porte un point d'information et ne se coche pas. #}
+{% set guide = desk_guide(event) %}
+{% set next = guide.next %}
+<section class="card guide" id="guide">
+    <div class="guide__top">
+        <h2 class="card__eyebrow">{{ icon('guide', 14) }} Le guide</h2>
+        <span class="guide__moment">{{ guide.title }}</span>
+    </div>
+
+    <ol class="guide__steps">
+        {% for step in guide.steps %}
+            {% set state = step.done is same as(true) ? 'done' : (step.done is same as(false) ? 'todo' : 'info') %}
+            <li class="guide__step guide__step--{{ state }}{{ step is same as(next) ? ' guide__step--next' }}">
+                <span class="guide__mark" aria-hidden="true">
+                    {%- if state == 'done' %}{{ icon('check', 14) }}{% elseif state == 'info' %}{{ icon('info', 14) }}{% endif -%}
+                </span>
+                {% if step.route %}
+                    <a class="guide__body" href="{{ path(step.route, {code: event.joinCode}) }}">
+                        <span class="guide__label">{{ step.label }}</span>
+                        <span class="guide__hint">{{ step.hint }}</span>
+                    </a>
+                {% else %}
+                    <span class="guide__body">
+                        <span class="guide__label">{{ step.label }}</span>
+                        <span class="guide__hint">{{ step.hint }}</span>
+                    </span>
+                {% endif %}
+                <span class="visually-hidden">{{ state == 'done' ? '— fait' : (state == 'todo' ? '— à faire' : '') }}</span>
+            </li>
+        {% endfor %}
+    </ol>
+</section>
