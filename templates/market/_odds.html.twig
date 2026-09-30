@@ -14,7 +14,7 @@
                  {{ stimulus_controller('odds', {key: row.outcomeId, decimal: row.decimal}) }}>
                 <div class="camp__head">
                     <span class="camp__label">{{ row.label }}</span>
-                    {% if winner %}<span class="camp__crown">🏅 gagnant</span>{% endif %}
+                    {% if winner %}<span class="camp__crown">{{ icon('medal', 16) }} gagnant</span>{% endif %}
                 </div>
                 <div class="camp__odds tnum">
                     {% if row.hasOdds %}

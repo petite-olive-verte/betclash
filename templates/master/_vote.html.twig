@@ -13,13 +13,13 @@
 <main class="master master--ceremony" data-theme="dark">
     {% if ballot is null %}
         <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">🗳️ Vote du meilleur jeu</p>
+            <p class="master-ceremony__eyebrow">{{ icon('vote', 20) }} Vote du meilleur jeu</p>
             <h1 class="master-ceremony__title">Bientôt</h1>
         </header>
         <p class="master-empty">Le vote s'ouvre le dimanche soir, juste avant la remise des prix.</p>
     {% elseif ballot.open %}
         <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">🗳️ {{ ballot.label }}</p>
+            <p class="master-ceremony__eyebrow">{{ icon('vote', 20) }} {{ ballot.label }}</p>
             <h1 class="master-ceremony__title">Votez !</h1>
             <p class="master-vote__call">Sur ton téléphone, onglet « Vote » : classe tes trois jeux préférés. Pas le tien.</p>
         </header>
@@ -36,7 +36,7 @@
             <ul class="master-vote__games">
                 {% for game in ballot.games %}
                     <li class="master-vote__game">
-                        <span class="master-vote__name">{{ game.glyph }} {{ game.name }}</span>
+                        <span class="master-vote__name">{{ icon(game.icon, 16) }} {{ game.name }}</span>
                         <span class="master-vote__sponsor">{{ game.sponsor ? 'apporté par ' ~ game.sponsor : 'jeu de l\'organisateur' }}</span>
                     </li>
                 {% endfor %}
@@ -44,7 +44,7 @@
         {% endif %}
     {% elseif ballot.elected %}
         <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">🏅 Meilleur jeu du week-end</p>
+            <p class="master-ceremony__eyebrow">{{ icon('medal', 20) }} Meilleur jeu du week-end</p>
             <h1 class="master-ceremony__title">{{ ballot.elected.name }}</h1>
         </header>
 
@@ -57,11 +57,11 @@
             {% endif %}
         </p>
         <p class="master-vote__count tnum">
-            {{ ballot.elected.glyph }} {{ ballot.elected.format }} · {{ ballot.elected.points }} point{{ ballot.elected.points > 1 ? 's' }} de vote · {{ ballot.voters }} votant{{ ballot.voters > 1 ? 's' }}
+            {{ icon(ballot.elected.icon, 16) }} {{ ballot.elected.format }} · {{ ballot.elected.points }} point{{ ballot.elected.points > 1 ? 's' }} de vote · {{ ballot.voters }} votant{{ ballot.voters > 1 ? 's' }}
         </p>
     {% else %}
         <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">🏅 Meilleur jeu du week-end</p>
+            <p class="master-ceremony__eyebrow">{{ icon('medal', 20) }} Meilleur jeu du week-end</p>
             <h1 class="master-ceremony__title">Non décerné</h1>
         </header>
         <p class="master-empty">Personne n'a voté.</p>

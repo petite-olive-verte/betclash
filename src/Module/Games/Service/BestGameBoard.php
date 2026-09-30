@@ -48,7 +48,7 @@ final readonly class BestGameBoard implements BestGameReaderInterface
             \array_map(
                 static fn (Game $game): BallotGame => new BallotGame(
                     $game->getName(),
-                    $game->getFormat()->glyph(),
+                    $game->getFormat()->icon(),
                     $game->getFormat()->label(),
                     $game->getSponsor()?->getNickname(),
                 ),
@@ -97,7 +97,7 @@ final readonly class BestGameBoard implements BestGameReaderInterface
 
         return new ElectedGame(
             $game->getName(),
-            $game->getFormat()->glyph(),
+            $game->getFormat()->icon(),
             $game->getFormat()->label(),
             $tallied->points,
             $sponsor?->getNickname(),

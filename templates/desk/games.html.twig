@@ -23,7 +23,7 @@
             </p>
         </header>
 
-        {% if error %}<p class="field__error">🔒 {{ error }}</p>{% endif %}
+        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
         {# Deux sections, une par format, dans l'ordre des onglets du desk
            (#149) : un jeu est 1v1 ou équipe, jamais les deux. Chacune porte
@@ -31,7 +31,7 @@
         {% for part in parts %}
             {% set format = part.format %}
             <section class="board-section" data-part="{{ format.value }}">
-                <h2 class="card__eyebrow">{{ format.glyph }} {{ format.label }}</h2>
+                <h2 class="card__eyebrow">{{ icon(format.icon, 16) }} {{ format.label }}</h2>
 
                 {% if format.value == 'duel' %}
                     <p class="desk-stat">
@@ -69,7 +69,7 @@
                             </p>
                         {% endif %}
                     {% else %}
-                        <p class="list__empty">💤 Aucun jeu « {{ format.label }} » au catalogue.</p>
+                        <p class="list__empty">{{ icon('empty', 16) }} Aucun jeu « {{ format.label }} » au catalogue.</p>
                     {% endfor %}
                 </div>
 
@@ -111,7 +111,7 @@
                qu'on n'y ajoute. Il s'ouvre de lui-même sur un refus, avec la
                saisie rendue (#163). #}
             <details class="board-section add-game"{{ error or draft is not empty ? ' open' }}>
-                <summary class="button button--quiet add-game__open">＋ Ajouter un jeu</summary>
+                <summary class="button button--quiet add-game__open">{{ icon('add', 16) }} Ajouter un jeu</summary>
                 <p class="card__hint">
                     Le parrain apporte le matériel et arbitre la règle. Il touche 10 jetons.
                     Sans parrain, c'est un jeu de l'organisateur.

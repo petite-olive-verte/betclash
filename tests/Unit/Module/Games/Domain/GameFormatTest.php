@@ -14,12 +14,12 @@ use PHPUnit\Framework\TestCase;
  */
 final class GameFormatTest extends TestCase
 {
-    #[TestDox('Chaque format nomme sa partie du desk, avec son glyphe')]
-    public function testEachFormatNamesItsDeskPartWithItsGlyph(): void
+    #[TestDox('Chaque format nomme sa partie du desk, avec la clé de son icône')]
+    public function testEachFormatNamesItsDeskPartWithItsIcon(): void
     {
         self::assertSame('Duel 1v1', GameFormat::Duel->label());
-        self::assertSame('🎯', GameFormat::Duel->glyph());
+        self::assertSame('duel', GameFormat::Duel->icon());
         self::assertSame('Duel équipes', GameFormat::Team->label());
-        self::assertSame('⚔️', GameFormat::Team->glyph());
+        self::assertSame('team', GameFormat::Team->icon());
     }
 }

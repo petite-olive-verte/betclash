@@ -18,16 +18,16 @@
 
         {{ include('desk/_round-tabs.html.twig') }}
 
-        {% if error %}<p class="field__error">🔒 {{ error }}</p>{% endif %}
+        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
         <div class="list">
             {% for round in rounds %}
                 <p class="row">
                     <span class="row__nickname">Tour {{ round.number }}</span>
-                    <span class="row__role">{{ round.duels|length }} duels · {{ round.status.glyph }} {{ round.status.label }}</span>
+                    <span class="row__role">{{ round.duels|length }} duels · {{ icon(round.status.icon, 16) }} {{ round.status.label }}</span>
                 </p>
             {% else %}
-                <p class="list__empty">💤 Aucun tour publié. Le premier t'attend.</p>
+                <p class="list__empty">{{ icon('empty', 16) }} Aucun tour publié. Le premier t'attend.</p>
             {% endfor %}
         </div>
 
@@ -35,7 +35,7 @@
             {# La phrase vient de la garde, pas de l'écran : partie non lancée,
                phase close, catalogue vide ou épuisé (#96, #99, #149). Le lien
                qui suit mène au geste qui débloque, quand il y en a un. #}
-            <p class="card__note push">🔒 {{ obstacle }}</p>
+            <p class="card__note push">{{ icon('lock', 16) }} {{ obstacle }}</p>
             {% if not event.running and launchable %}
                 <a class="desk-link" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie, dans Direction ›</a>
             {% endif %}
@@ -58,7 +58,7 @@
                     </select>
                 </label>
 
-                <button class="button" type="submit">🗓️ Générer le tour {{ rounds|length + 1 }}</button>
+                <button class="button" type="submit">{{ icon('rounds', 16) }} Générer le tour {{ rounds|length + 1 }}</button>
             </form>
         {% endif %}
 

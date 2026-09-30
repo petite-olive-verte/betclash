@@ -33,14 +33,15 @@ enum GameFormat: string
     }
 
     /**
-     * Le glyphe de la partie, toujours suivi de son libellé. Ce sont ceux des
-     * tuiles Les duels et Les matchs du menu du desk (#124).
+     * La clé de l'icône de la partie, toujours suivie de son libellé : la
+     * cible pour le 1v1, le groupe pour les équipes — les clés de la page
+     * publique (#165).
      */
-    public function glyph(): string
+    public function icon(): string
     {
         return match ($this) {
-            self::Duel => '🎯',
-            self::Team => '⚔️',
+            self::Duel => 'duel',
+            self::Team => 'team',
         };
     }
 }

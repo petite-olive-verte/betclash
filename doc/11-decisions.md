@@ -456,6 +456,21 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-037 — Les icônes sont celles de Lucide, par clé sémantique, comme la page de l'évènement
+
+**Contexte.** doc/15 §3 et ADR-031 imposaient l'emoji natif comme seule icône, « pas de Lucide ». La page publique de l'évènement, elle, dessine avec Lucide, et le brief (doc/14 §4) le prévoyait déjà. Le 30 septembre 2026, l'organisateur a demandé la même chose pour l'appli, « avec la même cohérence » (#165).
+
+**Décision.**
+
+1. **`icon('clé')`**, une fonction Twig (`Shared\Twig\IconExtension`), rend le SVG Lucide **inline** avec les réglages de la page : trait de 1,75 en épaisseur absolue, `currentColor`, `aria-hidden`. Ni police, ni requête de plus, et la couleur suit le texte, états compris.
+2. **Une clé sémantique par notion**, comme `icons.jsx` sur la page : un gabarit écrit `icon('duel')`, jamais `icon('target')`. Les clés de la page gardent leur dessin — `duel` la cible, `team` le groupe, `game` les dés, `medal`, `trophy`, `rules`, `settings`, `clock`. Les énumérations (phases, formats, états de duel, de tour, de match) exposent `icon()` au lieu de `glyph()`.
+3. **Les dessins sont ceux de `lucide-static` 1.34.0**, la version de `lucide-react` de la page, copiés dans `assets/icons/lucide/` avec leur licence ISC. Une clé inconnue lève, plutôt que de laisser un bouton sans icône.
+4. **Les avatars restent des emoji** : ce sont des identités choisies par le joueur, pas des icônes.
+
+**Conséquences.** Cette entrée **supplante la règle « emoji natif, pas de Lucide » de doc/15 §3 et d'ADR-031**. Le reste d'ADR-031 item 4 tient : une icône est fonctionnelle, en tête d'un élément, et suivie de son mot. Le favicon devient la cible, en or sur le fond sombre.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

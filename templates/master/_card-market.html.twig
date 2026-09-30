@@ -12,6 +12,6 @@
     {% elseif market.voidReason %}
         <p class="master-card__verdict">Remboursé — {{ market.voidReason }}</p>
     {% elseif market.winningCamp %}
-        <p class="master-card__verdict">🏅 {{ market.winningCamp }}</p>
+        <p class="master-card__verdict">{{ icon('medal', 20) }} {{ market.winningCamp }}</p>
     {% endif %}
 </div>

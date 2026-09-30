@@ -30,7 +30,7 @@
         <section class="card schedule">
             <h2 class="card__eyebrow">Programme</h2>
             {% for phase in event.phases %}
-                <p class="schedule__row">{{ phase.kind.glyph }} {{ phase.label }}</p>
+                <p class="schedule__row">{{ icon(phase.kind.icon, 16) }} {{ phase.label }}</p>
             {% endfor %}
         </section>
 

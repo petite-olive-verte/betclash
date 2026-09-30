@@ -38,10 +38,10 @@
         <div class="segment">
             <input class="segment__radio" type="radio" name="role" id="role-player"
                    value="player"{{ role.value == 'player' ? ' checked' : '' }}>
-            <label class="segment__choice" for="role-player">🎯 Je joue</label>
+            <label class="segment__choice" for="role-player">{{ icon('duel', 16) }} Je joue</label>
             <input class="segment__radio" type="radio" name="role" id="role-spectator"
                    value="spectator"{{ role.value == 'spectator' ? ' checked' : '' }}>
-            <label class="segment__choice" for="role-spectator">🎲 Je regarde</label>
+            <label class="segment__choice" for="role-spectator">{{ icon('watch', 16) }} Je regarde</label>
         </div>
 
         <button class="button push" type="submit">Entrer dans la partie</button>
