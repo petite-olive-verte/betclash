@@ -32,11 +32,10 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
 | 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu par tour, et la rotation des adversaires avance d'un jeu au suivant |
-| 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux de format `duel` |
-| 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
-| 4 | Dimanche — matchs d'équipe | `team_matches` | Rien ne se pose : le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
-| 5 | Dimanche — vote meilleur jeu d'équipe | `vote` | Games, jeux de format `team` |
-| 6 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
+| 2 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
+| 3 | Dimanche — matchs d'équipe | `team_matches` | Rien ne se pose : le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
+| 4 | Dimanche soir — vote du meilleur jeu | `vote` | Games ouvre **le** scrutin, sur tout le catalogue (`all_games`) ; le mur passe sur la vue `vote` (ADR-035) |
+| 5 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
 
 Les phases sont **strictement séquentielles** : `EventPhaseChanged(previous, next)` ferme la précédente (ses marchés encore ouverts sont **annulés/remboursés**, ses duels non joués passent `cancelled`) et active la suivante. Le commissaire confirme explicitement : l'écran lui liste ce qui sera perdu.
 
@@ -173,8 +172,8 @@ Ce qui reste d'un match d'équipe, tour ou pas :
 
 ## 7. Les votes
 
-- Une phase `vote` ouvre un scrutin sur un sous-ensemble de jeux (`phase.settings.scope`). Chaque participant classe 3 jeux ; on ne peut pas voter pour un jeu qu'on a proposé.
-- Les votes sont modifiables tant que la phase est active. À la clôture, `Games\Service\TallyVotes` calcule 3·2·1, émet `BestGameElected(gameId, sponsorId, phaseId)` → Betting crédite `rewards.best_game` au parrain, Titles met à jour le classement créateurs (cumul des deux votes).
+- Un seul scrutin, le dimanche soir juste avant la remise des prix, sur tout le catalogue — 1v1 et équipe ensemble : chaque joueur n'amène qu'un jeu (ADR-035). La portée reste lue dans `phase.settings.scope`, pour les parties d'avant. Chaque participant classe 3 jeux ; on ne peut pas voter pour un jeu qu'on a proposé.
+- Les votes sont modifiables tant que la phase est active. Le mur montre les jeux en lice et combien ont voté, jamais qui mène. À la clôture, `Games\Service\TallyVotes` calcule 3·2·1 et émet `BestGameElected(gameId, sponsorId, phaseId)` ; le mur, resté sur la vue `vote`, montre le jeu élu et son parrain. **Aucun jeton** : `rewards.best_game` vaut 0, les points vont au classement des créateurs, et c'est tout.
 - Égalité : départagée par le nombre de premières places, puis de secondes ; si toujours égal, le commissaire tranche (audité).
 
 ## 8. Titres et cérémonie
@@ -186,7 +185,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
    - `duel_champion` : classement individuel (points, puis Buchholz, puis manches).
    - `team_champion` : classement par équipe (points, puis différence de manches).
    - `best_bettor` : **net des paris** (voir [02-base-de-donnees.md](02-base-de-donnees.md) §10) — pas la cagnotte totale.
-   - `best_creator` : cumul des votes 3·2·1 sur les deux scrutins.
+   - `best_creator` : points 3·2·1 du scrutin du dimanche soir (cumulés sur tous les scrutins dépouillés, pour les parties d'avant qui en avaient deux).
    - `absolute_champion` : `rank_sum` — somme des rangs dans les quatre classements précédents, plus petite somme gagne ; départage par le meilleur rang individuel. Un participant absent d'un classement (pas d'équipe, aucun pari) prend le rang `dernier + 1`.
 3. Fige `standings` (top 5) et passe `computed`.
 

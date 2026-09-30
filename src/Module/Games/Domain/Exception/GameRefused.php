@@ -111,6 +111,16 @@ final class GameRefused extends \RuntimeException
         return new self('Ce parrain n\'est plus dans la partie : choisis-en un autre, ou aucun.');
     }
 
+    /**
+     * Un joueur n'amène qu'un jeu, 1v1 ou équipe (décision de l'organisateur
+     * du 30 septembre 2026). Le message dit lequel, et par où en changer :
+     * retirer l'autre libère la place.
+     */
+    public static function sponsorAlreadyBrings(string $nickname, string $game): self
+    {
+        return new self(\sprintf('%s apporte déjà « %s » : un joueur n\'amène qu\'un jeu. Retire-le d\'abord, ou choisis un autre parrain.', $nickname, $game));
+    }
+
     public static function unknownGame(): self
     {
         return new self('Ce jeu n\'est pas au catalogue de cette partie.');

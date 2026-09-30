@@ -111,17 +111,17 @@ final class CastVoteTest extends KernelTestCase
         self::assertSame(['Ricochets de bouchon'], $this->ballotOf($alice));
     }
 
-    #[TestDox('Un jeu hors de la portée du scrutin n\'est pas au vote')]
-    public function testAGameOutsideTheBallotScopeIsNotUpForVote(): void
+    #[TestDox('Le scrutin unique du dimanche soir porte sur tout le catalogue, jeux 1v1 et d\'équipe ensemble')]
+    public function testTheSingleBallotCoversOneVersusOneAndTeamGamesAlike(): void
     {
         $alice = $this->player('Alice');
-        // Le scrutin du dimanche porte sur les jeux d'équipe ; « Puissance 4
-        // géant » est un jeu de duel.
-        $this->reachesTheVotePhase(2);
+        // Un seul vote au programme, sur tout le catalogue : chaque joueur
+        // n'amène qu'un jeu (décision de l'organisateur du 30 septembre 2026).
+        $this->reachesTheVotePhase();
 
-        $this->expectException(VoteRefused::class);
+        $this->votes($alice, ['Puissance 4 géant', OlympiadeFixtures::teamTwinName('Mölkky')]);
 
-        $this->votes($alice, ['Puissance 4 géant']);
+        self::assertSame(['Puissance 4 géant', 'Mölkky en équipe'], $this->ballotOf($alice));
     }
 
     #[TestDox('Un jeu qui n\'est pas au catalogue n\'est pas au vote')]

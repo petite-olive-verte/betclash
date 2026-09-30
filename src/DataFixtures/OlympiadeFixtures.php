@@ -9,6 +9,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Domain\VoteScope;
 use App\Module\Games\Entity\Game;
 use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
@@ -197,11 +198,14 @@ final readonly class OlympiadeFixtures
 
         return [
             new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels', $saturday),
-            new Phase($event, 2, PhaseKind::Vote, 'Samedi soir — meilleur jeu de duel', $saturday->setTime(18, 30), ['scope' => 'duel_games']),
-            new Phase($event, 3, PhaseKind::Draft, 'Samedi soir — draft', $saturday->setTime(19, 30)),
-            new Phase($event, 4, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $sunday->setTime(10, 0)),
-            new Phase($event, 5, PhaseKind::Vote, "Dimanche — meilleur jeu d'équipe", $sunday->setTime(17, 0), ['scope' => 'team_games']),
-            new Phase($event, 6, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
+            new Phase($event, 2, PhaseKind::Draft, 'Samedi soir — draft', $saturday->setTime(19, 30)),
+            new Phase($event, 3, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $sunday->setTime(10, 0)),
+            // Un seul scrutin, sur tout le catalogue : chaque joueur n'amène
+            // qu'un jeu, 1v1 ou équipe, et on élit le meilleur de tous juste
+            // avant la remise des prix (décision de l'organisateur du
+            // 30 septembre 2026).
+            new Phase($event, 4, PhaseKind::Vote, 'Dimanche soir — vote du meilleur jeu', $sunday->setTime(17, 0), ['scope' => VoteScope::AllGames->value]),
+            new Phase($event, 5, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
         ];
     }
 }

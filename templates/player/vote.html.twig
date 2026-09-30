@@ -20,11 +20,25 @@
             <p class="field__error" role="alert">{{ error }}</p>
         {% endif %}
 
-        {% if phase is null %}
+        {% if phase is null and result and result.elected %}
+            <div class="card" id="vote-result">
+                <p class="card__eyebrow">🏅 Meilleur jeu du week-end</p>
+                <p class="card__title">{{ result.elected.name }}</p>
+                <p class="card__text">
+                    {{ result.elected.sponsor ? 'Apporté par ' ~ result.elected.sponsor : 'Un jeu de l\'organisateur' }}
+                    · {{ result.elected.points }} point{{ result.elected.points > 1 ? 's' }} de vote
+                </p>
+            </div>
+        {% elseif phase is null and result %}
+            <div class="card" id="vote-result">
+                <p class="card__title">Le vote est fermé.</p>
+                <p class="card__text">Personne n'a voté : le meilleur jeu n'est pas décerné.</p>
+            </div>
+        {% elseif phase is null %}
             <div class="card">
                 <p class="card__title">Aucun scrutin n'est ouvert.</p>
                 <p class="card__text">
-                    Le vote du meilleur jeu s'ouvre depuis le desk, en fin de journée.
+                    Le vote du meilleur jeu s'ouvre le dimanche soir, juste avant la remise des prix.
                     Cet écran s'allumera à ce moment-là.
                 </p>
             </div>

@@ -125,11 +125,11 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Classement par équipe** | `TeamRanking`, `TeamRankingRow`, `RankedTeam` | Points, puis différence de manches (doc/03-flow-partie.md §8). Recalculé entier à chaque match réglé, jamais incrémenté. |
 | **Rotation (du public)** | `public = teams − {a, b}` | Qui joue, qui est public, à chaque match. |
 | **Vote 3·2·1** | `Vote.rank` | Chacun classe trois jeux ; 3, 2, 1 points ; pas le sien. |
-| **Scrutin** | phase `vote`, `BallotBox` | Une tranche du programme où l'on élit le meilleur jeu d'un format. Il s'ouvre et se ferme avec sa phase ; c'est la clôture qui dépouille. |
-| **Portée du scrutin** | `VoteScope` | Les formats de jeux soumis au vote, lus dans `phase.settings.scope` : `duel_games` le samedi soir, `team_games` le dimanche. Absente, tout le catalogue est au vote. Un jeu n'est que d'un scrutin, le sien (ADR-031). |
+| **Scrutin** | phase `vote`, `BallotBox` | Une tranche du programme où l'on élit le meilleur jeu — une seule, le dimanche soir (ADR-035). Il s'ouvre et se ferme avec sa phase ; c'est la clôture qui dépouille. |
+| **Portée du scrutin** | `VoteScope` | Les formats de jeux soumis au vote, lus dans `phase.settings.scope` : `all_games` depuis ADR-035. `duel_games` et `team_games` restent lisibles pour les parties d'avant. Absente, tout le catalogue est au vote. |
 | **Bulletin** | `Ballot`, `BallotEntry` | Le classement d'un votant : un à trois jeux, du meilleur au troisième. Modifiable tant que le scrutin est ouvert — il se réécrit entier. |
 | **Dépouillement** | `TallyVotes`, `VoteTally`, `GameBallots` | Le compte des bulletins à la clôture. Égalité départagée aux premières places, puis aux deuxièmes, puis au nom du jeu (ADR-016). |
-| **Jeu élu** | `TalliedGame`, `BestGameElected` | Le meilleur jeu d'un scrutin. Une urne vide n'élit personne. Son parrain touche `rewards.best_game`. |
+| **Jeu élu** | `TalliedGame`, `BestGameElected` | Le meilleur jeu d'un scrutin. Une urne vide n'élit personne. Le mur le montre à la clôture ; son parrain ne touche rien (`rewards.best_game` à 0, ADR-035). |
 | **Classement des créateurs** | `CreatorRanking`, `CreatorRow`, `RankedCreator` | Points 3·2·1 cumulés par parrain sur les scrutins **dépouillés** (doc/03-flow-partie.md §8). N'y figure que qui a reçu une voix. |
 | **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |
 | **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. |

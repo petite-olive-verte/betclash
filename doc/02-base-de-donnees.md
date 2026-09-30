@@ -114,7 +114,7 @@ Exemple de `config` pour `betting` (Olympiade éd. 2) :
     "duel_won": 10,
     "team_match_won": 10,
     "game_approved": 10,
-    "best_game": 50
+    "best_game": 0
   }
 }
 ```
@@ -144,7 +144,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |
-| settings | jsonb | ex. pour `vote` : `{"scope": "duel_games"}` |
+| settings | jsonb | ex. pour `vote` : `{"scope": "all_games"}` |
 
 ### `core_participant`
 
@@ -333,7 +333,7 @@ Identique à `duel_leg` avec `match_id`.
 | `duel_won` | + | `DuelSettled` |
 | `team_match_won` | + | `TeamMatchSettled`, une entrée par membre |
 | `game_approved` | + | `GameApproved` |
-| `best_game` | + | `BestGameElected` |
+| `best_game` | + | `BestGameElected` — à 0 depuis ADR-035 : rien n'est écrit, la ligne reste pour l'historique |
 | `bet_stake` | − | `PlaceBet` |
 | `bet_withdrawn` | + | `WithdrawBet` (inverse exact de la mise) |
 | `bet_payout` | + | `SettleMarket` (gain brut, mise comprise) |
@@ -434,7 +434,7 @@ Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| event_id, phase_id | uuid | la phase de vote (samedi soir / dimanche) |
+| event_id, phase_id | uuid | la phase de vote (dimanche soir) |
 | voter_id | uuid FK | |
 | game_id | uuid FK | |
 | rank | smallint | 1, 2, 3 → 3, 2, 1 points ; CHECK 1..3 |

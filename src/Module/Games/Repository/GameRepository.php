@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Module\Games\Repository;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bridge\Doctrine\Types\UuidType;
 
 /**
  * @extends ServiceEntityRepository<Game>
@@ -90,6 +92,37 @@ final class GameRepository extends ServiceEntityRepository
     public function named(Event $event, string $name): ?Game
     {
         return $this->findOneBy(['event' => $event, 'name' => $name]);
+    }
+
+    /**
+     * Le jeu que ce participant apporte déjà au catalogue, s'il en a un — hors
+     * `$except`, le jeu qu'on s'apprête à y mettre ou à y remettre.
+     *
+     * Un joueur n'amène qu'un jeu, 1v1 ou équipe (décision de l'organisateur
+     * du 30 septembre 2026) : c'est ce qui fait d'un scrutin unique, sur tout
+     * le catalogue, un vote entre les jeux de chacun. Un jeu **retiré** ne
+     * compte pas : il est sorti du catalogue, et son parrain peut en apporter
+     * un autre à la place.
+     */
+    public function broughtBy(Event $event, Participant $sponsor, ?Game $except = null): ?Game
+    {
+        $query = $this->createQueryBuilder('g')
+            ->andWhere('g.event = :event')
+            ->andWhere('g.status = :approved')
+            ->andWhere('g.sponsor = :sponsor')
+            ->setParameter('event', $event)
+            ->setParameter('approved', GameStatus::Approved)
+            ->setParameter('sponsor', $sponsor)
+            ->orderBy('g.name', 'ASC')
+            ->setMaxResults(1);
+
+        if ($except instanceof Game) {
+            $query->andWhere('g.id != :except')->setParameter('except', $except->getId(), UuidType::NAME);
+        }
+
+        $game = $query->getQuery()->getOneOrNullResult();
+
+        return $game instanceof Game ? $game : null;
     }
 
     /**

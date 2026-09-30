@@ -1,0 +1,69 @@
+{# Le vote du meilleur jeu, le dimanche soir juste avant la remise des prix.
+   Pas d'artboard : la vue reprend la mise en page de la cérémonie, qu'elle
+   précède, et le registre « moment ».
+
+   Deux états. Scrutin ouvert : les jeux en lice et combien ont voté — jamais
+   qui mène, la salle verrait le résultat avant d'aller voter (ADR-016).
+   Scrutin fermé : le jeu élu, en grand, et qui l'a apporté ; il reste au mur
+   jusqu'à ce que la remise des prix le remplace. #}
+{#- Le registre « moment » est sombre dans les deux modes : c'est un champ
+    violet plein écran, et les maquettes ne le dessinent que comme ça. Le
+    `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
+    soit le mode du `<body>`. -#}
+<main class="master master--ceremony" data-theme="dark">
+    {% if ballot is null %}
+        <header class="master-ceremony__head">
+            <p class="master-ceremony__eyebrow">🗳️ Vote du meilleur jeu</p>
+            <h1 class="master-ceremony__title">Bientôt</h1>
+        </header>
+        <p class="master-empty">Le vote s'ouvre le dimanche soir, juste avant la remise des prix.</p>
+    {% elseif ballot.open %}
+        <header class="master-ceremony__head">
+            <p class="master-ceremony__eyebrow">🗳️ {{ ballot.label }}</p>
+            <h1 class="master-ceremony__title">Votez !</h1>
+            <p class="master-vote__call">Sur ton téléphone, onglet « Vote » : classe tes trois jeux préférés. Pas le tien.</p>
+        </header>
+
+        {# Le compteur avant la liste : c'est lui qui bouge, et une salle de
+           vingt jeux pousserait la liste au-delà du bas de l'écran. #}
+        <p class="master-vote__count tnum">
+            {{ ballot.voters }} bulletin{{ ballot.voters > 1 ? 's' }} déposé{{ ballot.voters > 1 ? 's' }}
+        </p>
+
+        {% if ballot.games is empty %}
+            <p class="master-empty">Aucun jeu n'est soumis au vote.</p>
+        {% else %}
+            <ul class="master-vote__games">
+                {% for game in ballot.games %}
+                    <li class="master-vote__game">
+                        <span class="master-vote__name">{{ game.glyph }} {{ game.name }}</span>
+                        <span class="master-vote__sponsor">{{ game.sponsor ? 'apporté par ' ~ game.sponsor : 'jeu de l\'organisateur' }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% elseif ballot.elected %}
+        <header class="master-ceremony__head">
+            <p class="master-ceremony__eyebrow">🏅 Meilleur jeu du week-end</p>
+            <h1 class="master-ceremony__title">{{ ballot.elected.name }}</h1>
+        </header>
+
+        <p class="master-vote__winner">
+            {% if ballot.elected.sponsor %}
+                {% if ballot.elected.sponsorAvatar %}<span aria-hidden="true">{{ avatar_glyph(ballot.elected.sponsorAvatar) }}</span>{% endif %}
+                Apporté par <strong>{{ ballot.elected.sponsor }}</strong>
+            {% else %}
+                Un jeu de l'organisateur
+            {% endif %}
+        </p>
+        <p class="master-vote__count tnum">
+            {{ ballot.elected.glyph }} {{ ballot.elected.format }} · {{ ballot.elected.points }} point{{ ballot.elected.points > 1 ? 's' }} de vote · {{ ballot.voters }} votant{{ ballot.voters > 1 ? 's' }}
+        </p>
+    {% else %}
+        <header class="master-ceremony__head">
+            <p class="master-ceremony__eyebrow">🏅 Meilleur jeu du week-end</p>
+            <h1 class="master-ceremony__title">Non décerné</h1>
+        </header>
+        <p class="master-empty">Personne n'a voté.</p>
+    {% endif %}
+</main>

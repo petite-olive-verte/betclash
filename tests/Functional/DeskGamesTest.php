@@ -229,6 +229,53 @@ final class DeskGamesTest extends WebTestCase
         self::assertSame(10, $this->rewardOf('Chloé'));
     }
 
+    #[TestDox("Un joueur n'amène qu'un jeu : le second lui est refusé, et son nom est grisé dans la liste des parrains")]
+    public function testAPlayerBringsOneGameOnly(): void
+    {
+        $chloe = $this->participant('Chloé')->getId()->toRfc4122();
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $chloe]);
+
+        $crawler = $this->client->request('GET', $this->games());
+
+        self::assertCount(1, $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"][disabled]', $chloe)));
+        self::assertStringContainsString('apporte déjà « Ricochets de bouchon »', $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"]', $chloe))->text());
+
+        // La liste grisée ne se soumet pas : on poste comme le ferait un
+        // formulaire contourné, et le serveur refuse quand même.
+        $this->client->request('POST', $this->games().'/add', [
+            '_csrf_token' => $crawler->filter('form[action$="/desk/games/add"] input[name="_csrf_token"]')->attr('value'),
+            'name' => 'Palet sur table',
+            'sponsor' => $chloe,
+            'material' => 'Des palets.',
+            'rules' => 'Chacun lance trois palets.',
+            'win' => 'Le plus près du maître.',
+            'format' => 'team',
+            'duration' => '6',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Ricochets de bouchon »');
+        self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox('Retirer son jeu libère la place : le parrain peut en apporter un autre, mais plus remettre le premier')]
+    public function testRetiringTheGameFreesTheSpotButTheFirstCannotComeBackBesideTheSecond(): void
+    {
+        $chloe = $this->participant('Chloé')->getId()->toRfc4122();
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $chloe]);
+        $this->retires('Ricochets de bouchon');
+
+        $this->adds(['name' => 'Palet sur table', 'sponsor' => $chloe]);
+
+        self::assertResponseRedirects($this->games());
+
+        $this->restores('Ricochets de bouchon');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Palet sur table »');
+        self::assertSame(GameStatus::Retired, $this->game('Ricochets de bouchon')->getStatus());
+    }
+
     #[TestDox("Un jeu de l'organisateur peut être parrainé par un spectateur")]
     public function testAGameCanBeSponsoredByASpectator(): void
     {

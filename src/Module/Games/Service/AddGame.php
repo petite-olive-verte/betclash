@@ -146,9 +146,19 @@ final readonly class AddGame
         }
 
         foreach ($this->participants->lobby($event) as $candidate) {
-            if ($candidate->getId()->toRfc4122() === $id) {
-                return $candidate;
+            if ($candidate->getId()->toRfc4122() !== $id) {
+                continue;
             }
+
+            // `ApproveGame` pose la même garde ; la poser ici d'abord, c'est
+            // refuser avant d'avoir rien construit.
+            $brought = $this->games->broughtBy($event, $candidate);
+
+            if ($brought instanceof Game) {
+                throw GameRefused::sponsorAlreadyBrings($candidate->getNickname(), $brought->getName());
+            }
+
+            return $candidate;
         }
 
         // Un parrain introuvable n'est pas une faute de frappe du commissaire :

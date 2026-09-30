@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Module\Core\EventListener;
 
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Phase;
+use App\Module\Core\Event\EventPhaseChanged;
 use App\Module\Core\Service\ProjectScreen;
 use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
@@ -154,6 +157,28 @@ final readonly class OnMomentOpened
         }
 
         $this->projector->followMatch($event, null);
+    }
+
+    /**
+     * Le vote du meilleur jeu s'ouvre : la salle veut voir les jeux en lice,
+     * et le mur y reste pour montrer le jeu élu à la fermeture du scrutin.
+     *
+     * Le vote seul : les autres phases ont leur propre fait, plus précis — un
+     * tour publié, des équipes formées. Le vote n'en a pas d'autre que son
+     * ouverture.
+     */
+    #[AsMessageHandler]
+    public function onEventPhaseChanged(EventPhaseChanged $changed): void
+    {
+        if (null === $changed->nextPhaseId) {
+            return;
+        }
+
+        $phase = $this->entityManager->find(Phase::class, $changed->nextPhaseId);
+
+        if ($phase instanceof Phase && PhaseKind::Vote === $phase->getKind()) {
+            $this->project($changed->eventId, MasterView::Vote);
+        }
     }
 
     /**

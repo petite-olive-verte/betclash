@@ -17,10 +17,14 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 /**
- * Le meilleur jeu du week-end paie son parrain (MVP-23,
+ * Le meilleur jeu du week-end **pourrait** payer son parrain (MVP-23,
  * doc/03-flow-partie.md §7).
  *
- * `rewards.best_game` — 50 jetons — pour avoir apporté le jeu que la salle a
+ * `rewards.best_game` vaut 0 depuis le 30 septembre 2026 : l'organisateur a
+ * décidé que le vote ne rapporte plus de jetons, seulement des points au
+ * classement des créateurs. Le réglage reste, à zéro, pour qu'on puisse
+ * remettre une prime sans réécrire le listener ; à zéro, il ne verse rien.
+ * Quand il paie : pour avoir apporté le jeu que la salle a
  * préféré. Personne n'est payé quand le jeu élu est celui de l'organisateur :
  * une écriture non-maison sans participant est refusée par construction, et
  * un jeu sans proposeur n'a pas de parrain (doc/02-base-de-donnees.md §7).

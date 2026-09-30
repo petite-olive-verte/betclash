@@ -120,10 +120,15 @@
                         <span class="field__label">Le parrain</span>
                         <select class="field__input" name="sponsor">
                             <option value="">— aucun, jeu de l'organisateur —</option>
+                            {# Un joueur n'amène qu'un jeu : celui qui en apporte
+                               déjà un reste dans la liste, grisé, avec son jeu. #}
                             {% for participant in lobby %}
+                                {% set brought = brings[participant.id.toRfc4122]|default(null) %}
                                 <option value="{{ participant.id }}"
-                                        {{ draft.sponsor|default('') == participant.id ? 'selected' }}>
+                                        {{- brought ? ' disabled' }}
+                                        {{- draft.sponsor|default('') == participant.id ? ' selected' }}>
                                     {{ avatar_glyph(participant.avatar) }} {{ participant.nickname }}
+                                    {%- if brought %} — apporte déjà « {{ brought }} »{% endif %}
                                 </option>
                             {% endfor %}
                         </select>

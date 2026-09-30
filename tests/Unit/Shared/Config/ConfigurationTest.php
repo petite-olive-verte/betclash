@@ -59,7 +59,7 @@ final class ConfigurationTest extends TestCase
         self::assertSame(10, $rewards['duel_won']);
         self::assertSame(10, $rewards['team_match_won']);
         self::assertSame(10, $rewards['game_approved']);
-        self::assertSame(50, $rewards['best_game']);
+        self::assertSame(0, $rewards['best_game']);
 
         self::assertSame(
             ['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'],

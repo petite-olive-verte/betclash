@@ -32,7 +32,7 @@ betclash:
   duels: { legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 }, fixed_match_penalty: -3 }
   teams: { size: 4, legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 } }
   betting: { starting_tokens: 100, max_stake_ratio: 0.20, house_seed: 5,
-             rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 50 } }
+             rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 0 } }
   titles: [duel_champion, team_champion, best_bettor, best_creator, absolute_champion]
 ```
 

@@ -650,3 +650,34 @@
   border-radius:var(--radius-pill);
   background:var(--error);
 }
+
+/* ---- Le vote du meilleur jeu (vue `vote`) ----
+   Pas d'artboard : la vue emprunte la cérémonie, qu'elle précède. Les jeux en
+   lice en pilules, comme le palmarès ; le jeu élu en titre, comme un titre
+   décerné. */
+.master-vote__call{margin:0; font-size:var(--text-xl); color:var(--text-muted)}
+.master-vote__games{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:var(--sp-3);
+  max-width:1400px;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.master-vote__game{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding:var(--sp-2) var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-card);
+}
+.master-vote__name{font-size:var(--text-lg); font-weight:700}
+.master-vote__sponsor{font-size:var(--text-sm); color:var(--text-faint)}
+.master-vote__count{margin:0; font-size:var(--text-xl); font-weight:700; color:var(--text)}
+.master-vote__winner{margin:0; font-size:var(--display-sm); font-family:var(--font-body); color:var(--text)}
+.master-vote__winner strong{color:var(--gold-strong)}
