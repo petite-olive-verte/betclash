@@ -260,3 +260,22 @@ a.organizer-step__link:hover{background:var(--surface-2)}
 @media (max-width:720px){
   .organizer-modes, .organizer-games{grid-template-columns:1fr}
 }
+
+/* 5 · L'équipe d'organisation */
+.organizer-team__list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.organizer-member{
+  display:grid; grid-template-columns:36px minmax(0, 1fr) 180px 150px auto; gap:var(--sp-3); align-items:center;
+  padding:var(--sp-3) 0; border-bottom:1px solid var(--line);
+}
+.organizer-member__who{display:flex; flex-direction:column; gap:2px; font-size:var(--text-sm); overflow-wrap:anywhere}
+.organizer-member__role{padding:var(--sp-2) var(--sp-3); font-size:var(--text-sm)}
+.organizer-member__state{font-size:var(--text-xs); color:var(--text-muted)}
+.organizer-member__state--owner{color:var(--gold)}
+.organizer-member__state--accepted{color:var(--ink-jeton)}
+.organizer-invite{display:grid; grid-template-columns:minmax(0, 1fr) 180px auto; gap:var(--sp-3); align-items:end}
+
+@media (max-width:720px){
+  .organizer-member{grid-template-columns:36px minmax(0, 1fr); row-gap:var(--sp-2)}
+  .organizer-member > :nth-child(n+3){grid-column:2}
+  .organizer-invite{grid-template-columns:1fr}
+}

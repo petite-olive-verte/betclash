@@ -58,7 +58,7 @@ flowchart LR
 | **Games** | `App\Module\Games` | Optionnel | Catalogue, propositions, validation, parrains, votes 3·2·1, classement créateurs | `GameProposed`, `GameApproved`, `GameRejected`, `VoteCast`, `BestGameElected` | `EventPhaseChanged` (ouverture/fermeture du vote), `EventRestarted` (recopie le catalogue) |
 | **Titles** | `App\Module\Titles` | Optionnel | Définition des titres, calcul, cérémonie | `TitleComputed`, `TitleRevealed` | `IndividualRankingUpdated`, `TeamMatchSettled`, `MarketSettled`, `BestGameElected` |
 | **Organizer** | `App\Module\Organizer` | Toujours actif | Les pages web de l'organisateur : connexion par lien magique, mes évènements, l'assistant de création, le tableau de bord (#169 à #175, ADR-038). Le compte (`User`) vit dans Core. | — | — |
-| **Admin** | `App\Module\Admin` | Toujours actif | Litiges, annulation, pénalités, correction de score, délégation greffier, journal d'audit | `PenaltyApplied`, `ScoreCorrected` | tout (journalisation) |
+| **Admin** | `App\Module\Admin` | Toujours actif | Litiges, annulation, pénalités, correction de score, journal d'audit. La délégation greffier et commissaire est passée à Core (`StaffMember`) et Organizer (l'étape 5 de l'assistant, #174, ADR-042) | `PenaltyApplied`, `ScoreCorrected` | tout (journalisation) |
 
 ### 3.1 Le contrat de module
 

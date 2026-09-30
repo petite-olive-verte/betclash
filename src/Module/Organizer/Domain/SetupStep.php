@@ -60,12 +60,12 @@ enum SetupStep: int
     }
 
     /**
-     * L'étape a-t-elle déjà son écran ? L'organisation et le récap arrivent
-     * avec #174 et #175 ; d'ici là, l'assistant s'arrête aux jeux.
+     * L'étape a-t-elle déjà son écran ? Le récap arrive avec #175 ; d'ici
+     * là, l'assistant s'arrête à l'organisation.
      */
     public function isOpen(): bool
     {
-        return $this->value <= self::Games->value;
+        return $this->value <= self::Staff->value;
     }
 
     public function next(): ?self

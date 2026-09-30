@@ -18,6 +18,10 @@
             <button class="button" type="submit">Prendre le desk</button>
         </form>
 
+        {# Un membre de l'équipe d'organisation a un compte : il prend le desk
+           sans mot de passe, par le pont du côté organisateur (#174). #}
+        <p class="card__hint">Tu fais partie de l'équipe d'organisation ? <a href="{{ path('organizer_desk', {code: code.value}) }}">Prends le desk avec ton compte</a>.</p>
+
         {# La porte du desk laisse repartir : un joueur qui appuie par curiosité
            ne reste pas enfermé sur un mot de passe qu'il n'a pas (#125). #}
         {{ include('desk/_exit.html.twig', {code: code}) }}

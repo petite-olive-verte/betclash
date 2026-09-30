@@ -9,6 +9,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Repository\StaffMemberRepository;
 use App\Module\Organizer\Domain\EventDates;
 use App\Module\Organizer\Domain\SetupStep;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
@@ -22,6 +23,7 @@ final readonly class MyEvents
         private EventRepository $events,
         private ParticipantRepository $participants,
         private CeremonyReaderInterface $ceremony,
+        private StaffMemberRepository $staff,
     ) {
     }
 
@@ -30,15 +32,27 @@ final readonly class MyEvents
      */
     public function of(User $owner): array
     {
-        return \array_map($this->card(...), $this->events->ownedBy($owner));
+        $cards = \array_map($this->card(...), $this->events->ownedBy($owner));
+
+        // Les parties des autres où ce compte tient un rôle : on les gère,
+        // on ne les règle pas.
+        foreach ($this->staff->heldBy($owner) as $member) {
+            if (EventStatus::Archived !== $member->getEvent()->getStatus()) {
+                $cards[] = $this->card($member->getEvent(), $member->getRole()->label());
+            }
+        }
+
+        return $cards;
     }
 
-    private function card(Event $event): EventCard
+    private function card(Event $event, ?string $role = null): EventCard
     {
         $players = self::players(\count($this->participants->players($event)));
         $dates = EventDates::describe($event->getStartsAt(), $event->getEndsAt(), $event->getTimezone());
 
-        if (EventStatus::Draft === $event->getStatus()) {
+        // Un membre de l'équipe ne règle pas la partie : il la gère, même en
+        // brouillon.
+        if (EventStatus::Draft === $event->getStatus() && null === $role) {
             return new EventCard(
                 $event->getJoinCode()->value,
                 $event->getName(),
@@ -52,12 +66,13 @@ final readonly class MyEvents
         }
 
         [$state, $tone, $meta, $action] = match (true) {
+            EventStatus::Draft === $event->getStatus() => ['Brouillon', EventCard::TONE_DRAFT, 'En préparation', 'Gérer'],
             $event->isOver() => ['Terminé', EventCard::TONE_OVER, $players.$this->champion($event), 'Voir les résultats'],
             $event->isRunning() => ['En cours', EventCard::TONE_RUNNING, $players.' · '.($event->getActivePhase()?->getLabel() ?? 'entre deux phases'), 'Gérer'],
             default => ['Lobby ouvert', EventCard::TONE_OPEN, $players.' · lobby ouvert', 'Gérer'],
         };
 
-        return new EventCard($event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action);
+        return new EventCard($event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action, role: $role);
     }
 
     /** L'étape atteinte, ou la dernière qui a déjà son écran. */

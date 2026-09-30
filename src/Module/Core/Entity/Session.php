@@ -41,6 +41,14 @@ class Session
     #[ORM\Column]
     private bool $staff = false;
 
+    /**
+     * L'invitation de l'équipe d'organisation qui a ouvert le desk sur ce
+     * téléphone (#174), s'il a été ouvert par le pont et non par le mot de
+     * passe. Retirer l'invitation rend la session à la salle.
+     */
+    #[ORM\Column(name: 'staff_member_id', type: UuidType::NAME, nullable: true)]
+    private ?Uuid $staffMemberId = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -112,11 +120,21 @@ class Session
     }
 
     /**
-     * Promeut cette session — donc ce téléphone — au rang de staff.
+     * Promeut cette session — donc ce téléphone — au rang de staff. Par
+     * l'invitation d'un membre de l'équipe, si c'est elle qui ouvre le desk
+     * (#174) : son retrait la rétrogradera.
      */
-    public function promoteToStaff(): void
+    public function promoteToStaff(?Uuid $staffMemberId = null): void
     {
         $this->staff = true;
+        $this->staffMemberId = $staffMemberId;
+    }
+
+    /** L'invitation qui avait ouvert le desk est retirée : le téléphone redevient un téléphone de la salle. */
+    public function demote(): void
+    {
+        $this->staff = false;
+        $this->staffMemberId = null;
     }
 
     public function isRevoked(): bool
