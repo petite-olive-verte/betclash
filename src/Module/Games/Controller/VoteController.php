@@ -15,6 +15,7 @@ use App\Module\Core\Service\EventFinder;
 use App\Module\Games\Domain\Exception\InvalidBallot;
 use App\Module\Games\Domain\Exception\VoteRefused;
 use App\Module\Games\Service\BallotBox;
+use App\Module\Games\Service\BestGameBoard;
 use App\Module\Games\Service\CastVote;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -47,6 +48,7 @@ final class VoteController extends AbstractController
         private readonly BallotBox $ballots,
         private readonly CastVote $castVote,
         private readonly Subscription $subscription,
+        private readonly BestGameBoard $bestGame,
     ) {
     }
 
@@ -118,6 +120,8 @@ final class VoteController extends AbstractController
             // existe, le bulletin déjà déposé sinon.
             'chosen' => [] !== $chosen ? $chosen : $this->ballot($phase, $me),
             'error' => $error,
+            // Sans scrutin ouvert, le dernier dépouillé : le jeu élu.
+            'result' => $phase instanceof Phase ? null : $this->bestGame->ballot($event),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $me->getId()),
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

@@ -426,6 +426,21 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-035 — Un jeu par joueur, un seul vote, et il ne rapporte pas de jetons
+
+**Contexte.** L'organisateur l'a tranché le 30 septembre 2026. Chaque joueur n'amène **qu'un** jeu, 1v1 ou équipe. Le programme votait deux fois, le samedi soir sur les jeux 1v1 et le dimanche sur les jeux d'équipe : avec un jeu par tête, deux scrutins ne départageaient plus rien. Et le jeu élu payait 50 jetons à son parrain, alors que le vote doit seulement faire le classement des créateurs. Enfin, le jeu élu ne s'affichait nulle part : seul Betting écoutait l'élection.
+
+**Décision.** Quatre arbitrages.
+
+1. **Un jeu par parrain, gardé dans `ApproveGame`.** C'est le passage commun à l'ajout au desk, à la remise d'un jeu retiré et à la commande de secours. `AddGame` et `ApproveGameCommand` pré-vérifient, pour refuser avant d'avoir rien construit, ou avant le `flush()` d'un jeu fantôme. Seul un jeu **au catalogue** compte : retirer son jeu libère la place, mais on ne remet plus le premier à côté du second. Le desk grise dans la liste des parrains ceux qui apportent déjà un jeu, avec le nom de ce jeu. La règle ne descend pas en contrainte SQL : un index unique sur `(event_id, sponsor_id)` compterait aussi les jeux retirés.
+2. **Un seul scrutin, le dimanche soir, sur tout le catalogue.** Les fixtures posent cinq phases et le vote passe en quatrième, `all_games`, juste avant la remise des prix. `Version20260930180000` réécrit les programmes dont le vote du samedi est encore à venir. Une partie qui l'a déjà ouvert garde son programme : des bulletins y sont peut-être déjà. `VoteScope` garde `duel_games` et `team_games` pour ces parties-là.
+3. **Le mur montre le vote, puis le jeu élu.** La vue `vote` (`MasterView::Vote`) prend le mur à l'ouverture de la phase (`OnMomentOpened`). Pendant le scrutin, elle montre les jeux en lice et le nombre de votants, jamais qui mène (ADR-016). Le compteur avance à chaque `VoteCast` (`OnRoomMoved`). À la clôture, le mur reste sur la vue et montre le jeu élu, recompté par `TallyVotes::elect()`, le calcul même du dépouillement. Il n'y a pas d'artboard : la vue reprend la mise en page de la cérémonie, dans le registre « moment ». La page de vote du téléphone montre aussi le jeu élu une fois le scrutin fermé.
+4. **Le vote ne rapporte pas de jetons.** `rewards.best_game` passe à 0. Le réglage reste, et `OnBestGameElected` ne verse rien à zéro : remettre une prime ne demanderait que la configuration. Retirer l'écouteur aurait laissé `BestGameElected` sans handler, ce que le bus refuse.
+
+**Conséquences.** Le classement des créateurs devient celui d'un seul scrutin : avec un jeu par tête, le Meilleur créateur est le parrain du jeu élu. La page publique de l'évènement a été alignée le même jour (format des manches, vote unique, pas de prime).
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

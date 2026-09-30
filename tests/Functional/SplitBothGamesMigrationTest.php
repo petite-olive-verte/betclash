@@ -252,25 +252,36 @@ final class SplitBothGamesMigrationTest extends KernelTestCase
         return [$round->getId()->toRfc4122(), $match->getId()->toRfc4122()];
     }
 
-    /** Un bulletin sur ce jeu, dans le scrutin de cette portée. */
+    /**
+     * Un bulletin sur ce jeu, dans le scrutin de cette portée.
+     *
+     * Le programme d'avant #149 avait deux scrutins, un par format ; celui des
+     * fixtures n'en a plus qu'un, sur tout le catalogue. Le scrutin de la
+     * portée demandée est donc posé ici quand il manque, comme une partie de
+     * l'époque l'aurait eu.
+     */
     private function vote(string $scope, Uuid $gameId): string
     {
-        $phase = null;
+        $phaseId = $this->connection->fetchOne(
+            "SELECT id FROM core_phase WHERE event_id = ? AND kind = 'vote' AND settings->>'scope' = ?",
+            [$this->event->getId()->toRfc4122(), $scope],
+        );
 
-        foreach ($this->event->getPhases() as $candidate) {
-            if (PhaseKind::Vote === $candidate->getKind() && $scope === ($candidate->getSettings()['scope'] ?? null)) {
-                $phase = $candidate;
-            }
+        if (false === $phaseId) {
+            $phaseId = Uuid::v7()->toRfc4122();
+            $this->connection->executeStatement(
+                "INSERT INTO core_phase (id, event_id, position, kind, label, status, settings)
+                 SELECT ?, ?, COALESCE(MAX(position), 0) + 1, 'vote', ?, 'pending', ? FROM core_phase WHERE event_id = ?",
+                [$phaseId, $this->event->getId()->toRfc4122(), 'Scrutin '.$scope, \json_encode(['scope' => $scope], \JSON_THROW_ON_ERROR), $this->event->getId()->toRfc4122()],
+            );
         }
-
-        self::assertInstanceOf(Phase::class, $phase);
 
         $id = Uuid::v7()->toRfc4122();
 
         $this->connection->insert('game_vote', [
             'id' => $id,
             'event_id' => $this->event->getId()->toRfc4122(),
-            'phase_id' => $phase->getId()->toRfc4122(),
+            'phase_id' => self::text($phaseId),
             'voter_id' => $this->player('Votant '.$scope)->getId()->toRfc4122(),
             'game_id' => $gameId->toRfc4122(),
             'rank' => 1,

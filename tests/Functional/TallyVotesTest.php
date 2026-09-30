@@ -16,7 +16,6 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
-use App\Module\Core\Event\EventPhaseChanged;
 use App\Module\Core\Service\ChangePhase;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
@@ -28,15 +27,15 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
  * Le dépouillement à la clôture du scrutin (MVP-23,
  * doc/03-flow-partie.md §7).
  *
  * Le calcul se vérifie sans base (`VoteTallyTest`) ; ce qu'on regarde ici est
- * la chaîne entière : la phase se ferme, un jeu est élu, et son parrain
- * touche sa prime — une fois, quel que soit le nombre de rejeux.
+ * la chaîne entière : la phase se ferme, un jeu est élu — et personne n'est
+ * payé. Le vote ne rapporte plus de jetons, seulement des points au classement
+ * des créateurs (décision de l'organisateur du 30 septembre 2026).
  */
 final class TallyVotesTest extends KernelTestCase
 {
@@ -82,8 +81,8 @@ final class TallyVotesTest extends KernelTestCase
         self::assertSame(6, $elections[0]->points);
     }
 
-    #[TestDox('Le parrain du jeu élu touche sa prime')]
-    public function testTheSponsorOfTheElectedGameGetsTheReward(): void
+    #[TestDox('Le parrain du jeu élu ne touche aucun jeton : le vote ne rapporte que des points de créateur')]
+    public function testTheSponsorOfTheElectedGameGetsNoTokens(): void
     {
         $this->sponsors('Chloé', 'Ricochets de bouchon');
         $this->reachesTheVotePhase();
@@ -92,7 +91,12 @@ final class TallyVotesTest extends KernelTestCase
 
         $this->closesTheBallot();
 
-        self::assertSame(50, $this->rewardOf('Chloé'));
+        $elections = SpyBus::of(BestGameElected::class);
+        self::assertCount(1, $elections);
+        self::assertSame('Ricochets de bouchon', $elections[0]->gameName);
+        self::assertSame(0, $this->rewardOf('Chloé'));
+        self::assertSame([], self::getContainer()->get(LedgerEntryRepository::class)
+            ->findBy(['kind' => LedgerKind::BestGame]));
     }
 
     #[TestDox("Un jeu de l'organisateur est élu sans que personne ne soit payé")]
@@ -118,45 +122,6 @@ final class TallyVotesTest extends KernelTestCase
 
         self::assertSame([], SpyBus::of(BestGameElected::class));
         self::assertSame(0, $this->rewardOf('Chloé'));
-    }
-
-    #[TestDox('Un message redistribué ne paie pas deux fois')]
-    public function testARedeliveredMessageDoesNotPayTwice(): void
-    {
-        $this->sponsors('Chloé', 'Ricochets de bouchon');
-        $this->reachesTheVotePhase();
-        $this->votes('Alice', ['Ricochets de bouchon']);
-        $phase = $this->votePhase();
-
-        $this->closesTheBallot();
-
-        // La même annonce, repassée sur le bus : le dépouillement recommence,
-        // et la prime, elle, ne se réécrit pas.
-        self::getContainer()->get(MessageBusInterface::class)->dispatch(
-            new EventPhaseChanged($this->event->getId(), $phase->getId(), null),
-        );
-
-        self::assertSame(50, $this->rewardOf('Chloé'));
-    }
-
-    #[TestDox('Un jeu et son jumeau d\'équipe, élus chacun dans son scrutin, rapportent chacun à leur parrain')]
-    public function testAGameAndItsTeamTwinElectedEachInItsBallotEachPayTheirSponsor(): void
-    {
-        // Un jeu n'a qu'un format depuis #149 : le même jeu les deux jours fait
-        // deux jeux, et chacun est de son scrutin.
-        $this->sponsors('Chloé', 'Ricochets de bouchon');
-        $this->sponsors('Chloé', 'Ricochets de bouchon en équipe', GameFormat::Team);
-
-        $this->reachesTheVotePhase();
-        $this->votes('Alice', ['Ricochets de bouchon']);
-        $this->closesTheBallot();
-
-        $this->reachesTheVotePhase();
-        $this->votes('Bob', ['Ricochets de bouchon en équipe']);
-        $this->closesTheBallot();
-
-        self::assertCount(2, SpyBus::of(BestGameElected::class));
-        self::assertSame(100, $this->rewardOf('Chloé'));
     }
 
     #[TestDox("Fermer une phase qui n'est pas un scrutin ne dépouille rien")]

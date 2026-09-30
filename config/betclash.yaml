@@ -56,7 +56,10 @@ betclash:
             duel_won: 10
             team_match_won: 10
             game_approved: 10
-            best_game: 50
+            # Le vote du meilleur jeu ne rapporte plus de jetons : ses points
+            # 3·2·1 vont au classement des créateurs, et c'est tout (décision
+            # de l'organisateur du 30 septembre 2026). À 0, rien n'est versé.
+            best_game: 0
 
     titles:
         - duel_champion

@@ -7,9 +7,10 @@ namespace App\Module\Games\Domain;
 /**
  * Ce qu'un scrutin soumet au vote (MVP-23, doc/02-base-de-donnees.md §5).
  *
- * La phase de vote porte sa portée dans ses réglages : le samedi soir on élit
- * le meilleur jeu de duel, le dimanche celui d'équipe. Un jeu n'a qu'un
- * format depuis #149, donc il n'est que d'un scrutin.
+ * La phase de vote porte sa portée dans ses réglages. Depuis ADR-035, il n'y
+ * a plus qu'un scrutin, le dimanche soir, sur tout le catalogue
+ * (`AllGames`) : chaque joueur n'amène qu'un jeu. `DuelGames` et `TeamGames`
+ * restent lisibles pour les parties d'avant, qui votaient une fois par format.
  *
  * Une portée absente ou inconnue ouvre le vote au catalogue entier. C'est le
  * choix le moins mauvais : un scrutin qui refuserait de s'ouvrir le dimanche

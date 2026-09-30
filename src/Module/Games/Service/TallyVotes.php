@@ -35,6 +35,33 @@ final readonly class TallyVotes
 
     public function __invoke(Phase $phase): void
     {
+        $election = $this->elect($phase);
+
+        if (null === $election) {
+            return;
+        }
+
+        [$game, $elected] = $election;
+
+        $this->bus->dispatch(new BestGameElected(
+            $phase->getEvent()->getId(),
+            $phase->getId(),
+            $game->getId(),
+            $game->getName(),
+            $game->getSponsor()?->getId(),
+            $elected->points,
+        ));
+    }
+
+    /**
+     * Le jeu élu et son total, ou rien si personne n'a voté. C'est aussi ce
+     * que les écrans relisent pour annoncer le vainqueur : un seul calcul,
+     * pour qu'on n'affiche pas un autre jeu que celui dont le parrain est payé.
+     *
+     * @return array{Game, TalliedGame}|null
+     */
+    public function elect(Phase $phase): ?array
+    {
         $games = $this->ballots->votableGames($phase);
         $ranks = $this->votes->ranksOfPhase($phase);
 
@@ -48,19 +75,10 @@ final readonly class TallyVotes
         ));
 
         if (!$elected instanceof TalliedGame) {
-            return;
+            return null;
         }
 
-        $game = $this->gameOf($games, $elected->gameId);
-
-        $this->bus->dispatch(new BestGameElected(
-            $phase->getEvent()->getId(),
-            $phase->getId(),
-            $game->getId(),
-            $game->getName(),
-            $game->getSponsor()?->getId(),
-            $elected->points,
-        ));
+        return [$this->gameOf($games, $elected->gameId), $elected];
     }
 
     /**

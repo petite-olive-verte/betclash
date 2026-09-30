@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Module\Core\EventListener;
 
+use App\Module\Core\Event\EventPhaseChanged;
 use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Games\Event\VoteCast;
 use App\Module\Teams\Event\TeamMatchCancelled;
 use App\Module\Teams\Event\TeamMatchLegRecorded;
 use App\Module\Teams\Event\TeamRankingUpdated;
@@ -19,13 +21,14 @@ use Symfony\Component\Uid\Uuid;
 /**
  * La partie bouge sous le mur (MVP-18).
  *
- * Sept faits changent ce que le vidéoprojecteur devrait montrer, et aucun d'eux
+ * Neuf faits changent ce que le vidéoprojecteur devrait montrer, et aucun d'eux
  * ne sait qu'un mur existe : un tour publié remplit la grille, une manche
  * saisie fait bouger le score géant, un classement recalculé change les dix
  * lignes projetées, une équipe composée remplit une colonne du draft (MVP-20),
  * et le dimanche, une manche de match d'équipe puis le classement par équipe
- * qui la suit (MVP-21), enfin l'annulation d'un match, qui fait passer le mur
- * au suivant plutôt que de l'y laisser (MVP-22).
+ * qui la suit (MVP-21), l'annulation d'un match, qui fait passer le mur
+ * au suivant plutôt que de l'y laisser (MVP-22), enfin un bulletin déposé et
+ * le programme qui avance, pour le vote du meilleur jeu.
  *
  * Ce listener n'est que le traducteur : il ne publie rien, il redit ces faits
  * dans le vocabulaire de Core. C'est ce qui laisse `Realtime\MasterPublisher`
@@ -97,6 +100,28 @@ final readonly class OnRoomMoved
     public function onTeamRankingUpdated(TeamRankingUpdated $updated): void
     {
         $this->announce($updated->eventId);
+    }
+
+    /**
+     * Un bulletin déposé : le compteur de votants du mur avance. Le compteur
+     * seul — la vue ne dit pas qui mène tant que le scrutin est ouvert.
+     */
+    #[AsMessageHandler]
+    public function onVoteCast(VoteCast $cast): void
+    {
+        $this->announce($cast->eventId);
+    }
+
+    /**
+     * Le programme avance : la fermeture du vote fait apparaître le jeu élu
+     * sur la vue qui montrait les jeux en lice. Le jeu élu se recompte à la
+     * lecture, depuis des bulletins déjà écrits : l'ordre des handlers sur ce
+     * fait n'y change rien.
+     */
+    #[AsMessageHandler]
+    public function onEventPhaseChanged(EventPhaseChanged $changed): void
+    {
+        $this->announce($changed->eventId);
     }
 
     private function announce(Uuid $eventId): void

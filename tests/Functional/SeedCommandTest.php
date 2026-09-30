@@ -80,23 +80,23 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(4, $config->teams->size);
         self::assertSame(100, $config->betting->startingTokens);
         self::assertSame(0.20, $config->betting->maxStakeRatio);
-        self::assertSame(50, $config->betting->rewards->bestGame);
+        self::assertSame(0, $config->betting->rewards->bestGame);
         self::assertSame(['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'], $config->titles);
     }
 
-    #[TestDox("Le programme suit les six phases de l'édition")]
-    public function testTheScheduleFollowsTheSixPhasesOfTheEdition(): void
+    #[TestDox("Le programme suit les cinq phases de l'édition, un seul vote juste avant la remise des prix")]
+    public function testTheScheduleFollowsTheFivePhasesOfTheEdition(): void
     {
         $this->runCommand('betclash:seed');
 
         $phases = $this->entityManager->getRepository(Phase::class)->findBy([], ['position' => 'ASC']);
 
-        self::assertCount(6, $phases);
+        self::assertCount(5, $phases);
         self::assertSame(
-            [PhaseKind::Duels, PhaseKind::Vote, PhaseKind::Draft, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
+            [PhaseKind::Duels, PhaseKind::Draft, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
             \array_map(static fn (Phase $phase): PhaseKind => $phase->getKind(), $phases),
         );
-        self::assertSame(['scope' => 'duel_games'], $phases[1]->getSettings());
+        self::assertSame(['scope' => 'all_games'], $phases[3]->getSettings());
     }
 
     #[TestDox('Le catalogue compte huit jeux 1v1 et six jeux d\'équipe, tous retenus')]
@@ -134,7 +134,7 @@ final class SeedCommandTest extends KernelTestCase
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('déjà en base', $tester->getDisplay());
         self::assertCount(1, $this->events()->findAll());
-        self::assertCount(6, $this->entityManager->getRepository(Phase::class)->findAll());
+        self::assertCount(5, $this->entityManager->getRepository(Phase::class)->findAll());
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->entityManager->getRepository(Game::class)->findAll());
 
         $replayed = $this->events()->findOneBySlug('olympiade-2026');

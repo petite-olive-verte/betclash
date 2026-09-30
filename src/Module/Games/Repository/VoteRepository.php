@@ -105,6 +105,17 @@ final class VoteRepository extends ServiceEntityRepository
         return $points;
     }
 
+    /** Combien ont déposé un bulletin sur ce scrutin — pas pour qui. */
+    public function votersOf(Phase $phase): int
+    {
+        return (int) $this->createQueryBuilder('v')
+            ->select('COUNT(DISTINCT v.voter)')
+            ->andWhere('v.phase = :phase')
+            ->setParameter('phase', $phase)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     /** Efface le bulletin d'un votant : il va être réécrit. */
     public function clearBallotOf(Phase $phase, Participant $voter): void
     {

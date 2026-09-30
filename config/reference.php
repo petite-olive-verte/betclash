@@ -1409,7 +1409,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *             duel_won?: int|Param, // Default: 10
  *             team_match_won?: int|Param, // Default: 10
  *             game_approved?: int|Param, // Default: 10
- *             best_game?: int|Param, // Default: 50
+ *             best_game?: int|Param, // Default: 0
  *         },
  *     },
  *     titles?: list<scalar|Param|null>,

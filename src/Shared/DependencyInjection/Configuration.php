@@ -147,7 +147,7 @@ final class Configuration implements ConfigurationInterface
                                 ->integerNode('duel_won')->min(0)->defaultValue(10)->end()
                                 ->integerNode('team_match_won')->min(0)->defaultValue(10)->end()
                                 ->integerNode('game_approved')->min(0)->defaultValue(10)->end()
-                                ->integerNode('best_game')->min(0)->defaultValue(50)->end()
+                                ->integerNode('best_game')->min(0)->defaultValue(0)->end()
                             ->end()
                         ->end()
                     ->end()

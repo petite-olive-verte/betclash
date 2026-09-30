@@ -187,6 +187,18 @@ final class DeskGamesController extends AbstractController
         $catalogue = $this->games->catalogue($event);
         $retired = $this->games->retired($event);
         $movable = [];
+        // Qui apporte déjà un jeu : il ne peut pas en parrainer un second.
+        // L'écran grise son nom plutôt que de laisser le refus tomber après
+        // six champs remplis.
+        $brings = [];
+
+        foreach ($catalogue as $game) {
+            $sponsor = $game->getSponsor();
+
+            if (null !== $sponsor) {
+                $brings[$sponsor->getId()->toRfc4122()] = $game->getName();
+            }
+        }
 
         foreach ([...$catalogue, ...$retired] as $game) {
             $movable[$game->getId()->toRfc4122()] = \in_array($game->getFormat(), $formats, true);
@@ -218,6 +230,7 @@ final class DeskGamesController extends AbstractController
             // Le lobby : la liste des parrains possibles. Un spectateur peut
             // parrainer, donc elle ne se confond pas avec celle des joueurs.
             'lobby' => $this->participants->lobby($event),
+            'brings' => $brings,
             'formats' => $formats,
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :
