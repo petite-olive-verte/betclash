@@ -8,7 +8,11 @@
    Le classement affiché est celui **figé** au calcul, jamais relu depuis les
    quatre classements : un score corrigé après la révélation ne doit pas
    réécrire un titre déjà décerné. #}
-<main class="master master--ceremony">
+{#- Le registre « moment » est sombre dans les deux modes : c'est un champ
+    violet plein écran, et les maquettes ne le dessinent que comme ça. Le
+    `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
+    soit le mode du `<body>`. -#}
+<main class="master master--ceremony" data-theme="dark">
     {% if current is null %}
         <header class="master-grid__head">
             <h1 class="master-grid__title">Remise des prix</h1>

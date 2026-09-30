@@ -6,7 +6,11 @@
 
    Ce qui change : les camps sont des équipes. Pas d'avatar, pas de rang sous
    le nom — une équipe n'en a pas tant qu'aucun match n'est réglé (MVP-21). #}
-<main class="master master--moment">
+{#- Le registre « moment » est sombre dans les deux modes : c'est un champ
+    violet plein écran, et les maquettes ne le dessinent que comme ça. Le
+    `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
+    soit le mode du `<body>`. -#}
+<main class="master master--moment" data-theme="dark">
     {% if match is null %}
         <p class="master-empty">Aucun match d'équipe à suivre pour l'instant.</p>
     {% else %}

@@ -10,15 +10,6 @@
 }
 *{box-sizing:border-box}
 :root{ --focus-ring:0 0 0 3px rgba(245,197,66,.35); }
-/* À sa valeur sombre, l'anneau tombe à 1,18:1 sur blanc : le focus clavier
-   disparaîtrait, y compris sur le champ de mise du ticket de pari, qui pose
-   `outline:none` (#139). Ici il tient 3,34:1, le seuil du non-texte. */
-[data-theme="light"]{
-  --focus-ring:0 0 0 3px rgba(138,98,0,.75);
-  --shadow-card:0 1px 0 rgba(255,255,255,.6) inset, 0 8px 20px rgba(20,22,28,.08);
-  --shadow-float:0 12px 32px rgba(20,22,28,.18);
-  --shadow-gold-glow:0 0 0 1px rgba(138,98,0,.6), 0 0 24px rgba(138,98,0,.2);
-}
 html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
 body{
   margin:0;

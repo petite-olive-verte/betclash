@@ -4,7 +4,11 @@
 
    Le duel est élu par le domaine — l'épingle du desk d'abord, l'ordre de la
    salle ensuite — et le mur ne se retrouve donc jamais sur un duel annulé. #}
-<main class="master master--moment">
+{#- Le registre « moment » est sombre dans les deux modes : c'est un champ
+    violet plein écran, et les maquettes ne le dessinent que comme ça. Le
+    `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
+    soit le mode du `<body>`. -#}
+<main class="master master--moment" data-theme="dark">
     {% if duel is null %}
         <p class="master-empty">Aucun duel à suivre pour l'instant.</p>
     {% else %}

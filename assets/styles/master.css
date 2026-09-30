@@ -6,6 +6,44 @@
  * tailles viennent de assets/styles/tokens/.
  */
 
+/* ---- Le mur en clair (#139) ----
+   Les vues du registre « moment » — lobby, duel, match, cérémonie — restent
+   sombres dans les deux modes : leur `<main>` porte `data-theme="dark"`, et le
+   champ violet est celui des maquettes. Seules les vues denses — grille,
+   draft, classement — passent en clair. `Écran Maître.dc.html` ne les dessine
+   qu'en sombre : faute d'artboard, elles gardent ici la palette claire
+   calculée pour être lue à 3 m — chaque encre tient 4,5:1 sur `--surface-2`,
+   la valeur mesurée est en commentaire. Le téléphone et le desk, eux, suivent
+   le design system. À relire quand le mur clair aura sa maquette. */
+[data-theme="light"] .master--dense{
+  --text-faint:#6f6a58;      /* 4,58 */
+
+  --gold:#8a6200;            /* 4,64 */
+  --gold-strong:#7a5600;     /* 5,62 */
+  --gold-line:rgba(138,98,0,.45);
+
+  --jeton:#0f6e49;           /* 5,30 */
+  --jeton-wash:rgba(15,110,73,.1);
+  --market-up:#10794f;       /* 4,59 */
+  --success:#10766a;         /* 4,65 */
+  --success-wash:rgba(16,118,106,.1);
+  /* Un orange brûlé, et non le cramoisi de l'erreur : une cote qui baisse
+     n'est pas une faute. */
+  --market-down:#b8561f;     /* 4,05 sur --surface-2, 4,44 sur --surface */
+  --error:#a81a2e;           /* 6,22 */
+  --error-wash:rgba(168,26,46,.09);
+  --info:#1b62c4;            /* 4,94 */
+  --info-wash:rgba(27,98,196,.1);
+
+  --rank-1:#7d5d00;          /* 5,16 */
+  --rank-2:#5f6475;          /* 4,98 */
+  --rank-3:#8a5121;          /* 5,41 */
+
+  --shadow-card:0 1px 0 rgba(255,255,255,.6) inset, 0 8px 20px rgba(20,22,28,.08);
+  --shadow-float:0 12px 32px rgba(20,22,28,.18);
+  --shadow-gold-glow:0 0 0 1px rgba(138,98,0,.6), 0 0 24px rgba(138,98,0,.2);
+}
+
 .master{
   min-height:100dvh;
   padding:var(--sp-9) var(--sp-11) var(--sp-8);
@@ -14,6 +52,10 @@
   align-items:center;
   gap:var(--sp-7);
   background:radial-gradient(1200px 760px at 50% -10%, var(--moment-bg), var(--moment-bg-2) 72%);
+  /* Redit ici et non hérité : une vue « moment » reprend la palette sombre
+     sous un `<body>` clair, et la couleur héritée serait celle, déjà
+     calculée, du `<body>`. */
+  color:var(--text);
 }
 
 .master__brand{
@@ -37,9 +79,6 @@
      reste blanc dans les deux modes (#139). */
   background:#fff;
 }
-/* Sur le champ clair, ce papier blanc ne se détache plus de lui-même : le QR
-   reste lisible, mais la carte cesse de se voir. Un filet la redit (#139). */
-[data-theme="light"] .invitation__qr{border:1px solid var(--moment-rule)}
 .invitation__qr svg{display:block; width:100%; height:100%}
 .invitation__text{display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
 .invitation__call{
@@ -287,7 +326,7 @@
 /* En clair, le jeton et l'info tombent à la même luminance et la barre ne se
    coupe plus en deux à 8 m. L'opacité rouvre l'écart ; les deux parts restent
    écrites en toutes lettres à côté, la couleur ne porte rien seule (#139). */
-[data-theme="light"] .master-bar__fill--2{opacity:.38}
+[data-theme="light"] .master--dense .master-bar__fill--2{opacity:.38}
 
 .master-odds__shares{display:flex; justify-content:space-between; gap:var(--sp-3); margin:0}
 .master-odds__share{font-size:var(--text-xs); color:var(--text-faint)}

@@ -39,16 +39,16 @@ Un écran ne définit jamais sa propre couleur ni sa propre taille : il pioche d
 tokens. Si un token te manque, dis-le en commentaire de l'issue — ne l'invente pas sur
 place.
 
-**Les deux ont divergé depuis #139**, et il faut le savoir avant de ré-exporter. Servir
-le mode clair pour de bon a demandé deux choses que la source n'a pas : des valeurs
-d'encre sous `[data-theme="light"]` pour les douze tokens de rôle qui portent du texte —
-la source n'y redéfinit que les neutres et quatre voiles, ce qui laissait l'or à 1,6:1 sur
-blanc — et cinq tokens neufs pour le registre « moment » (`--moment-ink`,
-`--moment-ring`, `--moment-ring-strong`, `--moment-rule`, `--moment-veil`), dont les valeurs étaient écrites en
-dur dans `assets/styles/master.css` et qu'un fond clair rendait invisibles. C'est déclaré
-dans l'issue #139 et dans [ADR-033](../doc/11-decisions.md). **Un ré-export brut de
-`_ds/…/tokens/colors.css` écraserait tout ça** : reporter les deux ajouts en amont, dans
-le projet Claude Design, avant de recopier.
+**Les deux diffèrent de deux ajouts depuis #139**, à connaître avant de ré-exporter. Le
+bloc `[data-theme="light"]` est celui de la source, à l'identique. Mais
+`assets/styles/tokens/colors.css` porte en plus les encres `--ink-*` que les trois
+canvas déclarent dans leur `<helmet>` (et que le brief §4 liste), et cinq tokens du
+registre « moment » (`--moment-ink`, `--moment-ring`, `--moment-ring-strong`,
+`--moment-rule`, `--moment-veil`), dont les valeurs étaient écrites en dur dans
+`assets/styles/master.css`. **Un ré-export brut de `_ds/…/tokens/colors.css` les
+écraserait** : les reporter en amont, dans le projet Claude Design, avant de recopier.
+La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans les tokens
+([ADR-033](../doc/11-decisions.md)).
 
 ## Quel artboard pour quel ticket
 
