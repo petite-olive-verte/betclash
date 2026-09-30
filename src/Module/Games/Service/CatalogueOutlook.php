@@ -6,6 +6,7 @@ namespace App\Module\Games\Service;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 
@@ -33,7 +34,7 @@ final readonly class CatalogueOutlook
     {
         $duelGames = \array_filter(
             $this->games->catalogue($event),
-            static fn (Game $game): bool => $game->getFormat()->fitsDuel(),
+            static fn (Game $game): bool => GameFormat::Duel === $game->getFormat(),
         );
 
         // Les joueurs, et non le lobby : un spectateur parie et vote, il ne

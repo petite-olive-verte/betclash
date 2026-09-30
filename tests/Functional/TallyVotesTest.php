@@ -139,17 +139,20 @@ final class TallyVotesTest extends KernelTestCase
         self::assertSame(50, $this->rewardOf('Chloé'));
     }
 
-    #[TestDox('Un jeu élu aux deux scrutins rapporte deux fois à son parrain')]
-    public function testAGameElectedAtBothBallotsPaysItsSponsorTwice(): void
+    #[TestDox('Un jeu et son jumeau d\'équipe, élus chacun dans son scrutin, rapportent chacun à leur parrain')]
+    public function testAGameAndItsTeamTwinElectedEachInItsBallotEachPayTheirSponsor(): void
     {
+        // Un jeu n'a qu'un format depuis #149 : le même jeu les deux jours fait
+        // deux jeux, et chacun est de son scrutin.
         $this->sponsors('Chloé', 'Ricochets de bouchon');
+        $this->sponsors('Chloé', 'Ricochets de bouchon en équipe', GameFormat::Team);
 
         $this->reachesTheVotePhase();
         $this->votes('Alice', ['Ricochets de bouchon']);
         $this->closesTheBallot();
 
         $this->reachesTheVotePhase();
-        $this->votes('Bob', ['Ricochets de bouchon']);
+        $this->votes('Bob', ['Ricochets de bouchon en équipe']);
         $this->closesTheBallot();
 
         self::assertCount(2, SpyBus::of(BestGameElected::class));
@@ -208,7 +211,7 @@ final class TallyVotesTest extends KernelTestCase
     }
 
     /** Un jeu proposé par un participant, et validé : son parrain existe. */
-    private function sponsors(string $nickname, string $name): void
+    private function sponsors(string $nickname, string $name, GameFormat $format = GameFormat::Duel): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $game = new Game(
@@ -217,7 +220,7 @@ final class TallyVotesTest extends KernelTestCase
             'Un bouchon, un seau.',
             'Trois lancers chacun.',
             'Le plus de ricochets.',
-            GameFormat::Both,
+            $format,
             5,
             $this->player($nickname),
         );

@@ -24,63 +24,40 @@
             </p>
         </header>
 
-        {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
+        {% if error %}<p class="field__error">🔒 {{ error }}</p>{% endif %}
 
-        <section class="board-section">
-            <h2 class="card__eyebrow">Le catalogue</h2>
-            <p class="card__note">
-                {# Le catalogue borne les jeux, et donc les tours (#133) : un jeu
-                   donne un seul tour. C'est ici, là où le commissaire peut
-                   encore ajouter un jeu, qu'on dit ce que ça promet. Le refus du
-                   jour J reste celui de la génération. #}
-                {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel, donc
-                {{ reading.rounds }} tour{{ reading.rounds > 1 ? 's' }} ·
-                {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }} par tour
-                {{- reading.hasJoker ? ', dont un duel joker,' }}
-                à {{ reading.players }} joueur{{ reading.players > 1 ? 's' }}.
-            </p>
+        {# Deux sections, une par format, dans l'ordre des onglets du desk
+           (#149) : un jeu est 1v1 ou équipe, jamais les deux. Chacune porte
+           son catalogue, puis ses jeux retirés, d'où on les remet. #}
+        {% for part in parts %}
+            {% set format = part.format %}
+            <section class="board-section" data-part="{{ format.value }}">
+                <h2 class="card__eyebrow">{{ format.glyph }} {{ format.label }}</h2>
 
-            <div class="list">
-                {% for game in catalogue %}
-                    {# Un jeu qui ne peut plus bouger n'a plus de geste à
-                       offrir : sa ligne n'est plus un formulaire. #}
-                    {% if movable[game.id.toRfc4122] %}
-                        <form class="row" method="post" action="{{ path('desk_games_retire', {code: event.joinCode}) }}">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                            <input type="hidden" name="game" value="{{ game.id }}">
-                            <span class="row__nickname">{{ game.name }}</span>
-                            <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
-                            <button class="button button--quiet" type="submit">Retirer {{ game.name }}</button>
-                        </form>
-                    {% else %}
-                        <p class="row">
-                            <span class="row__nickname">{{ game.name }}</span>
-                            <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
-                        </p>
-                    {% endif %}
-                {% else %}
-                    <p class="list__empty">Aucun jeu au catalogue : il n'y a rien à jouer.</p>
-                {% endfor %}
-            </div>
-        </section>
-
-        {% if retired is not empty %}
-            <section class="board-section">
-                <h2 class="card__eyebrow">Les jeux retirés</h2>
-                <p class="card__note">
-                    Ils gardent leur nom, qu'on ne peut pas redonner à un autre jeu.
-                    {% if formats is not empty %}Remets-les d'ici : leur parrain ne sera pas repayé.{% endif %}
-                </p>
+                {% if format.value == 'duel' %}
+                    <p class="card__note">
+                        {# Le catalogue borne les jeux, et donc les tours (#133) : un
+                           jeu donne un seul tour. C'est ici, là où le commissaire
+                           peut encore ajouter un jeu, qu'on dit ce que ça promet. #}
+                        {{ reading.duelGames }} jeu{{ reading.duelGames > 1 ? 'x' }} en duel, donc
+                        {{ reading.rounds }} tour{{ reading.rounds > 1 ? 's' }} ·
+                        {{ reading.duelsPerRound }} duel{{ reading.duelsPerRound > 1 ? 's' }} par tour
+                        {{- reading.hasJoker ? ', dont un duel joker,' }}
+                        à {{ reading.players }} joueur{{ reading.players > 1 ? 's' }}.
+                    </p>
+                {% endif %}
 
                 <div class="list">
-                    {% for game in retired %}
+                    {% for game in part.catalogue %}
+                        {# Un jeu qui ne peut plus bouger n'a plus de geste à
+                           offrir : sa ligne n'est plus un formulaire. #}
                         {% if movable[game.id.toRfc4122] %}
-                            <form class="row" method="post" action="{{ path('desk_games_restore', {code: event.joinCode}) }}">
+                            <form class="row" method="post" action="{{ path('desk_games_retire', {code: event.joinCode}) }}">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                                 <input type="hidden" name="game" value="{{ game.id }}">
                                 <span class="row__nickname">{{ game.name }}</span>
                                 <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
-                                <button class="button button--quiet" type="submit">Remettre {{ game.name }}</button>
+                                <button class="button button--quiet" type="submit">Retirer {{ game.name }}</button>
                             </form>
                         {% else %}
                             <p class="row">
@@ -88,10 +65,39 @@
                                 <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
                             </p>
                         {% endif %}
+                    {% else %}
+                        <p class="list__empty">💤 Aucun jeu « {{ format.label }} » au catalogue.</p>
                     {% endfor %}
                 </div>
+
+                {% if part.retired is not empty %}
+                    <h3 class="card__eyebrow">Les jeux retirés</h3>
+                    <p class="card__note">
+                        Ils gardent leur nom, qu'on ne peut pas redonner à un autre jeu.
+                        {% if format in formats %}Remets-les d'ici : leur parrain ne sera pas repayé.{% endif %}
+                    </p>
+
+                    <div class="list">
+                        {% for game in part.retired %}
+                            {% if movable[game.id.toRfc4122] %}
+                                <form class="row" method="post" action="{{ path('desk_games_restore', {code: event.joinCode}) }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                    <input type="hidden" name="game" value="{{ game.id }}">
+                                    <span class="row__nickname">{{ game.name }}</span>
+                                    <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                    <button class="button button--quiet" type="submit">Remettre {{ game.name }}</button>
+                                </form>
+                            {% else %}
+                                <p class="row">
+                                    <span class="row__nickname">{{ game.name }}</span>
+                                    <span class="row__role">{{ include('desk/_game-meta.html.twig', {game: game}) }}</span>
+                                </p>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
             </section>
-        {% endif %}
+        {% endfor %}
 
         {% if formats is not empty %}
             <section class="board-section">

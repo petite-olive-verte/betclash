@@ -253,7 +253,7 @@ final class CastVoteTest extends KernelTestCase
             'Un bouchon, un seau.',
             'Trois lancers chacun.',
             'Le plus de ricochets.',
-            GameFormat::Both,
+            GameFormat::Duel,
             5,
             $proposer,
         );

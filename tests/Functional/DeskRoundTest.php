@@ -102,6 +102,52 @@ final class DeskRoundTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code.'/staff');
     }
 
+    #[TestDox('Les tours ont deux onglets ; le samedi, « Duel 1v1 » s\'ouvre d\'abord')]
+    public function testTheRoundsHaveTwoTabsAndOnSaturdayTheOneVersusOneTabOpensFirst(): void
+    {
+        $this->takesTheDesk();
+
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['🎯 Duel 1v1', '⚔️ Duel équipes'], $crawler->filter('nav.tabs .tab')->each(
+            static fn (Crawler $tab): string => \trim($tab->text()),
+        ));
+        self::assertSelectorTextContains('.tab--on', 'Duel 1v1');
+        self::assertSelectorExists('button:contains("🗓️ Générer le tour 1")');
+    }
+
+    #[TestDox('Le samedi, l\'onglet « Duel équipes » s\'ouvre et dit ce qui manque, sans rien proposer')]
+    public function testOnSaturdayTheTeamTabOpensAndSaysWhatIsMissing(): void
+    {
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk?part=team');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.tab--on', 'Duel équipes');
+        self::assertSelectorNotExists('button:contains("Générer le tour")');
+        self::assertSelectorTextContains('.card__note', '🔒 La phase « Dimanche — matchs d\'équipe » n\'est pas ouverte');
+    }
+
+    #[TestDox('Un tour publié porte son état avec son glyphe, et la file vide le dit')]
+    public function testAPublishedRoundCarriesItsStateWithItsGlyph(): void
+    {
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        self::assertSelectorTextContains('.list__empty', '💤 Aucun tour publié');
+
+        $this->client->submitForm('Générer le tour 1');
+        $this->client->followRedirect();
+        self::assertSelectorExists('button:contains("📣 Publier le tour 1")');
+
+        $this->client->submitForm('Publier le tour 1');
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.row__role', '⏳ Publié');
+    }
+
     #[TestDox('Le desk annonce ce qui reste à publier')]
     public function testTheDeskAnnouncesWhatIsLeftToPublish(): void
     {
@@ -276,7 +322,7 @@ final class DeskRoundTest extends WebTestCase
 
         self::assertSelectorTextContains('.header__meta', '1 tour publié · 7 jeux à jouer');
         self::assertSelectorTextContains('.row', 'Tour 1');
-        self::assertSelectorTextContains('.row__role', '2 duels · Publié');
+        self::assertSelectorTextContains('.row__role', '2 duels · ⏳ Publié');
         self::assertCount(1, $this->rounds());
         self::assertCount(2, self::getContainer()->get(MarketRepository::class)->findAll());
 
@@ -385,7 +431,7 @@ final class DeskRoundTest extends WebTestCase
         $this->posts($this->playedGameId());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'a déjà été joué');
+        self::assertSelectorTextContains('.field__error', '🔒 Ce jeu a déjà été joué');
         self::assertCount(3, $this->rounds());
     }
 

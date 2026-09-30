@@ -176,6 +176,7 @@ final class DeskTeamRoundController extends AbstractController
             'obstacle' => $this->obstacle($event),
             'launchable' => Launch::launchable($event->getStatus()),
             'preview' => $this->stored($request, $event),
+            'part' => 'team',
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

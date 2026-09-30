@@ -93,6 +93,48 @@ final class DeskGamesTest extends WebTestCase
         self::assertSelectorExists('button:contains("Ajouter au catalogue")');
     }
 
+    #[TestDox('Le catalogue se range en deux sections, « Duel 1v1 » et « Duel équipes », chacune avec ses jeux')]
+    public function testTheCatalogueIsSortedIntoTwoSections(): void
+    {
+        $crawler = $this->client->request('GET', $this->games());
+
+        self::assertResponseIsSuccessful();
+
+        $sections = $crawler->filter('section[data-part]');
+        self::assertSame(['🎯 Duel 1v1', '⚔️ Duel équipes'], $sections->each(
+            static fn (Crawler $section): string => \trim($section->filter('h2')->text()),
+        ));
+
+        $duels = $sections->eq(0)->filter('.row__nickname')->each(static fn (Crawler $name): string => $name->text());
+        $teams = $sections->eq(1)->filter('.row__nickname')->each(static fn (Crawler $name): string => $name->text());
+
+        self::assertCount(8, $duels);
+        self::assertContains('Mölkky', $duels);
+        self::assertContains('Puissance 4 géant', $duels);
+        self::assertCount(6, $teams);
+        self::assertContains('Mölkky en équipe', $teams);
+        self::assertNotContains('Mölkky', $teams);
+
+        // Avant le lancement, le formulaire propose les deux formats, et eux
+        // seuls (#149).
+        self::assertSame(
+            ['Duel 1v1', 'Duel équipes'],
+            $crawler->filter('select[name="format"] option')->each(static fn (Crawler $option): string => \trim($option->text())),
+        );
+    }
+
+    #[TestDox('Une section sans jeu le dit, plutôt qu\'un bloc vide')]
+    public function testASectionWithoutAGameSaysSo(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired' WHERE format = 'team'");
+        $entityManager->clear();
+
+        $crawler = $this->client->request('GET', $this->games());
+
+        self::assertStringContainsString('💤 Aucun jeu « Duel équipes » au catalogue.', $crawler->filter('section[data-part="team"]')->text());
+    }
+
     #[TestDox('Une fois la partie lancée, la page ne propose plus d\'ajouter')]
     public function testOnceTheEventIsRunningThePageNoLongerOffersToAdd(): void
     {
@@ -182,6 +224,7 @@ final class DeskGamesTest extends WebTestCase
         $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
 
         self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', '🔒');
         self::assertSelectorTextContains('.field__error', 'est déjà au catalogue');
         self::assertSame(10, $this->rewardOf('Chloé'));
     }
@@ -357,7 +400,7 @@ final class DeskGamesTest extends WebTestCase
         // Le catalogue des duels est figé depuis le lancement : le formulaire
         // n'offre que le format qui peut encore entrer.
         self::assertSame(
-            ['En équipe'],
+            ['Duel équipes'],
             $crawler->filter('select[name="format"] option')->each(static fn (Crawler $option): string => \trim($option->text())),
         );
         self::assertSelectorTextContains('.header__meta', 'Un jeu d\'équipe s\'ajoute encore, jusqu\'au premier tour d\'équipes publié.');
@@ -376,10 +419,11 @@ final class DeskGamesTest extends WebTestCase
 
         $this->client->request('GET', $this->games());
 
-        // Un seul geste de retrait à l'écran : celui du jeu d'équipe. Les jeux
-        // « les deux » des fixtures n'en ont pas.
+        // Le dimanche, seuls les jeux d'équipe se retirent : celui qu'on vient
+        // d'ajouter, et les jumeaux des fixtures (#149). Un jeu 1v1 est figé.
         self::assertSelectorExists('button:contains("Retirer Tir à la corde")');
-        self::assertSelectorNotExists('button:contains("Retirer Mölkky")');
+        self::assertSelectorExists('button:contains("Retirer Mölkky en équipe")');
+        self::assertSelectorNotExists('button:contains("Retirer Puissance 4 géant")');
 
         $this->retires('Tir à la corde');
 

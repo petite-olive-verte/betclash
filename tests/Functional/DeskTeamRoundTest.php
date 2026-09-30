@@ -102,6 +102,37 @@ final class DeskTeamRoundTest extends WebTestCase
         self::assertSelectorTextContains('.desk-nav__tile--current', 'Les tours');
     }
 
+    #[TestDox('Le dimanche, « Duel équipes » s\'ouvre d\'abord, et l\'onglet « Duel 1v1 » rend les tours du samedi')]
+    public function testOnSundayTheTeamTabOpensFirstAndTheOneVersusOneTabGivesBackSaturday(): void
+    {
+        $this->opensSunday();
+        $this->composes('Alice', 'Bob');
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+        self::assertSelectorTextContains('.tab--on', 'Duel équipes');
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk?part=duel');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.tab--on', 'Duel 1v1');
+        // Le samedi est clos : ses tours se relisent, sans geste à offrir, et
+        // la page dit pourquoi.
+        self::assertSelectorTextContains('.header__meta', '0 tour publié');
+        self::assertSelectorNotExists('button:contains("Générer le tour")');
+        self::assertSelectorTextContains('.card__note', '🔒 La phase « Samedi — duels » est close : on n\'y publie plus de tour.');
+
+        // Et un envoi forgé, avec un jeton valide pris sur l'onglet d'équipes,
+        // est refusé par la génération elle-même : rien n'entre en session.
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk');
+        $token = $crawler->filter('input[name="_csrf_token"]')->attr('value') ?? '';
+
+        $this->client->request('POST', '/e/'.$this->code.'/desk/round', ['_csrf_token' => $token]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', '🔒 La phase « Samedi — duels » est close');
+    }
+
     #[TestDox('Tant que le dimanche n\'a pas commencé, la section montre les tours du samedi')]
     public function testUntilSundayHasBegunTheSectionShowsTheSaturdayRounds(): void
     {
@@ -228,7 +259,7 @@ final class DeskTeamRoundTest extends WebTestCase
 
         self::assertSelectorTextContains('.header__meta', '1 tour d\'équipes publié · 5 jeux à jouer');
         self::assertSelectorTextContains('.row__nickname', 'Tour 1 · '.$game);
-        self::assertSelectorTextContains('.row__role', '2 matchs · Publié');
+        self::assertSelectorTextContains('.row__role', '2 matchs · ⏳ Publié');
         self::assertCount(1, $this->rounds());
         self::assertCount(2, self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event()));
         self::assertCount(2, self::getContainer()->get(MarketRepository::class)->findAll());
@@ -238,7 +269,7 @@ final class DeskTeamRoundTest extends WebTestCase
         self::assertNotContains($game, $this->client->getCrawler()->filter('select[name="game"] option')->each(
             static fn (Crawler $option): string => $option->text(),
         ));
-        self::assertSelectorExists('a:contains("Saisir les manches, dans Les matchs")');
+        self::assertSelectorExists('a:contains("✍️ Saisir les manches, dans Les matchs")');
     }
 
     #[TestDox('Un aperçu publié ne se republie pas au rechargement')]
@@ -293,7 +324,7 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->posts($this->rounds()[0]->getGameId()->toRfc4122());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'Ce jeu a déjà été joué en équipe');
+        self::assertSelectorTextContains('.field__error', '🔒 Ce jeu a déjà été joué en équipe');
         self::assertCount(1, $this->rounds());
     }
 
@@ -318,7 +349,7 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->composes('Alice');
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
-        $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired' WHERE format IN ('team', 'both')");
+        $entityManager->getConnection()->executeStatement("UPDATE game_game SET status = 'retired' WHERE format = 'team'");
         $entityManager->clear();
 
         $this->takesTheDesk();

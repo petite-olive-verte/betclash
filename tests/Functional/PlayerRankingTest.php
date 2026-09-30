@@ -260,7 +260,7 @@ final class PlayerRankingTest extends WebTestCase
             'Un bouchon, un seau.',
             'Trois lancers chacun.',
             'Le plus de ricochets.',
-            GameFormat::Both,
+            GameFormat::Duel,
             5,
             $this->participant($nickname),
         );

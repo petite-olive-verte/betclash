@@ -32,10 +32,10 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
 | 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu par tour, et la rotation des adversaires avance d'un jeu au suivant |
-| 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux `format IN (duel, both)` joués |
+| 2 | Samedi soir — vote meilleur jeu de duel | `vote` | Games ouvre un scrutin sur les jeux de format `duel` |
 | 3 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
 | 4 | Dimanche — matchs d'équipe | `team_matches` | Rien ne se pose : le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
-| 5 | Dimanche — vote meilleur jeu d'équipe | `vote` | Games, jeux `format IN (team, both)` |
+| 5 | Dimanche — vote meilleur jeu d'équipe | `vote` | Games, jeux de format `team` |
 | 6 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
 
 Les phases sont **strictement séquentielles** : `EventPhaseChanged(previous, next)` ferme la précédente (ses marchés encore ouverts sont **annulés/remboursés**, ses duels non joués passent `cancelled`) et active la suivante. Le commissaire confirme explicitement : l'écran lui liste ce qui sera perdu.
@@ -144,7 +144,7 @@ sequenceDiagram
 
 ## 6. Le dimanche : les tours d'équipes
 
-Le dimanche se tient comme le samedi (§4, ADR-029). **Un jeu d'équipe donne un tour, et un tour, un jeu.** Chaque équipe y joue une fois, les matchs du tour s'enchaînent, et le tour publié consomme son jeu. Un jeu est consommé **par format** : un jeu « les deux » joué en duel le samedi reste jouable en équipe le dimanche.
+Le dimanche se tient comme le samedi (§4, ADR-029). **Un jeu d'équipe donne un tour, et un tour, un jeu.** Chaque équipe y joue une fois, les matchs du tour s'enchaînent, et le tour publié consomme son jeu. Un jeu est consommé **par format**, et n'en a qu'un depuis ADR-031 : un jeu qui se joue les deux jours est deux jeux, l'un 1v1, l'autre « … en équipe ».
 
 ```mermaid
 flowchart TD

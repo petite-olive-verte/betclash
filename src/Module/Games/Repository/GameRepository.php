@@ -29,12 +29,7 @@ final class GameRepository extends ServiceEntityRepository
      */
     public function approved(Event $event, GameFormat $format): array
     {
-        return $this->approvedIn($event, \array_values(\array_filter(
-            GameFormat::cases(),
-            static fn (GameFormat $candidate): bool => GameFormat::Duel === $format
-                ? $candidate->fitsDuel()
-                : $candidate->fitsTeam(),
-        )));
+        return $this->approvedIn($event, [$format]);
     }
 
     /**

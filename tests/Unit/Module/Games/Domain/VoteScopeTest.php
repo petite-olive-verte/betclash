@@ -20,21 +20,14 @@ final class VoteScopeTest extends TestCase
     #[TestDox('Le scrutin du samedi soir porte sur les jeux de duel')]
     public function testTheSaturdayEveningBallotCarriesTheDuelGames(): void
     {
-        $formats = VoteScope::ofPhase(['scope' => 'duel_games'])->formats();
-
-        self::assertContains(GameFormat::Duel, $formats);
-        self::assertContains(GameFormat::Both, $formats);
-        self::assertNotContains(GameFormat::Team, $formats);
+        // Un jeu est 1v1 ou équipe, jamais les deux (#149).
+        self::assertSame([GameFormat::Duel], VoteScope::ofPhase(['scope' => 'duel_games'])->formats());
     }
 
     #[TestDox("Le scrutin du dimanche porte sur les jeux d'équipe")]
     public function testTheSundayBallotCarriesTheTeamGames(): void
     {
-        $formats = VoteScope::ofPhase(['scope' => 'team_games'])->formats();
-
-        self::assertContains(GameFormat::Team, $formats);
-        self::assertContains(GameFormat::Both, $formats);
-        self::assertNotContains(GameFormat::Duel, $formats);
+        self::assertSame([GameFormat::Team], VoteScope::ofPhase(['scope' => 'team_games'])->formats());
     }
 
     #[TestDox('Sans portée déclarée, tout le catalogue est au vote : un scrutin qui refuse de s\'ouvrir serait pire')]

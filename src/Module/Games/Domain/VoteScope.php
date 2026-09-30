@@ -8,8 +8,8 @@ namespace App\Module\Games\Domain;
  * Ce qu'un scrutin soumet au vote (MVP-23, doc/02-base-de-donnees.md §5).
  *
  * La phase de vote porte sa portée dans ses réglages : le samedi soir on élit
- * le meilleur jeu de duel, le dimanche celui d'équipe. Un jeu `both` est des
- * deux scrutins, et peut gagner les deux.
+ * le meilleur jeu de duel, le dimanche celui d'équipe. Un jeu n'a qu'un
+ * format depuis #149, donc il n'est que d'un scrutin.
  *
  * Une portée absente ou inconnue ouvre le vote au catalogue entier. C'est le
  * choix le moins mauvais : un scrutin qui refuserait de s'ouvrir le dimanche
@@ -31,20 +31,16 @@ enum VoteScope: string
 
     /**
      * Les formats que ce scrutin admet. C'est cette liste que la requête du
-     * catalogue reçoit : le mapping duel/both, team/both n'est écrit qu'ici,
-     * et il vient de `GameFormat` lui-même.
+     * catalogue reçoit.
      *
      * @return list<GameFormat>
      */
     public function formats(): array
     {
-        return \array_values(\array_filter(
-            GameFormat::cases(),
-            fn (GameFormat $format): bool => match ($this) {
-                self::DuelGames => $format->fitsDuel(),
-                self::TeamGames => $format->fitsTeam(),
-                self::AllGames => true,
-            },
-        ));
+        return match ($this) {
+            self::DuelGames => [GameFormat::Duel],
+            self::TeamGames => [GameFormat::Team],
+            self::AllGames => GameFormat::cases(),
+        };
     }
 }

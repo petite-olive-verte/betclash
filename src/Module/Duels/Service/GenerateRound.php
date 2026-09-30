@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Module\Duels\Service;
 
 use App\Module\Core\Domain\Launch;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -57,7 +59,7 @@ final readonly class GenerateRound
 
     public function __invoke(Event $event, ?string $gameId = null): RoundPreview
     {
-        $obstacle = Launch::obstacle($event->getStatus(), self::GESTURE);
+        $obstacle = Launch::obstacle($event->getStatus(), self::GESTURE) ?? self::closedDuelsPhase($event);
 
         if (null !== $obstacle) {
             throw new InvalidRound($obstacle);
@@ -87,6 +89,22 @@ final readonly class GenerateRound
         );
 
         return new RoundPreview($number, $game, $pairing, $this->nicknames($players));
+    }
+
+    /**
+     * La phase des duels close, s'il y en a une : le samedi est fini, et un
+     * tour composé maintenant serait refusé à la publication (#149). Le desk
+     * lit la même phrase pour ne pas offrir le formulaire.
+     */
+    public static function closedDuelsPhase(Event $event): ?string
+    {
+        foreach ($event->getPhases() as $phase) {
+            if (PhaseKind::Duels === $phase->getKind() && PhaseStatus::Closed === $phase->getStatus()) {
+                return PublishRound::closedPhase($phase);
+            }
+        }
+
+        return null;
     }
 
     /**

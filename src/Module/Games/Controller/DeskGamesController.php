@@ -192,10 +192,21 @@ final class DeskGamesController extends AbstractController
             $movable[$game->getId()->toRfc4122()] = \in_array($game->getFormat(), $formats, true);
         }
 
+        // Deux sections, une par format, dans l'ordre des onglets du desk
+        // (#149) : un jeu est 1v1 ou équipe, jamais les deux.
+        $parts = \array_map(
+            static fn (GameFormat $format): array => [
+                'format' => $format,
+                'catalogue' => \array_values(\array_filter($catalogue, static fn (Game $game): bool => $format === $game->getFormat())),
+                'retired' => \array_values(\array_filter($retired, static fn (Game $game): bool => $format === $game->getFormat())),
+            ],
+            GameFormat::cases(),
+        );
+
         return $this->render('desk/games.html.twig', [
             'event' => $event,
-            'catalogue' => $catalogue,
-            'retired' => $retired,
+            'parts' => $parts,
+            'anyRetired' => [] !== $retired,
             // Les jeux que le desk peut encore retirer ou remettre.
             'movable' => $movable,
             // Avant le lancement, tout le catalogue se fait. Le dimanche, il

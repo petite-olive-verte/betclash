@@ -1,0 +1,12 @@
+{# Les deux onglets de la section Les tours (#149), sur le modèle de « À
+   saisir », « En cours », « Terminés ». `part` est celui qui est ouvert. #}
+<nav class="tabs">
+    {% for format in ['duel', 'team'] %}
+        {% set p = desk_part(format) %}
+        <a class="tab{{ part == format ? ' tab--on' }}"
+           href="{{ path('desk', {code: event.joinCode, part: format}) }}"
+           {%- if part == format %} aria-current="page"{% endif %}>
+            {{ p.glyph }} {{ p.label }}
+        </a>
+    {% endfor %}
+</nav>

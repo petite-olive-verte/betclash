@@ -8,6 +8,7 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamMatchStatus;
+use App\Module\Teams\Domain\TeamRoundState;
 use App\Module\Teams\Repository\TeamRoundRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -22,8 +23,8 @@ use Symfony\Component\Uid\Uuid;
  *
  * Le pendant de `Duels\Entity\Round`. Chaque équipe y joue une fois, et un jeu
  * ne donne qu'un tour : c'est cette ligne qui dit qu'un jeu d'équipe est
- * consommé. Le samedi consomme dans `duel_round`, le dimanche ici, donc un jeu
- * « les deux » joué en duel reste jouable en équipe.
+ * consommé. Le samedi consomme dans `duel_round`, le dimanche ici, et un jeu
+ * n'a qu'un format (#149) : il ne se consomme que d'un côté.
  *
  * Le jeu n'est désigné que par son identifiant : `Games` est un autre module
  * (doc/01-architecture.md §3.4).
@@ -127,6 +128,20 @@ class TeamRound
         \usort($matches, static fn (TeamMatch $a, TeamMatch $b): int => $a->getNumber() <=> $b->getNumber());
 
         return $matches;
+    }
+
+    /**
+     * Ce que le desk lit du tour : terminé quand plus rien n'est à jouer, en
+     * cours dès qu'un match a quitté l'annonce, publié avant. Un tour vidé par
+     * une clôture de phase est terminé.
+     */
+    public function state(): TeamRoundState
+    {
+        return match (true) {
+            $this->isOver() => TeamRoundState::Closed,
+            $this->hasStarted() => TeamRoundState::Running,
+            default => TeamRoundState::Published,
+        };
     }
 
     /** Plus rien à jouer : chaque match est réglé ou annulé. */

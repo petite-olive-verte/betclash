@@ -32,7 +32,6 @@ use App\Module\Teams\Service\PublishTeamRound;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
-use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -201,24 +200,31 @@ final class CatalogueGuardTest extends KernelTestCase
         self::getContainer()->get(AddGame::class)($this->event, ['format' => 'team'] + $this->draft());
     }
 
-    #[TestWith(['duel'])]
-    #[TestWith(['both'])]
-    #[TestDox('Le dimanche, un jeu qui se joue en duel reste refusé')]
-    public function testOnSundayAGameThatIsPlayedInDuelIsStillRefused(string $format): void
+    #[TestDox('Le dimanche, un jeu 1v1 reste refusé')]
+    public function testOnSundayAOneVersusOneGameIsStillRefused(): void
     {
         $this->opensSunday();
 
         try {
-            self::getContainer()->get(AddGame::class)($this->event, ['format' => $format] + $this->draft());
+            self::getContainer()->get(AddGame::class)($this->event, ['format' => 'duel'] + $this->draft());
             self::fail('Le catalogue des duels a bougé après le lancement.');
         } catch (GameRefused $refusal) {
             self::assertSame(
-                'La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu au format « En équipe » s\'ajoute ou se retire.',
+                'La partie est lancée : le catalogue des duels ne bouge plus. Le dimanche, seul un jeu « Duel équipes » s\'ajoute ou se retire.',
                 $refusal->getMessage(),
             );
         }
 
         self::assertNotContains('Ricochets de bouchon', $this->teamCatalogue());
+    }
+
+    #[TestDox('Un jeu ne s\'ajoute plus au format « Les deux »')]
+    public function testAGameIsNoLongerAddedInTheBothFormat(): void
+    {
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('Le format d\'un jeu est « Duel 1v1 » ou « Duel équipes ».');
+
+        self::getContainer()->get(AddGame::class)($this->event, ['format' => 'both'] + $this->draft());
     }
 
     #[TestDox("Une fois un tour d'équipes publié, le catalogue d'équipe ne bouge plus")]
@@ -269,10 +275,10 @@ final class CatalogueGuardTest extends KernelTestCase
         self::assertSame(10, $this->rewards());
     }
 
-    #[TestDox('Le dimanche, un jeu « les deux » ne se retire pas : il sortirait du catalogue des duels')]
-    public function testOnSundayABothGameIsNotRetired(): void
+    #[TestDox('Le dimanche, un jeu 1v1 ne se retire pas : il sortirait du catalogue des duels')]
+    public function testOnSundayAOneVersusOneGameIsNotRetired(): void
     {
-        $game = $this->game('Ricochets de bouchon', 'both');
+        $game = $this->game('Ricochets de bouchon', 'duel');
         $this->opensSunday();
 
         $this->expectException(GameRefused::class);
