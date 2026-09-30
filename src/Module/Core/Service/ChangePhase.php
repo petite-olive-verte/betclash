@@ -30,9 +30,9 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * **Le vote demande trois jeux** (décision de l'organisateur du 30 septembre
  * 2026, #179) : chacun en classe trois, et un catalogue plus court ne fait pas
- * un vrai scrutin. La règle se pose au lancement, là où l'on peut encore
- * ajouter un jeu, et de nouveau à l'ouverture du vote, au cas où des jeux
- * d'équipe auraient été retirés le dimanche.
+ * un vrai scrutin. La règle se pose au lancement d'une partie qui a un vote,
+ * là où l'on peut encore ajouter un jeu, et de nouveau à l'ouverture du vote,
+ * au cas où des jeux d'équipe auraient été retirés le dimanche (ADR-043).
  */
 final readonly class ChangePhase
 {
@@ -105,13 +105,16 @@ final readonly class ChangePhase
     }
 
     /**
-     * Ce qui empêche de lancer la partie, dit pour le desk — ou rien. La
-     * Direction l'affiche avant l'appui : on ajoute un jeu avant, pas après
-     * un refus.
+     * Ce qui empêche de lancer la partie — ou rien. Le desk et la vue
+     * d'ensemble de l'organisateur l'affichent avant l'appui : on ajoute un
+     * jeu avant, pas après un refus.
+     *
+     * Une partie sans phase de vote n'a pas de scrutin à remplir, et le
+     * minimum de jeux ne la regarde pas (ADR-043).
      */
     public function refusalToStart(Event $event): ?string
     {
-        return $this->tooFewGamesToVote($event, 'lancer la partie');
+        return $event->hasPhase(PhaseKind::Vote) ? $this->tooFewGamesToVote($event, 'lancer la partie') : null;
     }
 
     /** Ce qui empêche d'ouvrir cette phase — ou rien. */

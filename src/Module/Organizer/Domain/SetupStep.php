@@ -59,20 +59,15 @@ enum SetupStep: int
         return null;
     }
 
-    /**
-     * L'étape a-t-elle déjà son écran ? Le récap arrive avec #175 ; d'ici
-     * là, l'assistant s'arrête à l'organisation.
-     */
-    public function isOpen(): bool
+    /** L'étape où reprendre une partie : celle qu'elle a atteinte. */
+    public static function reachedIn(int $setupStep): self
     {
-        return $this->value <= self::Staff->value;
+        return self::tryFrom($setupStep) ?? self::Event;
     }
 
     public function next(): ?self
     {
-        $next = self::tryFrom($this->value + 1);
-
-        return null !== $next && $next->isOpen() ? $next : null;
+        return self::tryFrom($this->value + 1);
     }
 
     public function previous(): ?self

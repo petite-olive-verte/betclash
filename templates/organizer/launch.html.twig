@@ -1,0 +1,21 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}Lancer la partie · {{ event.name }} · BetClash{% endblock %}
+
+{% block main %}
+    {#- Le geste qui engage (ADR-034), côté organisateur : ce que le lancement
+        fait, un seul bouton qui agit, un lien pour renoncer. -#}
+    <main class="organizer-page organizer-empty">
+        <span class="organizer-empty__icon">{{ icon('play', 40) }}</span>
+        <h1 class="organizer-empty__title">Lancer la partie</h1>
+        {% if error %}<p class="organizer-error" role="alert">{{ icon('warning') }}{{ error }}</p>{% endif %}
+        {% if first %}{{ include('organizer/_launch-effects.html.twig') }}{% endif %}
+        <form method="post" class="organizer-stack">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_launch') }}">
+            {#- Le marqueur du geste qui engage : ce que l'écran a montré. -#}
+            <input type="hidden" name="engage" value="launch">
+            <button class="button organizer-empty__action" type="submit">{{ icon('play') }}Lancer</button>
+        </form>
+        <a class="organizer-back" href="{{ path('organizer_event', {code: event.joinCode.value}) }}">Renoncer</a>
+    </main>
+{% endblock %}
