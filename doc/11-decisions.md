@@ -110,6 +110,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ## ADR-017 — Le catalogue se fait au desk, avant le lancement, et un jeu s'en retire sans se supprimer
 
+> **Amendée sur son item 1 par [ADR-041](#adr-041--lassistant-de-création-écrit-un-brouillon-et-ne-règle-que-ce-que-le-jeu-sait-faire)** : le catalogue d'une partie en brouillon est ouvert aussi, et se remplit dans l'assistant de l'organisateur (#173).
+
 > **Supplantée sur ses items 1 et 2, pour les seuls jeux d'équipe, par [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk)** : un jeu au format « équipe » s'ajoute, se retire et se remet le dimanche, tant que la phase des matchs d'équipe est active et qu'aucun tour d'équipes n'est publié. Pour tout jeu qui se joue en duel, l'entrée tient entière.
 
 **Contexte.** MVP-23 prévoyait la validation d'un jeu « commande console **ou** desk » (`doc/13-tickets.md` §1) ; seule la commande avait été construite, et le jour J le commissaire n'a pas de terminal (#98). Reste à dire **quand** le catalogue est modifiable, et **comment** on défait un ajout. Ni `doc/03-flow-partie.md` §1 ni aucun autre document ne gèlent le catalogue : la cellule `running` du §1 bloque « modifier la config des modules actifs », ce qui n'est pas `game_game`, et sa cellule `open` autorise au contraire « proposer des jeux ».
@@ -514,6 +516,30 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 2. **L'onglet neuf se signale, puis se tait.** Pendant le vote, tant que ce téléphone n'a pas ouvert la page de vote de **ce** scrutin, l'onglet porte « Nouveau » et une bulle posée au-dessus de la barre y mène. La page de vote pose le cookie `bc_vote_seen` à l'identifiant du scrutin : un réglage du téléphone, comme le thème, et rien à garder en base.
 
 **Conséquences.** Un téléphone resté sur une page au moment de l'ouverture ne voit l'onglet qu'à sa navigation suivante : le passage de phase ne pousse rien aux téléphones (ADR-020).
+
+---
+
+## ADR-041 — L'assistant de création écrit un brouillon, et ne règle que ce que le jeu sait faire
+
+**Contexte.** La maquette « Organisateur Web » dessine un assistant en six étapes (#172 à #175). Plusieurs de ses réglages ne correspondent plus à ce que le jeu fait : un nombre de terrains, un nombre de tours, des capitaines tirés du classement, un round robin d'équipes, un barème au meilleur des trois.
+
+**Décision.** (#172)
+
+1. **Le brouillon naît au premier « Continuer ».** Il est en `draft`, à son organisateur, avec un code de partie, les règles par défaut (ADR-039) et le programme de l'Olympiade calé sur ses dates. `core_event.setup_step` retient l'étape atteinte.
+2. **On ne règle que ce qui agit.**
+   - Pas de nombre de terrains : les duels d'un tour passent l'un après l'autre.
+   - Pas de nombre de tours : un tour, c'est un jeu (#99, #133).
+   - Pas de réglage du draft : il se fait à voix haute (ADR-015).
+   - Les matchs d'équipe tournent comme les duels (#148).
+   - Ce qui se règle : les manches gagnantes des duels et des matchs, la taille des équipes, les barèmes (celui des matchs aussi, quand le programme en compte), les jetons et le plafond.
+   - Les manches gagnantes valent pour toute la partie et non pour une phase : deux phases de duels jouent au même format, puisque les règles portent un seul barème de duel (ADR-039).
+3. **Changer le nombre de manches redonne le barème par défaut de ce format** (`Scale::byDefault`) : 4 points pour une victoire sans perdre une manche, 3 pour les autres, 1 au perdant qui en a pris une, 0 sinon. À trois manches, c'est celui de `betclash.yaml`.
+4. **Le programme se remplace d'un bloc.** Aucune phase n'a servi avant le lancement, donc rien ne dépend d'elles. La cérémonie reste dernière et ne se retire pas. Les phases montent et descendent par des boutons, sans glisser-déposer.
+5. **Tout se modifie tant que personne n'est entré dans la partie**, comme ses règles (ADR-039). C'est plus étroit que « tant que la partie n'est pas lancée », la formulation de l'issue : une cagnotte déjà créditée ne se change plus. Au-delà, l'assistant renvoie à la fiche de la partie, et un envoi de formulaire n'y change rien.
+
+**Conséquences.** L'organisation et le récap arrivent avec #174 et #175. D'ici là, « Continuer » à la dernière étape ouverte rend la fiche.
+
+**Les jeux (#173).** Le mode « les joueurs proposent » ou « je choisis la liste » ne se stocke pas : il se lit sur le programme. Un vote du meilleur jeu, c'est que les joueurs proposent ; sans vote, c'est l'organisateur, et le titre de meilleur créateur sort des règles. Choisir l'un ou l'autre ajoute ou retire la phase de vote et le titre. Le catalogue d'un brouillon est ouvert (`CatalogueWindow`) et se remplit par les mêmes services que le desk, derrière `Games\Contract\CatalogueEditorInterface`. Sans vote, le desk n'inscrit plus de parrain (`AddGame::playersBringGames()`) : c'est ce qui ferme la proposition côté joueur, puisque les joueurs proposent leur jeu au desk. Les « contraintes affichées aux joueurs » de la maquette ne sont pas construites : aucun écran joueur ne les montrerait. Reprendre les jeux de l'Olympiade remet aussi ceux qu'on avait retirés. Postgres range les clés d'un `jsonb` à sa façon : un barème relu repasse par `Scale::inReadingOrder()` pour garder son ordre de lecture.
 
 ---
 

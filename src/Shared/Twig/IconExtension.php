@@ -55,6 +55,9 @@ final class IconExtension extends AbstractExtension
         // Les pages de l'organisateur (#169).
         'mail' => 'mail',
         'logout' => 'log-out',
+        'up' => 'arrow-up',
+        'down' => 'arrow-down',
+        'remove' => 'x',
         // Les états d'un duel, d'un tour, d'un match.
         'pending' => 'clock',
         'live' => 'circle-play',

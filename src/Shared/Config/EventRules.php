@@ -57,6 +57,57 @@ final readonly class EventRules
     }
 
     /**
+     * Les duels passent à tant de manches gagnantes (#172). Si le nombre
+     * change, le barème repart de celui par défaut pour ce format : l'ancien
+     * n'en couvrirait plus les scores.
+     */
+    public function withDuelLegsToWin(int $legsToWin): self
+    {
+        if ($legsToWin === $this->duels->legsToWin) {
+            return $this;
+        }
+
+        return new self(
+            new DuelsConfig($legsToWin, Scale::byDefault($legsToWin), $this->duels->fixedMatchPenalty),
+            $this->teams,
+            $this->betting,
+            $this->titles,
+        );
+    }
+
+    /** Le format des matchs d'équipe, sur le même principe, et la taille des équipes. */
+    public function withTeamFormat(int $legsToWin, int $size): self
+    {
+        $points = $legsToWin === $this->teams->legsToWin ? $this->teams->points : Scale::byDefault($legsToWin);
+
+        return new self($this->duels, new TeamsConfig($size, $legsToWin, $points), $this->betting, $this->titles);
+    }
+
+    /** Les mêmes règles, sans ce titre-là (#173). */
+    public function withoutTitle(string $title): self
+    {
+        return new self($this->duels, $this->teams, $this->betting, \array_values(\array_diff($this->titles, [$title])));
+    }
+
+    /**
+     * Les mêmes règles, avec ce titre révélé juste avant `$before` ; en
+     * dernier si `$before` n'est pas décerné (#173). Un titre déjà là ne
+     * bouge pas.
+     */
+    public function withTitle(string $title, string $before): self
+    {
+        if (\in_array($title, $this->titles, true)) {
+            return $this;
+        }
+
+        $titles = $this->titles;
+        $at = \array_search($before, $titles, true);
+        \array_splice($titles, false === $at ? \count($titles) : $at, 0, [$title]);
+
+        return new self($this->duels, $this->teams, $this->betting, $titles);
+    }
+
+    /**
      * @param array<array-key, mixed> $data ce que `toArray()` a écrit
      *
      * @throws InvalidRules si une valeur manque ou n'a pas le bon type
@@ -69,8 +120,8 @@ final readonly class EventRules
         $rewards = self::section($betting, 'rewards');
 
         return new self(
-            new DuelsConfig(self::int($duels, 'legs_to_win'), self::scale($duels), self::int($duels, 'fixed_match_penalty')),
-            new TeamsConfig(self::int($teams, 'size'), self::int($teams, 'legs_to_win'), self::scale($teams)),
+            new DuelsConfig(self::int($duels, 'legs_to_win'), Scale::inReadingOrder(self::int($duels, 'legs_to_win'), self::scale($duels)), self::int($duels, 'fixed_match_penalty')),
+            new TeamsConfig(self::int($teams, 'size'), self::int($teams, 'legs_to_win'), Scale::inReadingOrder(self::int($teams, 'legs_to_win'), self::scale($teams))),
             new BettingConfig(
                 self::int($betting, 'starting_tokens'),
                 self::float($betting, 'max_stake_ratio'),
