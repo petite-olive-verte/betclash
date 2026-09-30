@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Games\Contract;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
 
 /**
  * Ce que Games laisse lire aux autres modules : le catalogue retenu, pour un
@@ -31,4 +32,11 @@ interface CatalogueReaderInterface
      * @return list<CatalogueEntry>
      */
     public function forTeams(Event $event): array;
+
+    /**
+     * Le jeu qu'un joueur a apporté et que le catalogue a retenu, s'il y en a
+     * un : un joueur n'en amène qu'un (#161). La page « Moi » le nomme sous le
+     * pseudo (#187).
+     */
+    public function broughtBy(Participant $participant): ?CatalogueEntry;
 }

@@ -15,6 +15,10 @@ use App\Module\Betting\Domain\BetStatus;
  *
  * Le `payout` est le gain **brut**, mise comprise, tel que le règlement l'a
  * figé ; il manque tant que la mise est en jeu.
+ *
+ * `odds` est la cote qui compte pour la ligne (#187) : la cote actuelle d'une
+ * mise en jeu, la cote de fermeture d'une mise réglée. `potential` est ce que
+ * rapporterait une mise en jeu si le marché fermait maintenant.
  */
 final readonly class PlacedTicket
 {
@@ -25,6 +29,8 @@ final readonly class PlacedTicket
         public BetStatus $status,
         public ?int $payout,
         public float $oddsAtPlacement,
+        public ?float $odds = null,
+        public ?int $potential = null,
     ) {
     }
 

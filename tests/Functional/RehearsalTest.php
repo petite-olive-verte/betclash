@@ -226,8 +226,10 @@ final class RehearsalTest extends WebTestCase
                 self::assertStringContainsString('gagné 3–0 · +4 pts', $crawler->filter('#me-duels')->text());
             }
 
-            self::assertStringContainsString(
-                $backedAWinner ? 'gagnée · +' : 'perdue',
+            // Le sort de la mise se lit à son net, comme sur l'artboard
+            // « Joueur · Moi » (#187) : « +4 » gagnée, « −10 » perdue.
+            self::assertMatchesRegularExpression(
+                $backedAWinner ? '/Réglé · .* \+\d+/u' : '/Réglé · .* −\d+/u',
                 $crawler->filter('#me-bets')->text(),
                 $nickname.' ne lit pas le sort de sa mise.',
             );

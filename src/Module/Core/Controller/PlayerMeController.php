@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Controller;
 
 use App\Module\Betting\Contract\BalanceReaderInterface;
+use App\Module\Betting\Contract\BettorRecord;
 use App\Module\Betting\Contract\PlayerBetsReaderInterface;
 use App\Module\Core\Domain\Theme;
 use App\Module\Core\Entity\Event;
@@ -17,6 +18,8 @@ use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\PlayerHistoryReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,8 +34,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * la **cagnotte** — jetons, paris. Les mélanger serait laisser croire qu'un
  * point s'achète.
  *
- * Ce que le MVP coupe n'y est pas : les statistiques de parieur, l'équipe, les
- * jeux proposés et « garder mon historique » (doc/13-tickets.md §1, #21, #24).
+ * Depuis #187, elle porte aussi ce que le MVP avait coupé : le bilan du
+ * parieur (plus gros gain, paris gagnés), l'équipe et le jeu apporté.
  *
  * Depuis #139, elle porte aussi le seul réglage du téléphone : clair, sombre,
  * ou l'heure de la partie. C'est ici parce que c'est la page du joueur, et que
@@ -50,6 +53,8 @@ final class PlayerMeController extends AbstractController
         private readonly RankingReaderInterface $rankings,
         private readonly PlayerHistoryReaderInterface $history,
         private readonly PlayerBetsReaderInterface $bets,
+        private readonly TeamReaderInterface $teams,
+        private readonly CatalogueReaderInterface $catalogue,
     ) {
     }
 
@@ -125,6 +130,8 @@ final class PlayerMeController extends AbstractController
         $me = $this->participants->find($identity->participantId);
         \assert($me instanceof Participant);
 
+        $bets = $this->bets->betsOf($me);
+
         return $this->render('player/me.html.twig', [
             'event' => $event,
             'identity' => $identity,
@@ -133,11 +140,28 @@ final class PlayerMeController extends AbstractController
             // classement ne compte que ce qui a été joué (MVP-15).
             'standing' => $this->standingOf($event, $identity->participantId->toRfc4122()),
             'duels' => $this->history->historyOf($me),
-            'bets' => $this->bets->betsOf($me),
+            'bets' => $bets,
+            'record' => BettorRecord::of($bets),
+            // Sous le pseudo : l'équipe, dès le draft, et le jeu apporté.
+            'team' => $this->teamOf($event, $me),
+            'game' => $this->catalogue->broughtBy($me)?->name,
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
             'chosen' => ThemeCookie::chosen($request),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    private function teamOf(Event $event, Participant $me): ?string
+    {
+        $teamId = $this->teams->teamIdOf($event, $me->getId());
+
+        foreach (null === $teamId ? [] : $this->teams->teams($event) as $team) {
+            if ($team->teamId === $teamId) {
+                return $team->name;
+            }
+        }
+
+        return null;
     }
 
     private function standingOf(Event $event, string $me): ?RankedPlayer
