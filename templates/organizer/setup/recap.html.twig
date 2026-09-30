@@ -1,0 +1,45 @@
+{% extends 'organizer/setup/_layout.html.twig' %}
+
+{% block lede %}Relis, puis ouvre le lobby. Tu pourras encore modifier tant que personne n'est entré dans la partie.{% endblock %}
+
+{% block step %}
+    <div class="organizer-columns">
+        <ul class="organizer-panel organizer-recap" role="list">
+            {% for line in lines %}
+                <li class="organizer-recap__line">
+                    <span class="organizer-label">{{ line.label }}</span>
+                    <span class="tnum">{{ line.value }}</span>
+                    <a class="organizer-recap__edit" href="{{ path('organizer_setup', {code: event.joinCode.value, step: line.step.slug}) }}">Modifier</a>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <section class="organizer-code">
+            <h2 class="organizer-label">Code de la partie</h2>
+            <p class="organizer-code__value tnum">{{ event.joinCode.value }}</p>
+            <div class="organizer-code__qr">{{ qr_svg(join_url, 132) }}</div>
+            <p class="organizer-muted">{{ join_url }}</p>
+            <div class="organizer-code__link organizer-stack" {{ stimulus_controller('copy') }}>
+                <label class="field">
+                    <span class="field__label">Le lien d'invitation</span>
+                    <input class="field__input" value="{{ join_url }}" readonly {{ stimulus_target('copy', 'source') }}>
+                </label>
+                <button class="button button--quiet" type="button" data-action="copy#copy">{{ icon('write', 16) }}<span {{ stimulus_target('copy', 'label') }}>Copier le lien d'invitation</span></button>
+            </div>
+        </section>
+    </div>
+
+    {% if missing is not empty %}
+        <ul class="organizer-missing" role="list">
+            {% for reason in missing %}<li class="organizer-error">{{ icon('warning') }}{{ reason }}</li>{% endfor %}
+        </ul>
+    {% endif %}
+{% endblock %}
+
+{% block continue %}
+    {% if event.status.value == 'draft' %}
+        <button class="button" type="submit" name="action" value="open"{{ missing is not empty ? ' disabled' }}>{{ icon('play') }}Ouvrir le lobby</button>
+    {% else %}
+        <a class="button" href="{{ path('organizer_event', {code: event.joinCode.value}) }}">La vue d'ensemble</a>
+    {% endif %}
+{% endblock %}

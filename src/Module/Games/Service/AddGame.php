@@ -113,13 +113,7 @@ final readonly class AddGame
      */
     public static function playersBringGames(Event $event): bool
     {
-        foreach ($event->getPhases() as $phase) {
-            if (PhaseKind::Vote === $phase->getKind()) {
-                return true;
-            }
-        }
-
-        return false;
+        return $event->hasPhase(PhaseKind::Vote);
     }
 
     /**

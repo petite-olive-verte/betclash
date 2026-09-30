@@ -21,6 +21,7 @@ use App\Module\Organizer\Domain\RulesForm;
 use App\Module\Organizer\Domain\SetupStep;
 use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\EventSetup;
+use App\Module\Organizer\Service\Recap;
 use App\Module\Organizer\Service\StaffTeam;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Config\InvalidRules;
@@ -29,10 +30,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * L'assistant de création d'un évènement, étapes 1 à 5 (#172 à #174) : la maquette
+ * L'assistant de création d'un évènement, ses six étapes (#172 à #175) : la maquette
  * « Organisateur Web », section 3. Chaque « Continuer » enregistre le
  * brouillon ; les boutons d'une étape (ajouter, monter, retirer une phase)
  * enregistrent aussi, puis rendent la même étape.
@@ -52,6 +54,7 @@ final class SetupController extends AbstractController
         private readonly EventSetup $setup,
         private readonly EventAccess $access,
         private readonly StaffTeam $team,
+        private readonly Recap $recap,
         private readonly BetclashConfig $config,
         private readonly CatalogueEditorInterface $catalogue,
     ) {
@@ -85,7 +88,7 @@ final class SetupController extends AbstractController
         $event = $this->access->owned($code, $this->organizer());
         $current = SetupStep::fromSlug($step);
 
-        if (null === $current || !$current->isOpen()) {
+        if (null === $current) {
             throw new NotFoundHttpException('Cette étape de l\'assistant n\'existe pas.');
         }
 
@@ -112,7 +115,7 @@ final class SetupController extends AbstractController
                 SetupStep::Scoring => $this->saveScoring($event, $form),
                 SetupStep::Games => $this->saveGames($event, $request->request->getString('action'), $form),
                 SetupStep::Staff => $this->saveStaff($event, $request->request->getString('action'), $form, $request->getClientIp() ?? ''),
-                SetupStep::Recap => throw new NotFoundHttpException('Le récap arrive avec #175.'),
+                SetupStep::Recap => $this->openLobby($event, $request->request->getString('action')),
             };
         } catch (InvalidSetup|InvalidRules $refused) {
             return SetupStep::Event === $current
@@ -228,13 +231,28 @@ final class SetupController extends AbstractController
         return $gesture;
     }
 
+    /** L'étape 6 : « Ouvrir le lobby », puis le tableau de bord. */
+    private function openLobby(Event $event, string $gesture): string
+    {
+        if ('open' === $gesture) {
+            $missing = $this->recap->missing($event);
+
+            if ([] !== $missing) {
+                throw new InvalidSetup($missing[0]);
+            }
+
+            $this->setup->openLobby($event);
+        }
+
+        return '';
+    }
+
     private function onward(Event $event, SetupStep $step): Response
     {
         $next = $step->next();
 
         if (null === $next) {
-            // Le récap arrive avec #175 : d'ici là, l'assistant rend la
-            // fiche de la partie.
+            // Après le récap, le tableau de bord de la partie.
             return $this->redirectToRoute('organizer_event', ['code' => $event->getJoinCode()->value]);
         }
 
@@ -314,6 +332,14 @@ final class SetupController extends AbstractController
                 'members' => $this->team->of($event),
                 'roles' => StaffRole::cases(),
                 'invite' => ['email' => \is_string($invite['email'] ?? null) ? $invite['email'] : '', 'role' => \is_string($invite['role'] ?? null) ? $invite['role'] : ''],
+            ];
+        }
+
+        if (null !== $event && SetupStep::Recap === $step) {
+            $context += [
+                'lines' => $this->recap->lines($event),
+                'missing' => $this->recap->missing($event),
+                'join_url' => $this->generateUrl('join', ['code' => $event->getJoinCode()->value], UrlGeneratorInterface::ABSOLUTE_URL),
             ];
         }
 

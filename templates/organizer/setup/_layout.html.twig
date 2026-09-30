@@ -12,7 +12,7 @@
             <ol class="organizer-steps__list" role="list">
                 {% for s in steps %}
                     {% set done = event and s.value < event.setupStep and s != step %}
-                    {% set reachable = event and s.isOpen and s.value <= event.setupStep %}
+                    {% set reachable = event and s.value <= event.setupStep %}
                     <li class="organizer-step{{ s == step ? ' organizer-step--current' }}{{ done ? ' organizer-step--done' }}">
                         {% if reachable and s != step %}
                             <a class="organizer-step__link" href="{{ path('organizer_setup', {code: event.joinCode.value, step: s.slug}) }}">
@@ -39,7 +39,7 @@
                 <p class="organizer-muted">{% block lede %}{% endblock %}</p>
             </header>
 
-            {% if error and not (error_in_field ?? false) %}<p class="organizer-error" role="alert">{{ icon('alert') }}{{ error }}</p>{% endif %}
+            {% if error and not (error_in_field ?? false) %}<p class="organizer-error" role="alert">{{ icon('warning') }}{{ error }}</p>{% endif %}
 
             {% block step %}{% endblock %}
 
@@ -50,7 +50,7 @@
                 {% else %}
                     <a class="button button--quiet" href="{{ path('organizer_events') }}">Annuler</a>
                 {% endif %}
-                <button class="button" type="submit">Continuer</button>
+                {% block continue %}<button class="button" type="submit">Continuer</button>{% endblock %}
             </footer>
         </form>
     </div>

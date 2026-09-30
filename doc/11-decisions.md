@@ -508,6 +508,8 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ## ADR-040 — Le vote demande trois jeux, et l'onglet Vote se signale
 
+> **Amendée sur son item 1 par [ADR-043](#adr-043--le-récap-ouvre-le-lobby-et-le-tableau-de-bord-lance-la-partie)** : le minimum de trois jeux ne vaut que pour une partie qui a un vote. Sans vote, l'organisateur a choisi la liste (#173), et le lancement ne le demande pas.
+
 **Contexte.** Décisions de l'organisateur du 30 septembre 2026 (#179) : « il doit y avoir au moins 3 jeux pour le vote », et « quand c'est le moment du vote, montrer qu'un nouveau menu est accessible, puis enlever l'info ».
 
 **Décision.**
@@ -557,6 +559,27 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 6. **L'équipe se compose même quand la salle est pleine** : elle ne touche ni aux points ni aux jetons. L'étape 5 échappe donc au gel de l'assistant (ADR-041).
 
 **Conséquences.** doc/02 §3 : `core_event_staff` rattache une adresse et non un participant. doc/01 §3 : la délégation passe d'Admin à Core (l'équipe) et Organizer (l'écran). La colonne « joue » de la maquette, que l'issue proposait en lecture seule, n'est pas construite : un participant n'est pas relié à un compte, rien ne dirait qui joue.
+
+---
+
+## ADR-043 — Le récap ouvre le lobby, et la vue d'ensemble lance la partie
+
+**Contexte.** La fin du parcours de l'organisateur (#175) : relire, ouvrir le lobby, suivre la salle, lancer. `betclash:seed` ouvrait le lobby dès la création, et le lancement se faisait au desk.
+
+**Décision.**
+
+1. **Le récap** (étape 6) rend une ligne par étape, chacune avec son « Modifier », et le code de la partie avec son QR, son lien et « Copier le lien d'invitation ». « Ouvrir le lobby » passe la partie en `open`.
+2. **Ce qui empêche d'ouvrir dépend du mode des jeux.** C'est un écart à l'issue, qui refusait tout brouillon « sans jeu de duel ». Quand l'organisateur choisit la liste, une phase de duels sans jeu de duel, ou de matchs sans jeu d'équipe, bloque l'ouverture. Quand les joueurs proposent, leurs jeux arrivent au desk pendant le lobby : rien ne bloque encore, et c'est le lancement qui dira ce qui manque. Un brouillon sans nom ou sans phase n'existe pas : l'assistant les refuse à la saisie.
+3. **La vue d'ensemble** (`/evenements/{code}`) remplace la fiche d'une partie ouverte : le nombre dans la salle, les jeux au catalogue, le temps avant le début, les derniers arrivés avec leur heure, l'écran maître, la prochaine phase. La maquette l'appelle « Tableau de bord ». Le mot désigne le desk dans ce dépôt (doc/12), d'où « vue d'ensemble », comme l'onglet de la maquette.
+4. **La salle se recharge toutes les quinze secondes** (`organizer_event_room`, un cadre Turbo), au lieu d'écouter le flux du lobby comme l'issue le proposait. Un abonnement Mercure réécrit le cookie d'abonnement du navigateur. Or le compte et le desk partagent ce navigateur (ADR-042) : le desk y perdrait ses canaux privés.
+5. **« Lancer la partie »** passe par un écran qui engage (ADR-034), côté organisateur, avec son marqueur `engage`. La vue d'ensemble dit d'avance ce qui refuserait le lancement. Le propriétaire et l'équipe lancent, greffier compris, puisque ses deux rôles donnent le desk entier (ADR-042). Ensuite, le pilotage passe au desk, par le pont.
+6. **Le minimum de trois jeux ne vaut que pour une partie qui vote.** Cette décision amende ADR-040 : sans phase de vote, l'organisateur a choisi la liste, et il n'y a pas de scrutin à remplir (`Event::hasPhase()`).
+
+**Conséquences.**
+
+- La maquette annonçait qu'au lancement « le premier tour est tiré au hasard ». C'est faux ici : le desk génère les tours, et l'écran le dit.
+- Les onglets de la maquette : « Réglages » et « Jeux » mènent aux étapes de l'assistant tant que personne n'est entré dans la partie (ADR-041), une règle plus étroite que le « tant que la partie n'est pas lancée » de l'issue ; « L'organisation » reste toujours ; « Joueurs » n'existe pas, puisque la salle est sur la vue d'ensemble et qu'il n'y a rien à y régler.
+- Le module Organizer lit des services et dépôts du Core (`ChangePhase`, `ParticipantRepository`), comme les autres modules le font déjà. La lettre de doc/01 §3.4 ne l'autorise pas, et aucune règle ne le vérifie en CI.
 
 ---
 

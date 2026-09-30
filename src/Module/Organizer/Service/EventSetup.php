@@ -143,6 +143,20 @@ final readonly class EventSetup
         $this->changeRules($event, $rules);
     }
 
+    /**
+     * « Ouvrir le lobby » (#175) : la partie devient joignable par son code.
+     * Ce qui manque encore, c'est le récap qui le juge, avant.
+     */
+    public function openLobby(Event $event): void
+    {
+        if (EventStatus::Draft !== $event->getStatus()) {
+            return;
+        }
+
+        $event->open();
+        $this->entityManager->flush();
+    }
+
     public function reach(Event $event, SetupStep $step): void
     {
         $event->reachSetupStep($step->value);
