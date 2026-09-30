@@ -30,7 +30,13 @@
                     Le marché est réglé.
                 </p>
             </div>
-            <a class="button push" href="{{ path('desk_scoring', {code: event.joinCode}) }}">Duel suivant</a>
+            {# Un geste, et plus un lien : c'est cet appui qui rend le mur à la
+               file, après que la salle a lu le vainqueur (#146, ADR-030). #}
+            <form class="push" method="post"
+                  action="{{ path('desk_scoring_next', {code: event.joinCode, duelId: duel.id}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <button class="button" type="submit">Duel suivant</button>
+            </form>
         {% elseif duel.status.value in ['announced', 'running'] %}
             <div class="taps">
                 {% for player in [duel.participantA, duel.participantB] %}

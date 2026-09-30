@@ -24,15 +24,22 @@ use Symfony\Component\Uid\Uuid;
  * salle en a quinze dans le même état au même moment. Si la règle laissait
  * l'ordre de la base départager, le mur sauterait d'un duel à l'autre à
  * chaque republication. Trois départages successifs le figent : le tour le
- * plus récent, puis l'ordre de passage — les duels d'un tour s'enchaînent
- * (#99), donc le premier de la file est celui que la salle regarde, et c'est
- * déjà le tri de la grille — puis l'identifiant du duel, qui porte son heure
- * de création.
+ * plus récent, puis l'ordre de passage, puis l'identifiant du duel, qui porte
+ * son heure de création.
  *
- * Le desk peut **épingler** un duel depuis son onglet « Écran ». L'épingle
- * est respectée tant que le duel reste projetable ; sinon la règle élit à sa
- * place, sans qu'on ait à défaire l'épingle. C'est ce qui évite qu'un duel
- * annulé ou disparu laisse le mur sans rien.
+ * L'ordre de passage change de sens avec l'état, et c'est voulu. Les duels
+ * d'un tour s'enchaînent (#99) : tant qu'il en reste à jouer, la salle
+ * regarde le premier de la file, et c'est déjà le tri de la grille ; entre
+ * deux verdicts, elle relit le dernier joué. Deux bouts du même ordre, comme
+ * chez `Teams\Domain\TeamMatchFocus` (ADR-030).
+ *
+ * Le mur peut être **accroché** à un duel. Deux mains l'y accrochent, et la
+ * dernière gagne : le commissaire, qui épingle depuis son onglet « Écran »,
+ * et le greffier, qui y pose le verdict qu'il vient de confirmer le temps que
+ * la salle lise le vainqueur (ADR-030). L'accroche est respectée tant que le
+ * duel reste projetable ; sinon la règle élit à sa place, sans qu'on ait à la
+ * défaire. C'est ce qui évite qu'un duel annulé ou disparu laisse le mur sans
+ * rien.
  *
  * La règle ne lit que des duels déjà chargés : elle se vérifie sans base.
  */
@@ -43,10 +50,10 @@ final class MasterDuelFocus
     }
 
     /**
-     * @param list<Duel> $duels  les duels des tours publiés, dans n'importe quel ordre
-     * @param ?Uuid      $pinned le duel que le desk a épinglé, s'il en a épinglé un
+     * @param list<Duel> $duels   les duels des tours publiés, dans n'importe quel ordre
+     * @param ?Uuid      $focused le duel auquel le mur est accroché, s'il l'est
      */
-    public static function of(array $duels, ?Uuid $pinned): ?Duel
+    public static function of(array $duels, ?Uuid $focused): ?Duel
     {
         $chosen = null;
 
@@ -55,7 +62,7 @@ final class MasterDuelFocus
                 continue;
             }
 
-            if (null !== $pinned && $duel->getId()->equals($pinned)) {
+            if (null !== $focused && $duel->getId()->equals($focused)) {
                 return $duel;
             }
 
@@ -96,11 +103,36 @@ final class MasterDuelFocus
             // Le tour le plus récent d'abord : la comparaison est croissante,
             // donc c'est son opposé qui trie.
             -$duel->getRound()->getNumber(),
+            // L'ordre de passage, et son sens change avec l'état : tant qu'il
+            // reste à jouer, la salle regarde le prochain de la file ; quand
+            // tout est réglé, elle reste sur le dernier verdict. Deux bouts du
+            // même ordre, comme chez `Teams\Domain\TeamMatchFocus`.
             // L'annulé est écarté plus haut : les duels qui arrivent ici ont
             // tous leur rang dans la file.
-            $duel->getPosition() ?? \PHP_INT_MAX,
+            self::order($duel),
             $duel->getId()->toRfc4122(),
         ];
+    }
+
+    /**
+     * Le rang de passage, tourné dans le sens que l'état demande.
+     *
+     * Un duel sans passage reste en queue de file **dans les deux sens**, et
+     * le repli est donc rendu tel quel, sans passer par la négation : nier
+     * `PHP_INT_MAX` le ferait passer en tête des verdicts, où une ligne
+     * d'avant #99 volerait le mur au dernier duel joué. `announce()` exige un
+     * passage depuis ADR-025 ; il n'en reste que des lignes d'hier, relues de
+     * la base.
+     */
+    private static function order(Duel $duel): int
+    {
+        $position = $duel->getPosition();
+
+        if (null === $position) {
+            return \PHP_INT_MAX;
+        }
+
+        return DuelStatus::Settled === $duel->getStatus() ? -$position : $position;
     }
 
     private static function rank(DuelStatus $status): int

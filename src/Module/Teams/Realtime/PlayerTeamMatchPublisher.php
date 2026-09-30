@@ -66,7 +66,7 @@ final readonly class PlayerTeamMatchPublisher
             return;
         }
 
-        $elected = TeamMatchFocus::of($this->matches->ofEvent($event));
+        $elected = TeamMatchFocus::of($this->matches->ofEvent($event), $event->getMasterFocusMatchId());
 
         if ($elected instanceof TeamMatch && $elected->getId()->equals($announced->teamMatchId)) {
             $this->push($event);
@@ -105,7 +105,7 @@ final readonly class PlayerTeamMatchPublisher
     private function push(Event $event): void
     {
         $market = null;
-        $elected = TeamMatchFocus::of($this->matches->ofEvent($event));
+        $elected = TeamMatchFocus::of($this->matches->ofEvent($event), $event->getMasterFocusMatchId());
 
         if ($elected instanceof TeamMatch) {
             $id = $elected->getId()->toRfc4122();

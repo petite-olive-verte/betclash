@@ -168,24 +168,27 @@ final class MasterRealtimeTest extends WebTestCase
         self::assertNotSame([], SpyHub::on(Topic::state($this->event()->getId())));
     }
 
-    #[TestDox('Le verdict repousse le mur une fois le classement écrit')]
-    public function testTheVerdictPushesTheWallOnceTheRankingIsWritten(): void
+    #[TestDox('Le verdict reprend le mur au classement, et ce qui part porte ses points')]
+    public function testTheVerdictTakesTheWallBackFromTheRankingAndPushesItsPoints(): void
     {
         $duel = $this->playedDuelOf($this->publishARound());
-        // Le coup d'envoi emmène le mur sur le duel (#97) : c'est après lui que
-        // le commissaire remet le classement, sinon son choix ne tiendrait pas.
+        // Le coup d'envoi emmène le mur sur le duel (#97), et le commissaire
+        // remet le classement par-dessus : son choix tient jusqu'au fait
+        // suivant.
         self::getContainer()->get(RecordLeg::class)($duel, $duel->getParticipantA(), null);
         $this->project();
         SpyHub::forget();
 
         $this->settle($duel);
 
-        // Le mur montre le classement : ce qui part doit donc porter les
-        // points du verdict, et non ceux d'avant.
+        // Le verdict est le fait suivant : il reprend le mur pour montrer le
+        // vainqueur (#146). Ce qui part en dernier doit donc porter les points
+        // du verdict, et non ceux d'avant.
         $stream = $this->lastOn(Topic::state($this->event()->getId()));
 
-        self::assertStringContainsString('master-ranking', $stream);
+        self::assertStringContainsString('master-duel-'.$duel->getId()->toRfc4122(), $stream);
         self::assertStringContainsString($duel->getParticipantA()->getNickname(), $stream);
+        self::assertStringContainsString('Vainqueur', $stream);
     }
 
     /** Le mur est posé sur le classement, comme le desk le ferait. */

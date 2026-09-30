@@ -69,6 +69,14 @@ class Event
     #[ORM\Column(name: 'master_focus_duel_id', type: UuidType::NAME, nullable: true)]
     private ?Uuid $masterFocusDuelId = null;
 
+    /**
+     * Le match d'équipe auquel le mur est accroché : le verdict que le
+     * greffier vient de confirmer, tenu jusqu'à « Match suivant » (ADR-030).
+     * Jumelle de l'épingle du duel, et sans clé étrangère pour la même raison.
+     */
+    #[ORM\Column(name: 'master_focus_match_id', type: UuidType::NAME, nullable: true)]
+    private ?Uuid $masterFocusMatchId = null;
+
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
 
@@ -174,6 +182,11 @@ class Event
         return $this->masterFocusDuelId;
     }
 
+    public function getMasterFocusMatchId(): ?Uuid
+    {
+        return $this->masterFocusMatchId;
+    }
+
     /**
      * On pose la vue du mur. L'épingle, elle, ne bouge pas.
      *
@@ -205,6 +218,51 @@ class Event
         $this->masterFocusDuelId = $duelId;
     }
 
+    /**
+     * Le mur s'accroche à ce match-là — le verdict qu'on vient de confirmer,
+     * ou celui du moment avec `null`.
+     *
+     * C'est la jumelle de `follow()` pour le dimanche. Elle en diffère sur un
+     * point : il n'y a pas d'épingle du commissaire côté match, donc une seule
+     * main écrit ici, celle du greffier (ADR-030).
+     */
+    public function followMatch(?Uuid $matchId): void
+    {
+        $this->masterView = MasterView::TeamMatch;
+        $this->masterFocusMatchId = $matchId;
+    }
+
+    /**
+     * Le greffier rend le mur à la file : l'accroche tombe, la vue ne bouge
+     * pas.
+     *
+     * C'est ce qui sépare « Duel suivant » d'un choix de vue. Si le
+     * commissaire a posé le classement entre-temps, relâcher le verdict ne
+     * doit pas lui reprendre le mur (ADR-030).
+     */
+    public function releaseDuel(): void
+    {
+        $this->masterFocusDuelId = null;
+    }
+
+    /** Le même geste, côté dimanche. */
+    public function releaseMatch(): void
+    {
+        $this->masterFocusMatchId = null;
+    }
+
+    /** Le mur est-il accroché à ce duel-là ? */
+    public function isFocusedOnDuel(Uuid $duelId): bool
+    {
+        return $this->masterFocusDuelId?->equals($duelId) ?? false;
+    }
+
+    /** Le mur est-il accroché à ce match-là ? */
+    public function isFocusedOnMatch(Uuid $matchId): bool
+    {
+        return $this->masterFocusMatchId?->equals($matchId) ?? false;
+    }
+
     /** Cette vue-là est-elle déjà celle du mur ? */
     public function projects(MasterView $view): bool
     {
@@ -215,6 +273,12 @@ class Event
     public function followsTheDuelOfTheMoment(): bool
     {
         return MasterView::Duel === $this->masterView && null === $this->masterFocusDuelId;
+    }
+
+    /** Le même prédicat, côté dimanche. */
+    public function followsTheMatchOfTheMoment(): bool
+    {
+        return MasterView::TeamMatch === $this->masterView && null === $this->masterFocusMatchId;
     }
 
     public function getCreatedAt(): \DateTimeImmutable

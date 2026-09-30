@@ -1398,7 +1398,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *     },
  *     teams?: array{
  *         size?: int|Param, // Default: 4
- *         legs_to_win?: int|Param, // Default: 2
+ *         legs_to_win?: int|Param, // Default: 3
  *         points?: array<string, int|Param>,
  *     },
  *     betting?: array{

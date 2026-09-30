@@ -10,6 +10,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\ProjectScreen;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
@@ -59,6 +60,7 @@ final class DeskTeamMatchController extends AbstractController
         private readonly CatalogueReaderInterface $catalogue,
         private readonly RecordTeamMatchLeg $recordLeg,
         private readonly UndoLastTeamMatchLeg $undoLastLeg,
+        private readonly ProjectScreen $screen,
         private readonly BetclashConfig $config,
     ) {
     }
@@ -164,6 +166,34 @@ final class DeskTeamMatchController extends AbstractController
             }
 
             return $this->backToSheet($event, $match);
+        });
+    }
+
+    /**
+     * « Match suivant » : le greffier rend le mur à la file.
+     *
+     * Le jumeau de « Duel suivant », et pour la même raison : le verdict qu'on
+     * vient de confirmer tient le mur — et, le dimanche, les téléphones avec
+     * lui — jusqu'à cet appui (ADR-030). Il ne relâche que l'accroche qui
+     * désigne ce match-ci, et il ne touche pas la vue.
+     */
+    #[Route('/e/{code}/desk/matches/{matchId}/next', name: 'desk_match_next', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
+    public function next(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->sheet($match, 'Le formulaire a expiré. Recommence.');
+            }
+
+            $this->screen->releaseMatch($event, $match->getId());
+
+            return $this->backToList($event);
         });
     }
 

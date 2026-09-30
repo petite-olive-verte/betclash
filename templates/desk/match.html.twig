@@ -27,7 +27,13 @@
                     Chaque joueur de l'équipe a touché sa prime, et le marché est réglé.
                 </p>
             </div>
-            <a class="button push" href="{{ path('desk_matches', {code: event.joinCode}) }}">Match suivant</a>
+            {# Un geste, et plus un lien : c'est cet appui qui rend le mur — et
+               les téléphones du dimanche — à la file (#146, ADR-030). #}
+            <form class="push" method="post"
+                  action="{{ path('desk_match_next', {code: event.joinCode, matchId: match.id}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <button class="button" type="submit">Match suivant</button>
+            </form>
         {% elseif match.status.value in ['announced', 'running'] %}
             <div class="taps">
                 {% for team in [match.teamA, match.teamB] %}

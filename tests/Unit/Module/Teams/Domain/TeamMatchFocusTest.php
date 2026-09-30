@@ -62,7 +62,7 @@ final class TeamMatchFocusTest extends TestCase
     #[TestDox("Sans match, la salle n'a rien à regarder")]
     public function testWithoutAMatchTheRoomHasNothingToWatch(): void
     {
-        self::assertNull(TeamMatchFocus::of([]));
+        self::assertNull(TeamMatchFocus::of([], null));
     }
 
     #[TestDox('Le match qui se joue passe devant celui qui est annoncé')]
@@ -72,7 +72,7 @@ final class TeamMatchFocusTest extends TestCase
         $running = $this->match(2);
         $running->start();
 
-        self::assertSame($running, TeamMatchFocus::of([$announced, $running]));
+        self::assertSame($running, TeamMatchFocus::of([$announced, $running], null));
     }
 
     #[TestDox('Entre deux matchs annoncés, la salle attend le prochain à jouer')]
@@ -81,7 +81,7 @@ final class TeamMatchFocusTest extends TestCase
         $second = $this->match(2);
         $first = $this->match(1);
 
-        self::assertSame($first, TeamMatchFocus::of([$second, $first]));
+        self::assertSame($first, TeamMatchFocus::of([$second, $first], null));
     }
 
     #[TestDox('Un match annoncé passe devant un match réglé : la salle regarde ce qui vient')]
@@ -90,7 +90,7 @@ final class TeamMatchFocusTest extends TestCase
         $settled = $this->settled(1);
         $announced = $this->match(2);
 
-        self::assertSame($announced, TeamMatchFocus::of([$settled, $announced]));
+        self::assertSame($announced, TeamMatchFocus::of([$settled, $announced], null));
     }
 
     #[TestDox('Quand tout est joué, la salle reste sur le dernier verdict')]
@@ -99,7 +99,7 @@ final class TeamMatchFocusTest extends TestCase
         $first = $this->settled(1);
         $last = $this->settled(2);
 
-        self::assertSame($last, TeamMatchFocus::of([$first, $last]));
+        self::assertSame($last, TeamMatchFocus::of([$first, $last], null));
     }
 
     #[TestDox("Un match annulé n'est jamais élu")]
@@ -109,8 +109,8 @@ final class TeamMatchFocusTest extends TestCase
         $cancelled->cancel('Une équipe est incomplète.');
         $announced = $this->match(2);
 
-        self::assertSame($announced, TeamMatchFocus::of([$cancelled, $announced]));
-        self::assertNull(TeamMatchFocus::of([$cancelled]));
+        self::assertSame($announced, TeamMatchFocus::of([$cancelled, $announced], null));
+        self::assertNull(TeamMatchFocus::of([$cancelled], null));
     }
 
     #[TestDox('Deux matchs démarrés en même temps sont départagés par leur ordre de passage')]
@@ -121,7 +121,34 @@ final class TeamMatchFocusTest extends TestCase
         $first = $this->match(1);
         $first->start();
 
-        self::assertSame($first, TeamMatchFocus::of([$second, $first]));
+        self::assertSame($first, TeamMatchFocus::of([$second, $first], null));
+    }
+
+    #[TestDox('Le verdict tenu garde la salle, même quand le match suivant est annoncé')]
+    public function testTheHeldVerdictKeepsTheRoomEvenWhenTheNextMatchIsAnnounced(): void
+    {
+        $played = $this->settled(1);
+        $next = $this->match(2);
+
+        self::assertSame($played, TeamMatchFocus::of([$played, $next], $played->getId()));
+    }
+
+    #[TestDox("Une accroche sur un match annulé s'efface, et la règle élit à sa place")]
+    public function testAHoldOnACancelledMatchFadesAndTheRuleElectsInstead(): void
+    {
+        $cancelled = $this->match(1);
+        $cancelled->cancel('table renversée');
+        $announced = $this->match(2);
+
+        self::assertSame($announced, TeamMatchFocus::of([$cancelled, $announced], $cancelled->getId()));
+    }
+
+    #[TestDox("Une accroche sur un match qu'on ne trouve pas ne coince rien")]
+    public function testAHoldOnAMatchThatIsNotThereBlocksNothing(): void
+    {
+        $announced = $this->match(1);
+
+        self::assertSame($announced, TeamMatchFocus::of([$announced], Uuid::v7()));
     }
 
     #[TestDox('Deux matchs par ailleurs égaux sont élus dans le même ordre, quel que soit celui de la liste')]
@@ -131,8 +158,8 @@ final class TeamMatchFocusTest extends TestCase
         $other = $this->match(1);
 
         self::assertSame(
-            TeamMatchFocus::of([$one, $other]),
-            TeamMatchFocus::of([$other, $one]),
+            TeamMatchFocus::of([$one, $other], null),
+            TeamMatchFocus::of([$other, $one], null),
         );
     }
 

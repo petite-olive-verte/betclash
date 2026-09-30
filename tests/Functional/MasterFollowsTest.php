@@ -20,6 +20,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
@@ -122,14 +123,52 @@ final class MasterFollowsTest extends WebTestCase
         self::assertSame(MasterView::Ranking, $this->event()->getMasterView());
     }
 
+    #[TestDox('Le commissaire reprend le mur au verdict tenu, vue comme épingle')]
+    public function testTheCommissionerTakesTheWallBackFromTheHeldVerdict(): void
+    {
+        $round = $this->publishesARound();
+        [$first, $other] = $this->playedDuelsOf($round);
+
+        $this->settles($first);
+
+        // Une vue posée après le verdict tient : un choix postérieur au fait
+        // reprend le mur, comme un fait postérieur au choix le reprend.
+        $this->projects(MasterView::Ranking);
+        self::assertSame(MasterView::Ranking, $this->event()->getMasterView());
+
+        // Et l'épingle, de même : c'est le dernier écrivain qui gagne.
+        $this->follows($other);
+
+        self::assertTrue($this->event()->isFocusedOnDuel($other->getId()));
+        self::assertStringContainsString('master-duel-'.$other->getId()->toRfc4122(), $this->lastOnTheWall());
+    }
+
+    #[TestDox("Le coup d'envoi suivant relâche le verdict que le greffier n'a pas rendu")]
+    public function testTheNextKickOffReleasesTheVerdictTheClerkDidNotGiveBack(): void
+    {
+        $round = $this->publishesARound();
+        [$first, $next] = $this->playedDuelsOf($round);
+
+        // Personne n'épingle : c'est la confirmation du score qui accroche le
+        // mur, et le greffier n'a pas appuyé sur « Duel suivant ».
+        $this->settles($first);
+        self::assertTrue($this->event()->isFocusedOnDuel($first->getId()));
+
+        $this->records($next);
+
+        self::assertNull($this->event()->getMasterFocusDuelId());
+        self::assertStringContainsString('master-duel-'.$next->getId()->toRfc4122(), $this->lastOnTheWall());
+    }
+
     #[TestDox("Le coup d'envoi suivant défait une épingle devenue caduque")]
     public function testTheNextKickOffUndoesAPinThatHasGoneStale(): void
     {
         $round = $this->publishesARound();
         [$first, $next] = $this->playedDuelsOf($round);
 
-        // Un duel se règle, et le commissaire l'épingle pour laisser son
-        // verdict au mur : c'est ce qu'il a demandé, et le mur le lui donne.
+        // Le verdict est déjà tenu ; le commissaire épingle ce duel-là par
+        // dessus, depuis la section L'écran. C'est un choix manuel, et il ne
+        // survit pas plus que le verdict au coup d'envoi suivant.
         $this->settles($first);
         $this->follows($first);
         self::assertStringContainsString('master-duel-'.$first->getId()->toRfc4122(), $this->lastOnTheWall());
@@ -138,6 +177,52 @@ final class MasterFollowsTest extends WebTestCase
 
         self::assertNull($this->event()->getMasterFocusDuelId());
         self::assertStringContainsString('master-duel-'.$next->getId()->toRfc4122(), $this->lastOnTheWall());
+    }
+
+    #[TestDox('Un verdict confirmé tient le mur, au lieu de laisser la place au duel suivant')]
+    public function testAConfirmedVerdictHoldsTheWallInsteadOfYieldingToTheNextDuel(): void
+    {
+        $round = $this->publishesARound();
+        [$first, $next] = $this->playedDuelsOf($round);
+
+        // Le mur est reposé sur la grille juste avant la manche décisive : le
+        // verdict doit le reprendre d'où qu'il vienne, et non seulement d'une
+        // vue « duel » qu'il occupait déjà.
+        $this->records($first);
+        $this->projects(MasterView::Round);
+        $this->settles($first);
+
+        self::assertSame(MasterView::Duel, $this->event()->getMasterView());
+        self::assertTrue($this->event()->isFocusedOnDuel($first->getId()));
+
+        $wall = $this->lastOnTheWall();
+        self::assertStringContainsString('master-duel-'.$first->getId()->toRfc4122(), $wall);
+        self::assertStringNotContainsString('master-duel-'.$next->getId()->toRfc4122(), $wall);
+    }
+
+    #[TestDox('Rien de ce qui part pendant le verdict ne montre le duel suivant')]
+    public function testNothingPushedDuringTheVerdictShowsTheNextDuel(): void
+    {
+        $round = $this->publishesARound();
+        [$first, $next] = $this->playedDuelsOf($round);
+
+        $this->records($first);
+        SpyHub::forget();
+
+        $this->settles($first);
+
+        // Le mur s'accroche au verdict avant que quoi que ce soit d'autre ne
+        // republie : sans ça, la salle verrait passer le duel suivant une
+        // fraction de seconde — le défaut qu'on corrige, en plus court.
+        $published = SpyHub::on(Topic::state($this->event()->getId()));
+        self::assertNotSame([], $published, 'Le verdict n\'a rien poussé vers le mur.');
+
+        foreach ($published as $update) {
+            self::assertStringNotContainsString(
+                'master-duel-'.$next->getId()->toRfc4122(),
+                $update->getData(),
+            );
+        }
     }
 
     #[TestDox('Poser les équipes met les équipes au mur')]
@@ -160,6 +245,27 @@ final class MasterFollowsTest extends WebTestCase
 
         self::assertSame(MasterView::TeamMatch, $this->event()->getMasterView());
         self::assertStringContainsString($match->getTeamA()->getName(), $this->lastOnTheWall());
+    }
+
+    #[TestDox("Le verdict d'un match tient le mur, et le coup d'envoi suivant le rend à la file")]
+    public function testATeamMatchVerdictHoldsTheWallAndTheNextKickOffGivesItBack(): void
+    {
+        $this->reachesTheTeamMatchesPhase();
+        [$first, $next] = $this->firstMatches();
+
+        $this->settlesTeamMatch($first);
+
+        self::assertSame(MasterView::TeamMatch, $this->event()->getMasterView());
+        self::assertTrue($this->event()->isFocusedOnMatch($first->getId()));
+        self::assertStringContainsString('master-match-'.$first->getId()->toRfc4122(), $this->lastOnTheWall());
+
+        // Le greffier n'a pas appuyé sur « Match suivant » et la table
+        // suivante démarre : le mur ne peut pas rester sur un verdict pendant
+        // qu'on joue.
+        $this->recordsTeamLeg($next);
+
+        self::assertNull($this->event()->getMasterFocusMatchId());
+        self::assertStringContainsString('master-match-'.$next->getId()->toRfc4122(), $this->lastOnTheWall());
     }
 
     #[TestDox("Corriger une liste d'équipe ne reprend pas le mur au match en cours")]
@@ -283,6 +389,35 @@ final class MasterFollowsTest extends WebTestCase
         self::assertInstanceOf(TeamMatch::class, $fresh);
 
         self::getContainer()->get(RecordTeamMatchLeg::class)($fresh, $fresh->getTeamA());
+    }
+
+    /**
+     * Les deux premiers matchs de la phase, dans leur ordre de passage.
+     *
+     * @return array{TeamMatch, TeamMatch}
+     */
+    private function firstMatches(): array
+    {
+        $matches = self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event());
+        self::assertGreaterThan(1, \count($matches), 'Il faut deux matchs pour observer le passage de l\'un à l\'autre.');
+
+        return [$matches[0], $matches[1]];
+    }
+
+    /** Le match joué jusqu'au verdict, gagné par son premier camp. */
+    private function settlesTeamMatch(TeamMatch $match): void
+    {
+        while (TeamMatchStatus::Settled !== $this->reloadMatch($match)->getStatus()) {
+            $this->recordsTeamLeg($match);
+        }
+    }
+
+    private function reloadMatch(TeamMatch $match): TeamMatch
+    {
+        $fresh = self::getContainer()->get(EntityManagerInterface::class)->find(TeamMatch::class, $match->getId());
+        self::assertInstanceOf(TeamMatch::class, $fresh);
+
+        return $fresh;
     }
 
     /** Déplacer un joueur d'une équipe à l'autre, comme le desk le fait. */

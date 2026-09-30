@@ -46,7 +46,7 @@ final readonly class PlayerTeamMatchReader implements PlayerTeamMatchReaderInter
             return null;
         }
 
-        $match = TeamMatchFocus::of($this->matches->ofEvent($event));
+        $match = TeamMatchFocus::of($this->matches->ofEvent($event), $event->getMasterFocusMatchId());
 
         if (!$match instanceof TeamMatch) {
             return null;

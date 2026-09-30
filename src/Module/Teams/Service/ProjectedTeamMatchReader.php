@@ -30,7 +30,7 @@ final readonly class ProjectedTeamMatchReader implements ProjectedTeamMatchReade
 
     public function projected(Event $event): ?ProjectedTeamMatch
     {
-        $match = TeamMatchFocus::of($this->matches->ofEvent($event));
+        $match = TeamMatchFocus::of($this->matches->ofEvent($event), $event->getMasterFocusMatchId());
 
         return $match instanceof TeamMatch ? $this->flatten($event, $match) : null;
     }

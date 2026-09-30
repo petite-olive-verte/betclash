@@ -100,7 +100,9 @@ test('Le greffier saisit les manches et confirme le verdict', async ({
   await expect(page.getByRole('button', { name: `Manche pour ${left}` })).toHaveCount(0)
   await expect(page.getByRole('link', { name: `Manche pour ${left}` })).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'Duel suivant' }).click()
+  // « Duel suivant » est un geste depuis #146 : c'est lui qui rend le mur à
+  // la file, donc un bouton et plus un lien.
+  await page.getByRole('button', { name: 'Duel suivant' }).click()
   await page.getByRole('link', { name: /^Terminés/ }).click()
   await expect(page.locator('.row__state--settled').first()).toBeVisible()
   // La vue du mur vit sur la partie, que toute la suite partage : depuis
