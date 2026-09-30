@@ -227,3 +227,36 @@ a.organizer-step__link:hover{background:var(--surface-2)}
   .organizer-phase__moves{flex-direction:row; flex-wrap:wrap}
   .organizer-step__link span:last-child{display:none}
 }
+
+/* 4 · Les jeux */
+.organizer-modes{border:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:var(--sp-3)}
+.organizer-mode{cursor:pointer}
+.organizer-mode__radio{position:absolute; opacity:0; pointer-events:none}
+.organizer-mode__body{
+  display:flex; flex-direction:column; gap:var(--sp-1); height:100%;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); padding:var(--sp-4);
+}
+.organizer-mode__radio:checked + .organizer-mode__body{background:var(--gold-wash); border:2px solid var(--gold)}
+.organizer-mode__radio:focus-visible + .organizer-mode__body{box-shadow:var(--focus-ring)}
+.organizer-mode__title{font-size:var(--text-base); font-weight:800}
+.organizer-inline{width:auto; align-self:flex-start; padding:0 var(--sp-5); gap:var(--sp-2)}
+.organizer-games__empty{grid-column:1 / -1}
+.organizer-games{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--sp-3)}
+.organizer-game{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md);
+  padding:var(--sp-4); display:flex; flex-direction:column; gap:var(--sp-1);
+}
+.organizer-game__top{display:flex; justify-content:space-between; gap:var(--sp-2)}
+.organizer-game__top .tnum{white-space:nowrap}
+.organizer-game__name{font-size:var(--text-base); font-weight:700}
+.organizer-game__retire{align-self:flex-start; margin-top:var(--sp-2)}
+.organizer-add--game{display:block}
+.organizer-add__summary{display:flex; align-items:center; gap:var(--sp-2); cursor:pointer; font-size:var(--text-sm); font-weight:700; color:var(--info)}
+.organizer-add--game[open] .organizer-add__summary{margin-bottom:var(--sp-4)}
+
+@media (max-width:1000px){
+  .organizer-games{grid-template-columns:repeat(2, minmax(0, 1fr))}
+}
+@media (max-width:720px){
+  .organizer-modes, .organizer-games{grid-template-columns:1fr}
+}

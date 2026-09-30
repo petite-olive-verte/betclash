@@ -98,16 +98,26 @@ final readonly class Programme
     }
 
     /** Une phase de plus, juste avant la cérémonie. */
-    public function add(PhaseKind $kind): self
+    public function add(PhaseKind $kind, ?\DateTimeImmutable $startsAt = null): self
     {
         if (!\in_array($kind, self::ADDABLE, true)) {
             throw new InvalidSetup('Cette phase ne s\'ajoute pas au programme.');
         }
 
         $phases = $this->phases;
-        \array_splice($phases, \count($phases) - 1, 0, [new PhasePlan($kind, PhasePlan::labelFor($kind), null)]);
+        \array_splice($phases, \count($phases) - 1, 0, [new PhasePlan($kind, PhasePlan::labelFor($kind), $startsAt)]);
 
         return new self($phases);
+    }
+
+    /** Le programme sans aucune phase de ce type. La cérémonie ne s'en va pas ainsi. */
+    public function without(PhaseKind $kind): self
+    {
+        if (PhaseKind::Ceremony === $kind) {
+            throw new InvalidSetup('La cérémonie reste en dernier : elle ne se retire pas.');
+        }
+
+        return new self(\array_values(\array_filter($this->phases, static fn (PhasePlan $phase): bool => $kind !== $phase->kind)));
     }
 
     public function remove(int $index): self

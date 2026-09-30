@@ -231,6 +231,8 @@ final class DeskGamesController extends AbstractController
             // parrainer, donc elle ne se confond pas avec celle des joueurs.
             'lobby' => $this->participants->lobby($event),
             'brings' => $brings,
+            // Sans vote, l'organisateur choisit la liste : pas de parrain (#173).
+            'sponsored' => AddGame::playersBringGames($event),
             'formats' => $formats,
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :

@@ -14,6 +14,8 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Games\Domain\Exception\GameRefused;
+use App\Module\Games\Service\AddGame;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -240,6 +242,123 @@ final class OrganizerSetupTest extends WebTestCase
         $card = $this->client->getCrawler()->filter('.organizer-card');
         self::assertStringContainsString('Étape 2 / 6', $card->text());
         self::assertSame($this->step($draft, 'format'), $card->selectLink('Reprendre')->attr('href'));
+    }
+
+    #[TestDox("L'étape 4 ajoute un jeu au catalogue d'un brouillon, et le retire")]
+    public function testStepFourAddsAGameToADraftsCatalogueAndRetiresIt(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', [
+            'game[name]' => 'Mölkky',
+            'game[format]' => 'duel',
+            'game[duration]' => '10',
+            'game[material]' => 'Douze quilles numérotées',
+            'game[rules]' => 'On fait tomber les quilles.',
+            'game[win]' => 'Exactement 50 points.',
+        ]);
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.organizer-games', 'Mölkky');
+        self::assertSelectorTextContains('.organizer-games', '~10 min');
+
+        $this->client->submitForm('Retirer « Mölkky »');
+        $this->client->followRedirect();
+
+        self::assertSelectorNotExists('.organizer-game');
+        self::assertSame(4, $this->reloaded($draft)->getSetupStep());
+    }
+
+    #[TestDox('Un jeu mal saisi se refuse, et la saisie reste')]
+    public function testAGameEnteredWrongIsRefusedAndTheInputStays(): void
+    {
+        $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', ['game[name]' => 'Mölkky', 'game[format]' => 'duel', 'game[duration]' => 'dix']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorExists('input[name="game[name]"][value="Mölkky"]');
+    }
+
+    #[TestDox("Les jeux de l'Olympiade se reprennent d'un geste, sans doublon")]
+    public function testTheOlympiadeGamesAreTakenOverInOneGestureWithoutDuplicates(): void
+    {
+        $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Reprendre les jeux de l\'Olympiade');
+        $this->client->followRedirect();
+        $this->client->submitForm('Reprendre les jeux de l\'Olympiade');
+        $this->client->followRedirect();
+
+        self::assertCount(OlympiadeFixtures::catalogueSize(), $this->client->getCrawler()->filter('.organizer-game'));
+    }
+
+    #[TestDox('« Je choisis la liste » retire le vote et le titre de créateur ; « les joueurs proposent » les rend')]
+    public function testChoosingTheListRemovesTheVoteAndTheCreatorTitleAndBack(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Continuer', ['games_mode' => 'organizer']);
+
+        $draft = $this->reloaded($draft);
+        self::assertNotContains(PhaseKind::Vote, $this->kinds($draft));
+        self::assertNotContains('best_creator', $draft->getRules()->titles);
+
+        $this->client->request('GET', $this->step($draft, 'jeux'));
+        $this->client->submitForm('Continuer', ['games_mode' => 'players']);
+
+        $draft = $this->reloaded($draft);
+        self::assertSame(PhaseKind::Vote, $this->kinds($draft)[\count($this->kinds($draft)) - 2]);
+        self::assertSame(['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'], $draft->getRules()->titles);
+    }
+
+    #[TestDox("Quand l'organisateur choisit la liste, un jeu n'a plus de parrain, au desk non plus")]
+    public function testWhenTheOrganizerChoosesTheListAGameHasNoSponsorAnymore(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+        $this->client->submitForm('Continuer', ['games_mode' => 'organizer']);
+        $draft = $this->reloaded($draft);
+        $alice = new Participant($draft, Nickname::fromString('Alice'), 'renard', ParticipantRole::Player);
+        $draft->addParticipant($alice);
+        $this->entityManager()->persist($alice);
+        $this->entityManager()->flush();
+
+        $this->expectException(GameRefused::class);
+        $this->expectExceptionMessage('pas de parrain');
+
+        self::getContainer()->get(AddGame::class)($draft, [
+            'name' => 'Mölkky', 'material' => 'Des quilles', 'rules' => 'On vise.', 'win' => '50 points',
+            'format' => 'duel', 'duration' => '10', 'sponsor' => $alice->getId()->toRfc4122(),
+        ]);
+    }
+
+    #[TestDox("Un jeu de l'Olympiade retiré revient quand on reprend les jeux de l'Olympiade")]
+    public function testARetiredOlympiadeGameComesBackWhenTheOlympiadeGamesAreTakenOver(): void
+    {
+        $this->aDraftAtTheGames();
+        $this->client->submitForm('Reprendre les jeux de l\'Olympiade');
+        $this->client->followRedirect();
+        $this->client->submitForm('Retirer « Mölkky »');
+        $this->client->followRedirect();
+        self::assertCount(OlympiadeFixtures::catalogueSize() - 1, $this->client->getCrawler()->filter('.organizer-game'));
+
+        $this->client->submitForm('Reprendre les jeux de l\'Olympiade');
+        $this->client->followRedirect();
+
+        self::assertCount(OlympiadeFixtures::catalogueSize(), $this->client->getCrawler()->filter('.organizer-game'));
+    }
+
+    private function aDraftAtTheGames(): Event
+    {
+        $draft = $this->aDraft();
+        $this->client->request('GET', $this->step($draft, 'format'));
+        $this->client->submitForm('Continuer');
+        $this->client->followRedirect();
+        $this->client->submitForm('Continuer');
+        self::assertResponseRedirects($this->step($draft, 'jeux'));
+        $this->client->followRedirect();
+
+        return $draft;
     }
 
     private function aDraft(): Event

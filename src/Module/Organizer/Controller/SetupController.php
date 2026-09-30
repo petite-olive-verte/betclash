@@ -10,8 +10,11 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Games\Contract\CatalogueEditorInterface;
+use App\Module\Games\Contract\GameDraft;
 use App\Module\Organizer\Domain\EventDetails;
 use App\Module\Organizer\Domain\Exception\InvalidSetup;
+use App\Module\Organizer\Domain\GamesMode;
 use App\Module\Organizer\Domain\PhasePlan;
 use App\Module\Organizer\Domain\Programme;
 use App\Module\Organizer\Domain\RulesForm;
@@ -24,9 +27,10 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Uid\Uuid;
 
 /**
- * L'assistant de création d'un évènement, étapes 1 à 3 (#172) : la maquette
+ * L'assistant de création d'un évènement, étapes 1 à 4 (#172, #173) : la maquette
  * « Organisateur Web », section 3. Chaque « Continuer » enregistre le
  * brouillon ; les boutons d'une étape (ajouter, monter, retirer une phase)
  * enregistrent aussi, puis rendent la même étape.
@@ -46,6 +50,7 @@ final class SetupController extends AbstractController
         private readonly EventSetup $setup,
         private readonly EventRepository $events,
         private readonly BetclashConfig $config,
+        private readonly CatalogueEditorInterface $catalogue,
     ) {
     }
 
@@ -99,10 +104,13 @@ final class SetupController extends AbstractController
             $gesture = match ($current) {
                 SetupStep::Event => $this->saveEvent($event, $form),
                 SetupStep::Format => $this->saveFormat($event, $request->request->getString('action'), $form),
-                default => $this->saveScoring($event, $form),
+                SetupStep::Scoring => $this->saveScoring($event, $form),
+                default => $this->saveGames($event, $request->request->getString('action'), $form),
             };
         } catch (InvalidSetup|InvalidRules $refused) {
-            return SetupStep::Event === $current ? $this->eventStep($event, $form, $refused->getMessage()) : $this->page($current, $event, $refused->getMessage());
+            return SetupStep::Event === $current
+                ? $this->eventStep($event, $form, $refused->getMessage())
+                : $this->page($current, $event, $refused->getMessage(), ['submitted' => $form]);
         }
 
         // Un geste de l'étape (ajouter, monter, retirer) la rend à nouveau ;
@@ -145,13 +153,42 @@ final class SetupController extends AbstractController
         return '';
     }
 
+    /**
+     * L'étape 4 : le mode choisi s'enregistre à chaque envoi, puis le geste
+     * éventuel touche le catalogue.
+     *
+     * @param array<array-key, mixed> $form
+     */
+    private function saveGames(Event $event, string $gesture, array $form): string
+    {
+        $mode = GamesMode::tryFrom(\is_string($form['games_mode'] ?? null) ? $form['games_mode'] : '');
+
+        if (null !== $mode) {
+            $this->setup->chooseGamesMode($event, $mode);
+        }
+
+        if ('game:add' === $gesture) {
+            $refusal = $this->catalogue->add($event, GameDraft::fromForm(\is_array($form['game'] ?? null) ? $form['game'] : []));
+
+            if (null !== $refusal) {
+                throw new InvalidSetup($refusal);
+            }
+        } elseif (1 === \preg_match('/^game:retire:(.+)$/', $gesture, $match) && Uuid::isValid($match[1])) {
+            $this->catalogue->retire($event, Uuid::fromString($match[1]));
+        } elseif ('game:olympiade' === $gesture) {
+            $this->catalogue->takeOverTheOlympiadeGames($event);
+        }
+
+        return $gesture;
+    }
+
     private function onward(Event $event, SetupStep $step): Response
     {
         $next = $step->next();
 
         if (null === $next) {
-            // Les jeux, l'organisation et le récap arrivent avec #173 à
-            // #175 : d'ici là, l'assistant rend la fiche de la partie.
+            // L'organisation et le récap arrivent avec #174 et #175 :
+            // d'ici là, l'assistant rend la fiche de la partie.
             return $this->redirectToRoute('organizer_event', ['code' => $event->getJoinCode()->value]);
         }
 
@@ -210,6 +247,17 @@ final class SetupController extends AbstractController
                     \array_map(static fn (PhaseKind $kind): string => $kind->value, PhaseKind::cases()),
                     \array_map(PhasePlan::labelFor(...), PhaseKind::cases()),
                 ),
+            ];
+        }
+
+        if (null !== $event && SetupStep::Games === $step) {
+            $submitted = \is_array($context['submitted'] ?? null) ? $context['submitted'] : [];
+            $context += [
+                'games' => $this->catalogue->games($event),
+                'modes' => GamesMode::cases(),
+                'mode' => $this->setup->gamesModeOf($event),
+                'game' => GameDraft::fromForm(\is_array($submitted['game'] ?? null) ? $submitted['game'] : []),
+                'formats' => $this->catalogue->formats(),
             ];
         }
 

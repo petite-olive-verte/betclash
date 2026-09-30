@@ -29,6 +29,10 @@
         </nav>
 
         <form class="organizer-step-form" method="post" novalidate>
+            {#- Entrée dans un champ envoie le formulaire par son **premier**
+                bouton. Sans celui-ci, ce serait « Descendre » la première
+                phase à l'étape 2 : le geste par défaut reste « Continuer ». -#}
+            <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">Continuer</button>
             <header class="organizer-step-form__head">
                 <p class="organizer-muted">Étape {{ step.value }} / {{ steps|length }}</p>
                 <h1 class="organizer-page__title">{{ step.label }}</h1>
