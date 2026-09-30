@@ -110,6 +110,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ## ADR-017 — Le catalogue se fait au desk, avant le lancement, et un jeu s'en retire sans se supprimer
 
+> **Amendée sur son item 1 par [ADR-041](#adr-041--lassistant-de-création-écrit-un-brouillon-et-ne-règle-que-ce-que-le-jeu-sait-faire)** : le catalogue d'une partie en brouillon est ouvert aussi, et se remplit dans l'assistant de l'organisateur (#173).
+
 > **Supplantée sur ses items 1 et 2, pour les seuls jeux d'équipe, par [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk)** : un jeu au format « équipe » s'ajoute, se retire et se remet le dimanche, tant que la phase des matchs d'équipe est active et qu'aucun tour d'équipes n'est publié. Pour tout jeu qui se joue en duel, l'entrée tient entière.
 
 **Contexte.** MVP-23 prévoyait la validation d'un jeu « commande console **ou** desk » (`doc/13-tickets.md` §1) ; seule la commande avait été construite, et le jour J le commissaire n'a pas de terminal (#98). Reste à dire **quand** le catalogue est modifiable, et **comment** on défait un ajout. Ni `doc/03-flow-partie.md` §1 ni aucun autre document ne gèlent le catalogue : la cellule `running` du §1 bloque « modifier la config des modules actifs », ce qui n'est pas `game_game`, et sa cellule `open` autorise au contraire « proposer des jeux ».
@@ -535,7 +537,9 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 4. **Le programme se remplace d'un bloc.** Aucune phase n'a servi avant le lancement, donc rien ne dépend d'elles. La cérémonie reste dernière et ne se retire pas. Les phases montent et descendent par des boutons, sans glisser-déposer.
 5. **Tout se modifie tant que personne n'est entré dans la partie**, comme ses règles (ADR-039). C'est plus étroit que « tant que la partie n'est pas lancée », la formulation de l'issue : une cagnotte déjà créditée ne se change plus. Au-delà, l'assistant renvoie à la fiche de la partie, et un envoi de formulaire n'y change rien.
 
-**Conséquences.** Les étapes 4 à 6 arrivent avec #173 à #175. D'ici là, « Continuer » à l'étape 3 rend la fiche. Postgres range les clés d'un `jsonb` à sa façon : un barème relu repasse par `Scale::inReadingOrder()` pour garder son ordre de lecture.
+**Conséquences.** L'organisation et le récap arrivent avec #174 et #175. D'ici là, « Continuer » à la dernière étape ouverte rend la fiche.
+
+**Les jeux (#173).** Le mode « les joueurs proposent » ou « je choisis la liste » ne se stocke pas : il se lit sur le programme. Un vote du meilleur jeu, c'est que les joueurs proposent ; sans vote, c'est l'organisateur, et le titre de meilleur créateur sort des règles. Choisir l'un ou l'autre ajoute ou retire la phase de vote et le titre. Le catalogue d'un brouillon est ouvert (`CatalogueWindow`) et se remplit par les mêmes services que le desk, derrière `Games\Contract\CatalogueEditorInterface`. Sans vote, le desk n'inscrit plus de parrain (`AddGame::playersBringGames()`) : c'est ce qui ferme la proposition côté joueur, puisque les joueurs proposent leur jeu au desk. Les « contraintes affichées aux joueurs » de la maquette ne sont pas construites : aucun écran joueur ne les montrerait. Reprendre les jeux de l'Olympiade remet aussi ceux qu'on avait retirés. Postgres range les clés d'un `jsonb` à sa façon : un barème relu repasse par `Scale::inReadingOrder()` pour garder son ordre de lecture.
 
 ---
 

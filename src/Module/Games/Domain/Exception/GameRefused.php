@@ -25,6 +25,16 @@ final class GameRefused extends \RuntimeException
      * direct au service y verserait une prime de validation. Le message nomme
      * l'état, parce que « lancée » et « finie » ne se corrigent pas pareil.
      */
+    /**
+     * L'organisateur a choisi la liste lui-même (#173) : la partie n'a pas de
+     * vote du meilleur jeu, donc personne n'amène de jeu, et il n'y a pas de
+     * parrain à inscrire.
+     */
+    public static function noSponsorWithoutVote(): self
+    {
+        return new self('L\'organisateur choisit la liste de cette partie : un jeu n\'y a pas de parrain.');
+    }
+
     public static function catalogueClosed(EventStatus $status): self
     {
         return new self(EventStatus::Running === $status

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Games\Service;
 
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -106,6 +107,22 @@ final readonly class AddGame
     }
 
     /**
+     * Les joueurs amènent-ils leurs jeux ? Oui tant que le programme compte un
+     * vote du meilleur jeu (#173, ADR-041) : sans vote, l'organisateur
+     * choisit la liste, et un jeu n'a pas de parrain.
+     */
+    public static function playersBringGames(Event $event): bool
+    {
+        foreach ($event->getPhases() as $phase) {
+            if (PhaseKind::Vote === $phase->getKind()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Le nom est-il libre ? Tous les statuts sont interrogés, pas seulement le
      * catalogue : c'est `uniq_game_game_name` qu'on devance, et elle ignore le
      * statut.
@@ -143,6 +160,10 @@ final readonly class AddGame
     {
         if ('' === $id) {
             return null;
+        }
+
+        if (!self::playersBringGames($event)) {
+            throw GameRefused::noSponsorWithoutVote();
         }
 
         foreach ($this->participants->lobby($event) as $candidate) {

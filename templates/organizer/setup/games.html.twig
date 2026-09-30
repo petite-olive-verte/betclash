@@ -1,0 +1,75 @@
+{% extends 'organizer/setup/_layout.html.twig' %}
+
+{% block lede %}Tu les ajoutes toi-même, ou tu laisses les joueurs proposer puis voter.{% endblock %}
+
+{% block step %}
+    <fieldset class="organizer-modes">
+        <legend class="visually-hidden">Qui fait le catalogue</legend>
+        {% for choice in modes %}
+            <label class="organizer-mode">
+                <input class="organizer-mode__radio" type="radio" name="games_mode" value="{{ choice.value }}"{{ choice == mode ? ' checked' }}>
+                <span class="organizer-mode__body">
+                    <span class="organizer-mode__title">{{ choice.label }}</span>
+                    <span class="organizer-muted">{{ choice.detail }}</span>
+                </span>
+            </label>
+        {% endfor %}
+    </fieldset>
+
+    <div class="organizer-page__head">
+        <h2 class="organizer-label">{{ icon('game') }}Déjà dans le catalogue · {{ games|length }}</h2>
+        <button class="button button--quiet organizer-inline" type="submit" name="action" value="game:olympiade">{{ icon('restart') }}Reprendre les jeux de l'Olympiade</button>
+    </div>
+
+    <ul class="organizer-games" role="list">
+        {% for entry in games %}
+            <li class="organizer-game">
+                <div class="organizer-game__top">
+                    <span class="organizer-game__name">{{ entry.name }}</span>
+                    <span class="organizer-faint tnum">~{{ entry.minutes }} min</span>
+                </div>
+                <span class="organizer-faint">{{ icon(entry.formatIcon, 14) }} {{ entry.formatLabel }} · {{ entry.material }}</span>
+                <button class="organizer-icon-button organizer-icon-button--danger organizer-game__retire" type="submit" name="action" value="game:retire:{{ entry.id.toRfc4122 }}">{{ icon('remove', 14) }}<span>Retirer</span><span class="visually-hidden"> « {{ entry.name }} »</span></button>
+            </li>
+        {% else %}
+            <li class="organizer-faint organizer-games__empty">Le catalogue est vide. Ajoute un jeu, ou reprends ceux de l'Olympiade.</li>
+        {% endfor %}
+    </ul>
+
+    <details class="organizer-add organizer-add--game"{{ submitted is defined and submitted.game is defined ? ' open' }}>
+        <summary class="organizer-add__summary">{{ icon('add') }}Ajouter un jeu</summary>
+        <div class="organizer-stack">
+            <div class="organizer-pair">
+                <label class="field">
+                    <span class="field__label">Nom</span>
+                    <input class="field__input" name="game[name]" value="{{ game.name }}" maxlength="60">
+                </label>
+                <div class="organizer-pair">
+                    <label class="field">
+                        <span class="field__label">Format</span>
+                        <select class="field__input" name="game[format]">
+                            {% for value, label in formats %}<option value="{{ value }}"{{ game.format == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span class="field__label">Minutes par manche</span>
+                        <input class="field__input tnum" name="game[duration]" value="{{ game.duration }}" inputmode="numeric">
+                    </label>
+                </div>
+            </div>
+            <label class="field">
+                <span class="field__label">Matériel</span>
+                <input class="field__input" name="game[material]" value="{{ game.material }}" placeholder="ex. Douze quilles numérotées">
+            </label>
+            <label class="field">
+                <span class="field__label">Règles</span>
+                <textarea class="field__input" name="game[rules]" rows="3">{{ game.rules }}</textarea>
+            </label>
+            <label class="field">
+                <span class="field__label">Pour gagner</span>
+                <input class="field__input" name="game[win]" value="{{ game.win }}" placeholder="ex. Exactement 50 points">
+            </label>
+            <button class="button button--quiet organizer-inline" type="submit" name="action" value="game:add">{{ icon('add') }}Ajouter ce jeu</button>
+        </div>
+    </details>
+{% endblock %}

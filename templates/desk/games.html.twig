@@ -120,8 +120,12 @@
             <details class="board-section add-game"{{ error or draft is not empty ? ' open' }}>
                 <summary class="button button--quiet add-game__open">{{ icon('add', 16) }} Ajouter un jeu</summary>
                 <p class="card__hint">
-                    Le parrain apporte le matériel et arbitre la règle. Il touche 10 jetons.
-                    Sans parrain, c'est un jeu de l'organisateur.
+                    {% if sponsored %}
+                        Le parrain apporte le matériel et arbitre la règle. Il touche {{ event.rules.betting.rewards.gameApproved }} jetons.
+                        Sans parrain, c'est un jeu de l'organisateur.
+                    {% else %}
+                        L'organisateur choisit la liste : un jeu n'a pas de parrain.
+                    {% endif %}
                 </p>
 
                 <form class="add-game__form" method="post" action="{{ path('desk_games_add', {code: event.joinCode}) }}">
@@ -133,6 +137,7 @@
                                value="{{ draft.name|default('') }}" required>
                     </label>
 
+                    {% if sponsored %}
                     <label class="field">
                         <span class="field__label">Le parrain</span>
                         <select class="field__input" name="sponsor">
@@ -150,6 +155,7 @@
                             {% endfor %}
                         </select>
                     </label>
+                    {% endif %}
 
                     <label class="field">
                         <span class="field__label">Le matériel</span>

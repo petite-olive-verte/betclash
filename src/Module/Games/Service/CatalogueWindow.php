@@ -58,7 +58,10 @@ final readonly class CatalogueWindow
 
     private function refusal(Event $event, GameFormat $format): ?GameRefused
     {
-        if (EventStatus::Open === $event->getStatus()) {
+        // Un brouillon se remplit dans l'assistant de l'organisateur (#173),
+        // une partie ouverte au desk : tant qu'elle n'est pas lancée, le
+        // catalogue bouge librement.
+        if (\in_array($event->getStatus(), [EventStatus::Draft, EventStatus::Open], true)) {
             return null;
         }
 

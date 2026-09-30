@@ -83,6 +83,30 @@ final readonly class EventRules
         return new self($this->duels, new TeamsConfig($size, $legsToWin, $points), $this->betting, $this->titles);
     }
 
+    /** Les mêmes règles, sans ce titre-là (#173). */
+    public function withoutTitle(string $title): self
+    {
+        return new self($this->duels, $this->teams, $this->betting, \array_values(\array_diff($this->titles, [$title])));
+    }
+
+    /**
+     * Les mêmes règles, avec ce titre révélé juste avant `$before` ; en
+     * dernier si `$before` n'est pas décerné (#173). Un titre déjà là ne
+     * bouge pas.
+     */
+    public function withTitle(string $title, string $before): self
+    {
+        if (\in_array($title, $this->titles, true)) {
+            return $this;
+        }
+
+        $titles = $this->titles;
+        $at = \array_search($before, $titles, true);
+        \array_splice($titles, false === $at ? \count($titles) : $at, 0, [$title]);
+
+        return new self($this->duels, $this->teams, $this->betting, $titles);
+    }
+
     /**
      * @param array<array-key, mixed> $data ce que `toArray()` a écrit
      *

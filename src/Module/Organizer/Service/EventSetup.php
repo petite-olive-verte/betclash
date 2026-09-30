@@ -13,6 +13,7 @@ use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Organizer\Domain\EventDetails;
 use App\Module\Organizer\Domain\Exception\InvalidSetup;
+use App\Module\Organizer\Domain\GamesMode;
 use App\Module\Organizer\Domain\PhasePlan;
 use App\Module\Organizer\Domain\Programme;
 use App\Module\Organizer\Domain\SetupStep;
@@ -31,6 +32,14 @@ use Symfony\Component\String\Slugger\SluggerInterface;
 final readonly class EventSetup
 {
     private const string VOTE_ON_ALL_GAMES = 'all_games';
+
+    /**
+     * Les clés de `Titles\Domain\TitleKey` que le mode des jeux touche, que
+     * ce module ne peut pas importer (doc/01-architecture.md §3.4).
+     */
+    private const string CREATOR_TITLE = 'best_creator';
+
+    private const string ABSOLUTE_CHAMPION_TITLE = 'absolute_champion';
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -102,6 +111,38 @@ final readonly class EventSetup
         $this->entityManager->flush();
     }
 
+    public function gamesModeOf(Event $event): GamesMode
+    {
+        return $this->programmeOf($event)->has(PhaseKind::Vote) ? GamesMode::Players : GamesMode::Organizer;
+    }
+
+    /**
+     * L'organisateur choisit qui fait le catalogue (#173). Sans vote, le
+     * programme perd sa phase de vote et les règles le titre de meilleur
+     * créateur ; avec, ils les retrouvent, le vote juste avant la cérémonie
+     * et le titre juste avant celui de champion absolu.
+     */
+    public function chooseGamesMode(Event $event, GamesMode $mode): void
+    {
+        $programme = $this->programmeOf($event);
+        $rules = $event->getRules();
+
+        // On remet toujours la partie d'aplomb, même sans changement de
+        // mode : un vote retiré à l'étape 2 laisse sinon un titre de
+        // créateur que personne ne pourra gagner.
+        if (GamesMode::Organizer === $mode) {
+            $rules = $rules->withoutTitle(self::CREATOR_TITLE);
+        } else {
+            $rules = $rules->withTitle(self::CREATOR_TITLE, self::ABSOLUTE_CHAMPION_TITLE);
+        }
+
+        if ((GamesMode::Players === $mode) !== $programme->has(PhaseKind::Vote)) {
+            $this->reshape($event, GamesMode::Organizer === $mode ? $programme->without(PhaseKind::Vote) : $programme->add(PhaseKind::Vote, $this->voteTimeBefore($programme)));
+        }
+
+        $this->changeRules($event, $rules);
+    }
+
     public function reach(Event $event, SetupStep $step): void
     {
         $event->reachSetupStep($step->value);
@@ -124,6 +165,12 @@ final readonly class EventSetup
             static fn (Phase $phase): PhasePlan => new PhasePlan($phase->getKind(), $phase->getLabel(), $phase->getStartsAt()),
             $event->getPhases()->toArray(),
         )));
+    }
+
+    /** Un vote remis au programme se tient une heure avant la cérémonie, si elle a une heure. */
+    private function voteTimeBefore(Programme $programme): ?\DateTimeImmutable
+    {
+        return \array_reverse($programme->phases)[0]->startsAt?->modify('-1 hour');
     }
 
     private function write(Event $event, Programme $programme): void
