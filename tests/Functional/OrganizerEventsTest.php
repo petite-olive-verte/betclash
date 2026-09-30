@@ -18,6 +18,7 @@ use App\Module\Core\Repository\UserRepository;
 use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\RestartEvent;
 use App\Tests\Support\StartsTheGame;
+use App\Tests\Support\UsesTheEditionRules;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -34,6 +35,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class OrganizerEventsTest extends WebTestCase
 {
     use StartsTheGame;
+    use UsesTheEditionRules;
 
     private KernelBrowser $client;
 
@@ -131,7 +133,7 @@ final class OrganizerEventsTest extends WebTestCase
     #[TestDox('Un brouillon se reprend')]
     public function testADraftIsResumed(): void
     {
-        $draft = new Event('Tournoi de Noël', '', 'tournoi-noel', 'Europe/Paris', new \DateTimeImmutable('2026-12-19 14:00'), null, JoinCode::random());
+        $draft = new Event('Tournoi de Noël', '', 'tournoi-noel', 'Europe/Paris', new \DateTimeImmutable('2026-12-19 14:00'), null, JoinCode::random(), self::theEditionRules());
         $draft->giveTo($this->camille);
         $this->entityManager()->persist($draft);
         $this->entityManager()->flush();

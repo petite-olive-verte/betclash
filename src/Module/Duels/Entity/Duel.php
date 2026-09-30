@@ -38,10 +38,9 @@ use Symfony\Component\Uid\Uuid;
  * et c'est de là que découle tout le reste : il ne marque aucun point, ne touche
  * aucun jeton, et n'entre pas au Buchholz de personne.
  *
- * `legs_to_win` est **copié** de la configuration à l'annonce : le duel garde
- * son format même si l'édition en change en cours de route. Son *barème*, lui,
- * se relit dans la configuration vivante au règlement (`Verdict::of()`) : on
- * change donc de format entre deux tours, jamais pendant (#134).
+ * `legs_to_win` est **copié** des règles de la partie à l'annonce. Son
+ * *barème*, lui, se relit dans ces mêmes règles au règlement (`Verdict::of()`,
+ * #171). Elles ne changent plus une fois la partie lancée (ADR-039).
  */
 #[ORM\Entity(repositoryClass: DuelRepository::class)]
 #[ORM\Table(name: 'duel_duel')]

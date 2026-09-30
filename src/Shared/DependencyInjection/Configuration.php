@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\DependencyInjection;
 
+use App\Shared\Config\Scale;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 
@@ -246,31 +247,6 @@ final class Configuration implements ConfigurationInterface
             return false;
         }
 
-        $expected = self::scoresFor($legsToWin);
-        $written = \array_keys($points);
-
-        \sort($expected);
-        \sort($written);
-
-        return $expected !== $written;
-    }
-
-    /**
-     * Les scores qu'un duel en $legsToWin manches gagnantes peut rendre, des
-     * deux côtés : le vainqueur en prend $legsToWin, le perdant de 0 à
-     * $legsToWin − 1.
-     *
-     * @return list<string>
-     */
-    private static function scoresFor(int $legsToWin): array
-    {
-        $scores = [];
-
-        for ($loser = 0; $loser < $legsToWin; ++$loser) {
-            $scores[] = \sprintf('%d-%d', $legsToWin, $loser);
-            $scores[] = \sprintf('%d-%d', $loser, $legsToWin);
-        }
-
-        return $scores;
+        return [] !== Scale::mismatches($legsToWin, $points);
     }
 }

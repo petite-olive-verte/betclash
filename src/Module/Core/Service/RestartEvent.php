@@ -90,6 +90,9 @@ final readonly class RestartEvent
             $event->getStartsAt(),
             $event->getEndsAt(),
             $code,
+            // La relance rejoue la même partie : elle en garde les règles, et
+            // non celles que `betclash.yaml` donnerait aujourd'hui (#171).
+            $event->getRules(),
         );
         $restart->open();
         $restart->restarts($event);

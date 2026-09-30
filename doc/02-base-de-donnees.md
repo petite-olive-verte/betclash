@@ -79,6 +79,7 @@ Pas de mot de passe ni de nom : on se connecte par lien magique, et le nom qu'on
 | status | enum `draft · open · running · finished · archived` | machine à états, voir [03-flow-partie.md](03-flow-partie.md) §1 |
 | starts_at, ends_at | timestamptz | |
 | timezone | varchar(40) | `Europe/Paris` |
+| rules | jsonb | les règles de la partie, aux clés de `betclash.yaml` : `duels`, `teams`, `betting`, `titles` (`EventRules`, #171). Figées au lancement |
 | settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
 | restarted_from_id | uuid FK → core_event nullable | La partie que celle-ci relance, s'il y en a une (#147). La relance **prend** le code de partie de l'archive, pour que téléphones, mur et desk gardent leur adresse : sans ce lien, le code neuf de l'archive ne serait lisible que le temps d'un affichage. `ON DELETE SET NULL` |
 | master_view | enum `lobby · round · duel · ranking · draft · match · ceremony` | Ce que l'écran maître projette. Posé depuis le desk ou par un moment du programme (ADR-020), porté par la partie : le vidéoprojecteur rallumé retrouve son réglage |

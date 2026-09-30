@@ -13,6 +13,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
@@ -23,6 +24,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class LedgerEntryTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox("Un mouvement de zéro jeton n'a rien à écrire")]
     public function testAZeroTokenMovementHasNothingToWrite(): void
     {
@@ -174,6 +177,7 @@ final class LedgerEntryTest extends TestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::fromString('ABC234'),
+            self::theEditionRules(),
         );
     }
 

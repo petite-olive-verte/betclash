@@ -126,7 +126,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     {
         $this->plays('Équipe Alice', 'Équipe Alice', 'Équipe Alice');
 
-        $reward = self::getContainer()->get(BetclashConfig::class)->betting->rewards->teamMatchWon;
+        $reward = self::getContainer()->get(BetclashConfig::class)->defaultRules->betting->rewards->teamMatchWon;
 
         // Le capitaine est membre de sa propre équipe : il est du nombre.
         self::assertSame($reward, $this->rewardOf('Alice'));
@@ -145,7 +145,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
         $verdict = SpyBus::of(TeamMatchSettled::class)[0];
         self::getContainer()->get(MessageBusInterface::class)->dispatch($verdict);
 
-        $reward = self::getContainer()->get(BetclashConfig::class)->betting->rewards->teamMatchWon;
+        $reward = self::getContainer()->get(BetclashConfig::class)->defaultRules->betting->rewards->teamMatchWon;
 
         self::assertSame($reward, $this->rewardOf('Alice'));
         self::assertCount(2, $this->rewardEntries());

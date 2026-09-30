@@ -16,6 +16,7 @@ use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Domain\Exception\InvalidDuel;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -30,6 +31,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class DuelTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     /** Les deux joueurs du duel courant, gardés sous la main par `duel()`. */
     private Participant $alice;
 
@@ -281,7 +284,7 @@ final class DuelTest extends TestCase
 
     private function round(): Round
     {
-        $event = new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable('2026-10-10'), new \DateTimeImmutable('2026-10-11'), JoinCode::fromString('KLMNPQ'));
+        $event = new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable('2026-10-10'), new \DateTimeImmutable('2026-10-11'), JoinCode::fromString('KLMNPQ'), self::theEditionRules());
         $phase = new Phase($event, 1, PhaseKind::Duels, 'Duels');
 
         return Round::published($event, $phase, 1, Uuid::v7());
