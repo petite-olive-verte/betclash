@@ -1,0 +1,50 @@
+{% extends 'organizer/setup/_layout.html.twig' %}
+
+{% set error_in_field = error and values.name is empty %}
+
+{% block lede %}Un nom et des dates. Il s'affiche dans le design de BetClash, sans couleur ni police à lui.{% endblock %}
+
+{% block step %}
+    <div class="organizer-columns" {{ stimulus_controller('header-preview') }}>
+        <div class="organizer-stack">
+            <label class="field{{ error and values.name is empty ? ' field--rejected' }}">
+                <span class="field__label">Nom de l'évènement</span>
+                <input class="field__input" name="name" value="{{ values.name }}" maxlength="{{ limits.name }}" required
+                       placeholder="ex. Olympiade de l'adresse" {{ stimulus_target('header-preview', 'name') }}
+                       data-action="input->header-preview#update">
+                {% if error and values.name is empty %}<span class="field__error">{{ error }}</span>{% endif %}
+            </label>
+            <label class="field">
+                <span class="field__label">Sous-titre <span class="organizer-faint">· facultatif</span></span>
+                <input class="field__input" name="subtitle" value="{{ values.subtitle }}" maxlength="{{ limits.subtitle }}"
+                       placeholder="ex. Édition 2" {{ stimulus_target('header-preview', 'subtitle') }}
+                       data-action="input->header-preview#update">
+            </label>
+            <div class="organizer-pair">
+                <label class="field">
+                    <span class="field__label">Début</span>
+                    <input class="field__input" type="datetime-local" name="starts_at" value="{{ values.starts_at }}" required>
+                </label>
+                <label class="field">
+                    <span class="field__label">Fin</span>
+                    <input class="field__input" type="datetime-local" name="ends_at" value="{{ values.ends_at }}" required>
+                </label>
+            </div>
+            <label class="field">
+                <span class="field__label">Lieu <span class="organizer-faint">· facultatif</span></span>
+                <input class="field__input" name="venue" value="{{ values.venue }}" maxlength="{{ limits.venue }}" placeholder="ex. Le jardin de Malo">
+            </label>
+        </div>
+
+        <aside class="organizer-stack">
+            <p class="field__label">Aperçu · en-tête côté joueur</p>
+            <div class="organizer-preview">
+                <header class="header">
+                    <p class="header__brand">BetClash</p>
+                    <p class="header__title" {{ stimulus_target('header-preview', 'title') }}>{{ values.name ?: 'Ton évènement' }}</p>
+                    <p class="header__meta" {{ stimulus_target('header-preview', 'meta') }}>{{ values.subtitle }}</p>
+                </header>
+            </div>
+        </aside>
+    </div>
+{% endblock %}

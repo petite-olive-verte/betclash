@@ -1,0 +1,53 @@
+{#- Le cadre de l'assistant (#172) : les six étapes à gauche, l'étape en
+    cours à droite, « Retour » et « Continuer » en bas. Une étape faite se
+    reprend d'un clic ; celles qui n'ont pas encore d'écran restent grises. -#}
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}{{ step.label }} · {{ event ? event.name : 'Nouvel évènement' }} · BetClash{% endblock %}
+
+{% block main %}
+    <div class="organizer-setup">
+        <nav class="organizer-steps" aria-label="Étapes de l'assistant">
+            <p class="organizer-label">{{ event ? event.name : 'Nouvel évènement' }}</p>
+            <ol class="organizer-steps__list" role="list">
+                {% for s in steps %}
+                    {% set done = event and s.value < event.setupStep and s != step %}
+                    {% set reachable = event and s.isOpen and s.value <= event.setupStep %}
+                    <li class="organizer-step{{ s == step ? ' organizer-step--current' }}{{ done ? ' organizer-step--done' }}">
+                        {% if reachable and s != step %}
+                            <a class="organizer-step__link" href="{{ path('organizer_setup', {code: event.joinCode.value, step: s.slug}) }}">
+                        {% else %}
+                            <span class="organizer-step__link"{% if s == step %} aria-current="step"{% endif %}>
+                        {% endif %}
+                            <span class="organizer-step__mark tnum">{% if done %}{{ icon('check', 14) }}{% else %}{{ s.value }}{% endif %}</span>
+                            <span>{{ s.label }}</span>
+                        {% if reachable and s != step %}</a>{% else %}</span>{% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+            {% if event %}<p class="organizer-faint organizer-steps__saved">Brouillon enregistré</p>{% endif %}
+        </nav>
+
+        <form class="organizer-step-form" method="post" novalidate>
+            <header class="organizer-step-form__head">
+                <p class="organizer-muted">Étape {{ step.value }} / {{ steps|length }}</p>
+                <h1 class="organizer-page__title">{{ step.label }}</h1>
+                <p class="organizer-muted">{% block lede %}{% endblock %}</p>
+            </header>
+
+            {% if error and not (error_in_field ?? false) %}<p class="organizer-error" role="alert">{{ icon('alert') }}{{ error }}</p>{% endif %}
+
+            {% block step %}{% endblock %}
+
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_setup') }}">
+            <footer class="organizer-step-form__foot">
+                {% if event and step.previous %}
+                    <a class="button button--quiet" href="{{ path('organizer_setup', {code: event.joinCode.value, step: step.previous.slug}) }}">Retour</a>
+                {% else %}
+                    <a class="button button--quiet" href="{{ path('organizer_events') }}">Annuler</a>
+                {% endif %}
+                <button class="button" type="submit">Continuer</button>
+            </footer>
+        </form>
+    </div>
+{% endblock %}

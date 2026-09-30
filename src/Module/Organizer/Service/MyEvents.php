@@ -10,6 +10,7 @@ use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Organizer\Domain\EventDates;
+use App\Module\Organizer\Domain\SetupStep;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 
 /**
@@ -37,14 +38,38 @@ final readonly class MyEvents
         $players = self::players(\count($this->participants->players($event)));
         $dates = EventDates::describe($event->getStartsAt(), $event->getEndsAt(), $event->getTimezone());
 
+        if (EventStatus::Draft === $event->getStatus()) {
+            return new EventCard(
+                $event->getJoinCode()->value,
+                $event->getName(),
+                'Brouillon',
+                EventCard::TONE_DRAFT,
+                $dates,
+                \sprintf('Étape %d / %d', $event->getSetupStep(), \count(SetupStep::cases())),
+                'Reprendre',
+                self::resumeAt($event)->slug(),
+            );
+        }
+
         [$state, $tone, $meta, $action] = match (true) {
-            EventStatus::Draft === $event->getStatus() => ['Brouillon', EventCard::TONE_DRAFT, 'À terminer', 'Reprendre'],
             $event->isOver() => ['Terminé', EventCard::TONE_OVER, $players.$this->champion($event), 'Voir les résultats'],
             $event->isRunning() => ['En cours', EventCard::TONE_RUNNING, $players.' · '.($event->getActivePhase()?->getLabel() ?? 'entre deux phases'), 'Gérer'],
             default => ['Lobby ouvert', EventCard::TONE_OPEN, $players.' · lobby ouvert', 'Gérer'],
         };
 
         return new EventCard($event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action);
+    }
+
+    /** L'étape atteinte, ou la dernière qui a déjà son écran. */
+    private static function resumeAt(Event $event): SetupStep
+    {
+        $step = SetupStep::tryFrom($event->getSetupStep()) ?? SetupStep::Event;
+
+        while (!$step->isOpen()) {
+            $step = $step->previous() ?? SetupStep::Event;
+        }
+
+        return $step;
     }
 
     /**

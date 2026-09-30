@@ -67,6 +67,17 @@ class Event
     #[ORM\Column(length: 40)]
     private string $timezone;
 
+    /** Le lieu, facultatif : « Le jardin de Malo » (#172). */
+    #[ORM\Column(length: 80, nullable: true)]
+    private ?string $venue = null;
+
+    /**
+     * L'étape de l'assistant de création que l'organisateur a atteinte, de 1
+     * à 6 (#172). « Reprendre » y ramène un brouillon.
+     */
+    #[ORM\Column(name: 'setup_step', type: Types::SMALLINT, options: ['default' => 1])]
+    private int $setupStep = 1;
+
     /**
      * Les règles de cette partie (#171), telles que `EventRules::toArray()`
      * les écrit : barèmes, manches, jetons, plafond, titres. Elles se lisent
@@ -261,6 +272,35 @@ class Event
 
         $this->rules = $rules->toArray();
         $this->readRules = $rules;
+    }
+
+    public function getVenue(): ?string
+    {
+        return $this->venue;
+    }
+
+    /**
+     * L'organisateur renomme sa partie ou la déplace (#172). Le slug ne
+     * suit pas : c'est une adresse, et elle a pu circuler.
+     */
+    public function describe(string $name, string $edition, ?string $venue, \DateTimeImmutable $startsAt, \DateTimeImmutable $endsAt): void
+    {
+        $this->name = $name;
+        $this->edition = $edition;
+        $this->venue = $venue;
+        $this->startsAt = $startsAt;
+        $this->endsAt = $endsAt;
+    }
+
+    public function getSetupStep(): int
+    {
+        return $this->setupStep;
+    }
+
+    /** L'assistant est allé jusque-là ; revenir en arrière ne l'oublie pas. */
+    public function reachSetupStep(int $step): void
+    {
+        $this->setupStep = \max($this->setupStep, $step);
     }
 
     public function getStartsAt(): \DateTimeImmutable

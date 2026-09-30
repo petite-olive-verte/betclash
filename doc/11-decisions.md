@@ -517,6 +517,28 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-041 — L'assistant de création écrit un brouillon, et ne règle que ce que le jeu sait faire
+
+**Contexte.** La maquette « Organisateur Web » dessine un assistant en six étapes (#172 à #175). Plusieurs de ses réglages ne correspondent plus à ce que le jeu fait : un nombre de terrains, un nombre de tours, des capitaines tirés du classement, un round robin d'équipes, un barème au meilleur des trois.
+
+**Décision.** (#172)
+
+1. **Le brouillon naît au premier « Continuer ».** Il est en `draft`, à son organisateur, avec un code de partie, les règles par défaut (ADR-039) et le programme de l'Olympiade calé sur ses dates. `core_event.setup_step` retient l'étape atteinte.
+2. **On ne règle que ce qui agit.**
+   - Pas de nombre de terrains : les duels d'un tour passent l'un après l'autre.
+   - Pas de nombre de tours : un tour, c'est un jeu (#99, #133).
+   - Pas de réglage du draft : il se fait à voix haute (ADR-015).
+   - Les matchs d'équipe tournent comme les duels (#148).
+   - Ce qui se règle : les manches gagnantes des duels et des matchs, la taille des équipes, les barèmes (celui des matchs aussi, quand le programme en compte), les jetons et le plafond.
+   - Les manches gagnantes valent pour toute la partie et non pour une phase : deux phases de duels jouent au même format, puisque les règles portent un seul barème de duel (ADR-039).
+3. **Changer le nombre de manches redonne le barème par défaut de ce format** (`Scale::byDefault`) : 4 points pour une victoire sans perdre une manche, 3 pour les autres, 1 au perdant qui en a pris une, 0 sinon. À trois manches, c'est celui de `betclash.yaml`.
+4. **Le programme se remplace d'un bloc.** Aucune phase n'a servi avant le lancement, donc rien ne dépend d'elles. La cérémonie reste dernière et ne se retire pas. Les phases montent et descendent par des boutons, sans glisser-déposer.
+5. **Tout se modifie tant que personne n'est entré dans la partie**, comme ses règles (ADR-039). C'est plus étroit que « tant que la partie n'est pas lancée », la formulation de l'issue : une cagnotte déjà créditée ne se change plus. Au-delà, l'assistant renvoie à la fiche de la partie, et un envoi de formulaire n'y change rien.
+
+**Conséquences.** Les étapes 4 à 6 arrivent avec #173 à #175. D'ici là, « Continuer » à l'étape 3 rend la fiche. Postgres range les clés d'un `jsonb` à sa façon : un barème relu repasse par `Scale::inReadingOrder()` pour garder son ordre de lecture.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

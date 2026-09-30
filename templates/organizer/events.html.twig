@@ -26,7 +26,7 @@
                         <h2 class="organizer-card__name">{{ card.name }}</h2>
                         <p class="organizer-card__dates">{{ card.dates }}</p>
                         <p class="organizer-card__meta tnum">{{ card.meta }}</p>
-                        <a class="organizer-card__action" href="{{ path('organizer_event', {code: card.code}) }}">{{ card.action }}{{ icon('more', 16) }}</a>
+                        <a class="organizer-card__action" href="{{ card.resumeStep ? path('organizer_setup', {code: card.code, step: card.resumeStep}) : path('organizer_event', {code: card.code}) }}">{{ card.action }}{{ icon('more', 16) }}</a>
                     </li>
                 {% endfor %}
             </ul>
