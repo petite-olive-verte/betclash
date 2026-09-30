@@ -86,7 +86,7 @@ final class DeskDirectionTest extends WebTestCase
         $this->client->request('GET', $this->direction());
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.list__empty', 'n\'est pas lancée');
+        self::assertSelectorTextContains('.phase-card__title', 'n\'est pas lancée');
         self::assertSelectorExists('a:contains("Lancer la partie")');
     }
 
@@ -247,7 +247,7 @@ final class DeskDirectionTest extends WebTestCase
         // Il n'a plus de formulaire d'annulation : le desk ne propose pas ce
         // qu'il devra refuser (MVP-26 le fera en console).
         self::assertSelectorNotExists('input[value="'.$duel->getId()->toRfc4122().'"]');
-        self::assertSelectorExists('form.card');
+        self::assertSelectorExists('form.dispute__form');
     }
 
     /**

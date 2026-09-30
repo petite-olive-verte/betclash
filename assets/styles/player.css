@@ -603,7 +603,15 @@
 .pinned__value{margin-left:auto; font-weight:800}
 .pinned__empty{color:var(--text-muted); line-height:var(--lh-normal)}
 
+/* Un classement large défile seul, à l'horizontale : la page, elle, ne
+   déborde jamais d'un écran de téléphone (#163). */
+.table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch}
 .ranking{width:100%; border-collapse:collapse; font-size:var(--text-sm)}
+.ranking th, .ranking td{white-space:nowrap}
+/* Un classement vide n'a pas de colonnes à montrer : sa phrase seule, qui
+   revient à la ligne. */
+.ranking:has(.ranking__empty) thead{display:none}
+.ranking__empty td{white-space:normal}
 .ranking th, .ranking td{padding:var(--sp-2) var(--sp-2); text-align:left}
 .ranking thead th{
   font-size:var(--text-micro);

@@ -11,10 +11,9 @@
        bloc s'affiche — proposer une composition sans équipe où affecter
        n'aurait rien à montrer. #}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">Les équipes</h1>
-            <p class="header__meta">Le draft se dit à voix haute. Tu l'enregistres ici.</p>
+            <p class="header__meta">Le draft se dit à voix haute, il s'enregistre ici.</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
@@ -31,40 +30,32 @@
             </section>
         {% elseif teams is empty %}
             <section class="board-section">
-                <h2 class="card__eyebrow">La taille des équipes</h2>
-                <p class="card__note">
-                    Choisis combien de joueurs par équipe. Le nombre d'équipes s'en déduit
-                    des {{ roster }} joueurs présents ; quand ça ne tombe pas juste, une équipe
-                    en compte moins que les autres.
-                </p>
+                <h2 class="card__eyebrow">Joueurs par équipe</h2>
 
-                <form class="row" method="get" action="{{ path('desk_teams', {code: event.joinCode}) }}">
-                    <label class="field">
-                        <span class="field__label">Joueurs par équipe</span>
-                        <select class="field__input" name="size">
-                            {% for choice in sizeChoices %}
-                                <option value="{{ choice }}" {{ choice == size ? 'selected' }}>{{ choice }}</option>
-                            {% endfor %}
-                        </select>
-                    </label>
-                    <button class="button button--quiet" type="submit">Recalculer</button>
-                </form>
+                {# Un interrupteur plutôt qu'une liste et un bouton : chaque
+                   taille est un lien, la page se recalcule sur-le-champ
+                   (#163). Le nombre d'équipes se déduit des joueurs présents ;
+                   quand ça ne tombe pas juste, une équipe en compte moins. #}
+                <nav class="seg" aria-label="Joueurs par équipe">
+                    {% for choice in sizeChoices %}
+                        <a class="seg__choice{{ choice == size ? ' seg__choice--on' }}"
+                           href="{{ path('desk_teams', {code: event.joinCode, size: choice}) }}"
+                           {%- if choice == size %} aria-current="true"{% endif %}>{{ choice }}</a>
+                    {% endfor %}
+                </nav>
 
                 {# Ce que la taille coûte au dimanche : les matchs d'un tour, et
                    le repos quand le nombre d'équipes est impair. Le nombre de
                    tours vient du catalogue d'équipe, pas de la taille (#148). #}
-                <p class="card__note">
-                    {{ slots }} équipes, donc {{ matchesPerRound }} match{{ matchesPerRound > 1 ? 's' }} par tour du dimanche
+                <p class="desk-stat">
+                    {{ roster }} joueurs présents → <strong>{{ slots }} équipes</strong>, donc {{ matchesPerRound }} match{{ matchesPerRound > 1 ? 's' }} par tour du dimanche
                     {{- slots is odd ? ', et une équipe au repos à chaque tour' }}.
                 </p>
             </section>
 
             <section class="board-section">
                 <h2 class="card__eyebrow">Les capitaines</h2>
-                <p class="card__note">
-                    Proposés depuis le classement des duels, du premier au dernier.
-                    Corrige ce qu'il faut : rien n'est écrit tant que tu n'as pas validé.
-                </p>
+                <p class="desk-stat">Proposés depuis le classement des duels. Rien n'est écrit avant « Former ».</p>
 
                 <form method="post" action="{{ path('desk_teams_create', {code: event.joinCode}) }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
@@ -91,9 +82,7 @@
         {% else %}
             <section class="board-section">
                 <h2 class="card__eyebrow">La composition</h2>
-                <p class="card__note">
-                    {{ unassigned }} joueur{{ unassigned > 1 ? 's' }} encore sans équipe.
-                </p>
+                <p class="desk-stat">{{ unassigned }} joueur{{ unassigned > 1 ? 's' }} encore sans équipe.</p>
 
                 <div class="list">
                     {% for player in players %}
@@ -107,7 +96,7 @@
                                     <option value="{{ team.id }}" {{ teamOf[player.id] == team.id ? 'selected' }}>{{ team.name }}</option>
                                 {% endfor %}
                             </select>
-                            <button class="button button--quiet" type="submit">Affecter {{ player.nickname }}</button>
+                            <button class="pill" type="submit">Affecter<span class="visually-hidden"> {{ player.nickname }}</span></button>
                         </form>
                     {% else %}
                         <p class="list__empty">Aucun joueur actif : personne à répartir.</p>

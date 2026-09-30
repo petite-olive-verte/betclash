@@ -12,8 +12,7 @@
     <main class="screen">
         <a class="market__back" href="{{ back }}">‹ Renoncer</a>
 
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">{{ title }}</h1>
         </header>
 
@@ -42,7 +41,7 @@
                 </label>
             {% endif %}
 
-            <button class="button" type="submit">{{ button }}</button>
+            <button class="button{{ danger|default(false) ? ' button--danger' }}" type="submit">{{ button }}</button>
         </form>
 
         <a class="button button--quiet" href="{{ back }}">Revenir</a>

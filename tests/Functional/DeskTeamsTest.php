@@ -117,17 +117,17 @@ final class DeskTeamsTest extends WebTestCase
     public function testTheScreenAnnouncesWhatTheChosenSizeWillCostOnSunday(): void
     {
         $crawler = $this->client->request('GET', $this->teams().'?size=2');
-        $notes = $crawler->filter('.card__note')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
+        $notes = $crawler->filter('.desk-stat')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
 
         // Trois équipes : un match par tour, et une équipe qui se repose à
         // chaque tour. Le nombre de tours vient du catalogue d'équipe, pas de
         // la taille (#148).
-        self::assertContains('3 équipes, donc 1 match par tour du dimanche, et une équipe au repos à chaque tour.', $notes);
+        self::assertStringContainsString('3 équipes, donc 1 match par tour du dimanche, et une équipe au repos à chaque tour.', \implode(' ', $notes));
 
         $crawler = $this->client->request('GET', $this->teams().'?size=4');
-        $notes = $crawler->filter('.card__note')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
+        $notes = $crawler->filter('.desk-stat')->each(static fn ($note): string => \preg_replace('/\s+/u', ' ', \trim($note->text())) ?? '');
 
-        self::assertContains('2 équipes, donc 1 match par tour du dimanche.', $notes);
+        self::assertStringContainsString('2 équipes, donc 1 match par tour du dimanche.', \implode(' ', $notes));
     }
 
     #[TestDox('Une taille qui ne laisserait qu\'une équipe est ramenée à deux équipes')]
@@ -273,7 +273,7 @@ final class DeskTeamsTest extends WebTestCase
         self::assertSame('Équipe Alice', $this->teamOf('Eva'));
 
         $this->client->request('GET', $this->teams());
-        self::assertSelectorTextContains('.card__note', '3 joueurs encore sans équipe');
+        self::assertSelectorTextContains('.desk-stat', '3 joueurs encore sans équipe');
     }
 
     #[TestDox('Réaffecter un joueur le déplace, sans qu\'il faille le retirer d\'abord')]

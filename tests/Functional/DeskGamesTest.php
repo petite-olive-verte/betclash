@@ -162,13 +162,13 @@ final class DeskGamesTest extends WebTestCase
         // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`, tous
         // jouables en duel. Un jeu donne un tour, donc huit tours : le catalogue
         // borne les jeux, et donc les tours (#133).
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
+        self::assertSelectorTextContains('.desk-stat', '8 jeux en duel, donc 8 tours');
         // Trois joueurs plus Olive font quatre, donc deux duels par tour. Les
         // quatre joueurs, pas les cinq participants : c'est le même effectif
         // des deux côtés de la phrase, sinon elle ne se referme pas.
-        self::assertSelectorTextContains('.card__note', '2 duels par tour à 4 joueurs');
+        self::assertSelectorTextContains('.desk-stat', '2 duels par tour à 4 joueurs');
         // Effectif pair : personne n'a de joker, la phrase n'en parle pas.
-        self::assertSelectorTextNotContains('.card__note', 'joker');
+        self::assertSelectorTextNotContains('.desk-stat', 'joker');
     }
 
     #[TestDox('À effectif impair, les compteurs comptent le duel joker avec les autres')]
@@ -183,8 +183,8 @@ final class DeskGamesTest extends WebTestCase
 
         $this->client->request('GET', $this->games());
 
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
-        self::assertSelectorTextContains('.card__note', '3 duels par tour, dont un duel joker, à 5 joueurs');
+        self::assertSelectorTextContains('.desk-stat', '8 jeux en duel, donc 8 tours');
+        self::assertSelectorTextContains('.desk-stat', '3 duels par tour, dont un duel joker, à 5 joueurs');
     }
 
     #[TestDox('Le desk des tours mène aux jeux')]
