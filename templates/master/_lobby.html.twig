@@ -1,7 +1,11 @@
 {# Registre « moment » : fond saturé, une seule information à la fois,
    lisible du fond de la salle (doc/15-maquettes.md §3). Artboards
    « Maître · Lobby nominal » et « Maître · Lobby vide ». #}
-<main class="master">
+{#- Le registre « moment » est sombre dans les deux modes : c'est un champ
+    violet plein écran, et les maquettes ne le dessinent que comme ça. Le
+    `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
+    soit le mode du `<body>`. -#}
+<main class="master" data-theme="dark">
     <p class="master__brand">BetClash</p>
 
     <div class="invitation">

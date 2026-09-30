@@ -78,9 +78,8 @@ ressemblent à des doublons inutiles.
 - `font-variant-numeric: tabular-nums` (classe `.tnum`) sur **toute** valeur qui bouge :
   cote, solde, chrono. Sinon les chiffres sautent.
 - **Anton** en capitales pour tout titre, cote héroïque, révélation. **Inter** partout ailleurs.
-- Boutons en **pilule**, primaire plein or. Texte quasi noir en sombre ; en clair l'or
-  est un ambre sombre — il le faut pour porter du texte ailleurs — et le texte posé
-  dessus repasse en clair (#139). Appui = `scale(.97)`.
+- Boutons en **pilule**, primaire plein or, texte quasi noir `#181205` — dans les deux
+  modes : l'or ne change pas en clair. Appui = `scale(.97)`.
 - Cartes : `--surface`, bordure 1 px `--line`, radius 14 px, `--shadow-card`.
   **Jamais** de barre d'accent colorée à gauche.
 - Icônes = **emoji natif** (🎯 duels · ⚔️ matchs d'équipe · 👥 équipes · 🎲 paris · 🏅🏆

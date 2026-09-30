@@ -1,4 +1,7 @@
-:root{
+/* `[data-theme="dark"]` à côté de `:root` : un élément peut reprendre la
+   palette sombre au milieu d'un écran clair — le registre « moment » du mur,
+   sombre dans les deux modes. */
+:root, [data-theme="dark"]{
   /* ---- base neutrals (from règlement page) ---- */
   --bg:#0b0d12;
   --surface:#141821;
@@ -45,21 +48,25 @@
   --rank-1:#f5c542;
   --rank-2:#c8ccd8;
   --rank-3:#d98a4e;
+
+  /* ---- encres de texte — un chiffre posé sur une carte. Elles viennent de
+     l'en-tête des trois maquettes (design/*.dc.html), pas du design system :
+     c'est par elles que le mode clair garde ses rôles lisibles sans toucher
+     à l'or, au jeton ni aux rangs, qui restent ceux du design system. ---- */
+  --ink-jeton:#5fe0a2;
+  --ink-terrain:#8ab8f0;
+  --ink-loss:#f08b8b;
+  --ink-rank-1:#ffe08a;
+  --ink-rank-3:#e8a86f;
 }
 
 /* ---- mode clair — servi le jour sur tous les écrans, et sur choix du joueur
-   depuis sa page Moi (#139). Il ne l'était sur aucun avant : la décision de
-   l'organisateur du 28 septembre 2026 remplace « joueur clair, maître
-   sombre » du design brief §5.6.
-
-   Les neutres ne suffisent pas. Les tokens de rôle portent du **texte** un peu
-   partout — l'or sur les cotes et les onglets, le jeton sur les soldes, les
-   rangs sur les podiums — et leurs valeurs sombres tombent sous 2:1 sur une
-   surface claire. Chaque encre ci-dessous est calculée pour tenir **4,5:1 sur
-   `--surface-2`**, la carte la plus sombre du mode clair ; la valeur mesurée
-   est en commentaire. Ce sont les mêmes rôles, pas de nouveaux tokens : le
-   design brief §4 interdit d'en inventer, pas de donner à la palette claire
-   ses propres valeurs — elle le faisait déjà pour `--gold-wash`. ---- */
+   depuis sa page Moi (#139). Ce bloc est celui du design system, à l'octet
+   près : il ne redéfinit que les neutres et les voiles. L'or, le jeton, les
+   cotes et les rangs gardent leur valeur — le bouton or reste or, avec son
+   texte quasi noir. Un chiffre qui doit se lire sur une carte claire prend une
+   encre `--ink-*`, comme dans les maquettes. Le mur, qui n'a pas d'artboard
+   clair, redéfinit les siennes dans `master.css`. ---- */
 [data-theme="light"]{
   --bg:#ffffff;
   --surface:#f7f6f2;
@@ -69,63 +76,15 @@
   --line-strong:#cdc7b6;
   --text:#14161c;
   --text-muted:#5b5748;
-  /* La valeur du design system, #8b8674, plafonne à 3,08:1 sur la carte la
-     plus sombre : elle n'avait jamais été servie, et elle ne tient pas un
-     texte de second plan — encore moins lu à 3 m au mur (#139). */
-  --text-faint:#6f6a58;      /* 4,58 */
-
-  /* L'or reste de l'or : c'est sa valeur qui change, pas son rôle. Il sert
-     aussi de fond au bouton primaire et à l'onglet actif du desk — ces deux
-     règles-là reprennent une encre claire dans leur propre feuille. */
-  --gold:#8a6200;            /* 4,64 */
-  --gold-strong:#7a5600;     /* 5,62 — c'est le survol d'un lien */
+  --text-faint:#8b8674;
   --gold-wash:rgba(196,145,10,.1);
-  --gold-line:rgba(138,98,0,.45);
+  --jeton-wash:rgba(43,182,163,.1);
+  --error-wash:rgba(239,67,96,.09);
+  --info-wash:rgba(90,169,255,.1);
 
-  --jeton:#0f6e49;           /* 5,30 */
-  /* Le RVB du jeton, et non celui de `--success` : un solde n'est pas une
-     validation, et doc/15-maquettes.md §3 en fait une règle non négociable.
-     La palette claire portait l'autre, sans que ça se voie — elle n'avait
-     jamais été servie. */
-  --jeton-wash:rgba(15,110,73,.1);
-  --market-up:#10794f;       /* 4,59 */
-  --success:#10766a;         /* 4,65 */
-  /* Le RVB de l'encre claire, et non celui de la sombre : le bloc clair ne
-     redéfinissait pas ce voile, qui gardait donc le turquoise du mode sombre
-     pendant que `--success` passait au vert-de-gris. Même règle non négociable
-     que pour `--jeton-wash` (doc/15-maquettes.md §3). */
-  --success-wash:rgba(16,118,106,.1);
-  /* Un orange brûlé, et non le cramoisi de l'erreur : une cote qui baisse
-     n'est pas une faute. Il ne sert qu'en gros caractères, et le brief §4
-     exige déjà qu'il vienne avec sa flèche. */
-  --market-down:#b8561f;     /* 4,05 sur --surface-2, 4,44 sur --surface */
-  --error:#a81a2e;           /* 6,22 */
-  --error-wash:rgba(168,26,46,.09);
-  --info:#1b62c4;            /* 4,94 */
-  --info-wash:rgba(27,98,196,.1);
-
-  /* Le registre « moment » : un champ violet plein écran, et non un fond
-     neutre — le brief §3 définit le registre par son champ, et un mur blanc
-     cesserait d'en être un.
-     Son stop le plus sombre est calé sur la clarté de `--surface-2` (L 0,80
-     contre 0,84), et ce n'est pas un détail : les vues du mur peignent leur
-     texte avec les encres ordinaires — `--text`, `--gold`, `--jeton` — qui
-     sont calibrées pour les cartes. Un champ plus profond leur ferait perdre
-     leur calibrage sans que rien ne le dise, et c'est un écran lu à 3 m. En
-     clair, le registre garde donc sa teinte et son échelle, et troque de la
-     profondeur contre de la lisibilité. Dessiné ici faute de maquette claire
-     — voir le commentaire de l'issue. */
-  --moment-bg:#f8f4fd;
-  --moment-bg-2:#ece4f7;
-  --moment-gold:#6e4b00;     /* 6,37 sur le stop le plus sombre du champ */
-
-  --rank-1:#7d5d00;          /* 5,16 */
-  --rank-2:#5f6475;          /* 4,98 */
-  --rank-3:#8a5121;          /* 5,41 */
-
-  --moment-ink:#23103a;      /* 14,09 sur le stop le plus sombre du champ */
-  --moment-ring:rgba(35,16,58,.2);
-  --moment-ring-strong:rgba(35,16,58,.28);
-  --moment-rule:rgba(35,16,58,.12);
-  --moment-veil:rgba(255,255,255,.45);
+  --ink-jeton:#17855a;
+  --ink-terrain:#2f6fb8;
+  --ink-loss:#c04848;
+  --ink-rank-1:#a67c00;
+  --ink-rank-3:#a8642a;
 }
