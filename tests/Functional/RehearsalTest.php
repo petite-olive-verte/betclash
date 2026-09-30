@@ -142,7 +142,8 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('La partie n\'est pas lancée', $crawler->filter('.screen')->text());
 
-        $this->client->submitForm('Lancer la partie');
+        $this->client->clickLink('Lancer la partie');
+        $this->client->submitForm('Confirmer le lancement');
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
@@ -321,7 +322,8 @@ final class RehearsalTest extends WebTestCase
         self::assertStringContainsString('3 rencontres non jouées', $hint);
         self::assertStringContainsString('3 marchés remboursés', $hint);
 
-        $this->client->submitForm('Passer à la phase suivante');
+        $this->client->clickLink('Passer à la phase suivante');
+        $this->client->submitForm('Confirmer le passage');
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
@@ -1097,7 +1099,8 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $this->client->submitForm('Passer à la phase suivante');
+        $this->client->clickLink('Passer à la phase suivante');
+        $this->client->submitForm('Confirmer le passage');
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
@@ -1195,7 +1198,9 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $crawler = $this->client->submitForm('Nouveau lien pour '.$nickname);
+        $this->client->clickLink('Nouveau lien pour '.$nickname);
+        $this->client->submitForm('Confirmer le nouveau lien');
+        $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
 

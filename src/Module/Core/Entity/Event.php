@@ -6,6 +6,7 @@ namespace App\Module\Core\Entity;
 
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidPhase;
+use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Domain\Theme;
@@ -26,9 +27,13 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Table(name: 'core_event')]
 #[ORM\UniqueConstraint(name: 'uniq_core_event_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_core_event_join_code', columns: ['join_code'])]
+#[ORM\Index(name: 'idx_core_event_restarted_from', columns: ['restarted_from_id'])]
 #[ORM\HasLifecycleCallbacks]
 class Event
 {
+    /** La largeur de la colonne : un slug suffixé qui déborde serait tronqué, donc faux. */
+    public const int SLUG_MAX_LENGTH = 80;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -39,7 +44,7 @@ class Event
     #[ORM\Column(length: 40)]
     private string $edition;
 
-    #[ORM\Column(length: 80)]
+    #[ORM\Column(length: self::SLUG_MAX_LENGTH)]
     private string $slug;
 
     #[ORM\Column(name: 'join_code', length: 6)]
@@ -92,6 +97,18 @@ class Event
 
     #[ORM\Column(name: 'updated_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $updatedAt;
+
+    /**
+     * La partie que celle-ci relance, s'il y en a une (#147).
+     *
+     * C'est la **lignée**, et c'est elle qui garde l'archive adressable : la
+     * relance lui prend son code de partie, et sans ce lien son nouveau code
+     * n'existerait plus que le temps d'un affichage. La section Direction
+     * remonte la chaîne pour le dire au commissaire.
+     */
+    #[ORM\ManyToOne(targetEntity: self::class)]
+    #[ORM\JoinColumn(name: 'restarted_from_id', nullable: true, onDelete: 'SET NULL')]
+    private ?self $restartedFrom = null;
 
     /** @var Collection<int, Phase> */
     #[ORM\OneToMany(targetEntity: Phase::class, mappedBy: 'event', cascade: ['persist'])]
@@ -349,6 +366,82 @@ class Event
 
         $this->status = EventStatus::Running;
         $first->activate();
+    }
+
+    /**
+     * La partie s'efface au profit de sa relance (#147).
+     *
+     * Elle passe `archived` et rend son code de partie, que la partie neuve
+     * reprendra : les téléphones, le mur et le desk gardent ainsi leur
+     * adresse, et c'est toute la promesse « personne ne retape rien ». Son
+     * slug est suffixé pour la même raison inversée — le slug canonique reste
+     * sur la partie vivante, que `betclash:seed` résout par lui.
+     *
+     * Les deux index uniques sont **totaux** et non différés : c'est
+     * l'appelant qui doit vider l'unité de travail avant d'insérer la partie
+     * neuve, comme `ChangePhase` le fait pour `uniq_core_phase_active`.
+     *
+     * C'est un écart à doc/03-flow-partie.md §1, qui ne déclare `archived` que
+     * depuis `finished` : rien ne rend une partie `finished` aujourd'hui, et
+     * ouvrir ce chemin rendrait desk, mur et téléphones introuvables. Cette
+     * archive n'a rien à révoquer non plus — ses sessions ont déjà déménagé
+     * vers la partie neuve.
+     */
+    public function stepAside(JoinCode $code, string $slug): void
+    {
+        $this->refuseRestartUnlessLive();
+
+        $this->status = EventStatus::Archived;
+        $this->joinCode = $code->value;
+        $this->slug = $slug;
+    }
+
+    /**
+     * La partie se prête-t-elle encore à une relance ?
+     *
+     * La garde vit ici pour ne dépendre d'aucun écran, et `stepAside()`
+     * l'applique de toute façon. Mais son appelant doit pouvoir la poser
+     * **avant** d'ouvrir sa transaction : une exception qui remonte d'un
+     * `wrapInTransaction` ferme le gestionnaire d'entités, et le desk qui
+     * rattrape ce refus pour en faire un message relit ensuite la partie pour
+     * rendre sa page — il n'obtiendrait qu'un incident.
+     *
+     * @throws InvalidRestart si la partie n'est ni ouverte ni lancée
+     */
+    public function refuseRestartUnlessLive(): void
+    {
+        if (!\in_array($this->status, [EventStatus::Open, EventStatus::Running], true)) {
+            throw new InvalidRestart(\sprintf('Une partie « %s » ne se relance pas.', $this->status->label()));
+        }
+    }
+
+    /** Cette partie est la relance de celle-là. */
+    public function restarts(self $previous): void
+    {
+        $this->restartedFrom = $previous;
+    }
+
+    public function getRestartedFrom(): ?self
+    {
+        return $this->restartedFrom;
+    }
+
+    /**
+     * Les parties que celle-ci a remplacées, de la plus récente à la plus
+     * ancienne. C'est ce que la section Direction affiche pour que le code
+     * d'une archive reste lisible à toute profondeur.
+     *
+     * @return list<self>
+     */
+    public function lineage(): array
+    {
+        $lineage = [];
+
+        for ($previous = $this->restartedFrom; $previous instanceof self; $previous = $previous->restartedFrom) {
+            $lineage[] = $previous;
+        }
+
+        return $lineage;
     }
 
     /** La phase en cours, s'il y en a une. */

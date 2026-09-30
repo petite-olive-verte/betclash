@@ -117,11 +117,13 @@ includes:
 
 La suite vit dans `tests/e2e/` et se lance par `make e2e` — jamais en CI (§1.1).
 
-- Deux projets, `salle` puis `partie`, tous deux sur Chromium — le seul navigateur
-  de l'image. Ce qui les sépare est le moment de la partie qu'ils décrivent : la
-  suite partage une seule partie, et une partie lancée fait entrer tout arrivant
-  comme spectateur (doc/05-flow-invitation.md §4). `partie` déclare
-  `dependencies: ['salle']`, donc la salle d'avant le lancement passe d'abord.
+- Trois projets, `salle` puis `partie` puis `relance`, tous sur Chromium — le seul
+  navigateur de l'image. Ce qui les sépare est le moment de la partie qu'ils
+  décrivent : la suite partage une seule partie, et une partie lancée fait entrer
+  tout arrivant comme spectateur (doc/05-flow-invitation.md §4). `partie` déclare
+  `dependencies: ['salle']`, donc la salle d'avant le lancement passe d'abord ;
+  `relance` déclare `dependencies: ['partie']` et ferme la marche, parce qu'il
+  archive la partie et rend un lobby — rien ne peut passer après lui (#147).
 - `workers: 1`, `fullyParallel: false`, `retries: 1` : un seul serveur, une seule
   base, des limiteurs de débit partagés.
 - Traces, vidéos et captures conservées sur échec, dans `test-results/`.

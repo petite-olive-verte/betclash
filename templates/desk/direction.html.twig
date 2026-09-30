@@ -43,14 +43,20 @@
                 </div>
             {% endif %}
 
-            <form method="post" action="{{ path('desk_direction_phase', {code: event.joinCode}) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                {% if active %}
-                    <button class="button" type="submit">Passer à la phase suivante</button>
-                {% else %}
-                    <button class="button" type="submit">Lancer la partie</button>
-                {% endif %}
-            </form>
+            {# Un lien, pas un bouton : il mène à l'écran qui dit ce que le
+               geste engage, et c'est là que se trouve le seul formulaire qui
+               écrit (#147). Même forme que la manche décisive du greffier. #}
+            <a class="button" href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: active ? 'next' : 'start'}) }}">
+                {{ active ? 'Passer à la phase suivante' : 'Lancer la partie' }}
+            </a>
+
+            {# « Relancer la partie » : tout repart de zéro, les joueurs
+               restent (#147). Il est en bas de la section, à l'écart du geste
+               qui fait avancer le programme, et son écran de validation fait
+               retaper le code de partie. #}
+            <a class="button button--quiet" href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'restart'}) }}">
+                Relancer la partie
+            </a>
 
             <ol class="list">
                 {% for phase in event.phases %}
@@ -61,6 +67,23 @@
                 {% endfor %}
             </ol>
         </section>
+
+        {% if lineage is not empty %}
+            <section class="board-section lineage">
+                <h2 class="card__eyebrow">Parties précédentes</h2>
+                {# Le code d'une archive, lisible durablement : la relance lui a
+                   pris le sien, et les commandes de secours retrouvent une
+                   partie par son code ou par son slug. #}
+                <ul class="list">
+                    {% for archived in lineage %}
+                        <li class="row">
+                            <span class="row__nickname">Code {{ archived.joinCode }}</span>
+                            <span class="row__role">{{ archived.slug }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
 
         {% if recovery and recoveryUrl %}
             <section class="board-section recovery">
@@ -81,21 +104,19 @@
                     <span class="row__nickname">{{ avatar_glyph(participant.avatar) }} {{ participant.nickname }}</span>
                     <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
 
-                    <form method="post" action="{{ path('desk_direction_link', {code: event.joinCode}) }}">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                        <input type="hidden" name="participant" value="{{ participant.id }}">
-                        <button class="button button--quiet" type="submit">Nouveau lien pour {{ participant.nickname }}</button>
-                    </form>
+                    <a class="button button--quiet"
+                       href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'link', participant: participant.id}) }}">
+                        Nouveau lien pour {{ participant.nickname }}
+                    </a>
 
                     {# Un spectateur n'est pas apparié, un forfait l'a déjà
                        quitté : le bouton ne se propose qu'à qui il change
                        quelque chose. #}
                     {% if participant.role.value == 'player' and participant.status.value != 'withdrawn' %}
-                        <form method="post" action="{{ path('desk_direction_forfeit', {code: event.joinCode}) }}">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                            <input type="hidden" name="participant" value="{{ participant.id }}">
-                            <button class="button button--quiet" type="submit">Forfait de {{ participant.nickname }}</button>
-                        </form>
+                        <a class="button button--quiet"
+                           href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'forfeit', participant: participant.id}) }}">
+                            Forfait de {{ participant.nickname }}
+                        </a>
                     {% endif %}
                 </div>
             {% else %}

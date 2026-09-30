@@ -171,7 +171,14 @@ final class RecoveryLinkTest extends WebTestCase
     {
         $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
 
-        return $this->client->submitForm('Nouveau lien pour '.$nickname);
+        // Deux appuis depuis #147 : le desk dit d'abord que le lien révoquera
+        // les sessions du joueur, et ne le produit qu'ensuite.
+        $this->client->clickLink('Nouveau lien pour '.$nickname);
+        $this->client->submitForm('Confirmer le nouveau lien');
+
+        // L'écriture se termine par une redirection, et la page rend le QR une
+        // fois : c'est la seule forme qu'un formulaire puisse prendre sous Turbo.
+        return $this->client->followRedirect();
     }
 
     private function recoveryUrlFor(string $nickname): string

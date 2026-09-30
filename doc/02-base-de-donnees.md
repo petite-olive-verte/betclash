@@ -79,6 +79,7 @@ erDiagram
 | starts_at, ends_at | timestamptz | |
 | timezone | varchar(40) | `Europe/Paris` |
 | settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
+| restarted_from_id | uuid FK → core_event nullable | La partie que celle-ci relance, s'il y en a une (#147). La relance **prend** le code de partie de l'archive, pour que téléphones, mur et desk gardent leur adresse : sans ce lien, le code neuf de l'archive ne serait lisible que le temps d'un affichage. `ON DELETE SET NULL` |
 | master_view | enum `lobby · round · duel · ranking · draft · match · ceremony` | Ce que l'écran maître projette. Posé depuis le desk ou par un moment du programme (ADR-020), porté par la partie : le vidéoprojecteur rallumé retrouve son réglage |
 | master_theme | enum `light · dark`, nullable | Le mode d'affichage que le commissaire force sur le mur. `NULL` = il suit l'heure de la partie, ce qui est le défaut. Porté par la partie pour la même raison que `master_view` : le vidéoprojecteur rallumé retrouve son réglage (#139) |
 | master_focus_duel_id | uuid, **sans FK** | Le duel auquel le mur est accroché, s'il l'est : l'épingle du commissaire, ou le verdict que le greffier vient de confirmer (ADR-030). Sans contrainte : `duel_duel` est d'un autre module (§1.3) |

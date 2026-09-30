@@ -14,8 +14,11 @@
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
         {% for duel in duels %}
-            <form class="card" method="post" action="{{ path('desk_dispute_cancel', {code: event.joinCode}) }}">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            {# Un formulaire `GET` : il n'écrit rien, il mène à l'écran qui dit
+               ce que l'arrêt engage et qui relit le motif (#147). Le motif est
+               public par construction, son passage dans l'adresse ne révèle
+               rien que la salle ne lise déjà. #}
+            <form class="card" method="get" action="{{ path('desk_dispute_engage', {code: event.joinCode}) }}">
                 <input type="hidden" name="duel" value="{{ duel.id }}">
 
                 <p class="card__title">{{ duel.participantA.nickname }} — {{ duel.participantB.nickname }}</p>

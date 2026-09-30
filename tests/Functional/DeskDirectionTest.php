@@ -87,14 +87,13 @@ final class DeskDirectionTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.list__empty', 'n\'est pas lancée');
-        self::assertSelectorExists('button:contains("Lancer la partie")');
+        self::assertSelectorExists('a:contains("Lancer la partie")');
     }
 
     #[TestDox('Lancer la partie ouvre la phase des duels')]
     public function testStartingTheEventOpensTheDuelsPhase(): void
     {
-        $this->client->request('GET', $this->direction());
-        $this->client->submitForm('Lancer la partie');
+        $this->starts();
 
         self::assertResponseRedirects($this->direction());
         self::assertSame(EventStatus::Running, $this->event()->getStatus());
@@ -126,7 +125,8 @@ final class DeskDirectionTest extends WebTestCase
         $duel = $this->playedDuelOf($this->publishARound());
 
         $this->client->request('GET', $this->direction());
-        $this->client->submitForm('Passer à la phase suivante');
+        $this->client->clickLink('Passer à la phase suivante');
+        $this->client->submitForm('Confirmer le passage');
 
         self::assertResponseRedirects($this->direction());
         self::assertSame(DuelStatus::Cancelled, $this->reload($duel)->getStatus());
@@ -145,7 +145,8 @@ final class DeskDirectionTest extends WebTestCase
     public function testTheForfeitTakesThePlayerOutAndTheListSaysSo(): void
     {
         $this->client->request('GET', $this->direction());
-        $this->client->submitForm('Forfait de Alice');
+        $this->client->clickLink('Forfait de Alice');
+        $this->client->submitForm('Confirmer le forfait');
 
         self::assertResponseRedirects($this->direction());
         self::assertSame(ParticipantStatus::Withdrawn, $this->participant('Alice')->getStatus());
@@ -164,7 +165,8 @@ final class DeskDirectionTest extends WebTestCase
         $this->client->submitForm('Annuler ce duel', [
             'reason' => 'Match arrangé — pacte de partage constaté.',
             'replay' => '1',
-        ]);
+        ], 'GET');
+        $this->client->submitForm('Confirmer l\'annulation');
 
         self::assertResponseRedirects($this->disputes());
 
@@ -184,7 +186,8 @@ final class DeskDirectionTest extends WebTestCase
         $this->client->submitForm('Annuler ce duel', [
             'reason' => 'Manette cassée au troisième point.',
             'replay' => '1',
-        ]);
+        ], 'GET');
+        $this->client->submitForm('Confirmer l\'annulation');
 
         // Une décision « lisible par tous et pas seulement par moi » : elle
         // doit rester à l'écran une fois prise, et non disparaître avec le
@@ -202,7 +205,8 @@ final class DeskDirectionTest extends WebTestCase
         $duel = $this->playedDuelOf($this->publishARound());
 
         $this->client->request('GET', $this->disputes());
-        $this->client->submitForm('Annuler ce duel', ['reason' => 'Forfait des deux côtés.']);
+        $this->client->submitForm('Annuler ce duel', ['reason' => 'Forfait des deux côtés.'], 'GET');
+        $this->client->submitForm('Confirmer l\'annulation');
 
         $this->client->request('GET', $this->disputes());
 
@@ -246,9 +250,16 @@ final class DeskDirectionTest extends WebTestCase
         self::assertSelectorExists('form.card');
     }
 
+    /**
+     * Le jeton du desk, lu sur un écran qui en porte un.
+     *
+     * Depuis #147 la section Direction n'a plus de formulaire : ses gestes sont
+     * des liens vers l'écran qui dit ce qu'ils engagent, et c'est cet écran-là
+     * qui porte le seul formulaire qui écrit.
+     */
     private function csrf(): string
     {
-        $this->client->request('GET', $this->direction());
+        $this->client->request('GET', $this->direction().'/engage/next');
 
         $token = $this->client->getCrawler()->filter('input[name="_csrf_token"]')->first()->attr('value');
         self::assertNotNull($token);
@@ -256,10 +267,15 @@ final class DeskDirectionTest extends WebTestCase
         return $token;
     }
 
+    /**
+     * Le lancement passe par son écran de validation depuis #147 : deux appuis,
+     * comme le commissaire le fait.
+     */
     private function starts(): void
     {
         $this->client->request('GET', $this->direction());
-        $this->client->submitForm('Lancer la partie');
+        $this->client->clickLink('Lancer la partie');
+        $this->client->submitForm('Confirmer le lancement');
     }
 
     private function direction(): string
