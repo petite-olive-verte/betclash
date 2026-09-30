@@ -9,8 +9,10 @@ use App\Module\Betting\Domain\MarketKind;
 use App\Module\Betting\Domain\OutcomeDraft;
 use App\Module\Betting\Domain\SubjectType;
 use App\Module\Betting\Entity\Market;
+use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Service\CloseMarket;
 use App\Module\Betting\Service\OpenMarket;
+use App\Module\Betting\Service\SettleMarket;
 use App\Module\Betting\Service\Wallet;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Entity\Participant;
@@ -376,6 +378,91 @@ final class MarketPageTest extends WebTestCase
         self::assertSelectorTextContains('.mine__gain', 'gain potentiel 14');
     }
 
+    #[TestDox('Toucher une tuile, c\'est choisir son camp : la tuile est le libellé du bouton du ticket')]
+    public function testTheTileIsTheLabelOfItsCamp(): void
+    {
+        $crawler = $this->client->request('GET', $this->url());
+        $alice = $this->outcomeId('Alice');
+
+        self::assertCount(1, $crawler->filter('label.camp[for="camp-'.$alice.'"]'));
+        self::assertCount(1, $crawler->filter('details.slip input#camp-'.$alice));
+        self::assertSelectorTextContains('.slip__summary', '1 sélection · Alice @ 2,00');
+    }
+
+    #[TestDox('Le ticket dit le gain potentiel, la perte, et le solde après la mise')]
+    public function testTheTicketTellsTheGainTheLossAndTheBalanceAfter(): void
+    {
+        $this->client->request('GET', $this->url());
+
+        // Amorce de 5 par camp, et les 10 du ticket comptés dans la cagnotte
+        // d'Alice : ceil(10 × 20 / 15) = 14.
+        self::assertSelectorTextSame('[data-slip-target="potential"]', '14');
+        self::assertSelectorTextSame('.slip__loss', 'Si Alice perd : −10 jetons');
+        self::assertSelectorTextSame('[data-slip-target="after"]', '90');
+        self::assertSelectorTextSame('[data-slip-target="submit"]', 'Miser 10');
+    }
+
+    #[TestDox('Un marché fermé dit la mise à la cote de fermeture')]
+    public function testAClosedMarketTellsTheStakeAtTheClosingOdds(): void
+    {
+        $this->bets('Alice', 10);
+        self::getContainer()->get(CloseMarket::class)($this->market());
+
+        $this->client->request('GET', $this->url());
+
+        // Placée à 2,00, la mise se relit à la cote qui la réglera : 20 / 15.
+        self::assertSelectorTextContains('.mine__what', 'Ta mise : 10 sur Alice @ 1,33');
+        self::assertSelectorNotExists('.board__pool');
+    }
+
+    #[TestDox('Un marché réglé garde sa cote de fermeture, et dit ce que la mise a rapporté')]
+    public function testASettledMarketKeepsItsClosingOddsAndTellsTheResult(): void
+    {
+        $this->bets('Alice', 10);
+        $market = $this->market();
+        self::getContainer()->get(CloseMarket::class)($market);
+        self::getContainer()->get(SettleMarket::class)($market, $this->outcome('Alice'));
+
+        $this->client->request('GET', $this->url());
+
+        // Sans relire les mises gagnées et perdues, il ne resterait que
+        // l'amorce, et la tuile afficherait 2,00.
+        self::assertSelectorTextContains('.camp--winner .camp__odds', '1,33');
+        self::assertSelectorTextContains('.camp--winner', 'cote de fermeture');
+        self::assertSelectorTextContains('.mine--result', 'Mise 10 sur Alice @ 1,33');
+        self::assertSelectorTextContains('.mine--result .mine__gain', '+4 jetons');
+        self::assertSelectorTextContains('.mine__note', 'Gain 14 − mise 10');
+        self::assertSelectorTextContains('.market__summary', '1 parieur payé · +14 jetons distribués');
+    }
+
+    #[TestDox('Le fil « Sur ce duel » dit les dernières mises, et suit la salle')]
+    public function testTheFeedTellsTheLastStakesAndFollowsTheRoom(): void
+    {
+        $this->client->request('GET', $this->url());
+        self::assertSelectorNotExists('.feed__item');
+
+        SpyHub::forget();
+        $this->bets('Alice', 10);
+
+        self::assertSelectorTextContains('.feed__item', 'Chloé mise 10 sur Alice');
+        self::assertSelectorTextContains('.feed__when', 'il y a');
+
+        $pushed = \implode('', \array_map(
+            static fn ($update): string => $update->getData(),
+            SpyHub::on(Topic::market($this->eventId, $this->marketId)),
+        ));
+        self::assertStringContainsString('target="market-feed-'.$this->marketId->toRfc4122().'"', $pushed);
+        self::assertStringContainsString('Chloé mise 10 sur Alice', $pushed);
+    }
+
+    #[TestDox('Sur son propre duel, le joueur est renvoyé vers « ton duel »')]
+    public function testOnTheirOwnDuelThePlayerIsSentToTheirDuel(): void
+    {
+        $this->client->request('GET', $this->url($this->open('Chloé', 'Bob')));
+
+        self::assertSelectorExists('.card__note a[href="/e/'.$this->code.'"]');
+    }
+
     /** Un marché `winner` entre deux pseudos déjà entrés dans la partie. */
     private function open(string $left, string $right): Uuid
     {
@@ -446,5 +533,26 @@ final class MarketPageTest extends WebTestCase
         $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
+    }
+
+    /** Chloé mise depuis le ticket, et le téléphone suit la redirection. */
+    private function bets(string $camp, int $amount): void
+    {
+        $this->client->request('GET', $this->url());
+        $this->client->submitForm('Miser 10', ['outcome' => $this->outcomeId($camp), 'amount' => $amount]);
+        $this->client->followRedirect();
+
+        self::assertResponseIsSuccessful();
+    }
+
+    private function outcome(string $label): Outcome
+    {
+        foreach ($this->market()->getOutcomes() as $outcome) {
+            if ($label === $outcome->getLabel()) {
+                return $outcome;
+            }
+        }
+
+        self::fail(\sprintf('Le marché n\'a pas de camp « %s ».', $label));
     }
 }

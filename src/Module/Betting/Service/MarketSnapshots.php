@@ -95,6 +95,7 @@ final readonly class MarketSnapshots
                     $bet->getParticipant()->getAvatar(),
                     $bet->getOutcome()->getLabel(),
                     $bet->getAmount(),
+                    $bet->getPlacedAt(),
                 ),
                 \array_slice($stakes, 0, self::LAST_STAKES),
             ),

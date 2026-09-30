@@ -698,11 +698,10 @@ final class RehearsalTest extends WebTestCase
         $this->assertTheHubCarried($market, $moved, 'La mise de '.$nickname.' n\'a pas bougé le marché.');
 
         // Sur quel camp il a misé : le règlement du duel s'apprécie là-dessus,
-        // et le libellé d'un camp de duel est le pseudo du joueur. La cote est
-        // imbriquée dans la même étiquette, et elle n'est pas le camp.
-        $label = $crawler->filter('label[for="camp-'.$camp.'"]');
-
-        $this->backed[$nickname] = \trim(\str_replace($label->filter('.segment__odds')->text(), '', $label->text()));
+        // et le libellé d'un camp de duel est le pseudo du joueur. Depuis #162,
+        // l'étiquette du camp est sa tuile : le pseudo y a sa propre case, à
+        // côté de la cote.
+        $this->backed[$nickname] = \trim($crawler->filter('label[for="camp-'.$camp.'"] .camp__label')->text());
     }
 
     /**

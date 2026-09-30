@@ -15,6 +15,7 @@ use App\Module\Betting\Repository\BetRepository;
 use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Betting\Service\MarketBoard;
 use App\Module\Betting\Service\MarketRoster;
+use App\Module\Betting\Service\MarketSnapshots;
 use App\Module\Betting\Service\PlaceBet;
 use App\Module\Betting\Service\Wallet;
 use App\Module\Betting\Service\WithdrawBet;
@@ -24,6 +25,9 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Duels\Contract\GridDuel;
+use App\Module\Duels\Contract\GridRound;
+use App\Module\Duels\Contract\RoundGridReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -47,6 +51,9 @@ final class MarketController extends AbstractController
 {
     private const string CODE = '[A-Za-z0-9_-]{1,16}';
 
+    /** Le montant sur lequel le ticket s'ouvre (artboard « Ticket déplié »). */
+    private const int DEFAULT_STAKE = 10;
+
     public function __construct(
         private readonly EventFinder $events,
         private readonly MarketRepository $markets,
@@ -58,6 +65,8 @@ final class MarketController extends AbstractController
         private readonly WithdrawBet $withdrawBet,
         private readonly Wallet $wallet,
         private readonly Subscription $subscription,
+        private readonly MarketSnapshots $snapshots,
+        private readonly RoundGridReaderInterface $grid,
     ) {
     }
 
@@ -144,6 +153,8 @@ final class MarketController extends AbstractController
         $allowance = $this->placeBet->allowance($market, $me);
         $mine = $this->roster->involves($market, $me);
         $commitment = $this->placeBet->commitment($market, $me);
+        $checked = $this->checkedCamp($board, $commitment, $selected);
+        $stake = $amount ?? self::DEFAULT_STAKE;
 
         return $this->render('market/market.html.twig', [
             'event' => $event,
@@ -159,7 +170,19 @@ final class MarketController extends AbstractController
             // Le camp déjà tenu, s'il y en a un : les autres se verrouillent
             // avant que le parieur n'essaie (MVP-10b).
             'commitment' => $commitment,
-            'checked' => $this->checkedCamp($board, $commitment, $selected),
+            'checked' => $checked,
+            // Le ticket s'ouvre sur ce montant, et son gain potentiel est
+            // calculé **en comptant la mise** — le calcul même que le ticket
+            // refait en direct à chaque chiffre tapé (#162).
+            'stake' => $stake,
+            'potential' => null !== $checked && $stake > 0 ? $board->potentialPayout($checked, $stake) : null,
+            // Qui a misé, combien de parieurs payés et combien de jetons
+            // distribués : le fil « Sur ce duel » et le résumé du marché réglé.
+            'snapshot' => $this->snapshots->of($market),
+            // Le jeu, le tour et le score, sous le titre (artboard « Joueur ·
+            // Marché ouvert ») — pour un duel seulement : la grille du
+            // dimanche n'a pas de lecteur équivalent.
+            'headline' => $this->headline($event, $market),
             // La phrase du camp tenu, sauf quand le refus affiché la dit déjà :
             // la même deux fois et le parieur croirait avoir mal lu. Un refus
             // d'une autre nature — le plafond, la poche vide — ne l'efface pas,
@@ -173,6 +196,31 @@ final class MarketController extends AbstractController
             'amount' => $amount,
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $me->getId()),
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    /**
+     * Le duel du marché tel que la grille du tour le lit : son jeu, son tour,
+     * son score. Rien pour un match d'équipe.
+     *
+     * @return array{round: GridRound, duel: GridDuel}|null
+     */
+    private function headline(Event $event, Market $market): ?array
+    {
+        if (SubjectType::Duel !== $market->getSubjectType()) {
+            return null;
+        }
+
+        $duelId = $market->getSubjectId()->toRfc4122();
+
+        foreach ($this->grid->grid($event) as $round) {
+            foreach ($round->duels as $duel) {
+                if ($duel->duelId === $duelId) {
+                    return ['round' => $round, 'duel' => $duel];
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
