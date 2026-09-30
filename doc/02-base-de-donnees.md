@@ -54,22 +54,23 @@ erDiagram
 
 ## 3. Module Core
 
-### `core_user` — compte optionnel
+### `core_user` — le compte de l'organisateur
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| email | citext UNIQUE | |
-| password_hash | text | ou null si login magique |
-| display_name | varchar(40) | |
-| created_at | timestamptz | |
+| email | varchar(180) UNIQUE | en minuscules, écrite par `EmailAddress` (la casse ne distingue pas deux comptes) |
+| created_at | timestamptz | le premier lien de connexion suivi |
+| last_login_at | timestamptz null | la dernière connexion ; elle entre dans la signature du lien, qui ne sert donc qu'une fois (ADR-038) |
+
+Pas de mot de passe ni de nom : on se connecte par lien magique, et le nom qu'on montre est celui du participant (#169).
 
 ### `core_event`
 
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_user_id | uuid FK → core_user | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige) |
+| owner_user_id | uuid FK → core_user, nullable, `ON DELETE SET NULL` | l'organisateur. Un organisateur **a** un compte (seul rôle qui l'exige). Vide pour une partie montée par `seed` ou `playtest`, que `betclash:event:owner` rattache (#170) ; la relance le recopie |
 | name | varchar(80) | « Olympiade de l'adresse » |
 | edition | varchar(40) | « Édition 2 » |
 | slug | varchar(80) UNIQUE | URL publique |
@@ -78,6 +79,9 @@ erDiagram
 | status | enum `draft · open · running · finished · archived` | machine à états, voir [03-flow-partie.md](03-flow-partie.md) §1 |
 | starts_at, ends_at | timestamptz | |
 | timezone | varchar(40) | `Europe/Paris` |
+| venue | varchar(80) null | le lieu, facultatif (#172) |
+| setup_step | smallint, défaut 1 | l'étape de l'assistant de création atteinte, de 1 à 6 : « Reprendre » y ramène un brouillon (#172) |
+| rules | jsonb | les règles de la partie, aux clés de `betclash.yaml` : `duels`, `teams`, `betting`, `titles` (`EventRules`, #171). Figées au lancement |
 | settings | jsonb | paramètres du tronc commun : `{"lobby_locked": false, "max_participants": 40, "allow_late_join": true}` |
 | restarted_from_id | uuid FK → core_event nullable | La partie que celle-ci relance, s'il y en a une (#147). La relance **prend** le code de partie de l'archive, pour que téléphones, mur et desk gardent leur adresse : sans ce lien, le code neuf de l'archive ne serait lisible que le temps d'un affichage. `ON DELETE SET NULL` |
 | master_view | enum `lobby · round · duel · ranking · draft · match · ceremony` | Ce que l'écran maître projette. Posé depuis le desk ou par un moment du programme (ADR-020), porté par la partie : le vidéoprojecteur rallumé retrouve son réglage |
@@ -114,7 +118,7 @@ Exemple de `config` pour `betting` (Olympiade éd. 2) :
     "duel_won": 10,
     "team_match_won": 10,
     "game_approved": 10,
-    "best_game": 50
+    "best_game": 0
   }
 }
 ```
@@ -144,7 +148,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |
-| settings | jsonb | ex. pour `vote` : `{"scope": "duel_games"}` |
+| settings | jsonb | ex. pour `vote` : `{"scope": "all_games"}` |
 
 ### `core_participant`
 
@@ -333,7 +337,7 @@ Identique à `duel_leg` avec `match_id`.
 | `duel_won` | + | `DuelSettled` |
 | `team_match_won` | + | `TeamMatchSettled`, une entrée par membre |
 | `game_approved` | + | `GameApproved` |
-| `best_game` | + | `BestGameElected` |
+| `best_game` | + | `BestGameElected` — à 0 depuis ADR-035 : rien n'est écrit, la ligne reste pour l'historique |
 | `bet_stake` | − | `PlaceBet` |
 | `bet_withdrawn` | + | `WithdrawBet` (inverse exact de la mise) |
 | `bet_payout` | + | `SettleMarket` (gain brut, mise comprise) |
@@ -434,7 +438,7 @@ Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient
 | Colonne | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| event_id, phase_id | uuid | la phase de vote (samedi soir / dimanche) |
+| event_id, phase_id | uuid | la phase de vote (dimanche soir) |
 | voter_id | uuid FK | |
 | game_id | uuid FK | |
 | rank | smallint | 1, 2, 3 → 3, 2, 1 points ; CHECK 1..3 |

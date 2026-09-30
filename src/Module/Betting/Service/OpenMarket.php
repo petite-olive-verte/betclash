@@ -17,7 +17,6 @@ use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Event\MarketOpened;
 use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Core\Entity\Event;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
@@ -40,7 +39,6 @@ final readonly class OpenMarket
         private EntityManagerInterface $entityManager,
         private MarketRepository $markets,
         private Ledger $ledger,
-        private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
     }
@@ -67,11 +65,11 @@ final readonly class OpenMarket
             return $already;
         }
 
-        $seed = $this->config->betting->houseSeed;
+        $seed = $event->getRules()->betting->houseSeed;
 
         $market = $this->entityManager->wrapInTransaction(
             function (EntityManagerInterface $entityManager) use ($event, $subjectType, $subjectId, $kind, $outcomes, $seed): Market {
-                $market = new Market($event, $subjectType, $subjectId, $kind, $this->config->betting->maxStakeRatio);
+                $market = new Market($event, $subjectType, $subjectId, $kind, $event->getRules()->betting->maxStakeRatio);
                 $entityManager->persist($market);
 
                 foreach ($outcomes as $position => $draft) {

@@ -6,7 +6,7 @@
     {# Artboard « Desk · Liste greffier » : le titre et le tour à gauche, les
        trois onglets, puis les duels rangés dans leur ordre de passage. #}
     <main class="screen">
-        <header class="lobby__header">
+        <header class="header desk-head">
             <h1 class="header__title">Les duels</h1>
             <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
         </header>
@@ -38,7 +38,7 @@
                                 <span class="row__nickname">{{ duel.participantA.nickname }}</span><br>
                                 <span class="row__role row__role--under">Tour {{ duel.round.number }} · sans adversaire</span>
                             </span>
-                            <span class="row__state">{{ duel.status.glyph }} {{ duel.status.label }}</span>
+                            <span class="row__state">{{ icon(duel.status.icon, 16) }} {{ duel.status.label }}</span>
                         </p>
                     {% else %}
                         <a class="row row--duel row--tap"
@@ -52,7 +52,7 @@
                                 </span>
                             </span>
                             <span class="row__state row__state--{{ duel.status.value }}">
-                                {{ duel.status.glyph }} {{ duel.status.label }}{% if duel.status.value == 'running' %} · {{ duel.scoreA }}–{{ duel.scoreB }}{% endif %}
+                                {{ icon(duel.status.icon, 16) }} {{ duel.status.label }}{% if duel.status.value == 'running' %} · {{ duel.scoreA }}–{{ duel.scoreB }}{% endif %}
                             </span>
                         </a>
                     {% endif %}
@@ -60,7 +60,7 @@
             {% endfor %}
 
             {% if shown == 0 %}
-                <p class="list__empty">💤 Rien dans cet onglet. Le tour suivant t'attend ailleurs.</p>
+                <p class="list__empty">{{ icon('empty', 16) }} Rien dans cet onglet. Le tour suivant t'attend ailleurs.</p>
             {% endif %}
         </div>
 

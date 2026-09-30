@@ -8,6 +8,7 @@ use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
@@ -23,6 +24,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class EventVoterTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox('Un participant de la partie est participant mais pas staff')]
     public function testAGameParticipantIsParticipantButNotStaff(): void
     {
@@ -81,6 +84,7 @@ final class EventVoterTest extends TestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::random(),
+            self::theEditionRules(),
         );
     }
 

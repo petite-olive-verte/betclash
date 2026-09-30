@@ -66,10 +66,10 @@ final class RehearsalTest extends WebTestCase
     /** Qui apporte un jeu, et touche donc la prime de parrain. */
     private const string SPONSOR = 'Ernest';
 
-    /** Le jeu qu'il apporte, celui que la salle élira le samedi soir. */
+    /** Le jeu qu'il apporte, celui que la salle élira le dimanche soir. */
     private const string GIFT = 'Ricochets de bouchon';
 
-    /** Le même jeu, apporté aussi pour le dimanche : un jeu n'a qu'un format (#149). */
+    /** Un second jeu, que le desk lui refuse : un joueur n'amène qu'un jeu. */
     private const string TEAM_GIFT = 'Ricochets de bouchon en équipe';
 
     private KernelBrowser $client;
@@ -129,13 +129,13 @@ final class RehearsalTest extends WebTestCase
 
         $this->takesTheDesk();
 
-        // Un joueur a apporté un jeu, qui se joue les deux jours : le desk
-        // l'inscrit deux fois avant le lancement, en 1v1 et en équipe (#149),
-        // et son parrain touche deux primes (ADR-017, `game_approved`).
+        // Un joueur a apporté un jeu : le desk l'inscrit avant le lancement,
+        // et son parrain touche sa prime (ADR-017, `game_approved`). Il n'en
+        // amène qu'un : le second lui est refusé, et ne paie rien.
         $this->addsAGame(self::SPONSOR, self::GIFT, 'duel');
-        $this->addsAGame(self::SPONSOR, self::TEAM_GIFT, 'team');
+        $this->isRefusedASecondGame(self::SPONSOR, self::TEAM_GIFT);
 
-        self::assertSame(120, $this->balanceOf(self::SPONSOR), self::SPONSOR.' n\'a pas touché ses primes de parrain.');
+        self::assertSame(110, $this->balanceOf(self::SPONSOR), self::SPONSOR.' n\'a pas touché sa prime de parrain.');
 
         $crawler = $this->client->request('GET', $this->url('/desk/direction'));
 
@@ -327,7 +327,7 @@ final class RehearsalTest extends WebTestCase
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Samedi soir — meilleur jeu de duel', $crawler->filter('.screen')->text());
+        self::assertStringContainsString('Samedi soir — draft', $crawler->filter('.screen')->text());
 
         // Les mises du tour avorté sont rendues, au jeton près.
         foreach (self::ROOM as $nickname) {
@@ -341,26 +341,6 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(3, $crawler->filter('#round-3 .grid-duel--cancelled'));
-
-        // Samedi soir, le scrutin : chacun classe trois jeux, et le jeu apporté
-        // par son parrain passe premier sur tous les bulletins.
-        foreach (self::ROOM as $nickname) {
-            $this->votes($nickname, self::GIFT);
-        }
-
-        $sponsored = $this->balanceOf(self::SPONSOR);
-
-        $this->changesPhase('Samedi soir — draft');
-
-        // Le dépouillement tombe à la clôture, et le parrain du jeu élu touche
-        // sa prime (`rewards.best_game`).
-        self::assertSame($sponsored + 50, $this->balanceOf(self::SPONSOR), 'Le parrain du jeu élu n\'a pas été payé.');
-
-        $this->on(self::ROOM[1]);
-        $crawler = $this->client->request('GET', $this->url('/rankings'));
-
-        self::assertResponseIsSuccessful();
-        self::assertStringContainsString(self::SPONSOR, $crawler->filter('#ranking-creator')->text());
 
         // Le draft s'est dit à voix haute : le commissaire saisit les équipes,
         // capitaines proposés depuis le classement, puis répartit le reste.
@@ -431,19 +411,35 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('rien ne reste en suspens', $crawler->filter('.card__hint')->text());
 
-        // Second scrutin : le jeu apporté pour le dimanche est de celui-là, et
-        // il peut le gagner comme l'autre a gagné le premier.
-        $this->changesPhase("Dimanche — meilleur jeu d'équipe");
+        // Dimanche soir, le seul scrutin, sur tout le catalogue : chacun
+        // classe trois jeux, et le jeu apporté par son parrain passe premier
+        // sur tous les bulletins. Le mur montre les jeux en lice.
+        $this->changesPhase('Dimanche soir — vote du meilleur jeu');
+        self::assertSame('vote', $this->event()->getMasterView()->value, 'Le mur ne montre pas le vote.');
 
         foreach (self::ROOM as $nickname) {
-            $this->votes($nickname, self::TEAM_GIFT);
+            $this->votes($nickname, self::GIFT);
         }
 
         $sponsored = $this->balanceOf(self::SPONSOR);
 
         $this->changesPhase('Dimanche soir — remise des prix');
 
-        self::assertSame($sponsored + 50, $this->balanceOf(self::SPONSOR), 'Le jeu élu du dimanche n\'a pas payé son parrain.');
+        // Le dépouillement tombe à la clôture. Le vote ne rapporte plus de
+        // jetons (`rewards.best_game` à 0) : ses points vont au classement des
+        // créateurs, et le mur, resté sur le vote, montre le jeu élu.
+        self::assertSame($sponsored, $this->balanceOf(self::SPONSOR), 'Le vote a versé des jetons.');
+
+        $this->on(self::ROOM[1]);
+        $crawler = $this->client->request('GET', $this->url('/rankings'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString(self::SPONSOR, $crawler->filter('#ranking-creator')->text());
+
+        $crawler = $this->client->request('GET', $this->url('/vote'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString(self::GIFT, $crawler->filter('#vote-result')->text());
 
         $this->revealsEveryTitle();
     }
@@ -511,7 +507,7 @@ final class RehearsalTest extends WebTestCase
      */
     private function choosesTheGame(Crawler $crawler, Form $form): ?string
     {
-        $options = $crawler->filter('select[name="game"] option');
+        $options = $crawler->filter('input[name="game"]');
 
         if (0 === $options->count()) {
             self::assertFalse($form->has('game'), 'Le desk demande un jeu sans en proposer aucun.');
@@ -519,8 +515,8 @@ final class RehearsalTest extends WebTestCase
             return null;
         }
 
-        // Le dernier de la liste, et non le premier : la première option est
-        // celle qu'un navigateur enverrait tout seul, et l'assertion qui suit
+        // Le dernier de la liste, et non le premier : le premier est coché
+        // d'office, celui qu'un navigateur enverrait tout seul, et l'assertion qui suit
         // passerait même si le desk ignorait le champ.
         $last = $options->last();
 
@@ -528,7 +524,9 @@ final class RehearsalTest extends WebTestCase
 
         $form->setValues(['game' => (string) $last->attr('value')]);
 
-        return \trim($last->text());
+        // Le jeu se choisit en touchant sa carte (#166) : son nom est sur
+        // l'étiquette du bouton radio.
+        return \trim($crawler->filter(\sprintf('label[for="%s"] .pick__name', (string) $last->attr('id')))->text());
     }
 
     /**
@@ -613,7 +611,7 @@ final class RehearsalTest extends WebTestCase
         // deux journées, qui n'ont pas le même format (#134) : on prend le
         // plus long des deux, et la sortie par `.tap` absent arrête l'autre.
         $config = self::getContainer()->get(BetclashConfig::class);
-        $legsToWin = \max($config->duels->legsToWin, $config->teams->legsToWin);
+        $legsToWin = \max($config->defaultRules->duels->legsToWin, $config->defaultRules->teams->legsToWin);
 
         for ($leg = 0; $leg < $legsToWin; ++$leg) {
             $tap = $crawler->filter('.tap')->first();
@@ -958,7 +956,7 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         // Deux capitaines posés, trois joueurs à répartir derrière eux.
-        self::assertStringContainsString('3 joueurs encore sans équipe', $crawler->filter('.card__note')->text());
+        self::assertStringContainsString('3 joueurs encore sans équipe', $crawler->filter('.desk-stat')->text());
 
         // Deux d'entre eux rejoignent une équipe chacun ; le dernier reste au
         // bandeau des restants — un joueur qu'aucune équipe ne prend est permis
@@ -971,7 +969,7 @@ final class RehearsalTest extends WebTestCase
             self::assertResponseIsSuccessful();
         }
 
-        self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.card__note')->text());
+        self::assertStringContainsString('1 joueur encore sans équipe', $crawler->filter('.desk-stat')->text());
 
         // Deux équipes à deux joueurs, là où la taille figée à quatre équipes
         // donnait une équipe à deux et trois à un seul joueur (#137).
@@ -1415,6 +1413,33 @@ final class RehearsalTest extends WebTestCase
         // Le jeu entre dans la section de son format (#149) : on le cherche
         // sur toute la page.
         self::assertStringContainsString($name, $crawler->filter('.screen')->text());
+    }
+
+    /** Le desk refuse un second jeu au même parrain, et le dit. */
+    private function isRefusedASecondGame(string $sponsor, string $name): void
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/games'));
+
+        self::assertResponseIsSuccessful();
+        // Son nom est grisé dans la liste des parrains : l'écran le dit avant
+        // qu'on essaie.
+        self::assertCount(1, $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"][disabled]', $this->participant($sponsor)->getId()->toRfc4122())));
+
+        // Et le serveur le refuse quand même, si la liste est contournée.
+        $this->client->request('POST', $this->url('/desk/games/add'), [
+            '_csrf_token' => $crawler->filter('form[action$="/desk/games/add"] input[name="_csrf_token"]')->attr('value'),
+            'name' => $name,
+            'sponsor' => $this->participant($sponsor)->getId()->toRfc4122(),
+            'material' => 'Un bouchon de liège.',
+            'rules' => 'Chacun lance son bouchon.',
+            'win' => 'Le plus de pions touchés.',
+            'format' => 'team',
+            'duration' => '5',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.screen', 'un joueur n\'amène qu\'un jeu');
     }
 
     /**

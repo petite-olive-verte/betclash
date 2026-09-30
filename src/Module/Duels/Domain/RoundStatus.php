@@ -54,15 +54,15 @@ enum RoundStatus: string
     }
 
     /**
-     * Le glyphe de l'état, toujours suivi de son libellé : dehors, au soleil,
-     * un glyphe seul ne se lit pas (#149, doc/14-design-brief.md §5.4).
+     * La clé de l'icône de l'état, toujours suivie de son libellé : dehors, au
+     * soleil, une icône seule ne se lit pas (#149, #165).
      */
-    public function glyph(): string
+    public function icon(): string
     {
         return match ($this) {
-            self::Pending, self::Published => '⏳',
-            self::Running => '▶️',
-            self::Closed => '✅',
+            self::Pending, self::Published => 'pending',
+            self::Running => 'live',
+            self::Closed => 'done',
         };
     }
 }

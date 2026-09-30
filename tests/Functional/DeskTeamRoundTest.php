@@ -95,7 +95,7 @@ final class DeskTeamRoundTest extends WebTestCase
                 static fn ($game): string => $game->name,
                 self::getContainer()->get(CatalogueReaderInterface::class)->forTeams($this->event()),
             ),
-            $crawler->filter('select[name="game"] option')->each(static fn (Crawler $option): string => $option->text()),
+            $crawler->filter('.picks .pick__name')->each(static fn (Crawler $option): string => $option->text()),
         );
 
         // La section garde sa place au menu du desk.
@@ -120,7 +120,7 @@ final class DeskTeamRoundTest extends WebTestCase
         // la page dit pourquoi.
         self::assertSelectorTextContains('.header__meta', '0 tour publié');
         self::assertSelectorNotExists('button:contains("Générer le tour")');
-        self::assertSelectorTextContains('.card__note', '🔒 La phase « Samedi — duels » est close : on n\'y publie plus de tour.');
+        self::assertSelectorTextContains('.card__note', 'La phase « Samedi — duels » est close : on n\'y publie plus de tour.');
 
         // Et un envoi forgé, avec un jeton valide pris sur l'onglet d'équipes,
         // est refusé par la génération elle-même : rien n'entre en session.
@@ -130,7 +130,7 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->client->request('POST', '/e/'.$this->code.'/desk/round', ['_csrf_token' => $token]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', '🔒 La phase « Samedi — duels » est close');
+        self::assertSelectorTextContains('.field__error', 'La phase « Samedi — duels » est close');
     }
 
     #[TestDox('Tant que le dimanche n\'a pas commencé, la section montre les tours du samedi')]
@@ -258,18 +258,20 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->client->followRedirect();
 
         self::assertSelectorTextContains('.header__meta', '1 tour d\'équipes publié · 5 jeux à jouer');
-        self::assertSelectorTextContains('.row__nickname', 'Tour 1 · '.$game);
-        self::assertSelectorTextContains('.row__role', '2 matchs · ⏳ Publié');
+        self::assertSelectorTextContains('.row__nickname', 'Tour 1');
+        // Le jeu du tour, sous son numéro (#166).
+        self::assertSelectorTextContains('.row__sub', $game);
+        self::assertSelectorTextContains('.row__role', '2 matchs · Publié');
         self::assertCount(1, $this->rounds());
         self::assertCount(2, self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event()));
         self::assertCount(2, self::getContainer()->get(MarketRepository::class)->findAll());
 
         // L'aperçu consommé, le desk propose le tour suivant, sans le jeu joué.
         self::assertSelectorTextContains('button', 'Générer le tour 2');
-        self::assertNotContains($game, $this->client->getCrawler()->filter('select[name="game"] option')->each(
+        self::assertNotContains($game, $this->client->getCrawler()->filter('.picks .pick__name')->each(
             static fn (Crawler $option): string => $option->text(),
         ));
-        self::assertSelectorExists('a:contains("✍️ Saisir les manches, dans Les matchs")');
+        self::assertSelectorExists('a:contains("Saisir les manches")');
     }
 
     #[TestDox('Un aperçu publié ne se republie pas au rechargement')]
@@ -324,7 +326,7 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->posts($this->rounds()[0]->getGameId()->toRfc4122());
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', '🔒 Ce jeu a déjà été joué en équipe');
+        self::assertSelectorTextContains('.field__error', 'Ce jeu a déjà été joué en équipe');
         self::assertCount(1, $this->rounds());
     }
 

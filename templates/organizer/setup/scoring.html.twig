@@ -1,0 +1,63 @@
+{% extends 'organizer/setup/_layout.html.twig' %}
+
+{% block lede %}Deux économies séparées. Les points font le classement, les jetons font la cagnotte.{% endblock %}
+
+{% block step %}
+    {% set rules = event.rules %}
+    <div class="organizer-stack" {{ stimulus_controller('stake-cap') }}>
+    <div class="organizer-columns organizer-columns--even">
+        <section class="organizer-panel">
+            <h2 class="organizer-label"><span class="organizer-dot organizer-dot--terrain"></span>Points de duel</h2>
+            {% for score, value in rules.duels.points %}
+                {% set legs = score|split('-') %}
+                <label class="organizer-line">
+                    <span>{{ legs[0] > legs[1] ? 'Gagné' : 'Perdu' }} {{ legs[0] }} – {{ legs[1] }}</span>
+                    <span class="organizer-line__value"><input class="field__input organizer-number tnum" name="duel_points[{{ score }}]" value="{{ value }}" inputmode="numeric"> pts</span>
+                </label>
+            {% endfor %}
+            <label class="organizer-line">
+                <span>Match arrangé</span>
+                <span class="organizer-line__value"><input class="field__input organizer-number tnum" name="fixed_match_penalty" value="{{ rules.duels.fixedMatchPenalty }}" inputmode="numeric"> pts</span>
+            </label>
+            {% if team_matches %}
+                <h2 class="organizer-label organizer-label--spaced"><span class="organizer-dot organizer-dot--terrain"></span>Points de match d'équipe</h2>
+                {% for score, value in rules.teams.points %}
+                    {% set legs = score|split('-') %}
+                    <label class="organizer-line">
+                        <span>{{ legs[0] > legs[1] ? 'Gagné' : 'Perdu' }} {{ legs[0] }} – {{ legs[1] }}</span>
+                        <span class="organizer-line__value"><input class="field__input organizer-number tnum" name="team_points[{{ score }}]" value="{{ value }}" inputmode="numeric"> pts</span>
+                    </label>
+                {% endfor %}
+            {% endif %}
+        </section>
+
+        <section class="organizer-panel">
+            <h2 class="organizer-label"><span class="organizer-dot organizer-dot--jeton"></span>Jetons</h2>
+            {% for key, line in {
+                starting_tokens: ['Cagnotte de départ', rules.betting.startingTokens],
+                duel_won: ['Duel gagné', rules.betting.rewards.duelWon],
+                team_match_won: ["Match d'équipe gagné", rules.betting.rewards.teamMatchWon],
+                game_approved: ['Jeu retenu', rules.betting.rewards.gameApproved],
+                best_game: ['Meilleur jeu', rules.betting.rewards.bestGame],
+            } %}
+                {% set label = line[0] %}{% set value = line[1] %}
+                <label class="organizer-line">
+                    <span>{{ label }}</span>
+                    <span class="organizer-line__value"><input class="field__input organizer-number organizer-number--jeton tnum" name="{{ key }}" value="{{ value }}" inputmode="numeric"{% if key == 'starting_tokens' %} data-stake-cap-target="tokens" data-action="input->stake-cap#update"{% endif %}></span>
+                </label>
+            {% endfor %}
+        </section>
+    </div>
+
+    {% set percent = (rules.betting.maxStakeRatio * 100)|round %}
+    <section class="organizer-panel">
+        <label class="organizer-cap">
+            <span class="organizer-cap__title">Plafond de mise par duel</span>
+            <output class="organizer-cap__value tnum" {{ stimulus_target('stake-cap', 'value') }}>{{ percent }} %</output>
+            <input class="organizer-cap__range" type="range" name="max_stake_percent" min="5" max="100" step="5" value="{{ percent }}"
+                   {{ stimulus_target('stake-cap', 'range') }} data-action="input->stake-cap#update">
+        </label>
+        <p class="organizer-faint tnum" {{ stimulus_target('stake-cap', 'phrase') }}>de la cagnotte du parieur · avec {{ rules.betting.startingTokens }} jetons, {{ (rules.betting.startingTokens * rules.betting.maxStakeRatio)|round(0, 'floor') }} max sur un duel</p>
+    </section>
+    </div>
+{% endblock %}

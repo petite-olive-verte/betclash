@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Module\Games\Service;
 
+use App\Module\Core\Entity\Participant;
+use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Event\GameApproved;
+use App\Module\Games\Repository\GameRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -45,6 +48,7 @@ final readonly class ApproveGame
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
         private CatalogueWindow $window,
+        private GameRepository $games,
     ) {
     }
 
@@ -53,6 +57,7 @@ final readonly class ApproveGame
         $this->window->refuseUnlessOpenFor($game->getEvent(), $game->getFormat());
 
         if (GameStatus::Approved !== $game->getStatus()) {
+            $this->refuseIfTheSponsorBringsAnother($game);
             $game->approve();
             $this->entityManager->flush();
         }
@@ -63,5 +68,29 @@ final readonly class ApproveGame
             $game->getName(),
             $game->getSponsor()?->getId(),
         ));
+    }
+
+    /**
+     * Un joueur n'amène qu'un jeu (décision de l'organisateur du 30 septembre
+     * 2026). La garde vit ici, comme celle de la fenêtre, pour tenir quel que
+     * soit l'écran : l'ajout au desk, la remise d'un jeu retiré, la commande de
+     * secours.
+     *
+     * C'est le **proposeur** qu'on regarde : `Game::approve()` le recopie en
+     * parrain, et un jeu qui entre n'a pas encore de parrain.
+     */
+    private function refuseIfTheSponsorBringsAnother(Game $game): void
+    {
+        $sponsor = $game->getProposedBy();
+
+        if (!$sponsor instanceof Participant) {
+            return;
+        }
+
+        $other = $this->games->broughtBy($game->getEvent(), $sponsor, $game);
+
+        if ($other instanceof Game) {
+            throw GameRefused::sponsorAlreadyBrings($sponsor->getNickname(), $other->getName());
+        }
     }
 }

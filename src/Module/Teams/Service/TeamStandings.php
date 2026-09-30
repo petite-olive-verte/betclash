@@ -12,7 +12,6 @@ use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
-use App\Shared\Config\BetclashConfig;
 
 /**
  * Le classement par équipe, calculé depuis les matchs réglés (MVP-21).
@@ -30,7 +29,6 @@ final readonly class TeamStandings
     public function __construct(
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
-        private BetclashConfig $config,
     ) {
     }
 
@@ -82,13 +80,15 @@ final readonly class TeamStandings
         $winnerLegs = $winnerIsA ? $match->getScoreA() : $match->getScoreB();
         $loserLegs = $winnerIsA ? $match->getScoreB() : $match->getScoreA();
 
+        $scale = $match->getEvent()->getRules()->teams;
+
         return new TeamMatchOutcome(
             $winner->getId()->toRfc4122(),
             ($winnerIsA ? $match->getTeamB() : $match->getTeamA())->getId()->toRfc4122(),
             $winnerLegs,
             $loserLegs,
-            $this->config->teams->pointsFor($winnerLegs, $loserLegs),
-            $this->config->teams->pointsFor($loserLegs, $winnerLegs),
+            $scale->pointsFor($winnerLegs, $loserLegs),
+            $scale->pointsFor($loserLegs, $winnerLegs),
         );
     }
 }

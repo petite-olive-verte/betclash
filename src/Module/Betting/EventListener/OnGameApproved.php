@@ -12,7 +12,6 @@ use App\Module\Betting\Service\Ledger;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Games\Event\GameApproved;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -31,15 +30,12 @@ final readonly class OnGameApproved
     public function __construct(
         private EntityManagerInterface $entityManager,
         private Ledger $ledger,
-        private BetclashConfig $config,
     ) {
     }
 
     public function __invoke(GameApproved $approval): void
     {
-        $amount = $this->config->betting->rewards->gameApproved;
-
-        if ($amount <= 0 || null === $approval->sponsorId) {
+        if (null === $approval->sponsorId) {
             return;
         }
 
@@ -47,6 +43,12 @@ final readonly class OnGameApproved
         $sponsor = $this->entityManager->find(Participant::class, $approval->sponsorId);
 
         if (!$event instanceof Event || !$sponsor instanceof Participant) {
+            return;
+        }
+
+        $amount = $event->getRules()->betting->rewards->gameApproved;
+
+        if ($amount <= 0) {
             return;
         }
 

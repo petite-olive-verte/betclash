@@ -17,17 +17,17 @@ enum PhaseKind: string
     case Free = 'free';
 
     /**
-     * L'emoji qui précède le libellé de la phase au programme. Le système de
-     * design impose l'emoji natif comme seule icône (doc/15-maquettes.md §3).
+     * La clé de l'icône qui précède le libellé de la phase au programme :
+     * `icon()` la rend en Lucide (#165, ADR-037).
      */
-    public function glyph(): string
+    public function icon(): string
     {
         return match ($this) {
-            self::Duels => '🎯',
-            self::Draft, self::TeamMatches => '👥',
-            self::Vote => '🗳️',
-            self::Ceremony => '🏆',
-            self::Free => '🎲',
+            self::Duels => 'duel',
+            self::Draft, self::TeamMatches => 'team',
+            self::Vote => 'vote',
+            self::Ceremony => 'trophy',
+            self::Free => 'game',
         };
     }
 }

@@ -7,7 +7,7 @@
        matchs. Rangés par numéro et non par terrain — il ne s'en joue qu'un à
        la fois, et c'est ce numéro que le commissaire annonce à voix haute. #}
     <main class="screen">
-        <header class="lobby__header">
+        <header class="header desk-head">
             <h1 class="header__title">Les matchs</h1>
             <p class="header__meta">{{ counts.todo }} à saisir · {{ counts.running }} en cours</p>
         </header>
@@ -38,7 +38,7 @@
                             </span>
                         </span>
                         <span class="row__state row__state--{{ match.status.value }}">
-                            {{ match.status.glyph }} {{ match.status.label }}{% if match.status.value == 'running' %} · {{ match.scoreA }}–{{ match.scoreB }}{% endif %}
+                            {{ icon(match.status.icon, 16) }} {{ match.status.label }}{% if match.status.value == 'running' %} · {{ match.scoreA }}–{{ match.scoreB }}{% endif %}
                         </span>
                     </a>
                 {% endif %}
@@ -47,9 +47,9 @@
             {% if shown == 0 %}
                 <p class="list__empty">
                     {%- if matches is empty -%}
-                        💤 Aucun match d'équipe. Ils naissent à la publication d'un tour d'équipes, dans la section Les tours.
+                        {{ icon('empty', 16) }} Aucun match d'équipe. Ils naissent à la publication d'un tour d'équipes, dans la section Les tours.
                     {%- else -%}
-                        💤 Rien dans cet onglet.
+                        {{ icon('empty', 16) }} Rien dans cet onglet.
                     {%- endif -%}
                 </p>
             {% endif %}

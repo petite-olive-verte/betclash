@@ -4,8 +4,7 @@
 
 {% block body %}
     <main class="screen">
-        <header class="header">
-            <p class="header__brand">Desk</p>
+        <header class="header desk-head">
             <h1 class="header__title">Classements</h1>
             {# Le desk n'est abonné à aucun topic (ADR-020) : la page date de
                son chargement, et elle le dit. #}
@@ -14,19 +13,29 @@
             </p>
         </header>
 
-        <section class="board-section">
+        {# Cinq classements les uns sous les autres : des raccourcis pour sauter
+           à celui qu'on cherche (#163). #}
+        <nav class="chips" aria-label="Les classements">
+            <a class="pill" href="#rank-duels">Duels</a>
+            <a class="pill" href="#rank-teams">Équipes</a>
+            <a class="pill" href="#rank-bettors">Paris</a>
+            <a class="pill" href="#rank-creators">Créateurs</a>
+            <a class="pill" href="#rank-total">Total</a>
+        </nav>
+
+        <section class="board-section" id="rank-duels">
             <h2 class="card__eyebrow">Duels</h2>
 
             {{ include('ranking/_individual.html.twig') }}
         </section>
 
-        <section class="board-section">
+        <section class="board-section" id="rank-teams">
             <h2 class="card__eyebrow">Équipes</h2>
 
             {{ include('ranking/_teams.html.twig') }}
         </section>
 
-        <section class="board-section">
+        <section class="board-section" id="rank-bettors">
             <h2 class="card__eyebrow">Paris</h2>
 
             {{ include('ranking/_bettor.html.twig') }}
@@ -37,13 +46,13 @@
             </p>
         </section>
 
-        <section class="board-section">
+        <section class="board-section" id="rank-creators">
             <h2 class="card__eyebrow">Créateurs</h2>
 
             {{ include('ranking/_creator.html.twig') }}
         </section>
 
-        <section class="board-section">
+        <section class="board-section" id="rank-total">
             <h2 class="card__eyebrow">Total</h2>
 
             {{ include('ranking/_total.html.twig') }}

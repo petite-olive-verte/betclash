@@ -14,7 +14,6 @@ use App\Module\Teams\Event\TeamMatchAnnounced;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -41,7 +40,6 @@ final readonly class PublishTeamRound
         private UnplayedTeamGames $unplayedGames,
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
-        private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
     }
@@ -65,7 +63,7 @@ final readonly class PublishTeamRound
                 throw new InvalidTeamRound('Une équipe de l\'aperçu n\'existe plus. Régénère le tour.');
             }
         }
-        $legsToWin = $this->config->teams->legsToWin;
+        $legsToWin = $event->getRules()->teams->legsToWin;
         // L'ordre de passage se compte sur la phase, d'un tour au suivant :
         // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
         $played = $this->matches->lastNumber($phase);

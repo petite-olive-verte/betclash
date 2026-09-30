@@ -26,6 +26,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
+use App\Tests\Support\UsesTheEditionRules;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -51,7 +52,9 @@ use Symfony\Component\Messenger\MessageBusInterface;
 final class ExportCommandTest extends KernelTestCase
 {
     use PublishesTeamRounds;
+
     use StartsTheGame;
+    use UsesTheEditionRules;
 
     private KernelInterface $testKernel;
 
@@ -230,6 +233,7 @@ final class ExportCommandTest extends KernelTestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::fromString('ZUTZUT'),
+            self::theEditionRules(),
         );
         $entityManager->persist($draft);
         $entityManager->flush();

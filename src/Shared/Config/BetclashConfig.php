@@ -7,18 +7,17 @@ namespace App\Shared\Config;
 /**
  * `config/betclash.yaml`, typé. Le MVP n'a pas de système de modules : cet
  * objet tient lieu de configuration pour tous (doc/13-tickets.md §1).
+ *
+ * Les règles d'une partie n'y sont plus que **par défaut** (#171) : chaque
+ * évènement porte les siennes (`Event::getRules()`), et c'est elles qu'on lit
+ * pour régler un duel ou créditer des jetons. `defaultRules` ne sert qu'à en
+ * donner à une partie qui naît.
  */
 final readonly class BetclashConfig
 {
-    /**
-     * @param list<string> $titles clés des titres décernés, dans l'ordre de révélation
-     */
     public function __construct(
         public EventConfig $event,
-        public DuelsConfig $duels,
-        public TeamsConfig $teams,
-        public BettingConfig $betting,
-        public array $titles,
+        public EventRules $defaultRules,
         public DisplayConfig $display,
     ) {
     }

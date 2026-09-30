@@ -17,6 +17,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -28,6 +29,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class BetTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox('Une mise naît active et retient sa cote indicative')]
     public function testABetIsBornActiveAndKeepsItsIndicativeOdds(): void
     {
@@ -178,6 +181,6 @@ final class BetTest extends TestCase
 
     private function event(): Event
     {
-        return new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234'));
+        return new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234'), self::theEditionRules());
     }
 }

@@ -7,7 +7,7 @@
 | Coupé | Remplacé par | Reviendra quand |
 |---|---|---|
 | Système de modules (`ModuleInterface`, `ModuleConfig`, tags, JSON Schema, composition d'onglets) | **Un fichier `config/betclash.yaml`** avec les paramètres de l'édition ; tous les « modules » sont actifs. Le code garde les **namespaces** `src/Module/*` et les **évènements de domaine** : c'est gratuit et ça évite de tout réécrire plus tard. | On organise un second évènement |
-| Comptes utilisateurs, `/me`, rattachement | L'organisateur = un mot de passe admin dans `.env`. Les joueurs n'ont **que** la session anonyme. | Édition 3 |
+| ~~Comptes utilisateurs~~ **rouvert pour l'organisateur (#169, ADR-038)** | L'organisateur a un compte, par lien magique. Les joueurs n'ont **que** la session anonyme ; `/me` et le rattachement d'un participant à un compte attendent toujours. | Édition 3 pour les joueurs |
 | Reconnexion par code de reprise | Le commissaire a un bouton « donner un nouveau lien » par participant (URL signée, valable 10 min, à montrer en QR sur son téléphone). | v1 |
 | Configuration en UI, assistant de création, check-list | Fixtures + commande `seed`. L'évènement est créé par le code. | v1 |
 | Draft en direct sur les téléphones | Le draft se fait **à voix haute** ; le commissaire saisit les équipes sur le desk. L'écran maître affiche les équipes qui se forment (Turbo Stream). | v1 |
@@ -26,13 +26,15 @@ Le nombre de tours ne se règle pas ici : un tour = un jeu (MVP-13b, ADR-018) et
 
 ## 2. Les paramètres de l'édition (`config/betclash.yaml`)
 
+Depuis #171 (ADR-039), les sections `duels`, `teams`, `betting` et `titles` ne sont plus que les règles **par défaut** : chaque partie porte les siennes dans `core_event.rules`, recopiées de ce fichier à sa naissance. Changer le YAML ne touche plus une partie déjà créée.
+
 ```yaml
 betclash:
   event: { name: "Olympiade de l'adresse", edition: "Édition 2", starts_at: "2026-10-10T10:00:00+02:00" }
   duels: { legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 }, fixed_match_penalty: -3 }
   teams: { size: 4, legs_to_win: 3, points: { "3-0": 4, "3-1": 3, "3-2": 3, "2-3": 1, "1-3": 1, "0-3": 0 } }
   betting: { starting_tokens: 100, max_stake_ratio: 0.20, house_seed: 5,
-             rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 50 } }
+             rewards: { duel_won: 10, team_match_won: 10, game_approved: 10, best_game: 0 } }
   titles: [duel_champion, team_champion, best_bettor, best_creator, absolute_champion]
 ```
 

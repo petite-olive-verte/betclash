@@ -19,7 +19,6 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Module\Teams\Service\UndoLastTeamMatchLeg;
-use App\Shared\Config\BetclashConfig;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -61,7 +60,6 @@ final class DeskTeamMatchController extends AbstractController
         private readonly RecordTeamMatchLeg $recordLeg,
         private readonly UndoLastTeamMatchLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
-        private readonly BetclashConfig $config,
     ) {
     }
 
@@ -121,8 +119,8 @@ final class DeskTeamMatchController extends AbstractController
                 'winner' => $winner,
                 'winnerLegs' => $winnerLegs,
                 'loserLegs' => $loserLegs,
-                'points' => $this->config->teams->pointsFor($winnerLegs, $loserLegs),
-                'reward' => $this->config->betting->rewards->teamMatchWon,
+                'points' => $event->getRules()->teams->pointsFor($winnerLegs, $loserLegs),
+                'reward' => $event->getRules()->betting->rewards->teamMatchWon,
                 'game' => $this->gameNames($event)[$match->getGameId()->toRfc4122()] ?? null,
             ]);
         });

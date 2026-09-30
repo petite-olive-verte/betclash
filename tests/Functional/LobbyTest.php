@@ -153,9 +153,9 @@ final class LobbyTest extends WebTestCase
     {
         $this->joins('Bob');
 
-        // « Samedi soir — meilleur jeu de duel » est prévue à 18 h 30 dans
+        // « Dimanche soir — vote du meilleur jeu » est prévue à 17 h dans
         // l'édition : l'heure est bien là, et l'écran ne la dit pas.
-        self::assertSelectorTextContains('.schedule', 'Samedi soir — meilleur jeu de duel');
+        self::assertSelectorTextContains('.schedule', 'Dimanche soir — vote du meilleur jeu');
         self::assertDoesNotMatchRegularExpression(
             '/\d{1,2}\s?h\s?\d{2}/',
             $this->client->getCrawler()->filter('.schedule')->text(''),

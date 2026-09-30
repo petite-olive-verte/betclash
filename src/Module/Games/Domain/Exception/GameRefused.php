@@ -25,6 +25,16 @@ final class GameRefused extends \RuntimeException
      * direct au service y verserait une prime de validation. Le message nomme
      * l'état, parce que « lancée » et « finie » ne se corrigent pas pareil.
      */
+    /**
+     * L'organisateur a choisi la liste lui-même (#173) : la partie n'a pas de
+     * vote du meilleur jeu, donc personne n'amène de jeu, et il n'y a pas de
+     * parrain à inscrire.
+     */
+    public static function noSponsorWithoutVote(): self
+    {
+        return new self('L\'organisateur choisit la liste de cette partie : un jeu n\'y a pas de parrain.');
+    }
+
     public static function catalogueClosed(EventStatus $status): self
     {
         return new self(EventStatus::Running === $status
@@ -109,6 +119,16 @@ final class GameRefused extends \RuntimeException
     public static function unknownSponsor(): self
     {
         return new self('Ce parrain n\'est plus dans la partie : choisis-en un autre, ou aucun.');
+    }
+
+    /**
+     * Un joueur n'amène qu'un jeu, 1v1 ou équipe (décision de l'organisateur
+     * du 30 septembre 2026). Le message dit lequel, et par où en changer :
+     * retirer l'autre libère la place.
+     */
+    public static function sponsorAlreadyBrings(string $nickname, string $game): self
+    {
+        return new self(\sprintf('%s apporte déjà « %s » : un joueur n\'amène qu\'un jeu. Retire-le d\'abord, ou choisis un autre parrain.', $nickname, $game));
     }
 
     public static function unknownGame(): self

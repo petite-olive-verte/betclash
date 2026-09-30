@@ -15,9 +15,11 @@ use App\Module\Core\Service\EventFinder;
 use App\Module\Games\Domain\Exception\InvalidBallot;
 use App\Module\Games\Domain\Exception\VoteRefused;
 use App\Module\Games\Service\BallotBox;
+use App\Module\Games\Service\BestGameBoard;
 use App\Module\Games\Service\CastVote;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -38,6 +40,9 @@ final class VoteController extends AbstractController
 {
     private const string CODE = '[A-Za-z0-9_-]{1,16}';
 
+    /** Le scrutin dont ce téléphone a déjà ouvert la page (#179). */
+    private const string SEEN = 'bc_vote_seen';
+
     /** Les trois emplacements du bulletin, du 3 points au 1 point. */
     private const array SLOTS = ['first', 'second', 'third'];
 
@@ -47,13 +52,32 @@ final class VoteController extends AbstractController
         private readonly BallotBox $ballots,
         private readonly CastVote $castVote,
         private readonly Subscription $subscription,
+        private readonly BestGameBoard $bestGame,
     ) {
     }
 
     #[Route('/e/{code}/vote', name: 'player_vote', requirements: ['code' => self::CODE], methods: ['GET'])]
     public function show(string $code, Request $request): Response
     {
-        return $this->onEvent($code, fn (Event $event, Participant $me): Response => $this->page($request, $event, $me));
+        return $this->onEvent($code, function (Event $event, Participant $me) use ($request): Response {
+            $response = $this->page($request, $event, $me);
+            $phase = $this->openBallot($event);
+
+            // L'onglet Vote a été ouvert : il n'est plus neuf pour ce scrutin
+            // (#179). Un cookie du téléphone, et non une ligne en base — c'est
+            // ce téléphone qui a vu l'onglet, et il n'y a rien à retenir au-delà
+            // du week-end.
+            if ($phase instanceof Phase) {
+                $response->headers->setCookie(Cookie::create(self::SEEN)
+                    ->withValue($phase->getId()->toRfc4122())
+                    ->withExpires(new \DateTimeImmutable('+3 days'))
+                    ->withPath('/')
+                    ->withSameSite(Cookie::SAMESITE_LAX)
+                    ->withHttpOnly(true));
+            }
+
+            return $response;
+        });
     }
 
     #[Route('/e/{code}/vote', name: 'player_vote_cast', requirements: ['code' => self::CODE], methods: ['POST'])]
@@ -118,6 +142,8 @@ final class VoteController extends AbstractController
             // existe, le bulletin déjà déposé sinon.
             'chosen' => [] !== $chosen ? $chosen : $this->ballot($phase, $me),
             'error' => $error,
+            // Sans scrutin ouvert, le dernier dépouillé : le jeu élu.
+            'result' => $phase instanceof Phase ? null : $this->bestGame->ballot($event),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $me->getId()),
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

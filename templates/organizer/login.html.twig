@@ -1,0 +1,37 @@
+{% extends 'organizer/_public.html.twig' %}
+
+{% block title %}Se connecter · BetClash{% endblock %}
+
+{% block body %}
+    <main class="organizer-login">
+        <section class="organizer-login__pitch">
+            <span class="organizer-brand"><span class="organizer-brand__mark" aria-hidden="true"></span>BetClash</span>
+            <div class="organizer-login__claim">
+                <p class="organizer-login__headline">Monte ton tournoi.<br><span class="organizer-login__gold">Tes amis parient.</span></p>
+                <p class="organizer-login__lede">Duels, équipes, jetons à cotes variables. Tu configures l'évènement ici, tout le monde rejoint avec un code.</p>
+            </div>
+            <p class="organizer-login__aside">Déjà une partie ? Les joueurs n'ont pas besoin de compte, juste du code.</p>
+        </section>
+
+        <section class="organizer-login__form">
+            <form method="post" action="{{ path('organizer_login') }}" class="organizer-stack" novalidate>
+                <div>
+                    <h1 class="organizer-login__title">Se connecter</h1>
+                    <p class="organizer-muted">Pour créer et gérer tes évènements.</p>
+                </div>
+
+                <label class="field{{ error ? ' field--rejected' }}">
+                    <span class="field__label">Adresse e-mail</span>
+                    <input class="field__input" type="email" name="email" value="{{ email }}"
+                           placeholder="toi@exemple.fr" autocomplete="email" required autofocus>
+                    {% if error %}<span class="field__error" role="alert">{{ error }}</span>{% endif %}
+                </label>
+
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_login') }}">
+                <button class="button" type="submit">Recevoir mon lien de connexion</button>
+
+                <p class="organizer-faint">Pas de mot de passe. On t'envoie un lien valable {{ minutes }} minutes.</p>
+            </form>
+        </section>
+    </main>
+{% endblock %}

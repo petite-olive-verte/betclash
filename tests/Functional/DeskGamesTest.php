@@ -101,7 +101,7 @@ final class DeskGamesTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $sections = $crawler->filter('section[data-part]');
-        self::assertSame(['🎯 Duel 1v1', '⚔️ Duel équipes'], $sections->each(
+        self::assertSame(['Duel 1v1', 'Duel équipes'], $sections->each(
             static fn (Crawler $section): string => \trim($section->filter('h2')->text()),
         ));
 
@@ -132,7 +132,7 @@ final class DeskGamesTest extends WebTestCase
 
         $crawler = $this->client->request('GET', $this->games());
 
-        self::assertStringContainsString('💤 Aucun jeu « Duel équipes » au catalogue.', $crawler->filter('section[data-part="team"]')->text());
+        self::assertStringContainsString('Aucun jeu « Duel équipes » au catalogue.', $crawler->filter('section[data-part="team"]')->text());
     }
 
     #[TestDox('Une fois la partie lancée, la page ne propose plus d\'ajouter')]
@@ -162,13 +162,13 @@ final class DeskGamesTest extends WebTestCase
         // Le catalogue de l'Olympiade : 8 jeux, dont 6 `both` et 2 `duel`, tous
         // jouables en duel. Un jeu donne un tour, donc huit tours : le catalogue
         // borne les jeux, et donc les tours (#133).
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
+        self::assertSelectorTextContains('.desk-stat', '8 jeux en duel, donc 8 tours');
         // Trois joueurs plus Olive font quatre, donc deux duels par tour. Les
         // quatre joueurs, pas les cinq participants : c'est le même effectif
         // des deux côtés de la phrase, sinon elle ne se referme pas.
-        self::assertSelectorTextContains('.card__note', '2 duels par tour à 4 joueurs');
+        self::assertSelectorTextContains('.desk-stat', '2 duels par tour à 4 joueurs');
         // Effectif pair : personne n'a de joker, la phrase n'en parle pas.
-        self::assertSelectorTextNotContains('.card__note', 'joker');
+        self::assertSelectorTextNotContains('.desk-stat', 'joker');
     }
 
     #[TestDox('À effectif impair, les compteurs comptent le duel joker avec les autres')]
@@ -183,8 +183,8 @@ final class DeskGamesTest extends WebTestCase
 
         $this->client->request('GET', $this->games());
 
-        self::assertSelectorTextContains('.card__note', '8 jeux en duel, donc 8 tours');
-        self::assertSelectorTextContains('.card__note', '3 duels par tour, dont un duel joker, à 5 joueurs');
+        self::assertSelectorTextContains('.desk-stat', '8 jeux en duel, donc 8 tours');
+        self::assertSelectorTextContains('.desk-stat', '3 duels par tour, dont un duel joker, à 5 joueurs');
     }
 
     #[TestDox('Le desk des tours mène aux jeux')]
@@ -224,9 +224,56 @@ final class DeskGamesTest extends WebTestCase
         $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.field__error', '🔒');
+        self::assertSelectorExists('.field__error .icon--lock');
         self::assertSelectorTextContains('.field__error', 'est déjà au catalogue');
         self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox("Un joueur n'amène qu'un jeu : le second lui est refusé, et son nom est grisé dans la liste des parrains")]
+    public function testAPlayerBringsOneGameOnly(): void
+    {
+        $chloe = $this->participant('Chloé')->getId()->toRfc4122();
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $chloe]);
+
+        $crawler = $this->client->request('GET', $this->games());
+
+        self::assertCount(1, $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"][disabled]', $chloe)));
+        self::assertStringContainsString('apporte déjà « Ricochets de bouchon »', $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"]', $chloe))->text());
+
+        // La liste grisée ne se soumet pas : on poste comme le ferait un
+        // formulaire contourné, et le serveur refuse quand même.
+        $this->client->request('POST', $this->games().'/add', [
+            '_csrf_token' => $crawler->filter('form[action$="/desk/games/add"] input[name="_csrf_token"]')->attr('value'),
+            'name' => 'Palet sur table',
+            'sponsor' => $chloe,
+            'material' => 'Des palets.',
+            'rules' => 'Chacun lance trois palets.',
+            'win' => 'Le plus près du maître.',
+            'format' => 'team',
+            'duration' => '6',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Ricochets de bouchon »');
+        self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox('Retirer son jeu libère la place : le parrain peut en apporter un autre, mais plus remettre le premier')]
+    public function testRetiringTheGameFreesTheSpotButTheFirstCannotComeBackBesideTheSecond(): void
+    {
+        $chloe = $this->participant('Chloé')->getId()->toRfc4122();
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $chloe]);
+        $this->retires('Ricochets de bouchon');
+
+        $this->adds(['name' => 'Palet sur table', 'sponsor' => $chloe]);
+
+        self::assertResponseRedirects($this->games());
+
+        $this->restores('Ricochets de bouchon');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Palet sur table »');
+        self::assertSame(GameStatus::Retired, $this->game('Ricochets de bouchon')->getStatus());
     }
 
     #[TestDox("Un jeu de l'organisateur peut être parrainé par un spectateur")]

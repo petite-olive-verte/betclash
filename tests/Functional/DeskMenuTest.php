@@ -263,7 +263,7 @@ final class DeskMenuTest extends WebTestCase
     {
         self::assertResponseIsSuccessful();
 
-        return \trim($this->client->getCrawler()->filter('.desk-foot__state')->text(''));
+        return \trim($this->client->getCrawler()->filter('.desk-menu__state')->text(''));
     }
 
     /** @return list<string> */

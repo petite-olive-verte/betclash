@@ -136,6 +136,17 @@ final class ApproveGameCommand extends Command
             return Command::FAILURE;
         }
 
+        // Même raison que la garde du catalogue plus haut : `ApproveGame`
+        // refuserait un second jeu au même parrain, mais après le `flush()`
+        // du jeu proposé — un jeu fantôme de plus.
+        $brought = $this->games->broughtBy($event, $sponsor, $game);
+
+        if ($brought instanceof Game) {
+            $io->error(GameRefused::sponsorAlreadyBrings($sponsor->getNickname(), $brought->getName())->getMessage());
+
+            return Command::FAILURE;
+        }
+
         if (!$game instanceof Game) {
             $game = new Game(
                 $event,

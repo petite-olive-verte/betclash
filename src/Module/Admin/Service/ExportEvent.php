@@ -34,7 +34,6 @@ use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
 use App\Module\Titles\Entity\Title;
 use App\Module\Titles\Repository\TitleRepository;
-use App\Shared\Config\BetclashConfig;
 
 /**
  * Une partie entière, à plat, pour l'archive (MVP-26, #27,
@@ -54,7 +53,6 @@ use App\Shared\Config\BetclashConfig;
 final readonly class ExportEvent
 {
     public function __construct(
-        private BetclashConfig $config,
         private GameRepository $games,
         private RoundRepository $rounds,
         private MarketRepository $markets,
@@ -78,7 +76,7 @@ final readonly class ExportEvent
         return [
             'exportedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM),
             'event' => $this->event($event),
-            'config' => $this->configuration(),
+            'config' => $this->configuration($event),
             'phases' => \array_map($this->phase(...), $event->getPhases()->toArray()),
             'participants' => \array_map($this->participant(...), $event->getParticipants()->toArray()),
             'games' => \array_map($this->game(...), $this->games->findBy(['event' => $event], ['id' => 'ASC'])),
@@ -113,28 +111,31 @@ final readonly class ExportEvent
     }
 
     /**
-     * La configuration de l'édition, celle qui explique les nombres du reste :
-     * un barème lu autrement rejouerait un autre classement.
+     * Les règles de la partie, celles qui expliquent les nombres du reste :
+     * un barème lu autrement rejouerait un autre classement. Ce sont les
+     * siennes, et non celles de `betclash.yaml` (#171).
      *
      * @return array<string, mixed>
      */
-    private function configuration(): array
+    private function configuration(Event $event): array
     {
+        $rules = $event->getRules();
+
         return [
             'duels' => [
-                'legsToWin' => $this->config->duels->legsToWin,
-                'points' => $this->config->duels->points,
-                'fixedMatchPenalty' => $this->config->duels->fixedMatchPenalty,
+                'legsToWin' => $rules->duels->legsToWin,
+                'points' => $rules->duels->points,
+                'fixedMatchPenalty' => $rules->duels->fixedMatchPenalty,
             ],
             'betting' => [
-                'startingTokens' => $this->config->betting->startingTokens,
-                'maxStakeRatio' => $this->config->betting->maxStakeRatio,
-                'houseSeed' => $this->config->betting->houseSeed,
+                'startingTokens' => $rules->betting->startingTokens,
+                'maxStakeRatio' => $rules->betting->maxStakeRatio,
+                'houseSeed' => $rules->betting->houseSeed,
                 'rewards' => [
-                    'duelWon' => $this->config->betting->rewards->duelWon,
-                    'teamMatchWon' => $this->config->betting->rewards->teamMatchWon,
-                    'gameApproved' => $this->config->betting->rewards->gameApproved,
-                    'bestGame' => $this->config->betting->rewards->bestGame,
+                    'duelWon' => $rules->betting->rewards->duelWon,
+                    'teamMatchWon' => $rules->betting->rewards->teamMatchWon,
+                    'gameApproved' => $rules->betting->rewards->gameApproved,
+                    'bestGame' => $rules->betting->rewards->bestGame,
                 ],
             ],
         ];

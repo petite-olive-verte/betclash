@@ -7,12 +7,14 @@ namespace App\Module\Duels\Service;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Contract\PlayerDuel;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
+use App\Module\Duels\Contract\RankedPlayer;
+use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Domain\DuelFocus;
 use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
+use App\Module\Games\Contract\CatalogueEntry;
 use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Shared\Config\BetclashConfig;
 
 /**
  * Le duel d'un joueur, tourné de son côté (MVP-16).
@@ -31,7 +33,7 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
     public function __construct(
         private DuelRepository $duels,
         private CatalogueReaderInterface $catalogue,
-        private BetclashConfig $config,
+        private RankingReaderInterface $rankings,
     ) {
     }
 
@@ -48,6 +50,8 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
         $legs = $mine ? $duel->getScoreA() : $duel->getScoreB();
         $opponentLegs = $mine ? $duel->getScoreB() : $duel->getScoreA();
         $won = $duel->getWinner()?->getId()->equals($participant->getId()) ?? false;
+        $game = $this->game($duel);
+        $standing = $opponent instanceof Participant ? $this->standing($duel, $opponent) : null;
 
         return new PlayerDuel(
             $duel->getStatus(),
@@ -55,7 +59,7 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             $participant->getAvatar(),
             $opponent?->getNickname(),
             $opponent?->getAvatar(),
-            $this->gameName($duel),
+            $game?->name,
             $duel->getPosition(),
             $legs,
             $opponentLegs,
@@ -67,19 +71,25 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             // Le terrain ne verse rien à qui tient le joker, même vainqueur :
             // « ni point, ni jeton » (#135).
             $won && !$duel->holdsJoker($participant) && DuelStatus::Settled === $duel->getStatus()
-                ? $this->config->betting->rewards->duelWon
+                ? $participant->getEvent()->getRules()->betting->rewards->duelWon
                 : 0,
             $duel->holdsJoker($participant),
             $opponent instanceof Participant && $duel->holdsJoker($opponent),
+            $duel->getId()->toRfc4122(),
+            $mine ? 'a' : 'b',
+            $standing?->rank,
+            $standing?->points,
+            $game->rules ?? '',
+            $game->winCondition ?? '',
         );
     }
 
     /**
-     * Le nom du jeu, tel que Games le laisse lire. Un duel joker en porte un
-     * comme les autres ; un jeu retiré du catalogue après coup n'en a plus, et
+     * Le jeu, tel que Games le laisse lire. Un duel joker en porte un comme
+     * les autres ; un jeu retiré du catalogue après coup n'en a plus, et
      * l'écran s'en passe plutôt que d'inventer un libellé.
      */
-    private function gameName(Duel $duel): ?string
+    private function game(Duel $duel): ?CatalogueEntry
     {
         $gameId = $duel->getGameId();
 
@@ -89,7 +99,25 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
 
         foreach ($this->catalogue->forDuels($duel->getEvent()) as $game) {
             if ($game->id->equals($gameId)) {
-                return $game->name;
+                return $game;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * La ligne de l'adversaire au classement, s'il y est : on n'entre au
+     * classement qu'au premier duel réglé, et l'écran ne dit rien plutôt que
+     * « 0 pt ».
+     */
+    private function standing(Duel $duel, Participant $opponent): ?RankedPlayer
+    {
+        $id = $opponent->getId()->toRfc4122();
+
+        foreach ($this->rankings->individual($duel->getEvent()) as $row) {
+            if ($row->participantId === $id) {
+                return $row;
             }
         }
 

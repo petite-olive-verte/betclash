@@ -12,7 +12,7 @@
             <span class="identity__avatar">{{ avatar_glyph(identity.avatar) }}</span>
             <span>
                 <span class="identity__nickname">{{ identity.nickname }}</span><br>
-                <span class="identity__role">{{ staff ? 'Staff' : 'Tu es dans la partie' }}</span>
+                <span class="identity__role">{{ role }}</span>
             </span>
             <span class="wallet tnum">{{ wallet }}<span class="wallet__unit">jetons</span></span>
         </header>
@@ -23,31 +23,51 @@
 
            Les deux emplacements sont posés à chaque chargement, vides quand il
            n'y a rien à dire : un `replace` sans cible est ignoré, et le
-           fragment poussé serait perdu sans bruit. #}
+           fragment poussé serait perdu sans bruit.
+
+           Un duel qui attend son joueur prend tout l'écran (#184) : le
+           programme et la salle s'effacent, par la feuille de style, tant que
+           la carte porte `focus--live`. C'est la feuille qui décide, pas le
+           serveur : la carte arrive par Mercure, la page autour ne bouge pas. #}
         {{ include('player/_team-match.html.twig') }}
         {{ include('player/_duel.html.twig') }}
 
-        <section class="card schedule">
-            <h2 class="card__eyebrow">Programme</h2>
-            {% for phase in event.phases %}
-                <p class="schedule__row">{{ phase.kind.glyph }} {{ phase.label }}</p>
-            {% endfor %}
-        </section>
+        <div class="hall">
+            <section class="card schedule">
+                <h2 class="card__eyebrow">Programme</h2>
+                {% for phase in event.phases %}
+                    <p class="schedule__row">
+                        <span>{{ icon(phase.kind.icon, 16) }} {{ phase.label }}</span>
+                        {# Où en est la phase, jamais son heure : les horaires
+                           de l'édition bougent, l'écran ne les promet pas. #}
+                        {% if phase.status.value != 'pending' %}
+                            <span class="schedule__when">{{ phase.status.value == 'active' ? 'en cours' : 'terminé' }}</span>
+                        {% endif %}
+                    </p>
+                {% endfor %}
+                {% if launchIn %}
+                    <p class="schedule__countdown" {{ stimulus_controller('countdown', {target: event.startsAt|date('c')}) }}>
+                        <span>Lancement dans</span>
+                        <span class="schedule__countdown-value tnum" {{ stimulus_target('countdown', 'text') }}>{{ launchIn }}</span>
+                    </p>
+                {% endif %}
+            </section>
 
-        <div class="lobby__header">
-            <h2 class="card__eyebrow">Dans la partie</h2>
-            <span class="lobby-count tnum">{{ total }}</span>
+            <div class="lobby__header">
+                <h2 class="card__eyebrow">Dans la partie</h2>
+                <span class="lobby-count tnum">{{ total }}</span>
+            </div>
+
+            <div class="list" id="lobby-list">
+                {% for participant in others %}
+                    {{ include('player/_participant.html.twig') }}
+                {% endfor %}
+            </div>
+
+            {% if others is empty %}
+                <p class="list__empty" id="lobby-empty">Tu es le premier. Fais scanner le code autour de toi.</p>
+            {% endif %}
         </div>
-
-        <div class="list" id="lobby-list">
-            {% for participant in others %}
-                {{ include('player/_participant.html.twig') }}
-            {% endfor %}
-        </div>
-
-        {% if others is empty %}
-            <p class="list__empty" id="lobby-empty">Tu es le premier. Fais scanner le code autour de toi.</p>
-        {% endif %}
 
         {% if staff %}
             <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Ouvrir le desk</a>

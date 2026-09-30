@@ -21,7 +21,7 @@
            recalculer rendrait celle de l'amorce de la maison. On raconte la
            fin autrement (doc/06-paris-et-cotes.md §2). #}
         <p class="master-duel__settlement tnum">
-            {%- if market.winningCamp %}🏅 {{ market.winningCamp }} — {% endif -%}
+            {%- if market.winningCamp %}{{ icon('medal', 20) }} {{ market.winningCamp }} — {% endif -%}
             {{ market.paidBettors }} parieur{{ market.paidBettors > 1 ? 's' }} payé{{ market.paidBettors > 1 ? 's' }}
             · {{ market.paidTokens }} jeton{{ market.paidTokens > 1 ? 's' }} distribué{{ market.paidTokens > 1 ? 's' }}
         </p>

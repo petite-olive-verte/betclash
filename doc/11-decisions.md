@@ -110,6 +110,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ## ADR-017 — Le catalogue se fait au desk, avant le lancement, et un jeu s'en retire sans se supprimer
 
+> **Amendée sur son item 1 par [ADR-041](#adr-041--lassistant-de-création-écrit-un-brouillon-et-ne-règle-que-ce-que-le-jeu-sait-faire)** : le catalogue d'une partie en brouillon est ouvert aussi, et se remplit dans l'assistant de l'organisateur (#173).
+
 > **Supplantée sur ses items 1 et 2, pour les seuls jeux d'équipe, par [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk)** : un jeu au format « équipe » s'ajoute, se retire et se remet le dimanche, tant que la phase des matchs d'équipe est active et qu'aucun tour d'équipes n'est publié. Pour tout jeu qui se joue en duel, l'entrée tient entière.
 
 **Contexte.** MVP-23 prévoyait la validation d'un jeu « commande console **ou** desk » (`doc/13-tickets.md` §1) ; seule la commande avait été construite, et le jour J le commissaire n'a pas de terminal (#98). Reste à dire **quand** le catalogue est modifiable, et **comment** on défait un ajout. Ni `doc/03-flow-partie.md` §1 ni aucun autre document ne gèlent le catalogue : la cellule `running` du §1 bloque « modifier la config des modules actifs », ce qui n'est pas `game_game`, et sa cellule `open` autorise au contraire « proposer des jeux ».
@@ -426,11 +428,125 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-035 — Un jeu par joueur, un seul vote, et il ne rapporte pas de jetons
+
+**Contexte.** L'organisateur l'a tranché le 30 septembre 2026. Chaque joueur n'amène **qu'un** jeu, 1v1 ou équipe. Le programme votait deux fois, le samedi soir sur les jeux 1v1 et le dimanche sur les jeux d'équipe : avec un jeu par tête, deux scrutins ne départageaient plus rien. Et le jeu élu payait 50 jetons à son parrain, alors que le vote doit seulement faire le classement des créateurs. Enfin, le jeu élu ne s'affichait nulle part : seul Betting écoutait l'élection.
+
+**Décision.** Quatre arbitrages.
+
+1. **Un jeu par parrain, gardé dans `ApproveGame`.** C'est le passage commun à l'ajout au desk, à la remise d'un jeu retiré et à la commande de secours. `AddGame` et `ApproveGameCommand` pré-vérifient, pour refuser avant d'avoir rien construit, ou avant le `flush()` d'un jeu fantôme. Seul un jeu **au catalogue** compte : retirer son jeu libère la place, mais on ne remet plus le premier à côté du second. Le desk grise dans la liste des parrains ceux qui apportent déjà un jeu, avec le nom de ce jeu. La règle ne descend pas en contrainte SQL : un index unique sur `(event_id, sponsor_id)` compterait aussi les jeux retirés.
+2. **Un seul scrutin, le dimanche soir, sur tout le catalogue.** Les fixtures posent cinq phases et le vote passe en quatrième, `all_games`, juste avant la remise des prix. `Version20260930180000` réécrit les programmes dont le vote du samedi est encore à venir. Une partie qui l'a déjà ouvert garde son programme : des bulletins y sont peut-être déjà. `VoteScope` garde `duel_games` et `team_games` pour ces parties-là.
+3. **Le mur montre le vote, puis le jeu élu.** La vue `vote` (`MasterView::Vote`) prend le mur à l'ouverture de la phase (`OnMomentOpened`). Pendant le scrutin, elle montre les jeux en lice et le nombre de votants, jamais qui mène (ADR-016). Le compteur avance à chaque `VoteCast` (`OnRoomMoved`). À la clôture, le mur reste sur la vue et montre le jeu élu, recompté par `TallyVotes::elect()`, le calcul même du dépouillement. Il n'y a pas d'artboard : la vue reprend la mise en page de la cérémonie, dans le registre « moment ». La page de vote du téléphone montre aussi le jeu élu une fois le scrutin fermé.
+4. **Le vote ne rapporte pas de jetons.** `rewards.best_game` passe à 0. Le réglage reste, et `OnBestGameElected` ne verse rien à zéro : remettre une prime ne demanderait que la configuration. Retirer l'écouteur aurait laissé `BestGameElected` sans handler, ce que le bus refuse.
+
+**Conséquences.** Le classement des créateurs devient celui d'un seul scrutin : avec un jeu par tête, le Meilleur créateur est le parrain du jeu élu. La page publique de l'évènement a été alignée le même jour (format des manches, vote unique, pas de prime).
+
+---
+
+## ADR-036 — Le desk se tient d'une main : une barre en bas, et le premier geste sans défiler
+
+**Contexte.** Retour de l'organisateur le 30 septembre 2026 : l'interface du desk « n'est pas folle ». Sur une partie lancée, à 390 px, le constat était net. Le menu (#124) vivait en pied de chaque section — dix tuiles qu'on n'atteignait qu'en défilant jusqu'en bas. Chaque page s'ouvrait sur un surtitre, un titre et une phrase d'accroche. Les gestes s'empilaient en boutons pleine largeur, et les Litiges montraient un formulaire entier par duel, avec une case à cocher sans style et un bouton **or** pour arrêter un duel.
+
+**Décision.** Quatre arbitrages (#163).
+
+1. **Une barre fixe en bas, par phase.** Quatre onglets — Tours, Saisie, Écran, Direction — et « Plus ». La saisie suit la phase : les duels, puis les matchs à partir du draft ; le greffier n'a qu'un onglet à connaître. « Plus » est un `<details>` : il ouvre en feuille les dix sections, l'état de la partie et la sortie, sans JavaScript. Les écrans de geste n'ont toujours pas de barre (#125).
+2. **Le premier geste visible sans défiler.** Plus de surtitre « Desk » ni de phrase d'accroche ; le titre et une ligne d'état sur la même ligne, comme l'artboard « Desk · Liste greffier ». Les explications deviennent une ligne d'état (`desk-stat`), plus un encart centré.
+3. **Les artboards Direction et Litiges.** Direction : la carte de phase avec son bouton dedans, le programme en frise, une ligne par participant et ses deux gestes en pastilles courtes, la relance à l'écart. Litiges : on choisit un duel, seul son formulaire s'ouvre, le rejeu est un interrupteur. L'écran devient une télécommande : les vues en grille, le mode du mur en interrupteur.
+4. **Un geste qui détruit est rouge.** Arrêter un duel, déclarer un forfait, relancer la partie : `button--danger`, le rouge du design system. L'or reste au geste qui fait avancer.
+
+**Conséquences.** Les libellés complets restent dans le texte des liens et des boutons, en partie pour les seuls lecteurs d'écran (« Forfait » à l'œil, « Forfait de Alice » lu) : les tests, qui cliquent par libellé, n'ont pas changé de geste. Les classements larges défilent seuls à l'horizontale, sur le téléphone comme au desk, et la page ne déborde plus.
+
+---
+
+## ADR-037 — Les icônes sont celles de Lucide, par clé sémantique, comme la page de l'évènement
+
+**Contexte.** doc/15 §3 et ADR-031 imposaient l'emoji natif comme seule icône, « pas de Lucide ». La page publique de l'évènement, elle, dessine avec Lucide, et le brief (doc/14 §4) le prévoyait déjà. Le 30 septembre 2026, l'organisateur a demandé la même chose pour l'appli, « avec la même cohérence » (#165).
+
+**Décision.**
+
+1. **`icon('clé')`**, une fonction Twig (`Shared\Twig\IconExtension`), rend le SVG Lucide **inline** avec les réglages de la page : trait de 1,75 en épaisseur absolue, `currentColor`, `aria-hidden`. Ni police, ni requête de plus, et la couleur suit le texte, états compris.
+2. **Une clé sémantique par notion**, comme `icons.jsx` sur la page : un gabarit écrit `icon('duel')`, jamais `icon('target')`. Les clés de la page gardent leur dessin — `duel` la cible, `team` le groupe, `game` les dés, `medal`, `trophy`, `rules`, `settings`, `clock`. Les énumérations (phases, formats, états de duel, de tour, de match) exposent `icon()` au lieu de `glyph()`.
+3. **Les dessins sont ceux de `lucide-static` 1.34.0**, la version de `lucide-react` de la page, copiés dans `assets/icons/lucide/` avec leur licence ISC. Une clé inconnue lève, plutôt que de laisser un bouton sans icône.
+4. **Les avatars restent des emoji** : ce sont des identités choisies par le joueur, pas des icônes.
+
+**Conséquences.** Cette entrée **supplante la règle « emoji natif, pas de Lucide » de doc/15 §3 et d'ADR-031**. Le reste d'ADR-031 item 4 tient : une icône est fonctionnelle, en tête d'un élément, et suivie de son mot. Le favicon devient la cible, en or sur le fond sombre.
+
+---
+
+## ADR-038 — L'organisateur a un compte, et il se connecte par lien magique
+
+**Contexte.** doc/13-tickets.md §1 coupait les comptes jusqu'à l'édition 3 : l'organisateur était un mot de passe dans `.env`, et une partie naissait par `betclash:seed`. Le 30 septembre 2026, l'organisateur a demandé que n'importe qui puisse monter sa propre partie, sur le modèle de la maquette « Organisateur Web » (#169 à #175). Il faut donc un compte, et un moyen d'y entrer.
+
+**Décision.**
+
+1. **Un compte, c'est une adresse.** `core_user` porte l'adresse, en minuscules, et la date de dernière connexion. Pas de mot de passe, pas de nom, pas d'avatar : l'avatar reste au participant.
+2. **Le lien magique de Symfony** (`login_link`), valable 15 minutes. Sa signature porte l'adresse et la date de dernière connexion : dès qu'un lien sert, la date bouge et tous les liens émis avant lui cessent de correspondre. C'est ce qui le rend à usage unique, sans table de jetons.
+3. **Le compte naît au premier lien suivi.** Demander un lien ne crée rien : le fournisseur rend un compte neuf non enregistré, le lien se signe sur lui, et `OnOrganizerLogin` ne l'écrit qu'à la connexion. La réponse est la même qu'on ait un compte ou non.
+4. **Deux pare-feu.** `main` reste sans état, sur le cookie de la salle. `organizer` couvre `/connexion`, `/deconnexion` et `/evenements`, avec une session PHP. Un organisateur qui rejoint sa partie par code y est un participant comme un autre.
+5. **Le lien part par `symfony/mailer`**, Mailpit en dev. En production, sans relais (`MAILER_DSN` resté à `null://`), `betclash:prod:check` avertit sans refuser : la salle joue sans e-mail.
+6. **Pas de « Continuer avec Google »** dans cette passe, malgré la maquette.
+
+**Conséquences.** La ligne « Comptes utilisateurs » de doc/13-tickets.md §1 est rouverte. Les pages de l'organisateur ne suivent pas l'heure de la partie (#139) : la connexion est en clair, le produit connecté en sombre, comme la maquette le dessine. Le mot de passe staff de `.env` reste la porte du desk des parties sans propriétaire (#174).
+
+---
+
+## ADR-039 — Les règles de la partie vivent sur la partie
+
+**Contexte.** L'assistant de l'organisateur (#172) règle le barème, les manches, les jetons et le plafond de chaque partie. Jusqu'ici, ces règles vivaient dans `config/betclash.yaml` et valaient pour toutes les parties de l'instance : vingt lecteurs les tiraient de `BetclashConfig`.
+
+**Décision.** (#171)
+
+1. **`EventRules`**, un objet de valeur de `Shared\Config` à côté des sections qu'il regroupe, réunit les quatre sections de règles du YAML (`duels`, `teams`, `betting`, `titles`). Il se valide à la construction : un barème qui ne couvre pas exactement les scores de son format se refuse, comme la configuration le refuse à la compilation. La règle est partagée par `Shared\Config\Scale`.
+2. **Il s'écrit en JSON dans `core_event.rules`**, aux clés du YAML. L'export reprend ces valeurs.
+3. **`betclash.yaml` ne donne plus que le défaut** (`BetclashConfig::$defaultRules`). Fixtures, `seed`, `playtest` et l'assistant en partent. La relance recopie les règles de la partie qu'elle remplace.
+4. **Les règles changent tant que personne n'est entré dans la partie** (`Event::changeRules()`) : un barème qui bouge en cours de partie fausserait des points déjà versés, et une cagnotte de départ changée après les premières entrées en ferait deux dans la même salle.
+5. **La migration écrit les valeurs du 30 septembre 2026 en dur**, et non relues du YAML, pour qu'un rejeu rende la même chose.
+
+**Conséquences.** Les règles de Duels, Teams et Betting ne vivent pas dans leur module, comme doc/01 §3.2 le voudrait d'une configuration de module : le MVP n'a pas de `ModuleConfig`, et une partie les porte d'un bloc. Ce qui reste global dans `betclash.yaml` : l'identité de l'édition que `seed` crée, son fuseau, les bornes jour et nuit (#139). Tout lecteur de règles passe par l'évènement qu'il traite.
+
+---
+
+## ADR-040 — Le vote demande trois jeux, et l'onglet Vote se signale
+
+**Contexte.** Décisions de l'organisateur du 30 septembre 2026 (#179) : « il doit y avoir au moins 3 jeux pour le vote », et « quand c'est le moment du vote, montrer qu'un nouveau menu est accessible, puis enlever l'info ».
+
+**Décision.**
+
+1. **Trois jeux, gardés par `ChangePhase`.** Le lancement est refusé sous trois jeux au catalogue — c'est là qu'on peut encore en ajouter —, et l'ouverture du vote aussi, au cas où des jeux d'équipe retirés le dimanche l'auraient fait retomber. La Direction et Les jeux le disent avant l'appui, avec le chemin vers le catalogue.
+2. **L'onglet neuf se signale, puis se tait.** Pendant le vote, tant que ce téléphone n'a pas ouvert la page de vote de **ce** scrutin, l'onglet porte « Nouveau » et une bulle posée au-dessus de la barre y mène. La page de vote pose le cookie `bc_vote_seen` à l'identifiant du scrutin : un réglage du téléphone, comme le thème, et rien à garder en base.
+
+**Conséquences.** Un téléphone resté sur une page au moment de l'ouverture ne voit l'onglet qu'à sa navigation suivante : le passage de phase ne pousse rien aux téléphones (ADR-020).
+
+---
+
+## ADR-041 — L'assistant de création écrit un brouillon, et ne règle que ce que le jeu sait faire
+
+**Contexte.** La maquette « Organisateur Web » dessine un assistant en six étapes (#172 à #175). Plusieurs de ses réglages ne correspondent plus à ce que le jeu fait : un nombre de terrains, un nombre de tours, des capitaines tirés du classement, un round robin d'équipes, un barème au meilleur des trois.
+
+**Décision.** (#172)
+
+1. **Le brouillon naît au premier « Continuer ».** Il est en `draft`, à son organisateur, avec un code de partie, les règles par défaut (ADR-039) et le programme de l'Olympiade calé sur ses dates. `core_event.setup_step` retient l'étape atteinte.
+2. **On ne règle que ce qui agit.**
+   - Pas de nombre de terrains : les duels d'un tour passent l'un après l'autre.
+   - Pas de nombre de tours : un tour, c'est un jeu (#99, #133).
+   - Pas de réglage du draft : il se fait à voix haute (ADR-015).
+   - Les matchs d'équipe tournent comme les duels (#148).
+   - Ce qui se règle : les manches gagnantes des duels et des matchs, la taille des équipes, les barèmes (celui des matchs aussi, quand le programme en compte), les jetons et le plafond.
+   - Les manches gagnantes valent pour toute la partie et non pour une phase : deux phases de duels jouent au même format, puisque les règles portent un seul barème de duel (ADR-039).
+3. **Changer le nombre de manches redonne le barème par défaut de ce format** (`Scale::byDefault`) : 4 points pour une victoire sans perdre une manche, 3 pour les autres, 1 au perdant qui en a pris une, 0 sinon. À trois manches, c'est celui de `betclash.yaml`.
+4. **Le programme se remplace d'un bloc.** Aucune phase n'a servi avant le lancement, donc rien ne dépend d'elles. La cérémonie reste dernière et ne se retire pas. Les phases montent et descendent par des boutons, sans glisser-déposer.
+5. **Tout se modifie tant que personne n'est entré dans la partie**, comme ses règles (ADR-039). C'est plus étroit que « tant que la partie n'est pas lancée », la formulation de l'issue : une cagnotte déjà créditée ne se change plus. Au-delà, l'assistant renvoie à la fiche de la partie, et un envoi de formulaire n'y change rien.
+
+**Conséquences.** L'organisation et le récap arrivent avec #174 et #175. D'ici là, « Continuer » à la dernière étape ouverte rend la fiche.
+
+**Les jeux (#173).** Le mode « les joueurs proposent » ou « je choisis la liste » ne se stocke pas : il se lit sur le programme. Un vote du meilleur jeu, c'est que les joueurs proposent ; sans vote, c'est l'organisateur, et le titre de meilleur créateur sort des règles. Choisir l'un ou l'autre ajoute ou retire la phase de vote et le titre. Le catalogue d'un brouillon est ouvert (`CatalogueWindow`) et se remplit par les mêmes services que le desk, derrière `Games\Contract\CatalogueEditorInterface`. Sans vote, le desk n'inscrit plus de parrain (`AddGame::playersBringGames()`) : c'est ce qui ferme la proposition côté joueur, puisque les joueurs proposent leur jeu au desk. Les « contraintes affichées aux joueurs » de la maquette ne sont pas construites : aucun écran joueur ne les montrerait. Reprendre les jeux de l'Olympiade remet aussi ceux qu'on avait retirés. Postgres range les clés d'un `jsonb` à sa façon : un barème relu repasse par `Scale::inReadingOrder()` pour garder son ordre de lecture.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |
 |---|---|---|
-| Lien magique vs mot de passe pour le compte optionnel | lien magique (recommandé) / les deux | Étape 1 |
 | `Buchholz` vs `Sonneborn-Berger` pour le départage | Buchholz (recommandé, plus simple à expliquer) | Étape 3 |
 | Hébergeur | VPS + compose (recommandé) / Fly.io / Clever Cloud | Étape 0 |
 | Sentry ou équivalent auto-hébergé | Sentry SaaS (gratuit à ce volume) | Étape 6 |

@@ -15,7 +15,6 @@ use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\VoidMarket;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Event\DuelCancelled;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -43,7 +42,6 @@ final readonly class OnDuelCancelled
         private MarketRepository $markets,
         private VoidMarket $voidMarket,
         private Ledger $ledger,
-        private BetclashConfig $config,
     ) {
     }
 
@@ -67,15 +65,19 @@ final readonly class OnDuelCancelled
      */
     private function clawBackReward(DuelCancelled $cancelled): void
     {
-        $amount = $this->config->betting->rewards->duelWon;
-
-        if (null === $cancelled->previousWinnerId || $amount <= 0) {
+        if (null === $cancelled->previousWinnerId) {
             return;
         }
 
         $winner = $this->entityManager->find(Participant::class, $cancelled->previousWinnerId);
 
         if (!$winner instanceof Participant) {
+            return;
+        }
+
+        $amount = $winner->getEvent()->getRules()->betting->rewards->duelWon;
+
+        if ($amount <= 0) {
             return;
         }
 

@@ -31,6 +31,11 @@ services:
         arguments:
             $clock: '@App\Tests\Support\SteerableClock'
 
+    # Le compte à rebours du lobby se lit à la même horloge (#184).
+    App\Module\Core\Controller\PlayerController:
+        arguments:
+            $clock: '@App\Tests\Support\SteerableClock'
+
     # Le tirage au sort du joker est figé : il prend le premier candidat, comme
     # le domaine le fait sans tirage fourni (#135). Sans ça, le nom du joker
     # changerait d'une exécution à l'autre, et avec lui l'histoire des

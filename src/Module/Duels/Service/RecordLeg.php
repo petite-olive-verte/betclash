@@ -11,7 +11,6 @@ use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
 use App\Module\Duels\Event\LegRecorded;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -38,7 +37,6 @@ final readonly class RecordLeg
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
-        private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
     }
@@ -57,7 +55,7 @@ final readonly class RecordLeg
             $duel->recordLeg($winner, $recordedBy);
 
             if ($duel->isDecided()) {
-                $scale = Verdict::of($duel->getScoreA(), $duel->getScoreB(), $this->config->duels);
+                $scale = Verdict::of($duel->getScoreA(), $duel->getScoreB(), $duel->getEvent()->getRules()->duels);
                 $duel->settle($scale->pointsA, $scale->pointsB);
                 $settled = true;
             }

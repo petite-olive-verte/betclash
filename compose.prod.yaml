@@ -34,6 +34,10 @@ services:
       MERCURE_JWT_SECRET: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
       MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_JWT_SECRET:?à renseigner dans prod.env}
+      # Facultatif : sans relais, seuls les liens de connexion de
+      # l'organisateur ne partent pas, et `betclash:prod:check` le signale.
+      MAILER_DSN: ${MAILER_DSN:-null://null}
+      MAILER_FROM: ${MAILER_FROM:-BetClash <connexion@betclash.app>}
     volumes:
       # Les certificats Let's Encrypt vivent ici : sans ce volume, chaque
       # redémarrage en redemanderait un, et le quota hebdomadaire tomberait

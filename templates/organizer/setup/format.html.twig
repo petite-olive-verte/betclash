@@ -1,0 +1,86 @@
+{% extends 'organizer/setup/_layout.html.twig' %}
+
+{% block lede %}Empile les phases dans l'ordre. Rien n'est figé au nombre de joueurs.{% endblock %}
+
+{% block step %}
+    {% set rules = event.rules %}
+    <ol class="organizer-phases" role="list">
+        {% for phase in programme.phases %}
+            {% set i = loop.index0 %}
+            {% set ceremony = phase.kind.value == 'ceremony' %}
+            <li class="organizer-phase{{ ceremony ? ' organizer-phase--fixed' }}">
+                <span class="organizer-phase__icon">{{ icon(phase.kind.icon) }}</span>
+                <div class="organizer-phase__body">
+                    <div class="organizer-pair">
+                        <label class="field">
+                            <span class="field__label">{{ kind_labels[phase.kind.value] }}</span>
+                            <input class="field__input" name="phases[{{ i }}][label]" value="{{ phase.label }}" maxlength="{{ limits.label }}">
+                        </label>
+                        <label class="field">
+                            <span class="field__label">Début <span class="organizer-faint">· facultatif</span></span>
+                            <input class="field__input" type="datetime-local" name="phases[{{ i }}][starts_at]"
+                                   value="{{ phase.startsAt ? phase.startsAt|date('Y-m-d\\TH:i', event.timezone) }}">
+                        </label>
+                    </div>
+                    {% if phase.kind.value == 'duels' %}
+                        <p class="organizer-chips"><span class="organizer-chip">Un tour par jeu du catalogue</span><span class="organizer-chip">Appariement : points proches, sans revanche</span></p>
+                    {% elseif phase.kind.value == 'draft' %}
+                        <p class="organizer-chips"><span class="organizer-chip">À voix haute, le desk saisit les équipes</span></p>
+                    {% elseif phase.kind.value == 'team_matches' %}
+                        <p class="organizer-chips"><span class="organizer-chip">Un tour par jeu d'équipe, l'adversaire tourne</span></p>
+                    {% elseif phase.kind.value == 'vote' %}
+                        <p class="organizer-chips"><span class="organizer-chip">Un vote du meilleur jeu, sur tout le catalogue</span></p>
+                    {% else %}
+                        <p class="organizer-chips"><span class="organizer-chip">Toujours en dernier · {{ rules.titles|length }} titres révélés un à un</span></p>
+                    {% endif %}
+                </div>
+                {% if not ceremony %}
+                    <div class="organizer-phase__moves">
+                        <button class="organizer-icon-button" type="submit" name="action" value="up:{{ i }}"{{ loop.first ? ' disabled' }}>{{ icon('up', 16) }}<span>Monter</span><span class="visually-hidden"> « {{ phase.label }} » ({{ loop.index }})</span></button>
+                        <button class="organizer-icon-button" type="submit" name="action" value="down:{{ i }}"{{ loop.revindex == 2 ? ' disabled' }}>{{ icon('down', 16) }}<span>Descendre</span><span class="visually-hidden"> « {{ phase.label }} » ({{ loop.index }})</span></button>
+                        <button class="organizer-icon-button organizer-icon-button--danger" type="submit" name="action" value="remove:{{ i }}">{{ icon('remove', 16) }}<span>Retirer</span><span class="visually-hidden"> « {{ phase.label }} »</span></button>
+                    </div>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+
+    <div class="organizer-add">
+        <label class="field">
+            <span class="field__label">Ajouter une phase</span>
+            <select class="field__input" name="add">
+                {% for kind in addable %}<option value="{{ kind.value }}">{{ kind_labels[kind.value] }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="button button--quiet" type="submit" name="action" value="add">{{ icon('add') }}Ajouter</button>
+    </div>
+
+    <section class="organizer-panel">
+        <h2 class="organizer-label">{{ icon('rules') }}Le format des rencontres</h2>
+        <div class="organizer-pair">
+            {% if programme.has(enum('App\\Module\\Core\\Domain\\PhaseKind').Duels) %}
+                <label class="field">
+                    <span class="field__label">Manches gagnantes d'un duel</span>
+                    <select class="field__input" name="duel_legs_to_win">
+                        {% for n in 1..max_legs %}<option value="{{ n }}"{{ n == rules.duels.legsToWin ? ' selected' }}>{{ n }} · {{ 2 * n - 1 }} au plus</option>{% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+            {% if programme.has(enum('App\\Module\\Core\\Domain\\PhaseKind').TeamMatches) %}
+                <label class="field">
+                    <span class="field__label">Manches gagnantes d'un match d'équipe</span>
+                    <select class="field__input" name="team_legs_to_win">
+                        {% for n in 1..max_legs %}<option value="{{ n }}"{{ n == rules.teams.legsToWin ? ' selected' }}>{{ n }} · {{ 2 * n - 1 }} au plus</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field__label">Joueurs par équipe</span>
+                    <select class="field__input" name="team_size">
+                        {% for n in 2..max_team_size %}<option value="{{ n }}"{{ n == rules.teams.size ? ' selected' }}>{{ n }}</option>{% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+        </div>
+        <p class="organizer-faint">Changer le nombre de manches redonne le barème par défaut de ce format, que tu règles à l'étape suivante.</p>
+    </section>
+{% endblock %}

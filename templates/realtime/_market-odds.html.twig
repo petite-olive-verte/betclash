@@ -20,6 +20,15 @@
     <turbo-stream action="replace" target="market-odds-{{ market.id.toRfc4122 }}">
         <template>{{ include('market/_odds.html.twig') }}</template>
     </turbo-stream>
+
+    {# Les parts vues par les deux joueurs du duel, sur leur carte « ton
+       duel » (#184). Un match d'équipe n'a pas cette carte : sa cible n'existe
+       nulle part, et Turbo l'ignore. #}
+    {% if snapshot.camps|length == 2 %}
+        <turbo-stream action="replace" target="duel-bets-{{ snapshot.marketId }}">
+            <template>{{ include('player/_duel-bets.html.twig', {market: snapshot}) }}</template>
+        </turbo-stream>
+    {% endif %}
 {% endif %}
 
 <turbo-stream action="replace" target="master-card-market-{{ snapshot.marketId }}">

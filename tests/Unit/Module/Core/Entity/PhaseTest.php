@@ -13,6 +13,7 @@ use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class PhaseTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox('Une phase naît en attente')]
     public function testAPhaseIsBornPending(): void
     {
@@ -126,6 +129,7 @@ final class PhaseTest extends TestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::fromString('ABC234'),
+            self::theEditionRules(),
         );
         $event->open();
 

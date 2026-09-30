@@ -14,6 +14,7 @@ use App\Module\Core\Entity\Phase;
 use App\Module\Teams\Domain\TeamMatchFocus;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -35,6 +36,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class TeamMatchFocusTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     private Event $event;
 
     private Phase $phase;
@@ -53,6 +56,7 @@ final class TeamMatchFocusTest extends TestCase
             new \DateTimeImmutable('2026-10-11 14:00:00'),
             null,
             JoinCode::fromString('ALPHA3'),
+            self::theEditionRules(),
         );
         $this->phase = new Phase($this->event, 4, PhaseKind::TeamMatches, 'Matchs d\'équipe');
         $this->bleue = new Team($this->event, $this->captain('Alice'), 1);

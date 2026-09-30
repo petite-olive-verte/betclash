@@ -145,6 +145,8 @@ final class DeskDisputeController extends DeskController
                 $replay ? 'Annoncé comme à rejouer.' : 'Annoncé sans rejeu.',
             ],
             'button' => 'Confirmer l\'annulation',
+            // Arrêter un duel détruit : le bouton rouge, jamais l'or (#163).
+            'danger' => true,
             'action' => $this->generateUrl('desk_dispute_cancel', ['code' => $code]),
             'back' => $this->generateUrl('desk_disputes', ['code' => $code]),
             'fields' => [

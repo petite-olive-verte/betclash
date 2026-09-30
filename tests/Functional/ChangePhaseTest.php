@@ -30,6 +30,7 @@ use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
+use App\Module\Games\Repository\GameRepository;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -77,6 +78,52 @@ final class ChangePhaseTest extends KernelTestCase
         SpyBus::forget();
     }
 
+    #[TestDox('Une partie de moins de trois jeux ne se lance pas : le vote en classe trois')]
+    public function testAnEventWithFewerThanThreeGamesDoesNotStart(): void
+    {
+        $this->keepsOnly(2);
+
+        try {
+            $this->starts();
+            self::fail('La partie s\'est lancée avec deux jeux.');
+        } catch (InvalidPhase $refusal) {
+            self::assertStringContainsString('au moins 3', $refusal->getMessage());
+            self::assertStringContainsString('lancer la partie', $refusal->getMessage());
+        }
+
+        self::assertFalse($this->event->isRunning());
+    }
+
+    #[TestDox('Le vote ne s\'ouvre pas si le catalogue est tombé sous trois jeux')]
+    public function testTheBallotDoesNotOpenBelowThreeGames(): void
+    {
+        $this->starts();
+
+        while (PhaseKind::TeamMatches !== $this->event->getActivePhase()?->getKind()) {
+            $this->next();
+        }
+
+        // Le dimanche, des jeux d'équipe peuvent encore sortir du catalogue.
+        $this->keepsOnly(2);
+
+        $this->expectException(InvalidPhase::class);
+        $this->expectExceptionMessage('ouvrir le vote');
+
+        $this->next();
+    }
+
+    /** Ne garde que ce nombre de jeux au catalogue : les autres sont retirés. */
+    private function keepsOnly(int $count): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        foreach (\array_slice(self::getContainer()->get(GameRepository::class)->catalogue($this->event), $count) as $game) {
+            $game->retire();
+        }
+
+        $entityManager->flush();
+    }
+
     #[TestDox('Lancer la partie active la première phase du programme')]
     public function testStartingTheEventActivatesTheFirstPhaseOfTheProgramme(): void
     {
@@ -117,7 +164,7 @@ final class ChangePhaseTest extends KernelTestCase
         $this->next();
 
         self::assertSame(PhaseStatus::Closed, $this->phaseAt(0)->getStatus());
-        self::assertSame(PhaseKind::Vote, $this->event->getActivePhase()?->getKind());
+        self::assertSame(PhaseKind::Draft, $this->event->getActivePhase()?->getKind());
     }
 
     #[TestDox('Fermer la phase annule les duels qu\'on ne jouera plus et rembourse les mises')]

@@ -31,6 +31,8 @@ trait ASaneProductionEnvironment
             'MERCURE_JWT_SECRET' => 'une-vraie-cle-mercure',
             'MERCURE_PUBLISHER_JWT_KEY' => 'une-vraie-cle-mercure',
             'MERCURE_SUBSCRIBER_JWT_KEY' => 'une-vraie-cle-mercure',
+            'MAILER_DSN' => 'smtp://relais.exemple.fr:587',
+            'MAILER_FROM' => 'BetClash <connexion@betclash.app>',
         ];
     }
 }

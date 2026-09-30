@@ -121,35 +121,72 @@
    ce qu'elle engage. Sous le doigt, elle doit rester la jumelle de l'autre. */
 a.tap{flex:1; text-decoration:none}
 
-/* ---- L'onglet « Écran » (MVP-18, artboard « Desk · Direction », bloc
-       « Écran ») : le mur n'a pas un bouton, ils sont tous ici. ---- */
+/* ---- La barre du desk (#163) ----
 
-.screen-choice,
-.screen-mode{display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-2) 0}
-.screen-choice__hint,
-.screen-mode__hint{font-size:var(--text-xs); color:var(--text-muted)}
-/* La vue au mur se reconnaît sans lire : son bouton est le seul plein. */
-.screen-choice--current .screen-choice__hint,
-.screen-mode--current .screen-mode__hint{color:var(--text)}
+   Fixée en bas, sous le pouce, comme celle du téléphone joueur : quatre
+   onglets et « Plus ». « Plus » est un `<details>` dont la feuille s'ouvre
+   au-dessus de la barre, avec les dix sections en grille, l'état de la
+   partie et la sortie. La page garde sous elle la hauteur de la barre. */
 
-/* ---- Le menu du desk (#124) ----
+.screen:has(> .desk-bar){padding-bottom:calc(64px + var(--sp-6) + env(safe-area-inset-bottom, 0px))}
 
-   En pied de chaque section, dans le flux : l'état de la partie, les neuf
-   sections en trois rangées, puis la sortie. Une tuile n'est pas un bouton —
-   un bouton fait, un lien mène — et elle n'en prend ni le fond plein ni la
-   hauteur. */
+.desk-bar{
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  z-index:20;
+  max-width:var(--container-mobile);
+  margin:0 auto;
+  display:grid;
+  grid-template-columns:repeat(5, minmax(0, 1fr));
+  gap:var(--sp-1);
+  padding:var(--sp-2) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom, 0px));
+  background:color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter:var(--backdrop-blur);
+  backdrop-filter:var(--backdrop-blur);
+  border-top:1px solid var(--line);
+}
+.desk-bar__tab{
+  min-height:48px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  border-radius:var(--radius-sm);
+  color:var(--text-muted);
+  text-decoration:none;
+  list-style:none;
+  cursor:pointer;
+}
+.desk-bar__tab::-webkit-details-marker{display:none}
+.desk-bar__tab:hover{color:var(--text)}
+.desk-bar__tab--current{background:var(--gold-wash); color:var(--text)}
+.desk-bar__tab--current .desk-bar__label{color:var(--text); font-weight:800}
+.desk-bar__glyph{font-size:var(--text-md); line-height:1}
+.desk-bar__label{font-size:var(--text-micro); font-weight:600}
+.desk-menu[open] > .desk-bar__tab{background:var(--surface-2); color:var(--text)}
 
-.desk-foot{
+.desk-menu__sheet{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:100%;
+  max-height:calc(100dvh - 120px);
+  overflow-y:auto;
   display:flex;
   flex-direction:column;
   gap:var(--sp-3);
-  margin-top:var(--sp-6);
-  padding-top:var(--sp-4);
+  padding:var(--sp-5) var(--sp-4) var(--sp-4);
+  background:var(--bg);
   border-top:1px solid var(--line);
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow:var(--shadow-float);
 }
-.desk-foot__state{
+.desk-menu__state{
   margin:0;
-  font-size:var(--text-xs);
+  font-size:var(--text-micro);
   font-weight:700;
   letter-spacing:var(--tracking-wide);
   text-transform:uppercase;
@@ -162,7 +199,7 @@ a.tap{flex:1; text-decoration:none}
   gap:var(--sp-2);
 }
 .desk-nav__tile{
-  min-height:88px;
+  min-height:80px;
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -177,18 +214,10 @@ a.tap{flex:1; text-decoration:none}
   text-decoration:none;
 }
 .desk-nav__tile:hover{color:var(--text); border-color:var(--line-strong)}
-.desk-nav__tile--current{
-  background:var(--gold-wash);
-  border-color:var(--gold-line);
-}
-.desk-nav__tile--current .desk-nav__label{color:var(--gold)}
+.desk-nav__tile--current{background:var(--gold-wash); border-color:var(--gold-line)}
 .desk-nav__glyph{font-size:var(--text-md)}
 .desk-nav__label{font-size:var(--text-xs); font-weight:700}
-.desk-nav__hint{
-  font-size:var(--text-micro);
-  line-height:var(--lh-tight);
-  color:var(--text-muted);
-}
+.desk-nav__hint{font-size:var(--text-micro); line-height:var(--lh-tight); color:var(--text-muted)}
 
 /* Le lien qui mène ailleurs : vers une autre section, ou hors du desk. */
 .desk-link{
@@ -205,9 +234,355 @@ a.tap{flex:1; text-decoration:none}
 .desk-link--exit{align-self:center; color:var(--text-muted)}
 /* Sous la grille, un filet la sépare de la sortie. La porte du desk, qui
    porte la même sortie sans menu, n'en a pas. */
-.desk-foot .desk-link--exit{
+.desk-menu .desk-link--exit{
   align-self:stretch;
   justify-content:center;
   padding-top:var(--sp-2);
   border-top:1px solid var(--line);
 }
+
+/* ---- L'en-tête d'une section (#163) ----
+   Le titre à gauche, l'état à droite, sur une ligne quand ils y tiennent —
+   l'artboard « Desk · Liste greffier ». Ni surtitre ni phrase d'accroche :
+   le premier geste doit être visible sans défiler. */
+.desk-head{flex-direction:row; flex-wrap:wrap; align-items:baseline; justify-content:space-between; column-gap:var(--sp-3); row-gap:var(--sp-1)}
+.desk-head .header__title{font-size:var(--text-xl)}
+.desk-head .header__meta{margin:0; font-size:var(--text-xs)}
+
+/* Lu par un lecteur d'écran, invisible à l'œil : la fin d'un libellé que la
+   pastille abrège (« Forfait » pour « Forfait de Alice »). */
+.visually-hidden{
+  position:absolute;
+  width:1px;
+  height:1px;
+  margin:-1px;
+  padding:0;
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  white-space:nowrap;
+  border:0;
+}
+
+/* Une pastille : un geste court sur une ligne de liste, plus petit qu'un
+   bouton, qui reste une cible de pouce. */
+.pill{
+  min-height:40px;
+  display:inline-flex;
+  align-items:center;
+  padding:0 var(--sp-3);
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--text-xs);
+  font-weight:700;
+  white-space:nowrap;
+  text-decoration:none;
+  cursor:pointer;
+}
+.pill:hover{color:var(--text); border-color:var(--line-strong)}
+.pill--on{background:var(--gold); border-color:var(--gold); color:#181205}
+.pill--on:hover{color:#181205}
+.pill--danger{color:var(--error); border-color:var(--error-wash)}
+.pill--danger:hover{color:var(--error); border-color:var(--error)}
+
+/* Un geste qui détruit : le rouge du design system, jamais l'or (artboard
+   « Desk · Litiges »). La variante discrète garde le fond de la surface. */
+.button--danger{background:var(--error); color:#fff}
+.button--danger-quiet{color:var(--error); border-color:var(--error)}
+
+/* ---- Direction (artboard « Desk · Direction ») ---- */
+
+.phase-card{gap:var(--sp-3); box-shadow:var(--shadow-card)}
+.phase-card__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.phase-card__top .card__eyebrow{margin:0}
+.phase-card__live{display:inline-flex; align-items:center; gap:6px; font-size:var(--text-xs); font-weight:600; color:var(--info)}
+.phase-card__live::before{content:""; width:6px; height:6px; border-radius:var(--radius-pill); background:var(--info); animation:badge-pulse 1.6s infinite}
+.phase-card__title{margin:0; font-size:var(--text-md); font-weight:800}
+.phase-card__next{display:flex; flex-direction:column; gap:var(--sp-1); padding-top:var(--sp-3); border-top:1px solid var(--line)}
+.phase-card__next .card__eyebrow{margin:0}
+.phase-card__next .card__hint{margin:0}
+
+.timeline{display:flex; flex-direction:column; margin:0; padding:0; list-style:none}
+.timeline__step{
+  position:relative;
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  padding:var(--sp-2) 0 var(--sp-2) var(--sp-6);
+  font-size:var(--text-sm);
+}
+/* Le fil, puis la pastille de l'étape : pleine si faite, or si en cours. */
+.timeline__step::before{content:""; position:absolute; left:7px; top:0; bottom:0; width:2px; background:var(--line)}
+.timeline__step:first-child::before{top:50%}
+.timeline__step:last-child::before{bottom:50%}
+.timeline__step::after{
+  content:"";
+  position:absolute;
+  left:2px;
+  top:50%;
+  width:12px;
+  height:12px;
+  margin-top:-6px;
+  border-radius:var(--radius-pill);
+  background:var(--bg);
+  border:2px solid var(--line-strong);
+}
+.timeline__step--closed::after{background:var(--text-faint); border-color:var(--text-faint)}
+.timeline__step--active::after{background:var(--gold); border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}
+.timeline__step--active .timeline__label{font-weight:800}
+.timeline__step--closed .timeline__label{color:var(--text-muted)}
+.timeline__status{flex:none; font-size:var(--text-micro); color:var(--text-faint)}
+.timeline__step--active .timeline__status{color:var(--text)}
+
+.roster__row{gap:var(--sp-3)}
+.roster__who{display:flex; align-items:center; gap:var(--sp-3); min-width:0; flex:1}
+.roster__avatar{font-size:var(--text-lg); line-height:1}
+.roster__name{display:flex; flex-direction:column; min-width:0}
+.roster__name .row__nickname{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.roster__name .row__role{margin-left:0; font-size:var(--text-micro)}
+.roster__actions{display:flex; gap:var(--sp-2); flex:none}
+
+.danger-zone{padding-top:var(--sp-4); border-top:1px solid var(--line)}
+.phase-card__next .card__hint{font-size:var(--text-sm); line-height:var(--lh-normal)}
+/* La feuille « Plus » ouverte : la page s'efface derrière elle. */
+.screen:has(.desk-menu[open]) > :not(.desk-bar){opacity:.35; transition:opacity var(--dur-base) var(--ease-out)}
+
+/* ---- Litiges (artboard « Desk · Litiges ») ---- */
+
+.disputes{display:flex; flex-direction:column; gap:var(--sp-2)}
+.dispute__summary{list-style:none; cursor:pointer}
+.dispute__summary::-webkit-details-marker{display:none}
+.dispute__open{margin-left:auto; font-size:var(--text-xs); font-weight:700; color:var(--error); white-space:nowrap}
+.dispute[open] .dispute__summary{border-color:var(--error); border-bottom-left-radius:0; border-bottom-right-radius:0}
+.dispute[open] .dispute__open{visibility:hidden}
+.dispute__form{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-3);
+  padding:var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--error);
+  border-top:none;
+  border-radius:0 0 var(--radius-sm) var(--radius-sm);
+  box-shadow:var(--shadow-card);
+}
+.dispute__form .card__hint{margin:0; font-size:var(--text-xs)}
+
+/* Un interrupteur à deux ou trois positions : des boutons radio habillés en
+   pastilles côte à côte (artboards « Desk · Litiges », « Joueur ·
+   Paramètres »). */
+.seg{display:flex; gap:var(--sp-2); margin:0; padding:0; border:0; min-width:0}
+.seg__radio{position:absolute; opacity:0; pointer-events:none}
+.seg__choice{
+  flex:1;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 var(--sp-3);
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  color:var(--text-muted);
+  font-size:var(--text-xs);
+  font-weight:700;
+  text-align:center;
+  cursor:pointer;
+}
+.seg__radio:checked + .seg__choice{background:var(--gold-wash); border-color:var(--gold); color:var(--text)}
+.seg__radio:focus-visible + .seg__choice{box-shadow:var(--focus-ring)}
+
+/* ---- L'écran : une télécommande (#163) ---- */
+
+.remote{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--sp-2)}
+.remote .screen-choice{display:flex}
+.remote__tile{
+  flex:1;
+  min-height:96px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  padding:var(--sp-3);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  color:var(--text);
+  font-family:var(--font-body);
+  text-align:left;
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.remote__tile:active{transform:scale(.97)}
+.remote__glyph{font-size:var(--text-lg); line-height:1.1}
+.remote__label{font-size:var(--text-sm); font-weight:800}
+.remote .screen-choice__hint{font-size:var(--text-micro); line-height:var(--lh-tight); color:var(--text-faint)}
+/* La vue au mur se reconnaît sans lire : sa tuile est la seule en or. */
+.screen-choice--current .remote__tile{background:var(--gold-wash); border-color:var(--gold); box-shadow:0 0 0 1px var(--gold)}
+.screen-choice--current .remote__tile .screen-choice__hint{color:var(--text-muted)}
+
+#screen-theme .seg form{flex:1; display:flex}
+#screen-theme .seg__choice{flex:1; border:1px solid var(--line); font-family:var(--font-body)}
+.seg__choice--on{background:var(--gold); border-color:var(--gold); color:#181205}
+.screen-mode__hint{margin:0; font-size:var(--text-xs)}
+
+.follow{display:flex}
+.follow__auto{flex:1; width:100%; text-align:left; font-family:var(--font-body); color:var(--text); cursor:pointer}
+.follow__auto--on{background:var(--gold-wash); border-color:var(--gold)}
+.follow__auto .screen-choice__hint{white-space:normal}
+.row > .pill, .row > .roster__actions{margin-left:auto}
+
+/* ---- Les jeux ---- */
+
+/* Une ligne d'état chiffrée, pas une boîte centrée : ce que le catalogue
+   promet en tours se lit d'un coup d'œil. */
+.desk-stat{margin:0; font-size:var(--text-xs); color:var(--text-muted); line-height:var(--lh-normal)}
+.add-game{gap:var(--sp-3)}
+.add-game__open{list-style:none; cursor:pointer}
+.add-game__open::-webkit-details-marker{display:none}
+.add-game[open] .add-game__open{display:none}
+.add-game .card__hint{margin:0; font-size:var(--text-xs)}
+.add-game__form{display:flex; flex-direction:column; gap:var(--sp-3)}
+
+/* Sur les sections du desk, une note est une précision, pas un encart : à
+   gauche, en petit. */
+.screen:has(> .desk-bar) .card__note{text-align:left; font-size:var(--text-xs); padding:var(--sp-2) var(--sp-3)}
+.row--duel, .row{min-height:52px}
+/* Une ligne écrite en `<p>` garde les marges du navigateur : on les rend. */
+.list > p.row{margin:0}
+
+/* ---- Les équipes ---- */
+.seg a.seg__choice{text-decoration:none; font-family:var(--font-body)}
+.seg a.seg__choice:hover{color:var(--text)}
+a.seg__choice--on:hover{color:#181205}
+.desk-stat strong{color:var(--text)}
+/* Une ligne de composition : le joueur, son équipe, et le geste. */
+.list > form.row .field__input{flex:1; min-width:0; min-height:40px; padding:var(--sp-1) var(--sp-2); font-size:var(--text-sm)}
+
+/* ---- Classements : des raccourcis vers chacun ---- */
+.chips{display:flex; flex-wrap:wrap; gap:var(--sp-2)}
+.board-section[id^="rank-"]{scroll-margin-top:var(--sp-5)}
+.row--duel{align-items:center}
+/* La partie de la journée : un interrupteur neutre, l'or reste aux onglets
+   d'état juste dessous. */
+.desk-part .seg__choice{min-height:40px}
+.desk-part .seg__choice--on{background:var(--surface-2); border-color:var(--line-strong); color:var(--text)}
+
+/* ---- Les écrans de geste : ce qu'il engage, en une carte ---- */
+.engage{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  margin:0;
+  padding:var(--sp-4);
+  list-style:none;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+}
+.engage .notice{
+  position:relative;
+  padding:0 0 0 var(--sp-5);
+  background:none;
+  border:none;
+  font-size:var(--text-sm);
+  color:var(--text);
+}
+.engage .notice::before{content:"→"; position:absolute; left:0; color:var(--text-muted)}
+
+/* ---- Le guide du desk (#167) ---- */
+
+/* La prochaine étape, au-dessus des onglets : une ligne, sur toute la
+   largeur de la barre. */
+.desk-next{
+  grid-column:1 / -1;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  min-height:36px;
+  padding:0 var(--sp-3);
+  border-radius:var(--radius-sm);
+  background:var(--gold-wash);
+  border:1px solid var(--gold-line);
+  color:var(--text);
+  font-size:var(--text-xs);
+  text-decoration:none;
+}
+.desk-next:hover{color:var(--text); border-color:var(--gold)}
+.desk-next__lead{display:inline-flex; align-items:center; gap:var(--sp-1); flex:none; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:var(--tracking-wide); font-size:var(--text-micro)}
+.desk-next__label{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700}
+.screen:has(> .desk-bar .desk-next){padding-bottom:calc(108px + var(--sp-6) + env(safe-area-inset-bottom, 0px))}
+
+.guide{gap:var(--sp-3)}
+.guide__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.guide__top .card__eyebrow{margin:0; display:inline-flex; align-items:center; gap:var(--sp-1)}
+.guide__moment{font-size:var(--text-xs); font-weight:700; color:var(--text-muted); text-align:right}
+.guide__steps{display:flex; flex-direction:column; gap:var(--sp-1); margin:0; padding:0; list-style:none}
+.guide__step{display:flex; align-items:flex-start; gap:var(--sp-3); padding:var(--sp-2); border-radius:var(--radius-sm)}
+.guide__mark{
+  flex:none;
+  width:22px;
+  height:22px;
+  margin-top:1px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:var(--radius-pill);
+  border:2px solid var(--line-strong);
+  color:var(--text-muted);
+}
+.guide__step--done .guide__mark{background:var(--success); border-color:var(--success); color:#fff}
+.guide__step--info .guide__mark{border-color:transparent; color:var(--info)}
+.guide__step--next{background:var(--gold-wash)}
+.guide__step--next .guide__mark{border-color:var(--gold)}
+.guide__body{display:flex; flex-direction:column; gap:2px; min-width:0; color:var(--text); text-decoration:none}
+a.guide__body:hover .guide__label{text-decoration:underline; text-underline-offset:3px}
+.guide__label{font-size:var(--text-sm); font-weight:700}
+.guide__step--done .guide__label{color:var(--text-muted); text-decoration:line-through; text-decoration-color:var(--text-faint)}
+.guide__hint{font-size:var(--text-xs); color:var(--text-muted); line-height:var(--lh-normal)}
+
+/* ---- Les tours (#166) ---- */
+
+.row__sub{display:block; font-size:var(--text-xs); color:var(--text-faint)}
+.row--current{border-color:var(--gold-line); background:var(--gold-wash)}
+
+/* Le tour en cours : son jeu, son avancement, et la saisie à un toucher. */
+.round-now{gap:var(--sp-3); box-shadow:var(--shadow-card)}
+.round-now__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.round-now__top .card__eyebrow{margin:0; display:inline-flex; align-items:center; gap:var(--sp-1); color:var(--info)}
+.round-now__state{display:inline-flex; align-items:center; gap:var(--sp-1); font-size:var(--text-xs); color:var(--text-muted)}
+.round-now__title{margin:0; font-size:var(--text-md); font-weight:800}
+.round-now__progress{display:flex; flex-direction:column; gap:var(--sp-1)}
+.round-now__bar{height:8px; border-radius:var(--radius-pill); background:var(--surface-2); overflow:hidden}
+.round-now__bar span{display:block; height:100%; background:var(--gold); border-radius:var(--radius-pill); transition:width var(--dur-base) var(--ease-out)}
+.round-now__count{margin:0; font-size:var(--text-xs); color:var(--text-muted)}
+
+/* Le tour suivant : le jeu se choisit en touchant sa carte. */
+.round-next__form{display:flex; flex-direction:column; gap:var(--sp-3)}
+.picks{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--sp-2); margin:0; padding:0; border:0; min-width:0}
+.picks legend{grid-column:1 / -1; margin-bottom:var(--sp-2); padding:0}
+.pick__radio{position:absolute; opacity:0; pointer-events:none}
+.pick{
+  min-height:56px;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-3);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--text-muted);
+  font-size:var(--text-sm);
+  font-weight:700;
+  line-height:var(--lh-tight);
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.pick:active{transform:scale(.97)}
+.pick__name{color:var(--text)}
+.pick__radio:checked + .pick{background:var(--gold-wash); border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); color:var(--gold)}
+.pick__radio:focus-visible + .pick{box-shadow:var(--focus-ring)}
+.tab{gap:var(--sp-2)}

@@ -1,0 +1,35 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}Mes évènements · BetClash{% endblock %}
+
+{% block main %}
+    {% if cards is empty %}
+        <main class="organizer-page organizer-empty">
+            <span class="organizer-empty__icon">{{ icon('duel', 40) }}</span>
+            <h1 class="organizer-empty__title">Aucun évènement</h1>
+            <p class="organizer-empty__lede">Un évènement, c'est un nom, des dates, un format et des jetons. Compte cinq minutes.</p>
+            <a class="button organizer-empty__action" href="{{ path('organizer_event_new') }}">{{ icon('add') }}Créer un évènement</a>
+        </main>
+    {% else %}
+        <main class="organizer-page">
+            <div class="organizer-page__head">
+                <h1 class="organizer-page__title">Mes évènements</h1>
+                <a class="button organizer-page__cta" href="{{ path('organizer_event_new') }}">{{ icon('add') }}Créer un évènement</a>
+            </div>
+            <ul class="organizer-cards" role="list">
+                {% for card in cards %}
+                    <li class="organizer-card organizer-card--{{ card.tone }}">
+                        <div class="organizer-card__top">
+                            <span class="organizer-card__brand">BetClash</span>
+                            <span class="organizer-card__state">{{ card.state }}</span>
+                        </div>
+                        <h2 class="organizer-card__name">{{ card.name }}</h2>
+                        <p class="organizer-card__dates">{{ card.dates }}</p>
+                        <p class="organizer-card__meta tnum">{{ card.meta }}</p>
+                        <a class="organizer-card__action" href="{{ card.resumeStep ? path('organizer_setup', {code: card.code, step: card.resumeStep}) : path('organizer_event', {code: card.code}) }}">{{ card.action }}{{ icon('more', 16) }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </main>
+    {% endif %}
+{% endblock %}

@@ -8,7 +8,6 @@ use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
 use App\Module\Betting\Entity\LedgerEntry;
 use App\Module\Core\Entity\Participant;
-use App\Shared\Config\BetclashConfig;
 
 /**
  * La cagnotte de départ d'un participant (MVP-07).
@@ -23,13 +22,12 @@ final readonly class CreditStartingTokens
 {
     public function __construct(
         private Ledger $ledger,
-        private BetclashConfig $config,
     ) {
     }
 
     public function __invoke(Participant $participant): void
     {
-        $amount = $this->config->betting->startingTokens;
+        $amount = $participant->getEvent()->getRules()->betting->startingTokens;
 
         if ($amount <= 0) {
             return;

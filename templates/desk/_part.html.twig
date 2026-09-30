@@ -1,9 +1,11 @@
-{# La partie d'une page du desk, sous son titre (#149) : « 🎯 Duel 1v1 » ou
-   « ⚔️ Duel équipes », et le lien de tête vers la page de l'autre partie.
-   Le libellé et le glyphe viennent du format du jeu, par `desk_part()`. #}
+{# La partie d'une page du desk, sous son titre (#149) : « Duel 1v1 » ou
+   « Duel équipes », chacun avec son icône, et le lien de tête vers la page de l'autre partie.
+   Le libellé et l'icône viennent du format du jeu, par `desk_part()`. #}
 {% set mine = desk_part(part) %}
 {% set theirs = desk_part(part == 'duel' ? 'team' : 'duel') %}
-<p class="desk-part">
-    <span class="desk-part__name">{{ mine.glyph }} {{ mine.label }}</span>
-    <a class="desk-part__other" href="{{ other }}">{{ theirs.glyph }} {{ theirs.label }} ›</a>
-</p>
+{# Un interrupteur à deux positions (#163) : la partie où l'on est, pleine,
+   et l'autre, à un toucher. #}
+<nav class="seg desk-part" aria-label="La partie de la journée">
+    <span class="seg__choice seg__choice--on desk-part__name" aria-current="page">{{ icon(mine.icon, 16) }} {{ mine.label }}</span>
+    <a class="seg__choice desk-part__other" href="{{ other }}">{{ icon(theirs.icon, 16) }} {{ theirs.label }}</a>
+</nav>

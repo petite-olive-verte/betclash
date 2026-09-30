@@ -13,6 +13,7 @@ use App\Module\Duels\Contract\ProjectedDuelReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Contract\RoundGridReaderInterface;
+use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
@@ -47,6 +48,7 @@ final readonly class MasterScreen
         private TeamReaderInterface $teams,
         private ProjectedTeamMatchReaderInterface $projectedMatches,
         private CeremonyReaderInterface $ceremony,
+        private BestGameReaderInterface $bestGame,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
     ) {
@@ -71,6 +73,7 @@ final readonly class MasterScreen
             MasterView::Ranking => $this->ranking($event),
             MasterView::Draft => $this->draft($event),
             MasterView::TeamMatch => $this->teamMatch($event),
+            MasterView::Vote => ['ballot' => $this->bestGame->ballot($event)],
             MasterView::Ceremony => $this->ceremony($event),
         };
     }

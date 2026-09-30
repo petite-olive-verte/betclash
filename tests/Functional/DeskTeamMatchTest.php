@@ -90,12 +90,12 @@ final class DeskTeamMatchTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__title', 'Les matchs');
-        self::assertSelectorTextContains('.desk-part', '⚔️ Duel équipes');
+        self::assertSelectorTextContains('.desk-part', 'Duel équipes');
 
         $link = $crawler->filter('a.desk-part__other');
-        self::assertStringContainsString('🎯 Duel 1v1', $link->text());
+        self::assertStringContainsString('Duel 1v1', $link->text());
         self::assertSame('/e/'.$this->code.'/desk/scoring', $link->attr('href'));
-        self::assertSelectorTextContains('.row__state', '⏳ À venir');
+        self::assertSelectorTextContains('.row__state', 'À venir');
     }
 
     #[TestDox("Un joueur sans le mot de passe n'atteint pas la saisie des matchs")]
@@ -142,7 +142,7 @@ final class DeskTeamMatchTest extends WebTestCase
 
         // Dans la liste, l'état en cours garde son mot à côté du score (#149).
         $this->client->request('GET', $this->matchList().'?tab=running');
-        self::assertSelectorTextContains('.row__state', '▶️ En cours · 1–0');
+        self::assertSelectorTextContains('.row__state', 'En cours · 1–0');
         self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
     }
 
@@ -219,7 +219,7 @@ final class DeskTeamMatchTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', '🔒 Le formulaire a expiré');
+        self::assertSelectorTextContains('.field__error', 'Le formulaire a expiré');
         self::assertSame(0, $this->match()->getScoreA());
     }
 

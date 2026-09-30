@@ -6,7 +6,7 @@
         <a class="tab{{ part == format ? ' tab--on' }}"
            href="{{ path('desk', {code: event.joinCode, part: format}) }}"
            {%- if part == format %} aria-current="page"{% endif %}>
-            {{ p.glyph }} {{ p.label }}
+            {{ icon(p.icon, 16) }} {{ p.label }}
         </a>
     {% endfor %}
 </nav>

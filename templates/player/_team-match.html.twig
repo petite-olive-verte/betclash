@@ -12,7 +12,7 @@
 <section class="focus" id="ton-match">
     {%- if teamMatch -%}
         {% if teamMatch.mine and teamMatch.status.value == 'settled' %}
-            <p class="focus__eyebrow">👥 Ton match — terminé</p>
+            <p class="focus__eyebrow">{{ icon('team', 16) }} Ton match — terminé</p>
             <div class="focus__verdict">
                 <p class="focus__outcome">{{ teamMatch.won ? 'Ton équipe gagne' : 'Ton équipe perd' }}</p>
                 <p class="focus__score tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</p>
@@ -22,7 +22,7 @@
             </div>
         {% elseif teamMatch.mine and teamMatch.status.value == 'running' %}
             <p class="focus__eyebrow">
-                👥 Ton match
+                {{ icon('team', 16) }} Ton match
                 <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
             </p>
             <div class="focus__tally">
@@ -34,7 +34,7 @@
             <p class="card__note">Le greffier saisit les manches — le score se met à jour tout seul.</p>
         {% else %}
             <p class="focus__eyebrow">
-                👥 {{ teamMatch.mine ? 'Ton match' : 'Tu es public' }} — Match {{ teamMatch.number }}
+                {{ icon('team', 16) }} {{ teamMatch.mine ? 'Ton match' : 'Tu es public' }} — Match {{ teamMatch.number }}
                 {%- if teamMatch.status.value == 'running' %}
                     <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
                 {% endif -%}
@@ -52,7 +52,7 @@
                 </span>
             </div>
             <div class="card focus__where">
-                <span class="focus__game">🎲 {{ teamMatch.game ?? 'Jeu à confirmer' }}</span>
+                <span class="focus__game">{{ icon('game', 16) }} {{ teamMatch.game ?? 'Jeu à confirmer' }}</span>
             </div>
             {# Le bouton n'est que pour le public : un membre des deux camps ne
                mise ni pour ni contre son équipe (doc/06-paris-et-cotes.md §5),

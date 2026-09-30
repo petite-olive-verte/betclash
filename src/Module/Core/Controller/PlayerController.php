@@ -6,6 +6,8 @@ namespace App\Module\Core\Controller;
 
 use App\Module\Betting\Contract\BalanceReaderInterface;
 use App\Module\Betting\Contract\MarketLocatorInterface;
+use App\Module\Betting\Contract\MarketSnapshot;
+use App\Module\Core\Domain\Countdown;
 use App\Module\Core\Domain\PlayerFocus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
@@ -13,10 +15,14 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Duels\Contract\PlayerDuel;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
+use App\Module\Duels\Contract\RankedPlayer;
+use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Teams\Contract\PlayerTeamMatch;
 use App\Module\Teams\Contract\PlayerTeamMatchReaderInterface;
 use App\Shared\Realtime\Subscription;
+use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +44,8 @@ final class PlayerController extends AbstractController
         private readonly PlayerDuelReaderInterface $duels,
         private readonly PlayerTeamMatchReaderInterface $teamMatches,
         private readonly MarketLocatorInterface $markets,
+        private readonly ClockInterface $clock,
+        private readonly RankingReaderInterface $rankings,
     ) {
     }
 
@@ -67,6 +75,7 @@ final class PlayerController extends AbstractController
         // celui de Duels (doc/01-architecture.md §3.4).
         $teamMatch = $this->teamMatches->matchOf($me);
         $duel = $this->duels->duelOf($me);
+        $duel = PlayerFocus::keepsDuel($duel, $teamMatch) ? $duel : null;
 
         return $this->render('player/player.html.twig', [
             'event' => $event,
@@ -79,6 +88,13 @@ final class PlayerController extends AbstractController
                 $lobby,
                 static fn (Participant $participant): bool => !$participant->getId()->equals($identity->participantId),
             )),
+            // Le rang de chacun, à droite de sa ligne (artboard « Joueur ·
+            // Lobby ») : identifiant du participant => sa ligne.
+            'standings' => \array_column(
+                \array_map(static fn (RankedPlayer $row): array => ['id' => $row->participantId, 'row' => $row], $this->rankings->individual($event)),
+                'row',
+                'id',
+            ),
             // La cagnotte n'est pas une colonne : c'est la somme du livre de
             // comptes (doc/02-base-de-donnees.md §1).
             'wallet' => $this->balances->balance($me),
@@ -86,13 +102,33 @@ final class PlayerController extends AbstractController
             // sait rien des tours ni des manches, il lit un contrat de Duels
             // (doc/01-architecture.md §3.4). Le match du dimanche le chasse
             // quand il ne montrait que le verdict de la veille.
-            'duel' => PlayerFocus::keepsDuel($duel, $teamMatch) ? $duel : null,
+            'duel' => $duel,
+            // Ce que la salle a misé sur son duel, en lecture seule (#184).
+            // Duels ne connaît pas les cotes : Core les pose à côté du duel.
+            'duelMarket' => $this->duelMarket($event, $duel),
             'teamMatch' => $teamMatch,
             // L'adresse du marché du match, pour que le public y aille d'un
             // geste. Un match sans marché ne devient pas un lien mort.
             'teamMarket' => $this->marketOf($event, $teamMatch),
+            // Sous le pseudo, ce qu'on est dans la partie (artboard « Joueur ·
+            // Lobby »).
+            'role' => $this->isGranted(EventVoter::STAFF, $event)
+                ? 'Staff'
+                : $me->getRole()->label(),
+            // Le compte à rebours ne vaut qu'avant le lancement : ensuite,
+            // c'est le programme qui dit où on en est.
+            'launchIn' => $event->isRunning() ? null : Countdown::label($this->clock->now(), $event->getStartsAt()),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
+    }
+
+    private function duelMarket(Event $event, ?PlayerDuel $duel): ?MarketSnapshot
+    {
+        if (null === $duel?->duelId) {
+            return null;
+        }
+
+        return $this->markets->snapshotsOfDuels($event, [$duel->duelId])[$duel->duelId] ?? null;
     }
 
     private function marketOf(Event $event, ?PlayerTeamMatch $match): ?string

@@ -19,8 +19,10 @@ use App\Module\Duels\Domain\DuelStatus;
  * Il porte aussi son propre avatar : le fragment poussé arrive sans page
  * autour de lui, donc sans rien d'autre à quoi se raccrocher.
  *
- * Ce qui n'y est pas — les cotes de son marché, le rang de l'adversaire — est
- * coupé de cet écran par le MVP, pas oublié (doc/13-tickets.md §5).
+ * Il porte aussi, depuis #184, ce que l'artboard « Ton duel annoncé » met sous
+ * les yeux du joueur avant qu'il aille à sa table : le rang et les points de
+ * son adversaire, et la règle du jeu. Les cotes de son marché n'y sont pas :
+ * Duels ne les connaît pas, c'est Core qui les pose à côté.
  *
  * Le joker s'y lit des deux côtés, et il faut les deux (#135) : le joueur qui
  * **tient** le joker en joue deux ce tour-là et doit savoir lequel compte pour
@@ -47,6 +49,14 @@ final readonly class PlayerDuel
         public bool $holdsJoker = false,
         /** Son adversaire tient-il le joker ? Alors ce duel compte pour lui seul (#135). */
         public bool $opponentHoldsJoker = false,
+        /** L'identifiant du duel, pour que Core y retrouve son marché. */
+        public ?string $duelId = null,
+        /** Le camp du joueur en base, `a` ou `b` : l'orientation des parts du marché, qui partent à toute la salle. */
+        public string $side = 'a',
+        public ?int $opponentRank = null,
+        public ?int $opponentPoints = null,
+        public string $gameRules = '',
+        public string $gameWinCondition = '',
     ) {
     }
 

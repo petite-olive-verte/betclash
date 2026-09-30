@@ -9,8 +9,12 @@ use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Domain\Theme;
 use App\Module\Core\Repository\EventRepository;
+use App\Shared\Config\EventRules;
+use App\Shared\Config\InvalidRules;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\Common\Collections\Criteria;
@@ -28,6 +32,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\UniqueConstraint(name: 'uniq_core_event_slug', columns: ['slug'])]
 #[ORM\UniqueConstraint(name: 'uniq_core_event_join_code', columns: ['join_code'])]
 #[ORM\Index(name: 'idx_core_event_restarted_from', columns: ['restarted_from_id'])]
+#[ORM\Index(name: 'idx_core_event_owner', columns: ['owner_user_id'])]
 #[ORM\HasLifecycleCallbacks]
 class Event
 {
@@ -61,6 +66,30 @@ class Event
 
     #[ORM\Column(length: 40)]
     private string $timezone;
+
+    /** Le lieu, facultatif : « Le jardin de Malo » (#172). */
+    #[ORM\Column(length: 80, nullable: true)]
+    private ?string $venue = null;
+
+    /**
+     * L'étape de l'assistant de création que l'organisateur a atteinte, de 1
+     * à 6 (#172). « Reprendre » y ramène un brouillon.
+     */
+    #[ORM\Column(name: 'setup_step', type: Types::SMALLINT, options: ['default' => 1])]
+    private int $setupStep = 1;
+
+    /**
+     * Les règles de cette partie (#171), telles que `EventRules::toArray()`
+     * les écrit : barèmes, manches, jetons, plafond, titres. Elles se lisent
+     * par `getRules()`, jamais ici.
+     *
+     * @var array<array-key, mixed>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true])]
+    private array $rules;
+
+    /** Les règles relues, gardées le temps de la requête : on les lit à chaque manche. */
+    private ?EventRules $readRules = null;
 
     /**
      * Ce que le vidéoprojecteur montre, et le duel qu'il suit le cas échéant
@@ -110,6 +139,15 @@ class Event
     #[ORM\JoinColumn(name: 'restarted_from_id', nullable: true, onDelete: 'SET NULL')]
     private ?self $restartedFrom = null;
 
+    /**
+     * L'organisateur, dont le compte a créé la partie (#170). Commissaire de
+     * droit. `null` pour une partie montée par `seed` ou `playtest` tant que
+     * personne ne l'a rattachée (`betclash:event:owner`).
+     */
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'owner_user_id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $owner = null;
+
     /** @var Collection<int, Phase> */
     #[ORM\OneToMany(targetEntity: Phase::class, mappedBy: 'event', cascade: ['persist'])]
     #[ORM\OrderBy(['position' => Criteria::ASC])]
@@ -127,6 +165,7 @@ class Event
         \DateTimeImmutable $startsAt,
         ?\DateTimeImmutable $endsAt,
         JoinCode $joinCode,
+        EventRules $rules,
     ) {
         $this->id = Uuid::v7();
         $this->name = $name;
@@ -136,6 +175,8 @@ class Event
         $this->startsAt = $startsAt;
         $this->endsAt = $endsAt;
         $this->joinCode = $joinCode->value;
+        $this->rules = $rules->toArray();
+        $this->readRules = $rules;
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
         $this->phases = new ArrayCollection();
@@ -182,6 +223,84 @@ class Event
     public function isRunning(): bool
     {
         return EventStatus::Running === $this->status;
+    }
+
+    /**
+     * La partie est-elle terminée ? Oui dès que sa cérémonie s'est ouverte
+     * (#170) : rien ne rend une partie `finished` aujourd'hui (voir
+     * `stepAside()`), et il n'y a plus rien à piloter une fois les titres
+     * lancés.
+     */
+    public function isOver(): bool
+    {
+        if (EventStatus::Finished === $this->status) {
+            return true;
+        }
+
+        foreach ($this->phases as $phase) {
+            if (PhaseKind::Ceremony === $phase->getKind() && PhaseStatus::Pending !== $phase->getStatus()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Les règles de cette partie, et non celles de `betclash.yaml` : c'est
+     * elles qu'on lit pour régler un duel, créditer des jetons ou ouvrir un
+     * marché (#171).
+     */
+    public function getRules(): EventRules
+    {
+        return $this->readRules ??= EventRules::fromArray($this->rules);
+    }
+
+    /**
+     * L'organisateur change les règles de sa partie. Tant que personne n'y
+     * est entré seulement : un barème qui change en cours de partie
+     * fausserait des points déjà versés, et une cagnotte de départ changée
+     * après les premières entrées en donnerait deux dans la même salle.
+     *
+     * @throws InvalidRules si la partie est lancée, ou si des joueurs y sont déjà entrés
+     */
+    public function changeRules(EventRules $rules): void
+    {
+        if (EventStatus::Draft !== $this->status && (EventStatus::Open !== $this->status || !$this->participants->isEmpty())) {
+            throw new InvalidRules('Des joueurs sont déjà entrés dans la partie : ses règles ne changent plus.');
+        }
+
+        $this->rules = $rules->toArray();
+        $this->readRules = $rules;
+    }
+
+    public function getVenue(): ?string
+    {
+        return $this->venue;
+    }
+
+    /**
+     * L'organisateur renomme sa partie ou la déplace (#172). Le slug ne
+     * suit pas : c'est une adresse, et elle a pu circuler.
+     */
+    public function describe(string $name, string $edition, ?string $venue, \DateTimeImmutable $startsAt, \DateTimeImmutable $endsAt): void
+    {
+        $this->name = $name;
+        $this->edition = $edition;
+        $this->venue = $venue;
+        $this->startsAt = $startsAt;
+        $this->endsAt = $endsAt;
+    }
+
+    public function getSetupStep(): int
+    {
+        return $this->setupStep;
+    }
+
+    /** L'assistant est allé jusque-là ; revenir en arrière ne l'oublie pas. */
+    public function reachSetupStep(int $step): void
+    {
+        $this->setupStep = \max($this->setupStep, $step);
     }
 
     public function getStartsAt(): \DateTimeImmutable
@@ -415,10 +534,27 @@ class Event
         }
     }
 
-    /** Cette partie est la relance de celle-là. */
+    /** Cette partie est la relance de celle-là, et elle en garde l'organisateur. */
     public function restarts(self $previous): void
     {
+        $this->owner = $previous->owner;
         $this->restartedFrom = $previous;
+    }
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->owner?->getId()->equals($user->getId()) ?? false;
+    }
+
+    /** La partie passe à ce compte : c'est lui qui la retrouve dans « Mes évènements ». */
+    public function giveTo(User $owner): void
+    {
+        $this->owner = $owner;
     }
 
     public function getRestartedFrom(): ?self

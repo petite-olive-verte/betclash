@@ -11,6 +11,9 @@ imports:
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # La durée de vie du lien de connexion de l'organisateur, en secondes (#169) :
+    # le pare-feu la lit, l'e-mail et l'écran de connexion l'annoncent.
+    organizer.login_link_lifetime: 900
 
 services:
     # default configuration for services in *this* file
@@ -39,6 +42,11 @@ services:
     # service ; l'alias est donc posé ici, à la main, vers l'implémentation qui
     # apporte le hasard.
     App\Module\Duels\Domain\JokerDraw: '@App\Module\Duels\Service\RandomJokerDraw'
+
+    # Les dessins Lucide des icônes (#165), rendus inline par `icon()`.
+    App\Shared\Twig\IconExtension:
+        arguments:
+            $directory: '%kernel.project_dir%/assets/icons/lucide'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
