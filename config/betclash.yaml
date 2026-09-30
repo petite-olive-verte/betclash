@@ -4,6 +4,11 @@
 # sont actifs, et leur configuration tient ici. La structure est validée à la
 # compilation du conteneur par App\Shared\DependencyInjection\Configuration, puis
 # exposée en objets typés (App\Shared\Config\BetclashConfig).
+#
+# Les sections duels, teams, betting et titles ne sont que les règles **par
+# défaut** d'une partie qui naît (#171, ADR-039) : chaque partie garde les
+# siennes dans core_event.rules. Changer ce fichier ne touche plus une partie
+# déjà créée.
 betclash:
     event:
         name: "Olympiade de l'adresse"

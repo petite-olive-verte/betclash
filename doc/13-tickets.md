@@ -26,6 +26,8 @@ Le nombre de tours ne se règle pas ici : un tour = un jeu (MVP-13b, ADR-018) et
 
 ## 2. Les paramètres de l'édition (`config/betclash.yaml`)
 
+Depuis #171 (ADR-039), les sections `duels`, `teams`, `betting` et `titles` ne sont plus que les règles **par défaut** : chaque partie porte les siennes dans `core_event.rules`, recopiées de ce fichier à sa naissance. Changer le YAML ne touche plus une partie déjà créée.
+
 ```yaml
 betclash:
   event: { name: "Olympiade de l'adresse", edition: "Édition 2", starts_at: "2026-10-10T10:00:00+02:00" }

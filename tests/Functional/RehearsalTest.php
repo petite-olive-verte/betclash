@@ -611,7 +611,7 @@ final class RehearsalTest extends WebTestCase
         // deux journées, qui n'ont pas le même format (#134) : on prend le
         // plus long des deux, et la sortie par `.tap` absent arrête l'autre.
         $config = self::getContainer()->get(BetclashConfig::class);
-        $legsToWin = \max($config->duels->legsToWin, $config->teams->legsToWin);
+        $legsToWin = \max($config->defaultRules->duels->legsToWin, $config->defaultRules->teams->legsToWin);
 
         for ($leg = 0; $leg < $legsToWin; ++$leg) {
             $tap = $crawler->filter('.tap')->first();

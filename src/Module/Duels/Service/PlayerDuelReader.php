@@ -12,7 +12,6 @@ use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Shared\Config\BetclashConfig;
 
 /**
  * Le duel d'un joueur, tourné de son côté (MVP-16).
@@ -31,7 +30,6 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
     public function __construct(
         private DuelRepository $duels,
         private CatalogueReaderInterface $catalogue,
-        private BetclashConfig $config,
     ) {
     }
 
@@ -67,7 +65,7 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             // Le terrain ne verse rien à qui tient le joker, même vainqueur :
             // « ni point, ni jeton » (#135).
             $won && !$duel->holdsJoker($participant) && DuelStatus::Settled === $duel->getStatus()
-                ? $this->config->betting->rewards->duelWon
+                ? $participant->getEvent()->getRules()->betting->rewards->duelWon
                 : 0,
             $duel->holdsJoker($participant),
             $opponent instanceof Participant && $duel->holdsJoker($opponent),

@@ -43,6 +43,7 @@ use App\Module\Games\Repository\GameRepository;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyBus;
 use App\Tests\Support\StartsTheGame;
+use App\Tests\Support\UsesTheEditionRules;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -63,7 +64,9 @@ use Symfony\Component\Uid\Uuid;
 final class RoundTest extends KernelTestCase
 {
     use ChoosesTheGameOfTheRound;
+
     use StartsTheGame;
+    use UsesTheEditionRules;
 
     private Event $event;
 
@@ -640,7 +643,7 @@ final class RoundTest extends KernelTestCase
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
 
-        $event = new Event('Olympiade du soir', 'essai', 'olympiade-du-soir', 'Europe/Paris', new \DateTimeImmutable('2026-10-10 10:00'), null, JoinCode::random());
+        $event = new Event('Olympiade du soir', 'essai', 'olympiade-du-soir', 'Europe/Paris', new \DateTimeImmutable('2026-10-10 10:00'), null, JoinCode::random(), self::theEditionRules());
         $event->open();
         $entityManager->persist($event);
 

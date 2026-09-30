@@ -150,6 +150,7 @@ final readonly class OlympiadeFixtures
             $this->config->event->startsAt,
             $this->config->event->endsAt,
             JoinCode::random(),
+            $this->config->defaultRules,
         );
 
         // Le MVP n'a pas d'écran de création : l'évènement naît prêt à

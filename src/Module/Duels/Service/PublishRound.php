@@ -20,7 +20,6 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelAnnounced;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Duels\Repository\RoundRepository;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -53,7 +52,6 @@ final readonly class PublishRound
         private RoundRepository $rounds,
         private ParticipantRepository $participants,
         private UnplayedGames $unplayedGames,
-        private BetclashConfig $config,
         private MessageBusInterface $bus,
     ) {
     }
@@ -76,7 +74,7 @@ final readonly class PublishRound
         $this->unplayedGames->refuseUnlessPlayable($event, $preview->game->id->toRfc4122());
 
         $phase = $this->duelsPhase($event);
-        $legsToWin = $this->config->duels->legsToWin;
+        $legsToWin = $event->getRules()->duels->legsToWin;
         $players = $this->playersById($event);
         $gameId = $preview->game->id;
 

@@ -14,6 +14,7 @@ use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Entity\Outcome;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Entity\Event;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -25,6 +26,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class MarketTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox('Un marché naît ouvert')]
     public function testAMarketIsBornOpen(): void
     {
@@ -173,7 +176,7 @@ final class MarketTest extends TestCase
     private function market(float $cap = 0.20): Market
     {
         return new Market(
-            new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234')),
+            new Event('Olympiade', 'Édition 2', 'olympiade', 'Europe/Paris', new \DateTimeImmutable(), null, JoinCode::fromString('ABC234'), self::theEditionRules()),
             SubjectType::Duel,
             Uuid::v7(),
             MarketKind::Winner,

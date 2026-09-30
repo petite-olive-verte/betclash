@@ -18,7 +18,6 @@ use App\Module\Titles\Domain\TitleStanding;
 use App\Module\Titles\Entity\Title;
 use App\Module\Titles\Event\TitleComputed;
 use App\Module\Titles\Repository\TitleRepository;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
@@ -53,7 +52,6 @@ final readonly class ComputeTitles
         private RankSumReaderInterface $rankSum,
         private ParticipantRepository $participants,
         private TitleRepository $titles,
-        private BetclashConfig $config,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
     ) {
@@ -71,7 +69,7 @@ final readonly class ComputeTitles
             $at = new \DateTimeImmutable();
             $position = 0;
 
-            foreach ($this->config->titles as $key) {
+            foreach ($event->getRules()->titles as $key) {
                 $titleKey = TitleKey::tryFrom($key);
 
                 // Une clé que l'enum ne connaît pas n'a pas de règle : on ne
