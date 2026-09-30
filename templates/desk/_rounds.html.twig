@@ -1,0 +1,104 @@
+{# La section Les tours, samedi comme dimanche (#166) : ce qui se joue, ce
+   qui vient, ce qui a été joué — dans cet ordre, parce que c'est l'ordre des
+   questions du commissaire.
+
+   1. **Le tour en cours**, s'il y en a un : son jeu, combien de rencontres
+      sont réglées, et le chemin vers la saisie.
+   2. **Le tour suivant** : ce qui bloque, l'aperçu à reprendre, ou le choix
+      du jeu parmi ceux qui restent — des cartes à toucher, pas une liste
+      déroulante. Un jeu donne un seul tour (#133) : il n'y a pas de rang à
+      dire, ni de « tour k sur K ».
+   3. **Tous les tours**, du premier au dernier.
+
+   Paramètres : `kind` ('duel' ou 'team'), `rounds`, `games` (identifiant →
+   nom), `unplayed`, `obstacle`, `preview`, `launchable`, et les routes
+   `generate`, `resume`, `scoring`. #}
+{% set team = kind == 'team' %}
+{% set unit = team ? 'match' : 'duel' %}
+{% set units = team ? 'matchs' : 'duels' %}
+{% set last = rounds|last %}
+{% set current = last and not (team ? last.isOver : last.status.value == 'closed') ? last : null %}
+
+{% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
+
+{% if current %}
+    {% set items = team ? current.matches : current.duels %}
+    {% set finished = items|filter(item => item.status.value in ['settled', 'cancelled'])|length %}
+    {% set state = team ? current.state : current.status %}
+    <section class="card round-now">
+        <div class="round-now__top">
+            <p class="card__eyebrow">{{ icon('live', 14) }} En cours</p>
+            <span class="round-now__state">{{ icon(state.icon, 14) }} {{ state.label }}</span>
+        </div>
+        <p class="round-now__title">
+            Tour {{ current.number }}
+            {%- if games[current.gameId.toRfc4122] is defined %} · {{ games[current.gameId.toRfc4122] }}{% endif %}
+        </p>
+        <div class="round-now__progress">
+            <div class="round-now__bar"><span style="width:{{ items|length > 0 ? (finished * 100 / items|length)|round : 0 }}%"></span></div>
+            <p class="round-now__count tnum">{{ finished }} / {{ items|length }} {{ units }} réglés</p>
+        </div>
+        <a class="button" href="{{ path(scoring, {code: event.joinCode}) }}">{{ icon('write', 16) }} Saisir les manches</a>
+    </section>
+{% endif %}
+
+<section class="board-section round-next">
+    <h2 class="card__eyebrow">Tour {{ rounds|length + 1 }}</h2>
+
+    {% if obstacle %}
+        {# La phrase vient de la garde, pas de l'écran : partie non lancée,
+           phase close, catalogue vide ou épuisé (#96, #99, #149). Le lien
+           qui suit mène au geste qui débloque, quand il y en a un. #}
+        <p class="card__note">{{ icon('lock', 16) }} {{ obstacle }}</p>
+        {% if not event.running and launchable %}
+            <a class="desk-link" href="{{ path('desk_direction', {code: event.joinCode}) }}">Lancer la partie, dans Direction ›</a>
+        {% endif %}
+    {% elseif preview %}
+        <p class="desk-stat">Un aperçu attend sa publication.</p>
+        <a class="button" href="{{ path(resume, {code: event.joinCode}) }}">
+            Reprendre l'aperçu du tour {{ preview.number }}
+        </a>
+    {% else %}
+        <form class="round-next__form" method="post" action="{{ path(generate, {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+
+            <fieldset class="picks">
+                <legend class="field__label">Le jeu du tour</legend>
+                {% for game in unplayed %}
+                    <input class="pick__radio" type="radio" name="game" id="game-{{ game.id }}" value="{{ game.id }}"{{ loop.first ? ' checked' }}>
+                    <label class="pick" for="game-{{ game.id }}">
+                        {{ icon('game', 16) }}
+                        <span class="pick__name">{{ game.name }}</span>
+                    </label>
+                {% endfor %}
+            </fieldset>
+
+            {# Tant qu'un tour se joue, la saisie reste le geste principal :
+               générer le suivant passe au second plan, sans être refusé. #}
+            <button class="button{{ current ? ' button--quiet' }}" type="submit">{{ icon('rounds', 16) }} Générer le tour {{ rounds|length + 1 }}</button>
+            <p class="desk-stat">Rien n'est publié : l'aperçu montre les {{ units }} d'abord.</p>
+        </form>
+    {% endif %}
+</section>
+
+<section class="board-section">
+    <h2 class="card__eyebrow">Les tours</h2>
+    <div class="list">
+        {% for round in rounds|reverse %}
+            {% set items = team ? round.matches : round.duels %}
+            {% set state = team ? round.state : round.status %}
+            <p class="row row--duel{{ round == current ? ' row--current' }}">
+                <span class="row__what">
+                    <span class="row__nickname">Tour {{ round.number }}</span><br>
+                    <span class="row__sub">{{ games[round.gameId.toRfc4122] ?? 'Jeu retiré' }}</span>
+                </span>
+                <span class="row__role">
+                    {{ items|length }} {{ items|length > 1 ? units : unit }} ·
+                    {{ icon(state.icon, 16) }} {{ state.label }}
+                </span>
+            </p>
+        {% else %}
+            <p class="list__empty">{{ icon('empty', 16) }} Aucun tour {{ team ? 'd\'équipes ' }}publié. Le premier t'attend.</p>
+        {% endfor %}
+    </div>
+</section>

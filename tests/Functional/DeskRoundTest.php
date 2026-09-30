@@ -169,7 +169,7 @@ final class DeskRoundTest extends WebTestCase
 
         // Un jeu, un tour (#133) : le formulaire propose toujours un jeu, et
         // celui qu'on vient de jouer n'y est plus.
-        $options = $this->client->getCrawler()->filter('select[name="game"] option');
+        $options = $this->client->getCrawler()->filter('.picks .pick__name');
 
         self::assertCount(7, $options);
         self::assertNotContains($this->playedGameName(), $options->each(
@@ -192,7 +192,7 @@ final class DeskRoundTest extends WebTestCase
             '1 tour publié · 7 jeux à jouer',
             \trim($this->client->getCrawler()->filter('.header__meta')->text()),
         );
-        self::assertSelectorExists('select[name="game"]');
+        self::assertSelectorExists('input[name="game"]');
 
         // Et l'aperçu non plus ne porte de rang : c'est là que « tour 2 sur 3 »
         // se lisait en premier.
