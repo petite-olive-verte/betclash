@@ -11,7 +11,8 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
-use App\Module\Titles\Domain\RankSum;
+use App\Module\Titles\Contract\RankedSum;
+use App\Module\Titles\Contract\RankSumReaderInterface;
 use App\Module\Titles\Domain\TitleKey;
 use App\Module\Titles\Domain\TitleStanding;
 use App\Module\Titles\Entity\Title;
@@ -49,6 +50,7 @@ final readonly class ComputeTitles
         private TeamReaderInterface $teams,
         private BettorRankingReaderInterface $bettors,
         private CreatorRankingReaderInterface $creators,
+        private RankSumReaderInterface $rankSum,
         private ParticipantRepository $participants,
         private TitleRepository $titles,
         private BetclashConfig $config,
@@ -190,77 +192,32 @@ final readonly class ComputeTitles
     }
 
     /**
-     * Le champion absolu : la population est celle du classement individuel —
-     * les joueurs — et les classements de personnes y sont projetés avant
-     * d'être sommés. Le rang d'équipe, lui, reste celui de l'équipe (voir
-     * `RankSum`).
+     * Le champion absolu, lu par le même lecteur que le desk (#138) : un
+     * seul calcul, pour qu'on ne couronne pas ici un autre joueur que celui
+     * que le commissaire a vu en tête.
      *
      * @return list<TitleStanding>
      */
     private function fromRankSum(Event $event): array
     {
-        $individual = $this->duels->individual($event);
-
-        if ([] === $individual) {
-            return [];
-        }
-
-        $names = [];
-        $avatars = [];
-        $population = [];
-
-        foreach ($individual as $row) {
-            $id = $row->participantId;
-            $population[] = $id;
-            $names[$id] = $row->nickname;
-            $avatars[$id] = $row->avatar;
-        }
-
-        $teamRanks = [];
-
-        foreach ($this->teams->ranking($event) as $team) {
-            foreach ($this->teams->membersOf($event, $team->teamId) as $member) {
-                $teamRanks[$member->participantId] = $team->rank;
-            }
-        }
-
         return \array_map(
-            static fn ($row): TitleStanding => new TitleStanding(
+            static fn (RankedSum $row): TitleStanding => new TitleStanding(
                 $row->rank,
-                $names[$row->participantId],
+                $row->nickname,
                 \sprintf(
                     'somme %d · duels %d · équipe %d · paris %d · créateurs %d',
                     $row->total,
-                    ...$row->ranks,
+                    $row->duels,
+                    $row->team,
+                    $row->bettors,
+                    $row->creators,
                 ),
                 $row->participantId,
                 null,
-                $avatars[$row->participantId],
+                $row->avatar,
             ),
-            RankSum::of(
-                $population,
-                $this->ranksOf($individual),
-                $teamRanks,
-                $this->ranksOf($this->bettors->bettors($event)),
-                $this->ranksOf($this->creators->creators($event)),
-            ),
+            $this->rankSum->ranking($event),
         );
-    }
-
-    /**
-     * @param list<object{participantId: string, rank: int}> $rows
-     *
-     * @return array<string, int>
-     */
-    private function ranksOf(array $rows): array
-    {
-        $ranks = [];
-
-        foreach ($rows as $row) {
-            $ranks[$row->participantId] = $row->rank;
-        }
-
-        return $ranks;
     }
 
     /**

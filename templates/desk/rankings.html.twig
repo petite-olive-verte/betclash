@@ -1,0 +1,67 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Classements — {{ event.name }}{% endblock %}
+
+{% block body %}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">Desk</p>
+            <h1 class="header__title">Classements</h1>
+            {# Le desk n'est abonné à aucun topic (ADR-020) : la page date de
+               son chargement, et elle le dit. #}
+            <p class="header__meta desk-rankings__read">
+                Lus à {{ readAt|format_datetime(pattern: "H 'h' mm", locale: 'fr', timezone: event.timezone) }}. Recharge la page pour les remettre à jour.
+            </p>
+        </header>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Duels</h2>
+
+            {{ include('ranking/_individual.html.twig') }}
+        </section>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Équipes</h2>
+
+            {{ include('ranking/_teams.html.twig') }}
+        </section>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Paris</h2>
+
+            {{ include('ranking/_bettor.html.twig') }}
+
+            <p class="card__note">
+                Une mise encore en jeu est comptée comme une perte : les jetons sont
+                partis, le gain n'arrive qu'au règlement.
+            </p>
+        </section>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Créateurs</h2>
+
+            {{ include('ranking/_creator.html.twig') }}
+        </section>
+
+        <section class="board-section">
+            <h2 class="card__eyebrow">Total</h2>
+
+            {{ include('ranking/_total.html.twig') }}
+
+            {# Le commissaire recoupe les colonnes avec les tableaux du dessus :
+               sans ces deux phrases, la projection sur les joueurs ressemble à
+               une erreur de calcul (doc/03-flow-partie.md §8). #}
+            <p class="card__note">
+                Les rangs du total ne comptent que les joueurs du classement des
+                duels : un spectateur qui parie n'y prend pas de place. Le rang
+                d'équipe est celui de l'équipe.
+            </p>
+            <p class="card__note">
+                Le Champion absolu décerné est celui que la Cérémonie fige à son
+                ouverture.
+            </p>
+        </section>
+
+        {{ include('desk/_nav.html.twig', {section: 'rankings'}) }}
+    </main>
+{% endblock %}

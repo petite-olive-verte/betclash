@@ -1,10 +1,11 @@
-{# Le menu du desk (#124) : les neuf sections, au même endroit et dans le même
+{# Le menu du desk (#124) : les dix sections, au même endroit et dans le même
    ordre, en pied de chacune d'elles. Le pendant de `player/_nav.html.twig`.
 
-   Une grille et non une barre fixe : neuf cases dans 360 px ne laissent
+   Une grille et non une barre fixe : dix cases dans 360 px ne laissent
    pas la place d'écrire « Cérémonie ». Elle se lit par rangée — le samedi, le
    dimanche, puis ce qui sert toute la partie — et le greffier trouve ses deux
-   saisies l'une sous l'autre, au milieu.
+   saisies l'une sous l'autre, au milieu. Classements (#138) ouvre seule une
+   quatrième rangée : on n'y fait aucun geste, on y lit.
 
    Le libellé d'une tuile est mot pour mot le titre de la page qu'elle ouvre ;
    l'indice dit le geste qu'on y fait, pour qu'on choisisse avant d'entrer.
@@ -42,6 +43,7 @@
             {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', glyph: '📺'},
             {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', glyph: '🧭'},
             {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', glyph: '🎲'},
+            {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', glyph: '🏆'},
         ] %}
             <a class="desk-nav__tile{{ tile.key == section ? ' desk-nav__tile--current' }}"
                href="{{ path(tile.route, {code: event.joinCode}) }}"

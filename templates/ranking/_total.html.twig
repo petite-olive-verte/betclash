@@ -1,0 +1,38 @@
+{# Le classement total, celui du Champion absolu (doc/03-flow-partie.md §8) :
+   la somme des quatre rangs, la plus petite en tête. Les colonnes suivent le
+   détail que la cérémonie fige, « somme · duels · équipe · paris ·
+   créateurs », pour que le desk et le mur se relisent l'un l'autre (#138).
+
+   Ses lignes sont plates (`Titles\Contract\RankedSum`). #}
+<table class="ranking" id="ranking-total">
+    <thead>
+        <tr>
+            <th scope="col">Rang</th>
+            <th scope="col">Joueur</th>
+            <th scope="col">Somme</th>
+            <th scope="col">Duels</th>
+            <th scope="col">Équipe</th>
+            <th scope="col">Paris</th>
+            <th scope="col">Créateurs</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in total %}
+            <tr class="ranking__row{{ row.rank <= 3 ? ' ranking__row--podium' }}">
+                <td class="tnum">{{ row.rank }}</td>
+                <th scope="row">{{ row.nickname }}</th>
+                <td class="tnum">{{ row.total }}</td>
+                <td class="tnum">{{ row.duels }}</td>
+                <td class="tnum">{{ row.team }}</td>
+                <td class="tnum">{{ row.bettors }}</td>
+                <td class="tnum">{{ row.creators }}</td>
+            </tr>
+        {% else %}
+            {# Le total ne compte que les joueurs du classement des duels : sans
+               un verdict, il n'a personne à ranger. #}
+            <tr class="ranking__empty">
+                <td colspan="7">Aucun duel réglé : le total s'ouvrira au premier verdict.</td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
