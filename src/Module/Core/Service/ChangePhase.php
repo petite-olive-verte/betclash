@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Module\Core\Service;
 
 use App\Module\Core\Domain\Exception\InvalidPhase;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Event\EventPhaseChanged;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -25,18 +27,34 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * mur et tous les téléphones introuvables d'un seul geste, le dimanche soir,
  * sans retour arrière. La cérémonie s'ouvrira sur la dernière phase et y
  * restera.
+ *
+ * **Le vote demande trois jeux** (décision de l'organisateur du 30 septembre
+ * 2026, #179) : chacun en classe trois, et un catalogue plus court ne fait pas
+ * un vrai scrutin. La règle se pose au lancement, là où l'on peut encore
+ * ajouter un jeu, et de nouveau à l'ouverture du vote, au cas où des jeux
+ * d'équipe auraient été retirés le dimanche.
  */
 final readonly class ChangePhase
 {
+    /** Chacun classe trois jeux : en dessous, pas de vrai scrutin (#179). */
+    public const int VOTE_MINIMUM = 3;
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
+        private CatalogueReaderInterface $catalogue,
     ) {
     }
 
     /** Lancer la partie : la première phase du programme s'ouvre. */
     public function start(Event $event): void
     {
+        $refusal = $this->refusalToStart($event);
+
+        if (null !== $refusal) {
+            throw new InvalidPhase($refusal);
+        }
+
         $event->start();
         $this->entityManager->flush();
 
@@ -56,6 +74,12 @@ final readonly class ChangePhase
 
         if (!$following instanceof Phase) {
             throw new InvalidPhase('C\'est la dernière phase du programme : il n\'y a rien après.');
+        }
+
+        $refusal = $this->refusalToOpen($event, $following);
+
+        if (null !== $refusal) {
+            throw new InvalidPhase($refusal);
         }
 
         // Deux écritures, dans cet ordre, et deux `flush()` : l'index partiel
@@ -78,6 +102,38 @@ final readonly class ChangePhase
         $current = $event->getActivePhase();
 
         return $current instanceof Phase ? $event->getPhaseAfter($current) : null;
+    }
+
+    /**
+     * Ce qui empêche de lancer la partie, dit pour le desk — ou rien. La
+     * Direction l'affiche avant l'appui : on ajoute un jeu avant, pas après
+     * un refus.
+     */
+    public function refusalToStart(Event $event): ?string
+    {
+        return $this->tooFewGamesToVote($event, 'lancer la partie');
+    }
+
+    /** Ce qui empêche d'ouvrir cette phase — ou rien. */
+    public function refusalToOpen(Event $event, Phase $phase): ?string
+    {
+        return PhaseKind::Vote === $phase->getKind() ? $this->tooFewGamesToVote($event, 'ouvrir le vote') : null;
+    }
+
+    private function tooFewGamesToVote(Event $event, string $gesture): ?string
+    {
+        $games = \count($this->catalogue->forDuels($event)) + \count($this->catalogue->forTeams($event));
+
+        if ($games >= self::VOTE_MINIMUM) {
+            return null;
+        }
+
+        return \sprintf(
+            'Le vote du meilleur jeu en demande au moins %d, et le catalogue n\'en a que %d : ajoute des jeux avant de %s.',
+            self::VOTE_MINIMUM,
+            $games,
+            $gesture,
+        );
     }
 
     private function announce(Event $event, ?Phase $previous, ?Phase $next): void

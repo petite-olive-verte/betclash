@@ -488,6 +488,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-039 — Le vote demande trois jeux, et l'onglet Vote se signale
+
+**Contexte.** Décisions de l'organisateur du 30 septembre 2026 (#179) : « il doit y avoir au moins 3 jeux pour le vote », et « quand c'est le moment du vote, montrer qu'un nouveau menu est accessible, puis enlever l'info ».
+
+**Décision.**
+
+1. **Trois jeux, gardés par `ChangePhase`.** Le lancement est refusé sous trois jeux au catalogue — c'est là qu'on peut encore en ajouter —, et l'ouverture du vote aussi, au cas où des jeux d'équipe retirés le dimanche l'auraient fait retomber. La Direction et Les jeux le disent avant l'appui, avec le chemin vers le catalogue.
+2. **L'onglet neuf se signale, puis se tait.** Pendant le vote, tant que ce téléphone n'a pas ouvert la page de vote de **ce** scrutin, l'onglet porte « Nouveau » et une bulle posée au-dessus de la barre y mène. La page de vote pose le cookie `bc_vote_seen` à l'identifiant du scrutin : un réglage du téléphone, comme le thème, et rien à garder en base.
+
+**Conséquences.** Un téléphone resté sur une page au moment de l'ouverture ne voit l'onglet qu'à sa navigation suivante : le passage de phase ne pousse rien aux téléphones (ADR-020).
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

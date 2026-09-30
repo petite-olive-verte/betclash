@@ -173,6 +173,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
 ## 7. Les votes
 
 - Un seul scrutin, le dimanche soir juste avant la remise des prix, sur tout le catalogue — 1v1 et équipe ensemble : chaque joueur n'amène qu'un jeu (ADR-035). La portée reste lue dans `phase.settings.scope`, pour les parties d'avant. Chaque participant classe 3 jeux ; on ne peut pas voter pour un jeu qu'on a proposé.
+- **Au moins 3 jeux au catalogue** : chacun en classe trois. La partie ne se lance pas en dessous, et le vote ne s'ouvre pas si des jeux d'équipe retirés le dimanche l'ont fait tomber sous ce seuil (#179, ADR-039). Quand le vote s'ouvre, le téléphone signale l'onglet Vote — une pastille « Nouveau » et une bulle — jusqu'à ce que le joueur ait ouvert la page de vote.
 - Les votes sont modifiables tant que la phase est active. Le mur montre les jeux en lice et combien ont voté, jamais qui mène. À la clôture, `Games\Service\TallyVotes` calcule 3·2·1 et émet `BestGameElected(gameId, sponsorId, phaseId)` ; le mur, resté sur la vue `vote`, montre le jeu élu et son parrain. **Aucun jeton** : `rewards.best_game` vaut 0, les points vont au classement des créateurs, et c'est tout.
 - Égalité : départagée par le nombre de premières places, puis de secondes ; si toujours égal, le commissaire tranche (audité).
 
