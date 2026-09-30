@@ -373,6 +373,19 @@ Trois choses que le porteur du projet doit voir. **Le samedi ne tient pas le ver
 
 Trois conséquences que le porteur du projet doit voir. **Retirer puis remettre un jumeau le dimanche verse une prime de validation une fois**, sous la clé du jumeau : il a un parrain, et `game_approved` porte l'identifiant du jeu. **Un jeu « Les deux » retiré, proposé ou refusé n'a pas de jumeau** : s'il doit revenir le dimanche, le commissaire en crée un. **La commande `betclash:game:approve` ne connaît plus que `duel` et `team`**.
 
+## ADR-032 — Le desk lit les classements, et le total se lit avant la cérémonie
+
+**Contexte.** L'organisateur a demandé le 28 septembre 2026 que le desk affiche les classements des duels, des paris, des équipes, et un total « tous classements confondus » (#138). Le desk n'en montrait aucun, et le total n'existait que dans le calcul du Champion absolu, fait une fois à l'ouverture de la cérémonie.
+
+**Décision.** Quatre arbitrages.
+
+1. **Le total est le classement du Champion absolu**, `rank_sum` tel que doc/03-flow-partie.md §8 le définit. Une somme de points est écartée : elle additionnerait des points, des jetons et des voix, que le glossaire sépare. Le calcul ne change pas.
+2. **Il n'y a qu'un assemblage du total.** Il sort de `ComputeTitles` pour un lecteur de Titles, `RankSumReaderInterface`. La cérémonie le fige, le desk le lit en cours de partie. Ce lecteur est le seul chemin : un second calcul finirait par mettre en tête du desk un autre joueur que celui que le mur couronne.
+3. **Classements est une dixième section du desk**, en lecture seule, seule sur une quatrième rangée du menu, après « L'écran · Direction · Les jeux ». Elle n'entre pas dans Cérémonie, qui garde son seul bouton (doc/14 §6.5). Elle montre les quatre classements du téléphone, puis le total, avec pour chaque joueur la somme et les quatre rangs qui la composent.
+4. **Le desk ne cache aucun classement vide**, alors que le téléphone le fait. Le total compte déjà les équipes et les créateurs, et une colonne dont on ne voit pas le tableau ne se vérifie pas. Chaque tableau vide dit pourquoi.
+
+**Conséquences.** Cette entrée **supplante la phrase d'ADR-029** « Le menu du desk garde ses neuf sections ». La page date de son chargement, comme le reste du desk (ADR-020), et elle imprime l'heure de sa lecture. Le total vivant peut s'écarter du total figé si la console change un classement après l'ouverture de la cérémonie (une annulation après règlement, une pénalité) : la page dit que c'est la Cérémonie qui fait foi, et aucun geste de recalcul n'est ajouté. Deux points restent ouverts pour le porteur du projet (voir #138). **Le total ne va ni sur le mur ni sur les téléphones** : ce ticket ne l'ajoute nulle part ailleurs, et les quatre classements qui le composent sont déjà publics. **Le greffier le lit aussi** : doc/04 §2 distingue greffier et commissaire, mais le code n'a qu'un drapeau de staff.
+
 ---
 
 ## À trancher (décisions ouvertes)

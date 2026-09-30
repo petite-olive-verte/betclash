@@ -31,9 +31,9 @@ use Symfony\Component\Routing\Attribute\Route;
  * (doc/01-architecture.md §3.4).
  *
  * La liste n'a pas d'adresse à elle. C'est la section Les tours, `/desk`, qui
- * la rend dès que la phase du dimanche a commencé : le menu du desk garde ses
- * neuf sections, et le commissaire retrouve ses tours au même endroit les
- * deux jours.
+ * la rend dès que la phase du dimanche a commencé : le menu du desk n'a pas
+ * de section pour le dimanche, et le commissaire retrouve ses tours au même
+ * endroit les deux jours.
  *
  * L'aperçu ne s'écrit pas en base. Il vit dans la session du desk, entre le
  * geste qui le compose et celui qui le publie.

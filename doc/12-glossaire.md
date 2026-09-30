@@ -130,6 +130,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Classement des créateurs** | `CreatorRanking`, `CreatorRow`, `RankedCreator` | Points 3·2·1 cumulés par parrain sur les scrutins **dépouillés** (doc/03-flow-partie.md §8). N'y figure que qui a reçu une voix. |
 | **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |
 | **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. |
+| **Classement total** | `RankSumReaderInterface`, `RankedSum` | Le classement du Champion absolu, lu à tout moment : la somme des rangs aux duels, à l'équipe, aux paris et aux créateurs, comptés parmi les seuls joueurs. La cérémonie le fige, et la section Classements du desk le lit vivant (ADR-032). |
 | **Cérémonie / Remise des prix** | phase `ceremony` | Révélation des titres un par un sur l'écran maître. |
 | **Évènement de domaine** | `DomainEvent` | Fait immuable émis par un module et écouté par d'autres (`DuelSettled`). Seul canal entre modules. |
 | **Topic** | `/event/{id}/…` | Canal Mercure sur lequel le serveur pousse des mises à jour. |

@@ -23,6 +23,12 @@
                 <td class="tnum">{{ row.wins }}–{{ row.losses }}</td>
                 <td class="tnum">{{ row.legsDiff > 0 ? '+' }}{{ row.legsDiff }}</td>
             </tr>
+        {% else %}
+            {# Le téléphone cache la section tant qu'elle est vide ; le desk la
+               montre, parce que le total la compte déjà (#138). #}
+            <tr class="ranking__empty">
+                <td colspan="5">Aucun match d'équipe réglé : le classement des équipes s'ouvrira au premier verdict du dimanche.</td>
+            </tr>
         {% endfor %}
     </tbody>
 </table>

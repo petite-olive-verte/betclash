@@ -17,6 +17,11 @@
                 <th scope="row">{{ avatar_glyph(creator.avatar) }} {{ creator.nickname }}</th>
                 <td class="tnum">{{ creator.points }}</td>
             </tr>
+        {% else %}
+            {# Même raison que pour les équipes : seul le desk l'affiche vide (#138). #}
+            <tr class="ranking__empty">
+                <td colspan="3">Aucun scrutin dépouillé : le classement des créateurs s'ouvrira au premier dépouillement.</td>
+            </tr>
         {% endfor %}
     </tbody>
 </table>

@@ -26,12 +26,12 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Le menu du desk (#124) : les neuf sections, au même endroit et dans le même
- * ordre, sur chacune d'elles.
+ * Le menu du desk (#124) : les dix sections, au même endroit et dans le même
+ * ordre, sur chacune d'elles. La dixième, Classements, est venue avec #138.
  *
  * Les libellés sont écrits en dur, dans l'ordre de la grille — le samedi, le
- * dimanche, puis ce qui sert toute la partie. Une section ajoutée ou déplacée
- * sans que la spec le dise fait rougir la suite.
+ * dimanche, ce qui sert toute la partie, puis ce qu'on y lit. Une section
+ * ajoutée ou déplacée sans que la spec le dise fait rougir la suite.
  */
 final class DeskMenuTest extends WebTestCase
 {
@@ -53,6 +53,7 @@ final class DeskMenuTest extends WebTestCase
         "L'écran",
         'Direction',
         'Les jeux',
+        'Classements',
     ];
 
     private KernelBrowser $client;
@@ -100,11 +101,12 @@ final class DeskMenuTest extends WebTestCase
         yield "L'écran" => ['/desk/screen', "L'écran"];
         yield 'Direction' => ['/desk/direction', 'Direction'];
         yield 'Les jeux' => ['/desk/games', 'Les jeux'];
+        yield 'Classements' => ['/desk/rankings', 'Classements'];
     }
 
     #[DataProvider('sections')]
-    #[TestDox('$label montre les neuf sections, dans l\'ordre')]
-    public function testEverySectionShowsTheNineSectionsInOrder(string $path, string $label): void
+    #[TestDox('$label montre les dix sections, dans l\'ordre')]
+    public function testEverySectionShowsTheTenSectionsInOrder(string $path, string $label): void
     {
         $this->takesTheDesk();
 
