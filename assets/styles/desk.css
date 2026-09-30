@@ -492,3 +492,46 @@ a.seg__choice--on:hover{color:#181205}
   color:var(--text);
 }
 .engage .notice::before{content:"→"; position:absolute; left:0; color:var(--text-muted)}
+
+/* ---- Les tours (#166) ---- */
+
+.row__sub{display:block; font-size:var(--text-xs); color:var(--text-faint)}
+.row--current{border-color:var(--gold-line); background:var(--gold-wash)}
+
+/* Le tour en cours : son jeu, son avancement, et la saisie à un toucher. */
+.round-now{gap:var(--sp-3); box-shadow:var(--shadow-card)}
+.round-now__top{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2)}
+.round-now__top .card__eyebrow{margin:0; display:inline-flex; align-items:center; gap:var(--sp-1); color:var(--info)}
+.round-now__state{display:inline-flex; align-items:center; gap:var(--sp-1); font-size:var(--text-xs); color:var(--text-muted)}
+.round-now__title{margin:0; font-size:var(--text-md); font-weight:800}
+.round-now__progress{display:flex; flex-direction:column; gap:var(--sp-1)}
+.round-now__bar{height:8px; border-radius:var(--radius-pill); background:var(--surface-2); overflow:hidden}
+.round-now__bar span{display:block; height:100%; background:var(--gold); border-radius:var(--radius-pill); transition:width var(--dur-base) var(--ease-out)}
+.round-now__count{margin:0; font-size:var(--text-xs); color:var(--text-muted)}
+
+/* Le tour suivant : le jeu se choisit en touchant sa carte. */
+.round-next__form{display:flex; flex-direction:column; gap:var(--sp-3)}
+.picks{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--sp-2); margin:0; padding:0; border:0; min-width:0}
+.picks legend{grid-column:1 / -1; margin-bottom:var(--sp-2); padding:0}
+.pick__radio{position:absolute; opacity:0; pointer-events:none}
+.pick{
+  min-height:56px;
+  display:flex;
+  align-items:center;
+  gap:var(--sp-2);
+  padding:var(--sp-2) var(--sp-3);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--text-muted);
+  font-size:var(--text-sm);
+  font-weight:700;
+  line-height:var(--lh-tight);
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.pick:active{transform:scale(.97)}
+.pick__name{color:var(--text)}
+.pick__radio:checked + .pick{background:var(--gold-wash); border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); color:var(--gold)}
+.pick__radio:focus-visible + .pick{box-shadow:var(--focus-ring)}
+.tab{gap:var(--sp-2)}
