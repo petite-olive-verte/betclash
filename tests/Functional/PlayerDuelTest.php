@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Module\Betting\Entity\Market;
+use App\Module\Betting\Entity\Outcome;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Betting\Service\PlaceBet;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Entity\Duel;
@@ -18,6 +21,7 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
+use App\Tests\Support\SteerableClock;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -58,6 +62,7 @@ final class PlayerDuelTest extends WebTestCase
     {
         $this->client = self::createClient();
         SpyHub::forget();
+        SteerableClock::forget();
 
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $metadata = $entityManager->getMetadataFactory()->getAllMetadata();
@@ -259,6 +264,110 @@ final class PlayerDuelTest extends WebTestCase
     }
 
     /** Un tour composé et publié, comme le ferait le desk du commissaire. */
+    #[TestDox('Sous le pseudo, le téléphone dit ce qu\'on est dans la partie')]
+    public function testUnderTheNicknameThePhoneSaysTheRole(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Zoé', 'spectator');
+
+        $this->opens('Alice');
+        self::assertSelectorTextSame('.identity__role', 'Joueur');
+
+        $this->opens('Zoé');
+        self::assertSelectorTextSame('.identity__role', 'Public');
+    }
+
+    #[TestDox('Avant le lancement, le programme compte le temps qui reste ; après, il se tait')]
+    public function testBeforeTheStartTheScheduleCountsDown(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        // La veille au soir : la partie commence le samedi à 10 h.
+        SteerableClock::at('2026-10-09 20:00:00');
+
+        $this->opens('Alice');
+        self::assertSelectorTextContains('.schedule__countdown', 'Lancement dans');
+        self::assertSelectorTextSame('.schedule__countdown-value', '14 h 00');
+
+        self::startTheGame($this->event());
+        $this->opens('Alice');
+        self::assertSelectorNotExists('.schedule__countdown');
+        // La phase lancée se dit en cours.
+        self::assertSelectorTextContains('.schedule__row', 'en cours');
+    }
+
+    #[TestDox("Le duel annoncé prend l'écran, et donne la règle du jeu")]
+    public function testTheAnnouncedDuelTakesTheScreenAndGivesTheRules(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->publish();
+
+        $this->opens('Alice');
+
+        // La feuille de style efface le lobby sous une carte « en direct ».
+        self::assertSelectorExists('#ton-duel.focus--live');
+        self::assertSelectorExists('.focus__rules-text');
+        self::assertSelectorTextContains('.focus__rules-more', 'Voir la règle complète');
+    }
+
+    #[TestDox("L'adversaire classé porte son rang et ses points")]
+    public function testARankedOpponentCarriesTheirRankAndPoints(): void
+    {
+        foreach (['Alice', 'Bob', 'Chloé', 'Dan'] as $nickname) {
+            $this->joins($nickname);
+        }
+
+        foreach ($this->publish()->getDuels() as $duel) {
+            $winner = $duel->getParticipantA();
+
+            for ($leg = 0; $leg < 3; ++$leg) {
+                $this->leg($duel, $winner->getNickname());
+            }
+        }
+
+        $second = $this->publish()->getDuels()[0];
+        $a = $second->getParticipantA();
+        $b = $second->getParticipantB();
+        self::assertInstanceOf(Participant::class, $b);
+
+        $this->opens($a->getNickname());
+
+        // Deux vainqueurs à 4 points partagent la première place, deux
+        // vaincus la troisième, à 0 : le rang dit lequel est en face.
+        $points = $this->pointsOf($b->getNickname());
+        self::assertSelectorTextSame('.focus__standing', ($points > 0 ? '1re · ' : '3e · ').$points.' pt'.($points > 1 ? 's' : ''));
+    }
+
+    #[TestDox('Les parts de la salle sur son duel se lisent de son côté, et suivent les mises')]
+    public function testTheRoomSharesOnMyDuelReadFromMySide(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        $this->joins('Zoé', 'spectator');
+        $duel = $this->publish()->getDuels()[0];
+
+        $market = $this->marketOf($duel);
+        $bob = $this->outcomeOf($market, 'Bob');
+        SpyHub::forget();
+        self::getContainer()->get(PlaceBet::class)($this->participant('Zoé'), $bob, 20);
+
+        $this->opens('Alice');
+        $side = 'Alice' === $duel->getParticipantA()->getNickname() ? 'a' : 'b';
+        self::assertSelectorExists('.duel-bets[data-side="'.$side.'"]');
+        // Amorce de 5 de chaque côté, 20 de Zoé sur Bob : 25 contre 5.
+        self::assertSelectorTextContains('.duel-bets__for-'.$side.'.duel-bets__shares', 'Bob · 83 %');
+        self::assertSelectorTextContains('.duel-bets__for-'.$side.'.duel-bets__shares', 'Toi · 17 %');
+        self::assertSelectorTextContains('.duel-bets__for-'.$side.'.duel-bets__say', '83 % ne croient pas en toi');
+
+        // La mise est partie à la salle : la carte des deux joueurs la reçoit.
+        $pushed = \implode('', \array_map(
+            static fn (Update $update): string => $update->getData(),
+            SpyHub::on(Topic::market($this->eventId, $market->getId())),
+        ));
+        self::assertStringContainsString('target="duel-bets-'.$market->getId()->toRfc4122().'"', $pushed);
+    }
+
     private function publish(): Round
     {
         $event = $this->event();
@@ -353,5 +462,39 @@ final class PlayerDuelTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         $this->phones[$nickname] = $this->client->getCookieJar()->all();
+    }
+
+    private function marketOf(Duel $duel): Market
+    {
+        $market = self::getContainer()->get(EntityManagerInterface::class)
+            ->getRepository(Market::class)
+            ->findOneBy(['subjectId' => $duel->getId()]);
+
+        self::assertInstanceOf(Market::class, $market);
+
+        return $market;
+    }
+
+    private function outcomeOf(Market $market, string $label): Outcome
+    {
+        foreach ($market->getOutcomes() as $outcome) {
+            if ($label === $outcome->getLabel()) {
+                return $outcome;
+            }
+        }
+
+        self::fail('Aucun camp « '.$label.' » sur ce marché.');
+    }
+
+    /** Les points de ce joueur au classement individuel. */
+    private function pointsOf(string $nickname): int
+    {
+        foreach (self::getContainer()->get(\App\Module\Duels\Contract\RankingReaderInterface::class)->individual($this->event()) as $row) {
+            if ($nickname === $row->nickname) {
+                return $row->points;
+            }
+        }
+
+        self::fail($nickname.' n\'est pas classé.');
     }
 }

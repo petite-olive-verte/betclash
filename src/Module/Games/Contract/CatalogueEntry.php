@@ -8,17 +8,19 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Un jeu du catalogue tel que les autres modules ont le droit de le lire : son
- * identifiant et son nom.
+ * identifiant, son nom, et sa règle.
  *
- * Ni règles, ni matériel, ni parrain, et plus de capacité en terrains depuis
- * MVP-13b (#99) : ce que le tour ignore, il ne peut pas s'y appuyer par
- * distraction.
+ * La règle entre pour « ton duel » (#184) : le joueur la relit avant d'aller
+ * à sa table. Le tour, lui, n'en fait rien. Ni matériel, ni parrain, et plus de
+ * capacité en terrains depuis MVP-13b (#99).
  */
 final readonly class CatalogueEntry
 {
     public function __construct(
         public Uuid $id,
         public string $name,
+        public string $rules = '',
+        public string $winCondition = '',
     ) {
     }
 }
