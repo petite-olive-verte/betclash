@@ -22,7 +22,6 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Teams\Contract\TeamPlayer;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Teams\Event\TeamMatchSettled;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
@@ -57,7 +56,6 @@ final readonly class OnTeamMatchSettled
         private SettleMarket $settleMarket,
         private Ledger $ledger,
         private TeamReaderInterface $teams,
-        private BetclashConfig $config,
     ) {
     }
 
@@ -96,15 +94,15 @@ final readonly class OnTeamMatchSettled
     /** Les jetons que le terrain verse à chaque joueur de l'équipe gagnante. */
     private function reward(TeamMatchSettled $verdict): void
     {
-        $amount = $this->config->betting->rewards->teamMatchWon;
-
-        if ($amount <= 0) {
-            return;
-        }
-
         $event = $this->entityManager->find(Event::class, $verdict->eventId);
 
         if (!$event instanceof Event) {
+            return;
+        }
+
+        $amount = $event->getRules()->betting->rewards->teamMatchWon;
+
+        if ($amount <= 0) {
             return;
         }
 

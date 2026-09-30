@@ -15,7 +15,6 @@ use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\ComposeTeams;
-use App\Shared\Config\BetclashConfig;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -54,7 +53,6 @@ final class DeskTeamsController extends AbstractController
         private readonly TeamRepository $teams,
         private readonly TeamMemberRepository $members,
         private readonly ComposeTeams $compose,
-        private readonly BetclashConfig $config,
     ) {
     }
 
@@ -258,7 +256,7 @@ final class DeskTeamsController extends AbstractController
         // dont se tirent les capitaines. `$players` plus haut est plus large —
         // il rouvre l'écran aux forfaits qu'une équipe tient encore.
         $roster = $this->participants->players($event);
-        $size = TeamFormation::clampSize(\count($roster), $wanted ?? $this->config->teams->size);
+        $size = TeamFormation::clampSize(\count($roster), $wanted ?? $event->getRules()->teams->size);
         $composed = TeamFormation::teamsFor(\count($roster), $size);
 
         return $this->render('desk/teams.html.twig', [

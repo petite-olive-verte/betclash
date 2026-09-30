@@ -488,6 +488,22 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ---
 
+## ADR-039 — Les règles de la partie vivent sur la partie
+
+**Contexte.** L'assistant de l'organisateur (#172) règle le barème, les manches, les jetons et le plafond de chaque partie. Jusqu'ici, ces règles vivaient dans `config/betclash.yaml` et valaient pour toutes les parties de l'instance : vingt lecteurs les tiraient de `BetclashConfig`.
+
+**Décision.** (#171)
+
+1. **`EventRules`**, un objet de valeur de `Shared\Config` à côté des sections qu'il regroupe, réunit les quatre sections de règles du YAML (`duels`, `teams`, `betting`, `titles`). Il se valide à la construction : un barème qui ne couvre pas exactement les scores de son format se refuse, comme la configuration le refuse à la compilation. La règle est partagée par `Shared\Config\Scale`.
+2. **Il s'écrit en JSON dans `core_event.rules`**, aux clés du YAML. L'export reprend ces valeurs.
+3. **`betclash.yaml` ne donne plus que le défaut** (`BetclashConfig::$defaultRules`). Fixtures, `seed`, `playtest` et l'assistant en partent. La relance recopie les règles de la partie qu'elle remplace.
+4. **Les règles changent tant que personne n'est entré dans la partie** (`Event::changeRules()`) : un barème qui bouge en cours de partie fausserait des points déjà versés, et une cagnotte de départ changée après les premières entrées en ferait deux dans la même salle.
+5. **La migration écrit les valeurs du 30 septembre 2026 en dur**, et non relues du YAML, pour qu'un rejeu rende la même chose.
+
+**Conséquences.** Les règles de Duels, Teams et Betting ne vivent pas dans leur module, comme doc/01 §3.2 le voudrait d'une configuration de module : le MVP n'a pas de `ModuleConfig`, et une partie les porte d'un bloc. Ce qui reste global dans `betclash.yaml` : l'identité de l'édition que `seed` crée, son fuseau, les bornes jour et nuit (#139). Tout lecteur de règles passe par l'évènement qu'il traite.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

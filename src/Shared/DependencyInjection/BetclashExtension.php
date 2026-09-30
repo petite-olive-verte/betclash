@@ -9,6 +9,7 @@ use App\Shared\Config\BettingConfig;
 use App\Shared\Config\DisplayConfig;
 use App\Shared\Config\DuelsConfig;
 use App\Shared\Config\EventConfig;
+use App\Shared\Config\EventRules;
 use App\Shared\Config\RewardsConfig;
 use App\Shared\Config\TeamsConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -44,28 +45,30 @@ final class BetclashExtension extends Extension
                     $config['event']['starts_at'],
                     $config['event']['ends_at'],
                 ]),
-                new Definition(DuelsConfig::class, [
-                    $config['duels']['legs_to_win'],
-                    $config['duels']['points'],
-                    $config['duels']['fixed_match_penalty'],
-                ]),
-                new Definition(TeamsConfig::class, [
-                    $config['teams']['size'],
-                    $config['teams']['legs_to_win'],
-                    $config['teams']['points'],
-                ]),
-                new Definition(BettingConfig::class, [
-                    $config['betting']['starting_tokens'],
-                    $config['betting']['max_stake_ratio'],
-                    $config['betting']['house_seed'],
-                    new Definition(RewardsConfig::class, [
-                        $config['betting']['rewards']['duel_won'],
-                        $config['betting']['rewards']['team_match_won'],
-                        $config['betting']['rewards']['game_approved'],
-                        $config['betting']['rewards']['best_game'],
+                new Definition(EventRules::class, [
+                    new Definition(DuelsConfig::class, [
+                        $config['duels']['legs_to_win'],
+                        $config['duels']['points'],
+                        $config['duels']['fixed_match_penalty'],
                     ]),
+                    new Definition(TeamsConfig::class, [
+                        $config['teams']['size'],
+                        $config['teams']['legs_to_win'],
+                        $config['teams']['points'],
+                    ]),
+                    new Definition(BettingConfig::class, [
+                        $config['betting']['starting_tokens'],
+                        $config['betting']['max_stake_ratio'],
+                        $config['betting']['house_seed'],
+                        new Definition(RewardsConfig::class, [
+                            $config['betting']['rewards']['duel_won'],
+                            $config['betting']['rewards']['team_match_won'],
+                            $config['betting']['rewards']['game_approved'],
+                            $config['betting']['rewards']['best_game'],
+                        ]),
+                    ]),
+                    $config['titles'],
                 ]),
-                $config['titles'],
                 new Definition(DisplayConfig::class, [
                     $config['display']['light_from'],
                     $config['display']['light_until'],

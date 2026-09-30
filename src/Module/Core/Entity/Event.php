@@ -13,6 +13,8 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Domain\Theme;
 use App\Module\Core\Repository\EventRepository;
+use App\Shared\Config\EventRules;
+use App\Shared\Config\InvalidRules;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\Common\Collections\Criteria;
@@ -64,6 +66,19 @@ class Event
 
     #[ORM\Column(length: 40)]
     private string $timezone;
+
+    /**
+     * Les règles de cette partie (#171), telles que `EventRules::toArray()`
+     * les écrit : barèmes, manches, jetons, plafond, titres. Elles se lisent
+     * par `getRules()`, jamais ici.
+     *
+     * @var array<array-key, mixed>
+     */
+    #[ORM\Column(type: Types::JSON, options: ['jsonb' => true])]
+    private array $rules;
+
+    /** Les règles relues, gardées le temps de la requête : on les lit à chaque manche. */
+    private ?EventRules $readRules = null;
 
     /**
      * Ce que le vidéoprojecteur montre, et le duel qu'il suit le cas échéant
@@ -139,6 +154,7 @@ class Event
         \DateTimeImmutable $startsAt,
         ?\DateTimeImmutable $endsAt,
         JoinCode $joinCode,
+        EventRules $rules,
     ) {
         $this->id = Uuid::v7();
         $this->name = $name;
@@ -148,6 +164,8 @@ class Event
         $this->startsAt = $startsAt;
         $this->endsAt = $endsAt;
         $this->joinCode = $joinCode->value;
+        $this->rules = $rules->toArray();
+        $this->readRules = $rules;
         $this->createdAt = new \DateTimeImmutable();
         $this->updatedAt = $this->createdAt;
         $this->phases = new ArrayCollection();
@@ -215,6 +233,34 @@ class Event
         }
 
         return false;
+    }
+
+    /**
+     * Les règles de cette partie, et non celles de `betclash.yaml` : c'est
+     * elles qu'on lit pour régler un duel, créditer des jetons ou ouvrir un
+     * marché (#171).
+     */
+    public function getRules(): EventRules
+    {
+        return $this->readRules ??= EventRules::fromArray($this->rules);
+    }
+
+    /**
+     * L'organisateur change les règles de sa partie. Tant que personne n'y
+     * est entré seulement : un barème qui change en cours de partie
+     * fausserait des points déjà versés, et une cagnotte de départ changée
+     * après les premières entrées en donnerait deux dans la même salle.
+     *
+     * @throws InvalidRules si la partie est lancée, ou si des joueurs y sont déjà entrés
+     */
+    public function changeRules(EventRules $rules): void
+    {
+        if (EventStatus::Draft !== $this->status && (EventStatus::Open !== $this->status || !$this->participants->isEmpty())) {
+            throw new InvalidRules('Des joueurs sont déjà entrés dans la partie : ses règles ne changent plus.');
+        }
+
+        $this->rules = $rules->toArray();
+        $this->readRules = $rules;
     }
 
     public function getStartsAt(): \DateTimeImmutable

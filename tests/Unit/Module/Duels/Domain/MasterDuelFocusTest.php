@@ -15,6 +15,7 @@ use App\Module\Duels\Domain\DuelSide;
 use App\Module\Duels\Domain\MasterDuelFocus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Uid\Uuid;
@@ -42,6 +43,8 @@ use Symfony\Component\Uid\Uuid;
  */
 final class MasterDuelFocusTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     private Event $event;
 
     private Phase $phase;
@@ -60,6 +63,7 @@ final class MasterDuelFocusTest extends TestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::fromString('ALPHA3'),
+            self::theEditionRules(),
         );
         $this->phase = new Phase($this->event, 1, PhaseKind::Duels, 'Duels');
         $this->alice = new Participant($this->event, Nickname::fromString('Alice'), 'renard', ParticipantRole::Player);

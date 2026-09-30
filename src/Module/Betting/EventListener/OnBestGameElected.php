@@ -12,7 +12,6 @@ use App\Module\Betting\Service\Ledger;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Games\Event\BestGameElected;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
@@ -39,15 +38,12 @@ final readonly class OnBestGameElected
     public function __construct(
         private EntityManagerInterface $entityManager,
         private Ledger $ledger,
-        private BetclashConfig $config,
     ) {
     }
 
     public function __invoke(BestGameElected $election): void
     {
-        $amount = $this->config->betting->rewards->bestGame;
-
-        if ($amount <= 0 || null === $election->sponsorId) {
+        if (null === $election->sponsorId) {
             return;
         }
 
@@ -55,6 +51,12 @@ final readonly class OnBestGameElected
         $sponsor = $this->entityManager->find(Participant::class, $election->sponsorId);
 
         if (!$event instanceof Event || !$sponsor instanceof Participant) {
+            return;
+        }
+
+        $amount = $event->getRules()->betting->rewards->bestGame;
+
+        if ($amount <= 0) {
             return;
         }
 

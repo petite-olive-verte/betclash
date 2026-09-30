@@ -14,6 +14,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Tests\Support\UsesTheEditionRules;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +27,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class EventTest extends TestCase
 {
+    use UsesTheEditionRules;
+
     #[TestDox('Une partie ouverte ou lancée s\'archive au profit de sa relance')]
     public function testAnOpenOrRunningEventStepsAsideForItsRestart(): void
     {
@@ -126,6 +129,7 @@ final class EventTest extends TestCase
             new \DateTimeImmutable('2026-10-10 10:00:00'),
             null,
             JoinCode::fromString('ABCDEF'),
+            self::theEditionRules(),
         );
     }
 

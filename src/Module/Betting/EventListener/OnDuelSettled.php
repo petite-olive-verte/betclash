@@ -19,7 +19,6 @@ use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\SettleMarket;
 use App\Module\Core\Entity\Participant;
 use App\Module\Duels\Event\DuelSettled;
-use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use Symfony\Component\Uid\Uuid;
@@ -56,7 +55,6 @@ final readonly class OnDuelSettled
         private CloseMarket $closeMarket,
         private SettleMarket $settleMarket,
         private Ledger $ledger,
-        private BetclashConfig $config,
     ) {
     }
 
@@ -103,15 +101,15 @@ final readonly class OnDuelSettled
             return;
         }
 
-        $amount = $this->config->betting->rewards->duelWon;
-
-        if ($amount <= 0) {
-            return;
-        }
-
         $winner = $this->entityManager->find(Participant::class, $verdict->winnerId);
 
         if (!$winner instanceof Participant) {
+            return;
+        }
+
+        $amount = $winner->getEvent()->getRules()->betting->rewards->duelWon;
+
+        if ($amount <= 0) {
             return;
         }
 

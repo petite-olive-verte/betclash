@@ -19,7 +19,6 @@ use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Duels\Service\UndoLastLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
-use App\Shared\Config\BetclashConfig;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -58,7 +57,6 @@ final class DeskScoringController extends DeskController
         private readonly RecordLeg $recordLeg,
         private readonly UndoLastLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
-        private readonly BetclashConfig $config,
     ) {
         parent::__construct($events);
     }
@@ -121,7 +119,7 @@ final class DeskScoringController extends DeskController
             $verdict = Verdict::of(
                 $duel->getScoreA() + ($aWins ? 1 : 0),
                 $duel->getScoreB() + ($aWins ? 0 : 1),
-                $this->config->duels,
+                $event->getRules()->duels,
             );
 
             // L'écran annonce ce que la saisie va **écrire**, et non ce que le
@@ -135,7 +133,7 @@ final class DeskScoringController extends DeskController
                 'verdict' => $verdict,
                 'pointsA' => $duel->pointsAwardedTo(DuelSide::A, $verdict->pointsA),
                 'pointsB' => $duel->pointsAwardedTo(DuelSide::B, $verdict->pointsB),
-                'reward' => $duel->holdsJoker($winner) ? 0 : $this->config->betting->rewards->duelWon,
+                'reward' => $duel->holdsJoker($winner) ? 0 : $event->getRules()->betting->rewards->duelWon,
                 'game' => $this->gameNames($event)[$duel->getGameId()?->toRfc4122()] ?? null,
             ]);
         });

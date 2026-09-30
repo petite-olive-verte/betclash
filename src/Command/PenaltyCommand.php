@@ -9,7 +9,6 @@ use App\Module\Admin\Service\ApplyPenalty;
 use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Service\Wallet;
 use App\Module\Core\Entity\Participant;
-use App\Shared\Config\BetclashConfig;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -46,7 +45,6 @@ final class PenaltyCommand extends Command
     public function __construct(
         private readonly ApplyPenalty $applyPenalty,
         private readonly Wallet $wallet,
-        private readonly BetclashConfig $config,
     ) {
         parent::__construct();
     }
@@ -90,7 +88,7 @@ final class PenaltyCommand extends Command
         // commande pose le signe. Taper `--points=-3` pour retirer trois
         // points marcherait aussi, mais `--points=3` pour en **donner** trois
         // serait un accident au troisième café.
-        $points = -\abs($this->number($input->getOption('points'), -$this->config->duels->fixedMatchPenalty));
+        $points = -\abs($this->number($input->getOption('points'), -$event->getRules()->duels->fixedMatchPenalty));
         $tokens = -\abs($this->number($input->getOption('jetons'), 0));
 
         $duel = self::text($input->getOption('duel'));
