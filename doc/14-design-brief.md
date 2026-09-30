@@ -21,7 +21,7 @@ Les écrans, **dans cet ordre d'importance** :
 
 Puis, si le temps le permet : « ton duel », le draft (maître + capitaine), la fiche joueur « Moi », les classements, le vote 3·2·1, l'onglet direction du commissaire.
 
-Livrables : un canvas par écran avec ses états (vide / nominal / erreur / succès), en clair **et** en sombre pour les écrans joueur, en sombre seulement pour l'écran maître. Composants réutilisables identifiés (voir §7).
+Livrables : un canvas par écran avec ses états (vide / nominal / erreur / succès), en clair **et** en sombre pour **tous** les écrans, l'écran maître compris (#139) — sa version claire reste à dessiner. Composants réutilisables identifiés (voir §7).
 
 ## 3. Trois surfaces, deux registres
 
@@ -33,7 +33,7 @@ Livrables : un canvas par écran avec ses états (vide / nominal / erreur / succ
 
 Les deux registres viennent du design system :
 
-- **« Moment »** : `--moment-bg`, `--moment-bg-2`, `--moment-gold`, `--display-xl` … `--display-sm`, `--shadow-gold-glow`. Fonds saturés pleine largeur, texte « lu à 3 mètres », or pour ce qui compte.
+- **« Moment »** : `--moment-bg`, `--moment-bg-2`, `--moment-ink`, `--moment-gold`, `--display-xl` … `--display-sm`, `--shadow-gold-glow`. Fonds saturés pleine largeur, texte « lu à 3 mètres », or pour ce qui compte. Le champ est saturé dans les deux modes — violet sombre la nuit, violet clair le jour (#139) : c'est sa valeur qui change, pas sa nature.
 - **« Marché »** : `--surface`, `--surface-2`, `--surface-3`, `--text-*`, `--line`, cartes et listes, `--shadow-card`. Dense, clair, tabulaire.
 
 Une surface ne mélange pas les deux registres — sauf un **moment** sur l'écran joueur : le règlement d'un pari (« +26 ») et la révélation d'un titre passent brièvement en registre « moment » plein écran.
@@ -53,8 +53,11 @@ Une surface ne mélange pas les deux registres — sauf un **moment** sur l'écr
 | `--success`, `--error`, `--info` + `-wash` | États d'interface (formulaire validé, erreur de saisie) | Jamais pour de l'argent ni du sport. |
 | `--ink-brand`, `--ink-info`, `--ink-meta` | Icônes par rôle | |
 | `--text`, `--text-muted`, `--text-faint` | Hiérarchie du texte | |
+| `--moment-bg`, `--moment-bg-2`, `--moment-ink`, `--moment-ring`, `--moment-ring-strong`, `--moment-rule`, `--moment-veil` | Le registre « moment » : son champ, et ce qui se pose dessus | Les cinq derniers sont nés avec #139 : la feuille du mur écrivait ces couleurs en dur, et un champ clair les rendait invisibles |
 
-Contraintes de contraste connues : les encres claires sont calibrées pour des **icônes** (3,2:1). `--ink-jeton` ne tient pas 4,5:1 en petit texte sur fond teinté — **l'anneau ou la puce porte la couleur, le mot porte le contraste** (texte en `--text`). `--market-down` plafonne à 2,5:1 sur `--surface` en clair : accompagner toujours d'une flèche, jamais de couleur seule.
+Contraintes de contraste connues : les encres claires sont calibrées pour des **icônes** (3,2:1). `--ink-jeton` ne tient pas 4,5:1 en petit texte sur fond teinté — **l'anneau ou la puce porte la couleur, le mot porte le contraste** (texte en `--text`).
+
+Depuis #139, le mode clair est servi pour de bon, et les tokens de rôle qui portent du **texte** ont leur propre valeur sous `[data-theme="light"]` : `--gold`, `--gold-strong`, `--jeton`, `--market-up`, `--market-down`, `--success`, `--error`, `--info`, `--rank-1/2/3`, plus `--focus-ring` et les tokens du registre « moment ». Chacune est calculée pour tenir **4,5:1 sur `--surface-2`**, la carte la plus sombre du mode clair, et le contraste mesuré est écrit à côté d'elle dans `assets/styles/tokens/colors.css`. Ce ne sont pas de nouveaux tokens : ce sont les mêmes rôles, avec la valeur que leur mode exige. `--market-down` reste l'exception à 4,05 — il ne sert qu'en gros caractères, et il vient toujours avec sa flèche, jamais en couleur seule. Ces valeurs sont **calculées, pas relues sur un vrai écran** : la première répétition en salle est leur relecture.
 
 ### Typographie
 
@@ -75,7 +78,7 @@ Icônes : **Lucide**, encrées par rôle (`dice` → jeton, `target` et `team` �
 3. **Honnêteté sur les cotes.** En pari mutuel la cote finale est celle de la fermeture. On écrit « cote actuelle », « gain potentiel », jamais « ta cote ». L'exemple doit toujours montrer le gain **et** la perte.
 4. **Lisible d'un pouce, dehors.** Cibles ≥ 48 px, contraste fort, pas d'info portée par la couleur seule, pas de geste caché (swipe) pour une action importante.
 5. **Rien ne saute sans raison.** Une cote qui change pulse 600 ms avec sa flèche ; un participant qui entre glisse ; un règlement célèbre. Le reste ne bouge pas. `prefers-reduced-motion` respecté.
-6. **Deux thèmes.** L'écran joueur est clair par défaut et sombre en `data-theme="dark"` ; le maître est toujours sombre (registre moment).
+6. **Deux modes, une seule règle pour tous les écrans.** Téléphone, desk, mur et pages d'avant l'entrée sont **clairs le jour et sombres la nuit**, à deux bornes réglées dans `config/betclash.yaml` et lues dans le fuseau de la partie : toute la salle bascule au même moment, et ni le réglage de l'appareil ni l'heure du soleil n'entrent en compte. Le mode est posé par le serveur sur `<body>`, en `data-theme`. Le **joueur** passe outre depuis sa page « Moi » — clair, sombre, ou l'heure de la partie — et son choix tient d'une page à l'autre et le lendemain. Le **mur** n'a pas de réglage joueur ; le commissaire seul peut le forcer, depuis « L'écran » du desk, pour rattraper une salle tamisée ou un vidéoprojecteur faible. Décision de l'organisateur du 28 septembre 2026 (#139), qui remplace « écran joueur clair par défaut, maître toujours sombre ».
 
 ## 6. Les écrans, un par un
 
@@ -140,6 +143,8 @@ Le composant signature. **Persistant en bas de l'écran**, `--backdrop-blur`, `-
 
 Deux blocs séparés visuellement : **Terrain** (points, rang, historique des duels) et **Cagnotte** (solde, mes paris en cours / réglés, bilan paris, plus gros gain, taux de réussite). Mon équipe, mes jeux proposés. Bouton « garder mon historique » (compte).
 
+Un bloc **Affichage** ferme la page : trois pilules — clair, sombre, l'heure de la partie — reprises de l'artboard « Joueur · Paramètres ». C'est le seul réglage du téléphone, et il vaut pour toutes ses pages, desk compris (#139, §5.6).
+
 ### 6.11 Écran joueur — classements, jeux, vote
 
 - Classements : onglets individuel / équipes / parieurs / créateurs ; ma ligne épinglée en haut.
@@ -164,7 +169,7 @@ Deux blocs séparés visuellement : **Terrain** (points, rang, historique des du
 - « Générer le tour » → aperçu des duels, avertissements de relaxation, échanger deux joueurs, « publier ».
 - Litiges : annuler un duel (motif, rejouer ?), pénalité, corriger un score, booster un marché — chaque action a un champ motif obligatoire et une note « visible de tous ».
 - Demandes de reprise de session à valider.
-- « Écran » : choisir la vue du maître, mode auto.
+- « Écran » : choisir la vue du maître, suivre un duel, et **forcer le mode du mur** — clair, sombre, ou l'heure de la partie (#139). Le mode auto au sens d'une alternance temporisée reste coupé.
 
 ## 7. Composants à extraire
 
@@ -186,6 +191,7 @@ Deux blocs séparés visuellement : **Terrain** (points, rang, historique des du
 | `DeskPart` | desk : Les jeux, Les tours, Les duels, Les matchs | 🎯 Duel 1v1 · ⚔️ Duel équipes ; en onglets dans Les tours, en sections dans Les jeux, en titre et lien de tête dans Les duels et Les matchs (#149) |
 | `StateGlyph` | desk | ⏳ à venir ou publié · ▶️ en cours · ✅ terminé · 🚫 annulé, toujours suivi de son mot ; 🗓️ générer · 📣 publier · ✍️ saisir · 💤 rien à faire · 🔒 ce qui bloque |
 | `Moment` | joueur | règlement d'un pari, révélation d'un titre |
+| `Switch` (choix en pilules) | Moi (affichage), desk (mode du mur) | 2 ou 3 choix, celui qui tient en or |
 
 ## 8. Contenu de référence pour les maquettes
 

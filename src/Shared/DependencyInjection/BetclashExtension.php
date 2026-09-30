@@ -6,6 +6,7 @@ namespace App\Shared\DependencyInjection;
 
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Config\BettingConfig;
+use App\Shared\Config\DisplayConfig;
 use App\Shared\Config\DuelsConfig;
 use App\Shared\Config\EventConfig;
 use App\Shared\Config\RewardsConfig;
@@ -28,6 +29,7 @@ final class BetclashExtension extends Extension
          *     teams: array{size: int, legs_to_win: int, points: array<string, int>},
          *     betting: array{starting_tokens: int, max_stake_ratio: float, house_seed: int, rewards: array{duel_won: int, team_match_won: int, game_approved: int, best_game: int}},
          *     titles: list<string>,
+         *     display: array{light_from: string, light_until: string},
          * } $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
 
@@ -64,6 +66,10 @@ final class BetclashExtension extends Extension
                     ]),
                 ]),
                 $config['titles'],
+                new Definition(DisplayConfig::class, [
+                    $config['display']['light_from'],
+                    $config['display']['light_until'],
+                ]),
             ])
         ;
     }

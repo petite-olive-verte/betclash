@@ -32,8 +32,14 @@
   flex:none;
   padding:var(--sp-5);
   border-radius:var(--radius-md);
+  /* Le papier du QR, et non une couleur de thème : `qr_svg` dessine ses
+     modules en noir, et un QR sombre sur fond sombre n'est plus un QR. Il
+     reste blanc dans les deux modes (#139). */
   background:#fff;
 }
+/* Sur le champ clair, ce papier blanc ne se détache plus de lui-même : le QR
+   reste lisible, mais la carte cesse de se voir. Un filet la redit (#139). */
+[data-theme="light"] .invitation__qr{border:1px solid var(--moment-rule)}
 .invitation__qr svg{display:block; width:100%; height:100%}
 .invitation__text{display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
 .invitation__call{
@@ -51,7 +57,7 @@
   font-weight:700;
   line-height:var(--lh-tight);
   letter-spacing:var(--tracking-widest);
-  color:#fff;
+  color:var(--moment-ink);
 }
 .invitation__url{margin:0; font-size:var(--text-xl); color:var(--text-muted)}
 
@@ -83,7 +89,7 @@
   font-size:34px;
   border-radius:var(--radius-pill);
   background:var(--surface-3);
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);
+  box-shadow:inset 0 0 0 2px var(--moment-ring);
   animation:tile-enter var(--dur-slow) var(--ease-out);
 }
 .tile__nickname{
@@ -107,7 +113,7 @@
   justify-content:center;
   gap:var(--sp-7);
   padding-top:var(--sp-5);
-  border-top:1px solid rgba(255,255,255,.1);
+  border-top:1px solid var(--moment-rule);
 }
 .master__edition{
   margin:0;
@@ -278,6 +284,10 @@
 .master-odds:not(.master-odds--compact) .master-bar{height:20px}
 .master-bar__fill--1{background:var(--jeton); opacity:.9}
 .master-bar__fill--2{background:var(--info); opacity:.75}
+/* En clair, le jeton et l'info tombent à la même luminance et la barre ne se
+   coupe plus en deux à 8 m. L'opacité rouvre l'écart ; les deux parts restent
+   écrites en toutes lettres à côté, la couleur ne porte rien seule (#139). */
+[data-theme="light"] .master-bar__fill--2{opacity:.38}
 
 .master-odds__shares{display:flex; justify-content:space-between; gap:var(--sp-3); margin:0}
 .master-odds__share{font-size:var(--text-xs); color:var(--text-faint)}
@@ -328,7 +338,7 @@
   font-family:var(--font-display);
   font-size:var(--display-xl);
   line-height:var(--lh-tight);
-  color:#fff;
+  color:var(--moment-ink);
 }
 .master-duel__legs{
   margin:0;
@@ -349,7 +359,7 @@
   font-size:84px;
   border-radius:var(--radius-pill);
   background:var(--surface-3);
-  box-shadow:inset 0 0 0 3px rgba(255,255,255,.2);
+  box-shadow:inset 0 0 0 3px var(--moment-ring-strong);
 }
 .master-face--winner .master-face__avatar{background:var(--gold-wash); box-shadow:var(--shadow-gold-glow)}
 .master-face--winner .master-face__name{color:var(--gold)}
@@ -386,8 +396,8 @@
   margin:0 calc(-1 * var(--sp-11));
   padding:var(--sp-4) var(--sp-11);
   list-style:none;
-  border-top:1px solid rgba(255,255,255,.1);
-  background:rgba(0,0,0,.35);
+  border-top:1px solid var(--moment-rule);
+  background:var(--moment-veil);
 }
 .master-feed__item{display:flex; align-items:baseline; gap:var(--sp-2); font-size:var(--text-md); white-space:nowrap}
 .master-feed__who{font-weight:700}

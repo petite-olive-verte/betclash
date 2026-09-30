@@ -64,3 +64,10 @@ betclash:
         - best_bettor
         - best_creator
         - absolute_champion
+
+    display:
+        # Le jour et la nuit, lus dans le fuseau déclaré plus haut et non à l'heure
+        # du soleil : toute la salle bascule au même moment, le mur compris
+        # (#139). Le 10 octobre, le soleil se couche vers 19 h 10 à Paris.
+        light_from: '08:00'
+        light_until: '19:00'

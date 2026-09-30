@@ -6,6 +6,7 @@ namespace App\Module\Core\Controller;
 
 use App\Module\Core\Service\EventFinder;
 use App\Module\Core\Service\MasterScreen;
+use App\Module\Core\Service\ScreenTheme;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -30,6 +31,9 @@ use Symfony\Component\Routing\Attribute\Route;
  * mise tout seul (MVP-18b, ADR-020). Une seule route les rend toutes — ce qui
  * garantit qu'un vidéoprojecteur rallumé retrouve exactement ce qu'il
  * montrait.
+ *
+ * Il ne choisit pas non plus son **mode d'affichage** : clair le jour, sombre
+ * la nuit, sauf si le commissaire l'a forcé depuis « L'écran » (#139).
  */
 final class MasterController extends AbstractController
 {
@@ -37,6 +41,7 @@ final class MasterController extends AbstractController
         private readonly EventFinder $events,
         private readonly MasterScreen $screen,
         private readonly Subscription $subscription,
+        private readonly ScreenTheme $theme,
         #[Autowire('%env(BETCLASH_MASTER_TOKEN)%')]
         private readonly string $token,
     ) {
@@ -58,6 +63,10 @@ final class MasterController extends AbstractController
             'view' => $event->getMasterView(),
             'screen' => $this->screen->body($event),
             'topics' => $this->subscription->forMaster($request, $event->getId()),
+            // Le mur résout son mode sans la requête : celle-ci porte le
+            // cookie du navigateur qui l'ouvre, et personne ne choisit pour le
+            // mur (#139).
+            'display' => $this->theme->onWall($event),
         ]);
     }
 }

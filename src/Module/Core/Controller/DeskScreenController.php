@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Controller;
 
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\Theme;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Service\EventFinder;
@@ -29,6 +30,12 @@ use Symfony\Component\Uid\Uuid;
  * posent la vue tout seuls (`Core\EventListener\OnMomentOpened`, ADR-020). Ce
  * qu'on choisit ici s'applique tout de suite et tient jusqu'au moment suivant —
  * y compris l'épingle, que le coup d'envoi d'un duel défait.
+ *
+ * Depuis #139, c'est aussi ici que le commissaire force le **mode** du mur.
+ * Le mur suit l'heure de la partie — clair le jour, sombre la nuit — mais une
+ * salle tamisée en plein après-midi, ou un vidéoprojecteur faible, rendent un
+ * mur clair illisible. Le forçage est écrit sur la partie, comme la vue, pour
+ * la même raison.
  *
  * Le mode auto de doc/07-temps-reel.md §6 — alterner duel, marché et
  * classement toutes les N secondes — n'est pas dans le ticket : l'alternance
@@ -98,6 +105,34 @@ final class DeskScreenController extends AbstractController
         });
     }
 
+    /**
+     * Forcer le mode du mur, ou le rendre à l'heure de la partie quand le
+     * champ est vide (#139).
+     *
+     * Une route à part, pour la même raison que l'épingle : choisir une vue et
+     * choisir un mode sont deux intentions, et un champ vide ne doit pas avoir
+     * à vouloir dire deux choses.
+     */
+    #[Route('/e/{code}/desk/screen/theme', name: 'desk_screen_theme', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function theme(string $code, Request $request): Response
+    {
+        return $this->onDesk($code, function (Event $event) use ($request): Response {
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                $theme = Theme::chosen($request->getPayload()->getString('theme'));
+            } catch (\ValueError) {
+                return $this->page($event, 'Ce mode n\'existe pas.');
+            }
+
+            $this->project->forceTheme($event, $theme);
+
+            return $this->back($event);
+        });
+    }
+
     private function back(Event $event): Response
     {
         return $this->redirectToRoute('desk_screen', ['code' => $event->getJoinCode()->value]);
@@ -116,6 +151,7 @@ final class DeskScreenController extends AbstractController
             'current' => $event->getMasterView(),
             'pinned' => $event->getMasterFocusDuelId()?->toRfc4122(),
             'views' => MasterView::cases(),
+            'theme' => $event->getMasterTheme(),
             // Seuls les duels du tour le plus récent s'épinglent : c'est celui
             // qui se joue, et une liste de cinq tours ne se lit pas debout.
             'duels' => $round instanceof GridRound ? $round->duels : [],

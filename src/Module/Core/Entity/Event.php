@@ -8,6 +8,7 @@ use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\Theme;
 use App\Module\Core\Repository\EventRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -64,6 +65,15 @@ class Event
      */
     #[ORM\Column(name: 'master_view', length: 16, enumType: MasterView::class)]
     private MasterView $masterView = MasterView::Lobby;
+
+    /**
+     * Le mode d'affichage que le commissaire a forcé sur le mur, ou `null`
+     * s'il suit l'heure de la partie (#139). Donnée de la **partie** pour la
+     * même raison que la vue : une salle tamisée se rattrape depuis le desk, et
+     * le réglage doit survivre au redémarrage du vidéoprojecteur.
+     */
+    #[ORM\Column(name: 'master_theme', length: 8, nullable: true, enumType: Theme::class)]
+    private ?Theme $masterTheme = null;
 
     /** Le duel épinglé depuis le desk, sans clé étrangère : c'est un autre module. */
     #[ORM\Column(name: 'master_focus_duel_id', type: UuidType::NAME, nullable: true)]
@@ -175,6 +185,17 @@ class Event
     public function getMasterView(): MasterView
     {
         return $this->masterView;
+    }
+
+    public function getMasterTheme(): ?Theme
+    {
+        return $this->masterTheme;
+    }
+
+    /** `null` rend le mur à l'heure de la partie. */
+    public function forceMasterTheme(?Theme $theme): void
+    {
+        $this->masterTheme = $theme;
     }
 
     public function getMasterFocusDuelId(): ?Uuid

@@ -206,7 +206,7 @@ Règle : **la logique reste côté serveur**. Un contrôleur Stimulus ne calcule
 
 Deux « applications » d'interface, une seule base de code :
 
-- **Écran maître** (`/e/{code}/master`) — grand, sombre, registre « moment » du design system. Pas d'action, que du spectacle. Il s'abonne à beaucoup de topics.
+- **Écran maître** (`/e/{code}/master`) — grand, registre « moment » du design system, clair le jour et sombre la nuit comme tous les écrans de la salle (#139). Pas d'action, que du spectacle. Il s'abonne à beaucoup de topics.
 - **Écran joueur** (`/e/{code}`) — téléphone, registre « marché ». Toutes les actions : parier, voir son duel, voter.
 - Le **tableau de bord** (`/e/{code}/desk`) — greffier et commissaire. Saisie et administration.
 

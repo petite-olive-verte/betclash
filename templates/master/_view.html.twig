@@ -7,6 +7,11 @@
    cotes et pour « ton duel ».
 
    Aucun téléphone ne porte cette cible : Turbo ignore l'action chez eux. #}
-<div id="master-view">
+{#- Le mode du mur voyage avec le fragment : il vit sur `<body>`, hors de la
+    cible que Mercure remplace, et un forçage n'atteindrait sinon jamais un
+    vidéoprojecteur déjà allumé (#139). Le contrôleur repose l'attribut à
+    chaque reconnexion. -#}
+<div id="master-view"
+     {{ stimulus_controller('theme', {mode: display.theme.value, switches: display.switches}) }}>
     {{ include('master/_' ~ view.value ~ '.html.twig', screen) }}
 </div>

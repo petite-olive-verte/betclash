@@ -18,7 +18,7 @@
 | Live Components | **Turbo Streams via Mercure + formulaires classiques + Stimulus**. Moins de magie, moins de surprises à déboguer le samedi. | quand un écran le mérite |
 | Cérémonie animée | Une page « titres » sur le maître, révélée titre par titre par le desk, sans chorégraphie. | v1 |
 | Déploiement CI → staging → prod, rollback | Un `Dockerfile`, un VPS, `docker compose up -d` à la main. CI = cs + phpstan + phpunit. | v1 |
-| Thème clair/sombre | Joueur clair, maître sombre, point. | v1 |
+| ~~Thème clair/sombre~~ **rouvert (#139)** | Tous les écrans, le mur compris, sont clairs le jour et sombres la nuit à deux bornes configurées ; le joueur choisit depuis « Moi », le commissaire force le mur depuis « L'écran ». Décision de l'organisateur du 28 septembre 2026. | fait |
 
 **Ce qu'on ne coupe pas** : le ledger append-only (c'est trois lignes de plus qu'un `balance` et ça évite le bug qui fâche), le pari mutuel avec `ceil`, la rotation des adversaires, Mercure, l'interdiction de parier sur son duel, le remboursement en cas d'annulation. C'est le produit.
 
@@ -105,7 +105,7 @@ Total ≈ **52 h**. C'est serré pour 6 jours seuls ; la marge est dans le jour 
 1. Feed sur l'écran joueur et célébration « +26 » plein écran.
 2. Draft en direct sur le téléphone des capitaines.
 3. Paris annexes « score exact » sur les matchs d'équipe.
-4. Thème sombre sur l'écran joueur.
+4. ~~Thème sombre sur l'écran joueur.~~ Fait, et élargi à tous les écrans (#139).
 5. Boost du commissaire.
 
 ## 5. Si on manque de temps (dans cet ordre)

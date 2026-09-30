@@ -123,6 +123,12 @@
   transition:transform var(--dur-fast) var(--ease-out);
 }
 .button:active{transform:scale(.97)}
+/* L'or du mode clair est un ambre sombre — il le faut pour porter du texte
+   ailleurs. Le texte posé **dessus** repasse donc en clair (#139).
+   `:not(.button--quiet)` n'est pas décoratif : sans lui, cette règle plus
+   spécifique l'emporterait sur l'encre du bouton secondaire, qui n'a pas de
+   fond or — et tout bouton discret deviendrait blanc sur blanc. */
+[data-theme="light"] .button:not(.button--quiet){color:var(--bg)}
 .button--quiet{
   background:var(--surface);
   border:1px solid var(--line);
@@ -660,3 +666,38 @@
 .me__line-value--won{color:var(--gold)}
 .me__line-value--gain{color:var(--jeton)}
 .me__line-value--loss{color:var(--error)}
+
+/* Le réglage d'affichage de la page Moi (#139), repris de l'artboard
+   « Joueur · Paramètres » : trois pilules dans une gouttière, celle qui tient
+   en or. Chaque choix est son propre formulaire — le MVP n'a pas de JavaScript
+   de formulaire, et trois boutons valent mieux qu'un champ caché à deviner. */
+.switch{
+  display:flex;
+  gap:var(--sp-1);
+  padding:3px;
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+}
+.switch form{flex:1; display:flex}
+.switch__choice{
+  flex:1;
+  /* Une cible se touche avec un pouce, dehors : 48 px (doc/14 §5.4). */
+  min-height:48px;
+  padding:var(--sp-2) var(--sp-3);
+  border:none;
+  border-radius:var(--radius-pill);
+  background:none;
+  color:var(--text-muted);
+  font-family:var(--font-body);
+  font-size:var(--text-xs);
+  font-weight:600;
+  line-height:var(--lh-tight);
+  cursor:pointer;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.switch__choice:active{transform:scale(.97)}
+.switch__choice--on{background:var(--gold); color:#181205; font-weight:700}
+/* Même raison que le bouton primaire : en clair, l'or est un ambre sombre. */
+[data-theme="light"] .switch__choice--on{color:var(--bg)}
+.switch__hint{margin:var(--sp-2) 0 0; font-size:var(--text-micro); color:var(--text-faint)}

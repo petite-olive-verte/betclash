@@ -21,6 +21,16 @@ services:
     # tests puissent vérifier ce qui est émis (doc/01-architecture.md §3).
     App\Tests\Support\SpyBus: ~
 
+    # Le jour et la nuit se lisent à l'horloge (#139). Une horloge pilotable se
+    # substitue à celle du conteneur, mais **pour ce service seulement** :
+    # `uri_signer` s'en sert pour les liens de reprise, et la figer en octobre
+    # 2026 les ferait tous expirer.
+    App\Tests\Support\SteerableClock: ~
+
+    App\Module\Core\Service\ScreenTheme:
+        arguments:
+            $clock: '@App\Tests\Support\SteerableClock'
+
     # Le tirage au sort du joker est figé : il prend le premier candidat, comme
     # le domaine le fait sans tirage fourni (#135). Sans ça, le nom du joker
     # changerait d'une exécution à l'autre, et avec lui l'histoire des
