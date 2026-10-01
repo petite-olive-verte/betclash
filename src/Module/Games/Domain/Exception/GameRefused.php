@@ -135,4 +135,22 @@ final class GameRefused extends \RuntimeException
     {
         return new self('Ce jeu n\'est pas au catalogue de cette partie.');
     }
+
+    /** L'organisateur fait la liste (#173) : le téléphone ne propose rien (#191). */
+    public static function proposalsClosed(): self
+    {
+        return new self('L\'organisateur choisit la liste de cette partie : les joueurs ne proposent pas de jeu.');
+    }
+
+    /** Un joueur n'amène qu'un jeu (#161) : une proposition en attente ou retenue suffit (#191). */
+    public static function alreadyProposed(string $game): self
+    {
+        return new self(\sprintf('Tu as déjà proposé « %s » : un joueur n\'amène qu\'un jeu.', $game));
+    }
+
+    /** Une proposition se tranche une fois : retenue ou refusée, elle ne revient pas en attente. */
+    public static function notPending(string $game): self
+    {
+        return new self(\sprintf('« %s » n\'attend plus de décision.', $game));
+    }
 }

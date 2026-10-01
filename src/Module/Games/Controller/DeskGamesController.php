@@ -18,6 +18,7 @@ use App\Module\Games\Service\ApproveGame;
 use App\Module\Games\Service\CatalogueOutlook;
 use App\Module\Games\Service\CatalogueWindow;
 use App\Module\Games\Service\RetireGame;
+use App\Module\Games\Service\ReviewProposal;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -58,6 +59,7 @@ final class DeskGamesController extends AbstractController
         private readonly ApproveGame $approve,
         private readonly RetireGame $retire,
         private readonly CatalogueWindow $window,
+        private readonly ReviewProposal $review,
     ) {
     }
 
@@ -124,9 +126,32 @@ final class DeskGamesController extends AbstractController
     /**
      * Retirer et remettre ne diffèrent que par le service appelé : même jeton,
      * même façon de retrouver le jeu, même refus, même retour.
-     *
-     * @param callable(Game): void $then
      */
+    /**
+     * Retenir une proposition de joueur (#191) : elle entre au catalogue, et
+     * son proposeur en devient le parrain, prime comprise.
+     */
+    #[Route('/e/{code}/desk/games/retain', name: 'desk_games_retain', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function retain(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, fn (Event $event): Response => $this->move(
+            $event,
+            $request,
+            $this->review->retain(...),
+        ));
+    }
+
+    /** Refuser une proposition de joueur (#191) : il peut en proposer une autre. */
+    #[Route('/e/{code}/desk/games/reject', name: 'desk_games_reject', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function reject(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, fn (Event $event): Response => $this->move(
+            $event,
+            $request,
+            $this->review->reject(...),
+        ));
+    }
+
     private function move(Event $event, Request $request, callable $then): Response
     {
         if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
@@ -154,7 +179,7 @@ final class DeskGamesController extends AbstractController
             return null;
         }
 
-        foreach ([...$this->games->catalogue($event), ...$this->games->retired($event)] as $game) {
+        foreach ([...$this->games->catalogue($event), ...$this->games->retired($event), ...$this->games->pending($event)] as $game) {
             if ($game->getId()->toRfc4122() === $id) {
                 return $game;
             }
@@ -218,6 +243,8 @@ final class DeskGamesController extends AbstractController
         return $this->render('desk/games.html.twig', [
             'event' => $event,
             'parts' => $parts,
+            // Les propositions des joueurs, en attente du desk (#191).
+            'pending' => $this->games->pending($event),
             'anyRetired' => [] !== $retired,
             // Les jeux que le desk peut encore retirer ou remettre.
             'movable' => $movable,

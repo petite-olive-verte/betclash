@@ -52,6 +52,23 @@ final readonly class AddGame
      */
     public function __invoke(Event $event, array $draft): Game
     {
+        $game = $this->build($event, $draft, $this->sponsor($event, $draft['sponsor']));
+
+        ($this->approve)($game);
+
+        return $game;
+    }
+
+    /**
+     * Le jeu validé et posé, **pas encore retenu** : ce que le desk ajoute
+     * puis approuve d'un geste, et ce qu'un joueur propose depuis son
+     * téléphone en attendant le desk (#191). Les mêmes règles pour les deux :
+     * la fenêtre, le nom libre, les champs remplis, la durée lisible.
+     *
+     * @param array{name: string, material: string, rules: string, win: string, format: string, duration: string} $draft
+     */
+    public function build(Event $event, array $draft, ?Participant $proposedBy): Game
+    {
         // La fenêtre dépend du format, et le format vient de la saisie. Un
         // format illisible est jugé comme un jeu de duel : c'est la fenêtre
         // la plus étroite, et le refus de format tombera plus bas.
@@ -96,21 +113,14 @@ final readonly class AddGame
             $draft['win'],
             $format,
             (int) $duration,
-            $this->sponsor($event, $draft['sponsor']),
+            $proposedBy,
         );
 
         $this->entityManager->persist($game);
 
-        ($this->approve)($game);
-
         return $game;
     }
 
-    /**
-     * Les joueurs amènent-ils leurs jeux ? Oui tant que le programme compte un
-     * vote du meilleur jeu (#173, ADR-041) : sans vote, l'organisateur
-     * choisit la liste, et un jeu n'a pas de parrain.
-     */
     public static function playersBringGames(Event $event): bool
     {
         return $event->hasPhase(PhaseKind::Vote);

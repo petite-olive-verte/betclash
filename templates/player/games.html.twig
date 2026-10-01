@@ -1,0 +1,98 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Jeux — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Artboard « Joueur · Jeux » (#191) : le catalogue retenu, les cinq
+       contraintes qu'un jeu doit tenir, et « Proposer un jeu ». La
+       proposition attend le desk ; le joueur n'en a qu'une. #}
+    <main class="screen screen--tabbed">
+        <header class="games__top">
+            <h1 class="header__title">Jeux</h1>
+            {% if canPropose %}
+                <a class="button games__propose" href="{{ path('player_games', {code: event.joinCode, proposer: 1}) }}#proposer">Proposer un jeu</a>
+            {% endif %}
+        </header>
+
+        {% if mine %}
+            {% set states = {proposed: 'en attente du desk', approved: 'retenu', rejected: 'refusé', retired: 'retiré'} %}
+            <p class="pinned" id="games-mine">
+                <span class="pinned__who">Ton jeu : {{ mine.name }}</span>
+                <span class="pinned__value games__state games__state--{{ mine.status.value }}">{{ states[mine.status.value] }}</span>
+            </p>
+        {% endif %}
+
+        <section class="card games__rules">
+            <h2 class="card__eyebrow">Les cinq contraintes</h2>
+            <ul class="chips">
+                <li class="chip tnum">{{ icon('clock', 14) }} &lt; 10 min</li>
+                <li class="chip tnum">{{ icon('bet', 14) }} ≤ 10 €</li>
+                <li class="chip tnum">{{ icon('rules', 14) }} 1 min d'explication</li>
+                <li class="chip">{{ icon('duel', 14) }} de l'adresse</li>
+                <li class="chip">{{ icon('check', 14) }} score net</li>
+            </ul>
+        </section>
+
+        <div class="games__list" id="games-catalogue">
+            {% for game in catalogue %}
+                <article class="games__game">
+                    <p class="games__head">
+                        <span class="games__name">{{ game.name }}</span>
+                        <span class="games__time tnum">~{{ game.legDurationMin }} min la manche</span>
+                    </p>
+                    <p class="games__meta">{{ game.material }} · {{ game.format.label }}{% if game.sponsor %} · apporté par {{ game.sponsor.nickname }}{% endif %}</p>
+                </article>
+            {% else %}
+                <p class="list__empty">Le catalogue est vide pour l'instant.</p>
+            {% endfor %}
+        </div>
+
+        {% if canPropose or error %}
+            {# Le formulaire du desk (#98), moins le parrain : c'est soi. Il se
+               déplie depuis le bouton du haut, et s'ouvre de lui-même sur un
+               refus. #}
+            <details class="card games__form" id="proposer"{{ error or app.request.query.has('proposer') ? ' open' }}>
+                <summary class="games__form-title">Proposer ton jeu</summary>
+                {% if error %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+                <form method="post" action="{{ path('player_games_propose', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('games') }}">
+                    <div class="field">
+                        <label class="field__label" for="game-name">Nom</label>
+                        <input class="field__input" id="game-name" name="name" maxlength="60" required value="{{ draft.name ?? '' }}">
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="game-material">Matériel</label>
+                        <input class="field__input" id="game-material" name="material" required value="{{ draft.material ?? '' }}" placeholder="ex. 3 fléchettes, 1 cible">
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="game-rules">Règle, en une minute</label>
+                        <textarea class="field__input" id="game-rules" name="rules" rows="3" required>{{ draft.rules ?? '' }}</textarea>
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="game-win">Qui gagne la manche</label>
+                        <input class="field__input" id="game-win" name="win" required value="{{ draft.win ?? '' }}" placeholder="ex. le plus de points en 3 volées">
+                    </div>
+                    <div class="field">
+                        <label class="field__label" for="game-duration">Durée d'une manche, en minutes</label>
+                        <input class="field__input tnum" id="game-duration" name="duration" inputmode="numeric" required value="{{ draft.duration ?? '' }}">
+                    </div>
+                    <div class="segment">
+                        {% for format in formats %}
+                            <input class="segment__radio" type="radio" name="format" id="game-format-{{ format.value }}" value="{{ format.value }}"
+                                   {{- (draft.format ?? formats[0].value) == format.value ? ' checked' }}>
+                            <label class="segment__choice" for="game-format-{{ format.value }}">{{ icon(format.icon, 16) }} {{ format.label }}</label>
+                        {% endfor %}
+                    </div>
+                    <button class="button" type="submit">Envoyer au desk</button>
+                    <p class="card__note">Le desk le retient ou le refuse. Retenu, tu en deviens le parrain : tu apportes le matériel et tu arbitres la règle.</p>
+                </form>
+            </details>
+        {% elseif not playersBring %}
+            <p class="card__note">L'organisateur a choisi la liste de cette partie : les joueurs ne proposent pas de jeu.</p>
+        {% endif %}
+
+        {{ include('player/_nav.html.twig', {tab: 'games'}) }}
+    </main>
+{% endblock %}

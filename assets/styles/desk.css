@@ -592,3 +592,7 @@ a.guide__body:hover .guide__label{text-decoration:underline; text-underline-offs
    première. */
 .row__ready{color:var(--ink-jeton); vertical-align:-.1em}
 .row--ready{border-color:var(--ink-jeton)}
+
+/* Une proposition de joueur (#191) : ses deux gestes côte à côte. */
+.row--proposal{gap:var(--sp-2)}
+.row--proposal form{display:flex}

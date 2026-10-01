@@ -167,4 +167,33 @@ final class GameRepository extends ServiceEntityRepository
 
         return $games;
     }
+
+    /**
+     * Le jeu qu'un joueur a proposé depuis son téléphone (#191), le plus
+     * récent, quel que soit son sort : en attente, retenu, refusé ou retiré.
+     */
+    public function proposalOf(Event $event, Participant $participant): ?Game
+    {
+        $game = $this->createQueryBuilder('g')
+            ->andWhere('g.event = :event')
+            ->andWhere('g.proposedBy = :participant')
+            ->setParameter('event', $event)
+            ->setParameter('participant', $participant)
+            ->orderBy('g.id', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $game instanceof Game ? $game : null;
+    }
+
+    /**
+     * Les propositions des joueurs qui attendent le desk (#191), par nom.
+     *
+     * @return list<Game>
+     */
+    public function pending(Event $event): array
+    {
+        return $this->ofStatus($event, GameStatus::Proposed);
+    }
 }
