@@ -271,6 +271,58 @@
 .vote__slot--3 .vote__points{color:var(--rank-1)}
 .vote__slot--2 .vote__points{color:var(--rank-2)}
 
+/* Les emplacements en cartes et le catalogue à toucher (#190) : visibles
+   seulement quand le contrôleur « ballot » a pris la main. Sans lui, les
+   trois listes déroulantes. */
+.vote__cards, .vote__catalogue, .vote__catalogue-title{display:none}
+.vote--enhanced .vote__cards{display:flex}
+.vote--enhanced .vote__catalogue{display:flex}
+.vote--enhanced .vote__catalogue-title{display:block; margin-top:var(--sp-2)}
+.vote--enhanced .vote__selects{display:none}
+.vote__cards{flex-direction:column; gap:var(--sp-2)}
+.vote__card{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  min-height:56px;
+  padding:var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--text-sm);
+  font-weight:700;
+  text-align:left;
+  cursor:pointer;
+}
+.vote__card .vote__points{width:24px}
+.vote__card--3{background:var(--gold-wash); border-color:var(--gold-line)}
+.vote__card--3 .vote__points{color:var(--rank-1)}
+.vote__card--2 .vote__points{color:var(--rank-2)}
+.vote__card--empty{background:var(--surface); border-style:dashed; border-color:var(--line-strong); font-weight:400; color:var(--text-faint)}
+.vote__catalogue{flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.vote__game{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  min-height:44px;
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:var(--text-sm);
+  text-align:left;
+  cursor:pointer;
+}
+.vote__game-mark{color:var(--text-faint); font-size:var(--text-xs)}
+.vote__game--taken{opacity:.45}
+.vote__game--own{opacity:.45; cursor:default}
+
 /* ---- Marché (artboards « Joueur · Marché ouvert », « ...fermé »,
        « ...réglé », « ...mon duel », « Ticket déplié », « Ticket erreur »,
        #162) ---- */

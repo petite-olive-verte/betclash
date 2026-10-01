@@ -137,6 +137,7 @@ final class VoteController extends AbstractController
             'event' => $event,
             'phase' => $phase,
             'games' => $games,
+            'own' => $phase instanceof Phase ? $this->ballots->ownGamesIn($phase, $me) : [],
             'slots' => self::SLOTS,
             // Ce que montrent les trois listes : la saisie refusée si elle
             // existe, le bulletin déjà déposé sinon.

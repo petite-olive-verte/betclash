@@ -5,13 +5,14 @@
 {% block body %}
     {{ include('realtime/_subscription.html.twig') }}
 
-    {# Artboard « Joueur · Vote ». Le canvas fait glisser trois jeux dans trois
-       emplacements ; doc/13-tickets.md §1 coupe les Live Components, alors ce
-       sont trois listes déroulantes et un bouton. Mon jeu n'est pas dans la
-       liste : l'artboard le grise « pas le tien », on ne le propose pas. #}
+    {# Artboard « Joueur · Vote » (#190) : trois emplacements 3 · 2 · 1 en
+       cartes, puis le catalogue. Toucher un jeu le pose dans le premier
+       emplacement libre (contrôleur « ballot ») ; le canvas le fait glisser,
+       un pouce pressé tape plus qu'il ne glisse. Les trois listes déroulantes
+       restent la vérité du formulaire, et la page sans JavaScript. Mon jeu est
+       au catalogue, grisé « pas le tien » : il ne se choisit pas. #}
     <main class="screen screen--tabbed">
         <header class="header">
-            <p class="header__brand">{{ event.name }}</p>
             <h1 class="header__title">Vote des jeux</h1>
             {% if phase %}<p class="header__meta">{{ phase.label }}</p>{% endif %}
         </header>
@@ -48,29 +49,69 @@
                 <p class="card__text">Le catalogue de ce vote est vide — c'est au commissaire de le dire.</p>
             </div>
         {% else %}
-            <form id="vote-form" class="vote" method="post" action="{{ path('player_vote_cast', {code: event.joinCode}) }}">
+            <form id="vote-form" class="vote" method="post" action="{{ path('player_vote_cast', {code: event.joinCode}) }}"
+                  {{ stimulus_controller('ballot') }}>
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('vote') }}">
 
-                <p class="card__text">Classe tes trois jeux préférés, en partant du haut. Le tien ne compte pas.</p>
+                <p class="card__text">Classe tes trois jeux préférés. Le tien ne compte pas.</p>
 
                 {% if error %}
                     <p class="field__error" role="alert">{{ error }}</p>
                 {% endif %}
 
-                {% for slot in slots %}
-                    {% set points = 3 - loop.index0 %}
-                    <div class="field vote__slot vote__slot--{{ points }}">
-                        <label class="field__label" for="vote-{{ slot }}">
-                            <span class="vote__points tnum">{{ points }}</span> {{ points > 1 ? points ~ ' points' : '1 point' }}
-                        </label>
-                        <select class="field__input" id="vote-{{ slot }}" name="{{ slot }}">
-                            <option value="">Choisis un jeu</option>
-                            {% for game in games %}
-                                <option value="{{ game.id }}"{{ chosen[slot] == game.id ? ' selected' }}>{{ game.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                {% endfor %}
+                {% set names = {} %}
+                {% for game in games %}{% set names = names|merge({(game.id.toRfc4122): game.name}) %}{% endfor %}
+
+                {# Les trois emplacements, en cartes. Un emplacement rempli se
+                   vide d'un toucher, et les suivants remontent. #}
+                <div class="vote__cards">
+                    {% for slot in slots %}
+                        {% set points = 3 - loop.index0 %}
+                        <button class="vote__card vote__card--{{ points }}{{ chosen[slot] ? '' : ' vote__card--empty' }}" type="button"
+                                {{ stimulus_target('ballot', 'slot') }} {{ stimulus_action('ballot', 'clear') }}
+                                data-ballot-index-param="{{ loop.index0 }}">
+                            <span class="vote__points tnum">{{ points }}</span>
+                            <span class="vote__slot-name">{{ names[chosen[slot]] ?? 'Touche un jeu du catalogue' }}</span>
+                        </button>
+                    {% endfor %}
+                </div>
+
+                <div class="vote__selects">
+                    {% for slot in slots %}
+                        {% set points = 3 - loop.index0 %}
+                        <div class="field vote__slot vote__slot--{{ points }}">
+                            <label class="field__label" for="vote-{{ slot }}">
+                                <span class="vote__points tnum">{{ points }}</span> {{ points > 1 ? points ~ ' points' : '1 point' }}
+                            </label>
+                            <select class="field__input" id="vote-{{ slot }}" name="{{ slot }}" {{ stimulus_target('ballot', 'select') }}>
+                                <option value="">Choisis un jeu</option>
+                                {% for game in games %}
+                                    <option value="{{ game.id }}"{{ chosen[slot] == game.id ? ' selected' }}>{{ game.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <h2 class="card__eyebrow vote__catalogue-title">Catalogue</h2>
+                <ul class="vote__catalogue">
+                    {% for game in games %}
+                        <li>
+                            <button class="vote__game" type="button" data-name="{{ game.name }}"
+                                    {{ stimulus_target('ballot', 'game') }} {{ stimulus_action('ballot', 'pick') }}
+                                    data-ballot-id-param="{{ game.id }}">
+                                <span>{{ game.name }}</span>
+                                <span class="vote__game-mark" aria-hidden="true">{{ icon('add', 16) }}</span>
+                            </button>
+                        </li>
+                    {% endfor %}
+                    {% for game in own %}
+                        <li class="vote__game vote__game--own">
+                            <span>{{ game.name }}</span>
+                            <span class="vote__game-mark">pas le tien</span>
+                        </li>
+                    {% endfor %}
+                </ul>
 
                 <button class="button" type="submit">Enregistrer mon vote</button>
 

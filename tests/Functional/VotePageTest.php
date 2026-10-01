@@ -120,11 +120,17 @@ final class VotePageTest extends WebTestCase
         $this->sponsors('Alice', 'Ricochets de bouchon');
         $this->reachesTheVotePhase();
 
+        // Il est au catalogue, grisé « pas le tien » (#190), et dans aucune
+        // liste : il ne se choisit pas.
         $this->opens('Alice');
-        self::assertSelectorTextNotContains('#vote-form', 'Ricochets de bouchon');
+        self::assertSelectorTextNotContains('#vote-form select', 'Ricochets de bouchon');
+        self::assertSelectorTextNotContains('#vote-form .vote__game:not(.vote__game--own)', 'Ricochets de bouchon');
+        self::assertSelectorTextContains('.vote__game--own', 'Ricochets de bouchon');
+        self::assertSelectorTextContains('.vote__game--own', 'pas le tien');
 
         $this->opens('Bob');
-        self::assertSelectorTextContains('#vote-form', 'Ricochets de bouchon');
+        self::assertSelectorTextContains('#vote-form select', 'Ricochets de bouchon');
+        self::assertSelectorNotExists('.vote__game--own');
     }
 
     #[TestDox('Un bulletin déposé se retrouve rempli au retour sur la page')]
@@ -143,6 +149,10 @@ final class VotePageTest extends WebTestCase
         self::assertSame($this->gameId('Mölkky'), $this->selected('first'));
         self::assertSame($this->gameId('Palet breton'), $this->selected('second'));
         self::assertSame($this->gameId('Curling de table'), $this->selected('third'));
+        // Les cartes 3 · 2 · 1 le disent aussi, dans l'ordre (#190).
+        self::assertSelectorTextSame('.vote__card--3 .vote__slot-name', 'Mölkky');
+        self::assertSelectorTextSame('.vote__card--2 .vote__slot-name', 'Palet breton');
+        self::assertSelectorTextSame('.vote__card--1 .vote__slot-name', 'Curling de table');
     }
 
     #[TestDox('Un bulletin de deux jeux passe : le troisième emplacement peut rester vide')]

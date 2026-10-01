@@ -60,6 +60,21 @@ final readonly class BallotBox
     }
 
     /**
+     * Les jeux du scrutin que ce votant a apportés : l'écran les montre grisés,
+     * « pas le tien » (#190, artboard « Joueur · Vote »), pour qu'il ne les
+     * cherche pas.
+     *
+     * @return list<Game>
+     */
+    public function ownGamesIn(Phase $phase, Participant $voter): array
+    {
+        return \array_values(\array_filter(
+            $this->votableGames($phase),
+            static fn (Game $game): bool => $game->isOwnedBy($voter),
+        ));
+    }
+
+    /**
      * Mon bulletin sur ce scrutin, du premier au troisième. Vide tant que je
      * n'ai pas voté.
      *
