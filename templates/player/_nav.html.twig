@@ -6,7 +6,7 @@
    routeur d'écrans que doc/13-tickets.md §1 coupe : ce sont des routes, et
    des liens.
 
-   Le cinquième n'existe que pendant un scrutin (MVP-23) : une pastille morte
+   L'onglet Vote n'existe que pendant un scrutin (MVP-23) : une pastille morte
    est un mensonge, et la nature d'une phase est une notion de Core — la barre
    n'apprend rien du module Games pour ça. #}
 {% set voting = event.activePhase is not null and event.activePhase.kind.value == 'vote' %}
@@ -26,12 +26,18 @@
     </a>
 {% endif %}
 <nav class="nav" aria-label="Les pages de la partie">
+    {# Cinq onglets. Le troisième est Jeux (#191) ; pendant un scrutin, Vote
+       prend sa place : on y vote sur le même catalogue, et la barre ne
+       déborde pas. #}
     {% for page in [
         {route: 'player', key: 'duel', label: 'Ton duel', icon: 'duel'},
         {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'},
+        voting
+            ? {route: 'player_vote', key: 'vote', label: 'Vote', icon: 'vote'}
+            : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'},
         {route: 'player_rankings', key: 'rankings', label: 'Classements', icon: 'trophy'},
         {route: 'player_me', key: 'me', label: 'Moi', icon: 'me'},
-    ]|merge(voting ? [{route: 'player_vote', key: 'vote', label: 'Vote', icon: 'vote'}] : []) %}
+    ] %}
         <a class="nav__tab{{ page.key == tab ? ' nav__tab--current' }}"
            href="{{ path(page.route, {code: event.joinCode}) }}"
            {%- if page.key == tab %} aria-current="page"{% endif %}>

@@ -32,6 +32,37 @@
             <p class="card__note">{{ icon('warning', 16) }} Le vote du meilleur jeu en demande au moins 3 : le catalogue en a {{ total }}. La partie ne se lance pas en dessous.</p>
         {% endif %}
 
+        {# Les jeux que les joueurs ont proposés depuis leur téléphone (#191).
+           Retenu, le proposeur en devient le parrain, prime comprise ; refusé,
+           il peut en proposer un autre. #}
+        {% if pending is not empty %}
+            <section class="board-section" id="desk-proposals">
+                <h2 class="card__eyebrow">{{ icon('pending', 16) }} Proposés par les joueurs · {{ pending|length }}</h2>
+                <div class="list">
+                    {% for game in pending %}
+                        <div class="row row--proposal">
+                            <span class="row__what">
+                                <span class="row__nickname">{{ game.name }}</span><br>
+                                <span class="row__role row__role--under">{{ game.legDurationMin }} min · {{ game.format.label }} · proposé par {{ game.proposedBy.nickname }}</span>
+                            </span>
+                            {% if game.format in formats %}
+                                <form method="post" action="{{ path('desk_games_reject', {code: event.joinCode}) }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                    <input type="hidden" name="game" value="{{ game.id }}">
+                                    <button class="pill pill--danger" type="submit">Refuser<span class="visually-hidden"> {{ game.name }}</span></button>
+                                </form>
+                                <form method="post" action="{{ path('desk_games_retain', {code: event.joinCode}) }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                    <input type="hidden" name="game" value="{{ game.id }}">
+                                    <button class="pill pill--on" type="submit">Retenir<span class="visually-hidden"> {{ game.name }}</span></button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
         {# Deux sections, une par format, dans l'ordre des onglets du desk
            (#149) : un jeu est 1v1 ou équipe, jamais les deux. Chacune porte
            son catalogue, puis ses jeux retirés, d'où on les remet. #}
