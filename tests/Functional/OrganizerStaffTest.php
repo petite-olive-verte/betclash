@@ -93,7 +93,7 @@ final class OrganizerStaffTest extends WebTestCase
         self::assertStringContainsString($link, (string) $email->getTextBody());
     }
 
-    #[TestDox("Le gabarit garde la variante greffier de la maquette, pour quand le rôle reviendra (#215)")]
+    #[TestDox('Le gabarit garde la variante greffier de la maquette, pour quand le rôle reviendra (#215)')]
     public function testTheTemplateKeepsTheScorekeeperVariant(): void
     {
         $html = new Crawler(self::getContainer()->get('twig')->render('email/invitation.html.twig', [
