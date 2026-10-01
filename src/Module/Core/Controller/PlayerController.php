@@ -19,6 +19,7 @@ use App\Module\Duels\Contract\PlayerDuel;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Teams\Contract\DraftReaderInterface;
 use App\Module\Teams\Contract\PlayerTeamMatch;
 use App\Module\Teams\Contract\PlayerTeamMatchReaderInterface;
 use App\Shared\Realtime\Subscription;
@@ -46,6 +47,7 @@ final class PlayerController extends AbstractController
         private readonly MarketLocatorInterface $markets,
         private readonly ClockInterface $clock,
         private readonly RankingReaderInterface $rankings,
+        private readonly DraftReaderInterface $draft,
     ) {
     }
 
@@ -107,6 +109,9 @@ final class PlayerController extends AbstractController
             // Duels ne connaît pas les cotes : Core les pose à côté du duel.
             'duelMarket' => $this->duelMarket($event, $duel),
             'teamMatch' => $teamMatch,
+            // Le draft des capitaines, quand il est ouvert (#193) : une carte
+            // qui y mène, « c'est à toi » pour le capitaine dont c'est le tour.
+            'draft' => $this->draft->turn($event),
             // L'adresse du marché du match, pour que le public y aille d'un
             // geste. Un match sans marché ne devient pas un lien mort.
             'teamMarket' => $this->marketOf($event, $teamMatch),
