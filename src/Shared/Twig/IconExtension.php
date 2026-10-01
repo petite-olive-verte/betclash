@@ -58,6 +58,10 @@ final class IconExtension extends AbstractExtension
         'up' => 'arrow-up',
         'down' => 'arrow-down',
         'remove' => 'x',
+        'grip' => 'grip-vertical',
+        'light' => 'sun',
+        'dark' => 'moon',
+        'system' => 'monitor',
         // Les états d'un duel, d'un tour, d'un match.
         'pending' => 'clock',
         'live' => 'circle-play',

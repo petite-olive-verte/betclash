@@ -48,6 +48,29 @@ final class ProgrammeTest extends TestCase
         self::assertSame([PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Ceremony], $programme->kinds());
     }
 
+    #[TestDox('Une phase glissée prend le rang demandé, sans jamais passer la cérémonie')]
+    public function testADraggedPhaseTakesTheRequestedRankWithoutEverPassingTheCeremony(): void
+    {
+        $programme = $this->short()->add(PhaseKind::Draft)->add(PhaseKind::Vote);
+
+        self::assertSame(
+            [PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Draft, PhaseKind::Ceremony],
+            $programme->apply('move:2:0', '')->kinds(),
+        );
+        self::assertSame(
+            [PhaseKind::Draft, PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Ceremony],
+            $programme->apply('move:0:9', '')->kinds(),
+        );
+    }
+
+    #[TestDox('La cérémonie ne se glisse pas ailleurs')]
+    public function testTheCeremonyCannotBeDragged(): void
+    {
+        $this->expectException(InvalidSetup::class);
+
+        $this->short()->add(PhaseKind::Vote)->apply('move:2:0', '');
+    }
+
     #[TestDox('La cérémonie ne se retire pas, les autres phases si')]
     public function testTheCeremonyCannotBeRemovedTheOthersCan(): void
     {

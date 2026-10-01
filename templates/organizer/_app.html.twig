@@ -3,7 +3,12 @@
     large dans la maquette, qui se replie en une colonne sous 720. -#}
 {% extends 'base.html.twig' %}
 
-{% set display = {theme: {value: 'dark'}, switches: []} %}
+{#- Le choix de l'organisateur (clair, sombre, auto), ou le mode de la
+    maquette tant qu'il n'a rien choisi. En « auto », le serveur pose ce même
+    défaut et `_appearance.html.twig` le corrige avant le premier affichage. -#}
+{% set appearance = app.request.cookies.get(constant('App\\Module\\Organizer\\Domain\\Appearance::COOKIE')) %}
+{% set appearance = appearance in ['light', 'dark', 'auto'] ? appearance : 'dark' %}
+{% set display = {theme: {value: appearance == 'auto' ? 'dark' : appearance}, switches: []} %}
 
 {% block title %}BetClash{% endblock %}
 
@@ -13,6 +18,7 @@
             <a class="organizer-brand" href="{{ path('organizer_events') }}"><span class="organizer-brand__mark" aria-hidden="true"></span>BetClash</a>
             <a class="organizer-bar__title" href="{{ path('organizer_events') }}">Mes évènements</a>
             <div class="organizer-bar__account">
+                {{ include('organizer/_appearance.html.twig') }}
                 <span class="organizer-bar__email">{{ app.user.email }}</span>
                 <span class="organizer-bar__initial" aria-hidden="true">{{ app.user.email.value|first|upper }}</span>
                 <a class="organizer-bar__logout" href="{{ path('organizer_logout') }}">{{ icon('logout', 16) }}<span>Se déconnecter</span></a>

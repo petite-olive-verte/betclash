@@ -3,4 +3,9 @@
     encore de partie. -#}
 {% extends 'base.html.twig' %}
 
-{% set display = {theme: {value: 'light'}, switches: []} %}
+{#- Le choix de l'organisateur (clair, sombre, auto), ou le mode de la
+    maquette tant qu'il n'a rien choisi. En « auto », le serveur pose ce même
+    défaut et `_appearance.html.twig` le corrige avant le premier affichage. -#}
+{% set appearance = app.request.cookies.get(constant('App\\Module\\Organizer\\Domain\\Appearance::COOKIE')) %}
+{% set appearance = appearance in ['light', 'dark', 'auto'] ? appearance : 'light' %}
+{% set display = {theme: {value: appearance == 'auto' ? 'light' : appearance}, switches: []} %}
