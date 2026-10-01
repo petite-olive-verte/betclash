@@ -107,6 +107,21 @@ class Participant
         return $this->avatar;
     }
 
+    /**
+     * Le joueur change de pseudo ou d'avatar depuis ses paramètres (#188).
+     * L'unicité du pseudo dans la partie est vérifiée par `EditProfile`, et
+     * tenue par l'index unique de la clé.
+     *
+     * Les camps des marchés déjà ouverts gardent l'ancien nom : c'est sous
+     * celui-là que la salle a parié.
+     */
+    public function editProfile(Nickname $nickname, string $avatar): void
+    {
+        $this->nickname = $nickname->value;
+        $this->nicknameKey = $nickname->key;
+        $this->avatar = $avatar;
+    }
+
     public function getRole(): ParticipantRole
     {
         return $this->role;

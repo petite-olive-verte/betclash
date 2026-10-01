@@ -1,0 +1,107 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Paramètres — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Joueur · Paramètres » (#188) : le profil, l'affichage, la
+       sortie. Chaque geste est son propre formulaire — le téléphone n'a pas de
+       JavaScript de formulaire, et trois boutons valent mieux qu'un champ
+       caché à deviner. #}
+    <main class="screen screen--tabbed">
+        <header class="settings__top">
+            <a class="settings__back" href="{{ path('player_me', {code: event.joinCode}) }}" aria-label="Revenir à Moi">‹</a>
+            <h1 class="header__title">Paramètres</h1>
+        </header>
+
+        <section class="card" id="settings-profile">
+            <h2 class="card__eyebrow">Profil</h2>
+            {# Le formulaire se déplie sous la ligne : un `<details>`, ouvert
+               d'office quand un refus le renvoie. #}
+            {% if refused == 'profile' %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+            <details class="settings__edit"{{ refused == 'profile' ? ' open' }}>
+                <summary class="settings__row">
+                    <span class="settings__avatar">{{ avatar_glyph(me.avatar) }}</span>
+                    <span class="settings__who">
+                        <span class="settings__name">{{ me.nickname }}</span>
+                        <span class="settings__hint">{{ staff ? 'Staff' : me.role.label }} · {{ event.name }}</span>
+                    </span>
+                    <span class="settings__action">Modifier</span>
+                </summary>
+                <form class="settings__form" method="post" action="{{ path('player_profile', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                    <div class="field">
+                        <label class="field__label" for="nickname">Ton pseudo</label>
+                        <input class="field__input" type="text" id="nickname" name="nickname" value="{{ me.nickname }}"
+                               maxlength="24" autocomplete="off" required>
+                    </div>
+                    <div class="field">
+                        <span class="field__label">Ton avatar</span>
+                        <div class="avatars">
+                            {% for key, glyph in avatars %}
+                                <input class="avatars__radio" type="radio" name="avatar" id="avatar-{{ key }}"
+                                       value="{{ key }}"{{ key == me.avatar ? ' checked' }}>
+                                <label class="avatars__choice" for="avatar-{{ key }}" title="{{ key }}">{{ glyph }}</label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <button class="button" type="submit">Enregistrer</button>
+                </form>
+            </details>
+        </section>
+
+        <section class="card" id="settings-display">
+            <h2 class="card__eyebrow">Affichage</h2>
+            {% if refused == 'display' %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+            <div class="settings__row">
+                <span class="settings__label">Thème</span>
+                {# « Auto », c'est l'heure de la partie (#139) : ni le réglage de
+                   l'appareil ni le soleil, pour que la salle bascule d'un coup. #}
+                <div class="switch switch--compact">
+                    {% for choice in [
+                        {value: 'light', label: 'Clair'},
+                        {value: 'dark', label: 'Sombre'},
+                        {value: '', label: 'Auto'},
+                    ] %}
+                        {% set current = choice.value == (chosen ? chosen.value : '') %}
+                        <form method="post" action="{{ path('player_theme', {code: event.joinCode}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                            <input type="hidden" name="theme" value="{{ choice.value }}">
+                            <button class="switch__choice{{ current ? ' switch__choice--on' }}"
+                                    type="submit" aria-pressed="{{ current ? 'true' : 'false' }}">{{ choice.label }}</button>
+                        </form>
+                    {% endfor %}
+                </div>
+            </div>
+            <p class="switch__hint">Auto : clair le jour, sombre la nuit, à l'heure de la partie.</p>
+            <form class="settings__row settings__row--ruled" method="post" action="{{ path('player_motion', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                <span class="settings__who">
+                    <span class="settings__label">Réduire les animations</span>
+                    <span class="settings__hint">{{ reduced ? 'Coupées sur ce téléphone' : 'Suit ton réglage système' }}</span>
+                </span>
+                <button class="toggle{{ reduced ? ' toggle--on' }}" type="submit" role="switch"
+                        aria-checked="{{ reduced ? 'true' : 'false' }}">
+                    <span class="toggle__knob"></span>
+                    <span class="visually-hidden">Réduire les animations</span>
+                </button>
+            </form>
+        </section>
+
+        <div class="settings__foot">
+            {% if refused == 'leave' %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+            {# Quitter demande une confirmation : un `<details>` qui ne montre
+               le vrai bouton qu'au second appui. #}
+            <details class="settings__leave">
+                <summary class="button button--quiet button--danger-quiet">Quitter la partie</summary>
+                <form method="post" action="{{ path('player_leave', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                    <p class="settings__hint">Ce téléphone sort de la partie. Pour revenir, il faudra un lien de reprise du commissaire.</p>
+                    <button class="button button--danger" type="submit">Oui, quitter</button>
+                </form>
+            </details>
+            <p class="settings__note">Tes points et ta cagnotte restent. Le commissaire peut te rendre ta place.</p>
+        </div>
+
+        {{ include('player/_nav.html.twig', {tab: 'me'}) }}
+    </main>
+{% endblock %}

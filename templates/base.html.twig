@@ -31,7 +31,10 @@
     {#- Un test d'existence, et non le filtre `default` : celui-ci évaluerait
         le défaut même quand le mur a déjà passé le sien. -#}
     {%- set display = display is defined ? display : display_on_device() -%}
+    {#- « Réduire les animations » (#188) : le cookie du téléphone, ou le
+        réglage système tant qu'il n'y en a pas. -#}
     <body data-theme="{{ display.theme.value }}"
+          {%- if app.request and app.request.cookies.get('bc_motion') == 'reduce' %} data-motion="reduce"{% endif %}
           {{ stimulus_controller('theme', {switches: display.switches}) }}>
         {% block body %}{% endblock %}
     </body>

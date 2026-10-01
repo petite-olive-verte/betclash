@@ -19,6 +19,7 @@
                     {{- about is empty ? 'Ta partie, en deux économies' : about|join(' · ') -}}
                 </span>
             </span>
+            <a class="identity__settings" href="{{ path('player_settings', {code: event.joinCode}) }}" aria-label="Paramètres">{{ icon('settings', 22) }}</a>
         </header>
 
         <section class="card" id="me-terrain">
@@ -108,31 +109,6 @@
                     </p>
                 {% endfor %}
             </div>
-        </section>
-
-        {# Le seul réglage du téléphone (#139), repris de l'artboard
-           « Joueur · Paramètres ». Trois choix, et le troisième n'est pas
-           « comme mon téléphone » : ni le réglage de l'appareil ni l'heure du
-           soleil n'entrent en compte, c'est l'heure de la partie qui décide. #}
-        <section class="card" id="me-display">
-            <h2 class="card__eyebrow">Affichage</h2>
-            <div class="switch">
-                {% for choice in [
-                    {value: 'light', label: 'Clair'},
-                    {value: 'dark', label: 'Sombre'},
-                    {value: '', label: "L'heure de la partie"},
-                ] %}
-                    {% set current = choice.value == (chosen ? chosen.value : '') %}
-                    <form method="post" action="{{ path('player_theme', {code: event.joinCode}) }}">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('me') }}">
-                        <input type="hidden" name="theme" value="{{ choice.value }}">
-                        <button class="switch__choice{{ current ? ' switch__choice--on' }}"
-                                type="submit" aria-pressed="{{ current ? 'true' : 'false' }}">{{ choice.label }}</button>
-                    </form>
-                {% endfor %}
-            </div>
-            {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
-            <p class="switch__hint">Sans choix, l'écran est clair le jour et sombre la nuit, à l'heure de la partie.</p>
         </section>
 
         {{ include('player/_nav.html.twig', {tab: 'me'}) }}

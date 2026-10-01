@@ -38,4 +38,15 @@ final readonly class SessionCookie
             ->withSecure($secure)
             ->withSameSite(Cookie::SAMESITE_LAX);
     }
+
+    /** Quitter la partie, c'est effacer le cookie de ce téléphone (#188). */
+    public static function clear(bool $secure): Cookie
+    {
+        return Cookie::create(self::NAME, '')
+            ->withExpires(new \DateTimeImmutable('@1'))
+            ->withPath('/')
+            ->withHttpOnly(true)
+            ->withSecure($secure)
+            ->withSameSite(Cookie::SAMESITE_LAX);
+    }
 }
