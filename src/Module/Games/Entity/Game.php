@@ -172,6 +172,19 @@ class Game
     }
 
     /**
+     * Le jeu trouve son parrain après coup (#231) : saisi dans l'assistant
+     * avant que personne n'ait rejoint la partie, il est associé au desk au
+     * joueur qui l'apporte. Il entre aussi comme proposeur, pour qu'une
+     * remise au catalogue lui rende son jeu — `approve()` recopie l'un dans
+     * l'autre.
+     */
+    public function bringBy(Participant $sponsor): void
+    {
+        $this->proposedBy = $sponsor;
+        $this->sponsor = $sponsor;
+    }
+
+    /**
      * Sorti du catalogue : ni apparié, ni soumis au vote (MVP-23b, #98).
      *
      * Un statut, jamais une suppression. La ligne porte la clé d'idempotence de

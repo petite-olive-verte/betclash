@@ -131,6 +131,18 @@ final class GameRefused extends \RuntimeException
         return new self(\sprintf('%s apporte déjà « %s » : un joueur n\'amène qu\'un jeu. Retire-le d\'abord, ou choisis un autre parrain.', $nickname, $game));
     }
 
+    /** Un parrain ne se remplace pas : sa prime est versée (#231). */
+    public static function alreadySponsored(string $game, string $nickname): self
+    {
+        return new self(\sprintf('« %s » a déjà son parrain, %s. Rien n\'a été changé.', $game, $nickname));
+    }
+
+    /** Associer un joueur sans en choisir un (#231). */
+    public static function sponsorMissing(): self
+    {
+        return new self('Choisis le joueur à qui associer ce jeu.');
+    }
+
     public static function unknownGame(): self
     {
         return new self('Ce jeu n\'est pas au catalogue de cette partie.');
