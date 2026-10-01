@@ -9,7 +9,11 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Duels\Contract\RankingReaderInterface;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
+use App\Module\Games\Contract\RankedCreator;
+use App\Module\Teams\Contract\RankedTeam;
+use App\Module\Teams\Contract\TeamPlayer;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Titles\Contract\RankedSum;
 use App\Module\Titles\Contract\RankSumReaderInterface;
@@ -49,6 +53,7 @@ final readonly class ComputeTitles
         private TeamReaderInterface $teams,
         private BettorRankingReaderInterface $bettors,
         private CreatorRankingReaderInterface $creators,
+        private CatalogueReaderInterface $catalogue,
         private RankSumReaderInterface $rankSum,
         private ParticipantRepository $participants,
         private TitleRepository $titles,
@@ -142,14 +147,42 @@ final readonly class ComputeTitles
     private function fromTeams(Event $event): array
     {
         return \array_map(
-            static fn ($row): TitleStanding => new TitleStanding(
+            fn (RankedTeam $row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->name,
                 \sprintf('%d point%s', $row->points, 1 === \abs($row->points) ? '' : 's'),
                 null,
                 $row->teamId,
+                null,
+                $this->roster($event, $row->teamId),
+                \sprintf(
+                    '%d match%s gagné%s sur %d',
+                    $row->wins,
+                    $row->wins > 1 ? 's' : '',
+                    $row->wins > 1 ? 's' : '',
+                    $row->wins + $row->losses,
+                ),
             ),
             $this->teams->ranking($event),
+        );
+    }
+
+    /**
+     * L'équipe entière monte sur la marche (#227) : sa composition est figée
+     * ici, le capitaine en tête, pour qu'un joueur déplacé après la cérémonie
+     * ne réécrive pas qui a été sacré.
+     *
+     * @return list<array{name: string, avatar: string, captain: bool}>
+     */
+    private function roster(Event $event, string $teamId): array
+    {
+        return \array_map(
+            static fn (TeamPlayer $player): array => [
+                'name' => $player->nickname,
+                'avatar' => $player->avatar,
+                'captain' => $player->captain,
+            ],
+            $this->teams->membersOf($event, $teamId),
         );
     }
 
@@ -177,16 +210,25 @@ final readonly class ComputeTitles
     private function fromCreators(Event $event): array
     {
         return \array_map(
-            static fn ($row): TitleStanding => new TitleStanding(
+            fn (RankedCreator $row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->nickname,
                 \sprintf('%d point%s de vote', $row->points, 1 === \abs($row->points) ? '' : 's'),
                 $row->participantId,
                 null,
                 $row->avatar,
+                game: $this->gameOf($row->participantId),
             ),
             $this->creators->creators($event),
         );
+    }
+
+    /** Le jeu qui vaut ses voix au créateur : son écran le nomme (#227). */
+    private function gameOf(string $participantId): ?string
+    {
+        $creator = $this->participants->find(Uuid::fromString($participantId));
+
+        return $creator instanceof Participant ? $this->catalogue->broughtBy($creator)?->name : null;
     }
 
     /**

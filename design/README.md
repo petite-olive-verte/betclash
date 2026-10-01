@@ -66,6 +66,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | **MVP-21** (#22) — matchs d'équipe | Desk · Match d'équipe |
 | **MVP-23** (#24) — votes 3·2·1 | Joueur · Vote |
 | **MVP-24** (#25) — les cinq titres | Maître · Cérémonie, révélation · Cérémonie, attente · Cérémonie, champion absolu |
+| **#227** — les écrans de victoire | Maître · Cérémonie, équipe championne · Cérémonie, meilleur créateur, et la célébration (rayons, confettis, trophée) de toute révélation. Le canvas de `design/` date d'avant : ces artboards ne sont que dans Claude Design |
 | **#139** — clair le jour, sombre la nuit | Joueur · Paramètres, pour le seul contrôle « Thème ». **Le mur clair n'a pas d'artboard** : `Écran Maître.dc.html` ne dessine que le sombre, et la palette claire du registre « moment » a été proposée dans le code faute de maquette — à relire et à ré-exporter |
 | **#169** — connexion de l'organisateur | Orga · Connexion · Lien envoyé |
 | **#184** — lobby et « ton duel » repris | Joueur · Lobby · Ton duel annoncé · Ton duel en cours · Ton duel terminé |

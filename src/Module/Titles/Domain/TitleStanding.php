@@ -17,6 +17,12 @@ namespace App\Module\Titles\Domain;
  * Elle est figée au calcul et jamais recalculée à l'affichage : le classement
  * décerné doit rester celui de l'instant où il a été décerné.
  *
+ * Deux titres ont leur écran (#227), et la ligne porte ce qu'il montre en
+ * plus : `members` et `record` pour une équipe, `game` pour un créateur. Ils
+ * sont figés avec le reste, et vides pour les autres titres comme pour les
+ * lignes calculées avant #227.
+ *
+ * @phpstan-type StandingMember array{name: string, avatar: string, captain: bool}
  * @phpstan-type StandingRow array{
  *     rank: int,
  *     name: string,
@@ -24,10 +30,18 @@ namespace App\Module\Titles\Domain;
  *     participantId: string|null,
  *     teamId: string|null,
  *     avatar: string|null,
+ *     members?: list<StandingMember>,
+ *     record?: string|null,
+ *     game?: string|null,
  * }
  */
 final readonly class TitleStanding
 {
+    /**
+     * @param list<StandingMember> $members les joueurs d'une équipe, capitaine en tête
+     * @param string|null          $record  ce qu'une équipe a gagné, en toutes lettres
+     * @param string|null          $game    le jeu qu'un créateur a apporté
+     */
     public function __construct(
         public int $rank,
         public string $name,
@@ -35,6 +49,9 @@ final readonly class TitleStanding
         public ?string $participantId = null,
         public ?string $teamId = null,
         public ?string $avatar = null,
+        public array $members = [],
+        public ?string $record = null,
+        public ?string $game = null,
     ) {
     }
 
@@ -50,6 +67,9 @@ final readonly class TitleStanding
             'participantId' => $this->participantId,
             'teamId' => $this->teamId,
             'avatar' => $this->avatar,
+            'members' => $this->members,
+            'record' => $this->record,
+            'game' => $this->game,
         ];
     }
 
@@ -65,6 +85,9 @@ final readonly class TitleStanding
             $row['participantId'],
             $row['teamId'],
             $row['avatar'],
+            $row['members'] ?? [],
+            $row['record'] ?? null,
+            $row['game'] ?? null,
         );
     }
 }

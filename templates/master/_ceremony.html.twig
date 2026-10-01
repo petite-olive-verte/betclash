@@ -24,12 +24,74 @@
             <p class="master-empty">Les titres arrivent.</p>
         {% endif %}
     {% else %}
+        {% set winner = current.winner %}
+        {# Deux titres ont leur écran (#227) : l'équipe entière monte sur la
+           marche, et le créateur est montré avec son jeu. Une ligne figée
+           avant #227 n'a ni membres ni jeu, et garde la liste. #}
+        {% set screen = null %}
+        {% if winner and current.key == 'team_champion' and winner.members is not empty %}
+            {% set screen = 'team' %}
+        {% elseif winner and current.key == 'best_creator' and winner.game %}
+            {% set screen = 'creator' %}
+        {% elseif winner %}
+            {% set screen = 'podium' %}
+        {% endif %}
+
+        {# La fête n'a lieu que pour un titre décerné : rayons derrière,
+           confettis devant, tous deux décoratifs. Les confettis sont rangés
+           par l'arithmétique, pas par le hasard : le mur est rendu deux fois,
+           par la page et par le fragment poussé, et doit se ressembler. #}
+        {% if winner %}
+            <div class="master-ceremony__rays" aria-hidden="true"></div>
+            <div class="master-ceremony__confetti" aria-hidden="true">
+                {% for i in 0..59 %}
+                    <span class="master-confetti master-confetti--{{ i % 6 }}{{ i % 3 == 0 ? ' master-confetti--round' }}{{ i is odd ? ' master-confetti--left' }}"
+                          style="left:{{ (i * 37 + 11) % 100 }}%;width:{{ 8 + i % 8 }}px;height:{{ 12 + (i * 5) % 14 }}px;animation-duration:{{ 30 + (i * 13) % 26 }}00ms;animation-delay:-{{ (i * 7) % 60 }}00ms"></span>
+                {% endfor %}
+            </div>
+        {% endif %}
+
         <header class="master-ceremony__head">
+            {% if winner %}
+                <span class="master-ceremony__trophy" aria-hidden="true">
+                    <span class="master-ceremony__halo"></span>
+                    {% for n in 1..4 %}<span class="master-ceremony__spark master-ceremony__spark--{{ n }}"></span>{% endfor %}
+                    <span class="master-ceremony__cup">{{ icon('trophy', 88) }}</span>
+                </span>
+            {% endif %}
             <p class="master-ceremony__eyebrow">Titre {{ current.position }} sur {{ titles|length }}</p>
             <h1 class="master-ceremony__title">{{ current.label }}</h1>
         </header>
 
-        {% if current.isAwarded %}
+        {% if screen == 'team' %}
+            {# Artboard « Maître · Cérémonie, équipe championne ». #}
+            <section class="master-ceremony__card master-champion-team" data-title="{{ current.key }}">
+                <p class="master-champion-team__name">{{ winner.name }}</p>
+                <ul class="master-champion-team__members">
+                    {% for member in winner.members %}
+                        <li class="master-champion-team__member{{ member.captain ? ' master-champion-team__member--captain' }}">
+                            <span class="master-champion-team__avatar">{{ avatar_glyph(member.avatar) }}</span>
+                            <span class="master-champion-team__nickname">{{ member.name }}</span>
+                            {% if member.captain %}<span class="master-champion-team__tag">Capitaine</span>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="master-champion-team__record tnum">{{ winner.detail }}{% if winner.record %} · {{ winner.record }}{% endif %}</p>
+            </section>
+        {% elseif screen == 'creator' %}
+            {# Artboard « Maître · Cérémonie, meilleur créateur ». #}
+            <section class="master-creator" data-title="{{ current.key }}">
+                <div class="master-creator__who">
+                    {% if winner.avatar %}<span class="master-creator__avatar">{{ avatar_glyph(winner.avatar) }}</span>{% endif %}
+                    <p class="master-creator__name">{{ winner.name }}</p>
+                </div>
+                <div class="master-ceremony__card master-creator__game">
+                    <p class="master-creator__label">Son jeu</p>
+                    <p class="master-creator__title">{{ winner.game }}</p>
+                    <p class="master-creator__votes tnum">{{ winner.detail }}</p>
+                </div>
+            </section>
+        {% elseif screen == 'podium' %}
             <ol class="master-ranking master-ceremony__podium">
                 {% for row in current.standings %}
                     <li class="master-rank master-ceremony__standing{{ row.rank <= 3 ? ' master-rank--podium' }}"
@@ -47,6 +109,16 @@
             {# Un titre que personne n'a mérité se révèle quand même : le sauter
                ferait croire à une panne, et la salle compte les titres. #}
             <p class="master-ceremony__empty">Non décerné cette année.</p>
+        {% endif %}
+
+        {# Les deux marches suivantes, sur une ligne : l'écran d'un titre ne
+           montre que son vainqueur, et la salle veut savoir qui suivait. #}
+        {% if screen in ['team', 'creator'] and current.standings|length > 1 %}
+            <p class="master-ceremony__runners tnum">
+                {%- for row in current.standings|slice(1, 2) -%}
+                    {{ not loop.first ? ' — ' }}{{ row.rank }}e {{ row.name }}{% if row.game %} · {{ row.game }}{% endif %} · {{ row.detail }}
+                {%- endfor -%}
+            </p>
         {% endif %}
 
         {# Le palmarès de la soirée, sous le titre en cours : la salle compte
