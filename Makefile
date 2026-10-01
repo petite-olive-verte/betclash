@@ -153,6 +153,8 @@ e2e: ## Playwright sur Chromium — ici et jamais en CI (doc/09-ci-cd.md §5)
 
 # Une partie de test à plusieurs : make playtest joueurs=5 stade=lobby|lancee|tour1
 # « joueurs » compte les fenêtres ; Arbitre joue aussi, donc six joueurs par défaut.
+APP_URL ?= http://localhost:8000
+
 joueurs ?= 5
 stade   ?= lobby
 
@@ -160,11 +162,42 @@ stade   ?= lobby
 playtest: $(STACK) ## Partie de test + fenêtres Chrome : make playtest joueurs=5 stade=tour1
 	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest $(joueurs) $(stade)
 
+.PHONY: playtest-organisateur
+playtest-organisateur: $(STACK) ## Le parcours organisateur à la main, depuis l'inscription : make playtest-organisateur joueurs=5
+	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest-organisateur $(joueurs)
+
 .PHONY: playtest-clean
 playtest-clean: ## Supprime les profils Chrome des parties de test (var/playtest/)
 	rm -rf var/playtest
 
 ##@ Divers
+
+# « code » est le code d'une partie : make urls code=ABC123
+code ?=
+
+.PHONY: urls
+urls: ## Les URL de la pile, et celles d'une partie : make urls code=ABC123
+	@printf '\n\033[1mLa pile\033[0m\n'
+	@printf '  application     $(APP_URL)\n'
+	@printf '  e-mails         http://localhost:8026\n'
+	@printf '  hub Mercure     http://localhost:3000/.well-known/mercure\n'
+	@printf '  PostgreSQL      postgresql://betclash:betclash@127.0.0.1:5432/betclash\n'
+	@printf '\n\033[1mL'"'"'organisateur\033[0m\n'
+	@printf '  connexion       $(APP_URL)/connexion\n'
+	@printf '  ses évènements  $(APP_URL)/evenements\n'
+	@printf '  en créer un     $(APP_URL)/evenements/nouveau\n'
+ifneq ($(code),)
+	@printf '\n\033[1mLa partie $(code)\033[0m\n'
+	@printf '  joueurs         $(APP_URL)/j/$(code)\n'
+	@printf '  tableau de bord $(APP_URL)/evenements/$(code)\n'
+	@printf '  staff           $(APP_URL)/e/$(code)/staff\n'
+	@printf '  desk            $(APP_URL)/e/$(code)/desk\n'
+	@printf '  direction       $(APP_URL)/e/$(code)/desk/direction\n'
+	@printf '  écran maître    $(APP_URL)/e/$(code)/master?t=<BETCLASH_MASTER_TOKEN>\n'
+else
+	@printf '\n  Celles d'"'"'une partie : make urls code=ABC123\n'
+endif
+	@printf '\n'
 
 .PHONY: console
 console: $(STACK) ## Passe-plat vers bin/console : make console c="debug:router"
@@ -190,7 +223,5 @@ _stack:
 .PHONY: _urls
 _urls:
 	@printf '\n\033[1mBetClash est prêt.\033[0m\n'
-	@printf '  application   http://localhost:8000\n'
-	@printf '  hub Mercure   http://localhost:3000/.well-known/mercure\n'
-	@printf '  PostgreSQL    postgresql://betclash:betclash@127.0.0.1:5432/betclash\n'
-	@printf '\n  Le code de partie est celui affiché par « make seed » ci-dessus.\n\n'
+	@$(MAKE) --no-print-directory urls
+	@printf '  Le code de partie est celui affiché par « make seed » ci-dessus.\n\n'

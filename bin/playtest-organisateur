@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+#
+# Rejoue le parcours de l'organisateur depuis sa première page : l'inscription
+# par lien e-mail, l'assistant de création, puis l'entrée des joueurs.
+#
+#   bin/playtest-organisateur [joueurs]      — 5 fenêtres joueurs par défaut
+#
+# Là où « bin/playtest » monte la partie à ta place, celui-ci ne crée rien :
+# il ouvre une fenêtre vierge sur la page de connexion, avec la boîte Mailpit
+# où tombe le lien, et attend. Le lobby ouvert à la dernière étape de
+# l'assistant, les fenêtres des joueurs s'ouvrent sur le code de la partie et
+# le mur rejoint la fenêtre de l'organisateur.
+#
+# Il tourne sur le Mac, **jamais dans le conteneur**, et reçoit la console par
+# PLAYTEST_CONSOLE, comme « bin/playtest ». Il lit les mêmes variables —
+# PLAYTEST_DRY_RUN, PLAYTEST_CHROME, PLAYTEST_LARGEUR — et trois de plus :
+#   PLAYTEST_URL=…       l'application, http://localhost:8000 par défaut
+#   PLAYTEST_MAILPIT=…   la boîte aux lettres, http://localhost:8026 par défaut
+#   PLAYTEST_ATTENTE=…   combien de secondes attendre le lobby, 1800 par défaut
+
+set -euo pipefail
+
+players="${1:-5}"
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+console="${PLAYTEST_CONSOLE:-docker compose exec -T app php bin/console}"
+chrome="${PLAYTEST_CHROME:-/Applications/Google Chrome.app}"
+dry_run="${PLAYTEST_DRY_RUN:-0}"
+login_url="${PLAYTEST_URL:-http://localhost:8000}/connexion"
+mailbox_url="${PLAYTEST_MAILPIT:-http://localhost:8026}"
+timeout="${PLAYTEST_ATTENTE:-1800}"
+
+# shellcheck source=bin/playtest-fenetres.sh
+. "$root/bin/playtest-fenetres.sh"
+
+windows=1
+
+if [ "$dry_run" != "1" ] && [ ! -d "$chrome" ]; then
+  echo "Google Chrome n'est pas dans $chrome : ouvre les fenêtres toi-même."
+  windows=0
+fi
+
+# Aucun code de partie n'existe encore : les profils se rangent sous l'heure du
+# lancement. Chrome démarre par launchd, d'où le chemin absolu.
+profiles="$root/var/playtest/organisateur-$(date +%Y%m%d-%H%M%S)"
+
+if [ "$windows" = "1" ]; then
+  [ "$dry_run" = "1" ] || mkdir -p "$profiles"
+  open_window "$profiles/organisateur" "1280,900" "0,0" "$login_url" "$mailbox_url"
+fi
+
+echo
+echo "À toi, dans la fenêtre de l'organisateur :"
+echo "  1. demander un lien de connexion sur $login_url ;"
+echo "  2. le suivre depuis la boîte Mailpit, $mailbox_url ;"
+echo "  3. créer l'évènement et dérouler l'assistant jusqu'à « Ouvrir le lobby »."
+echo
+
+code=""
+join_url=""
+master_url=""
+organizer_url=""
+
+# La progression de l'attente part sur la sortie d'erreur : elle s'affiche,
+# et seul le contrat « CLE=valeur » est capturé. Il se lit ligne à ligne,
+# jamais par « eval ».
+# shellcheck disable=SC2086
+output=$($console betclash:playtest:attend --format=shell --attente="$timeout")
+
+while IFS='=' read -r key value; do
+  case "$key" in
+    CODE) code="$value" ;;
+    JOIN_URL) join_url="$value" ;;
+    MASTER_URL) master_url="$value" ;;
+    ORGANIZER_URL) organizer_url="$value" ;;
+  esac
+done <<< "$output"
+
+if [ -z "$code" ]; then
+  echo "La commande betclash:playtest:attend n'a pas rendu de code de partie."
+  exit 1
+fi
+
+if [ "$windows" = "1" ]; then
+  # Le même profil que la fenêtre de l'organisateur : le mur s'y ajoute en onglet.
+  open_window "$profiles/organisateur" "1280,900" "0,0" "$master_url"
+  open_player_windows "$profiles" "$players" "$join_url"
+fi
+
+echo
+echo "Le lobby de « $code » est ouvert."
+echo "  Joueurs        $join_url"
+echo "  Écran maître   $master_url"
+echo "  Organisateur   $organizer_url"
+echo
+echo "Il reste à inscrire les joueurs dans leurs fenêtres, puis à lancer la"
+echo "partie depuis le tableau de bord de l'organisateur."

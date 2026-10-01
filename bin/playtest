@@ -20,8 +20,8 @@
 #   PLAYTEST_LARGEUR=…   la largeur de l'écran, en points ; lue sur le Mac
 #                        quand elle n'est pas donnée
 #
-# Chaque fenêtre a son propre profil Chrome : trois onglets d'un même Chrome
-# partagent le cookie de session, et on y verrait trois fois le même joueur.
+# Les fenêtres elles-mêmes — un profil Chrome chacune — vivent dans
+# bin/playtest-fenetres.sh, que bin/playtest-organisateur lit aussi.
 
 set -euo pipefail
 
@@ -32,6 +32,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 console="${PLAYTEST_CONSOLE:-docker compose exec -T app php bin/console}"
 chrome="${PLAYTEST_CHROME:-/Applications/Google Chrome.app}"
 dry_run="${PLAYTEST_DRY_RUN:-0}"
+
+# shellcheck source=bin/playtest-fenetres.sh
+. "$root/bin/playtest-fenetres.sh"
 
 code=""
 join_url=""
@@ -107,73 +110,11 @@ fi
 profiles="$root/var/playtest/$code"
 [ "$dry_run" = "1" ] || mkdir -p "$profiles"
 
-# Le mode à blanc imprime **la** commande, pas une paraphrase : les drapeaux
-# sont posés une fois, et les deux chemins lisent la même liste.
-open_window() {
-  profile="$1"
-  size="$2"
-  position="$3"
-  shift 3
-
-  set -- \
-    --user-data-dir="$profile" \
-    --no-first-run \
-    --no-default-browser-check \
-    --window-size="$size" \
-    --window-position="$position" \
-    "$@"
-
-  if [ "$dry_run" = "1" ]; then
-    # Chaque argument est cité : la ligne imprimée doit être rejouable telle
-    # quelle, et l'URL de reprise porte des « & ». Aucune de ces valeurs ne
-    # contient d'apostrophe — ni un code de partie, ni une URL.
-    quoted=""
-
-    for argument in "$@"; do
-      quoted="$quoted '$argument'"
-    done
-
-    echo "open -na \"Google Chrome\" --args$quoted"
-  else
-    open -na "Google Chrome" --args "$@"
-  fi
-}
-
 # Le commissaire en premier : son lien de reprise ne vaut que dix minutes, et
 # l'attente des joueurs peut en durer autant.
 open_window "$profiles/commissaire" "1280,900" "0,0" "$arbitre_url" "$master_url"
 
-# La largeur de l'écran : donnée, sinon lue sur le bureau du Mac, sinon celle
-# d'un portable de 14 pouces.
-screen_width="${PLAYTEST_LARGEUR:-}"
-
-if [ -z "$screen_width" ] && command -v osascript >/dev/null 2>&1; then
-  screen_width=$(osascript -e 'tell application "Finder" to get item 3 of (get bounds of window of desktop)' 2>/dev/null || true)
-fi
-
-case "$screen_width" in
-  ''|*[!0-9]*) screen_width=1512 ;;
-esac
-
-# Côte à côte tant que l'écran le permet. Au-delà, les fenêtres se chevauchent
-# pour que la dernière s'arrête au bord : une fenêtre hors de l'écran ne
-# s'inscrit pas.
-window_width=400
-step=420
-
-if [ "$players" -gt 1 ]; then
-  fitting=$(( (screen_width - window_width) / (players - 1) ))
-
-  if [ "$fitting" -lt "$step" ]; then
-    step="$fitting"
-  fi
-fi
-
-number=1
-while [ "$number" -le "$players" ]; do
-  open_window "$profiles/joueur$number" "$window_width,860" "$(( (number - 1) * step )),60" "$join_url"
-  number=$(( number + 1 ))
-done
+open_player_windows "$profiles" "$players" "$join_url"
 
 # L'avancée peut échouer — l'effectif n'est pas au rendez-vous — et les fenêtres
 # sont déjà ouvertes : le résumé s'imprime quand même, et le code de sortie suit.
