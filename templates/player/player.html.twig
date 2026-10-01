@@ -8,13 +8,14 @@
     {# Artboard « Joueur · Lobby » : ma cagnotte d'abord, le programme ensuite,
        la salle en dernier. #}
     <main class="screen screen--tabbed">
-        <header class="identity">
+        <header class="identity" {{ stimulus_controller('essentials') }}>
             <span class="identity__avatar">{{ avatar_glyph(identity.avatar) }}</span>
             <span>
                 <span class="identity__nickname">{{ identity.nickname }}</span><br>
                 <span class="identity__role">{{ role }}</span>
             </span>
             <span class="wallet tnum">{{ wallet }}<span class="wallet__unit">jetons</span></span>
+            {{ include('player/_essentials.html.twig') }}
         </header>
 
         {# « Ton duel » prend la tête de l'écran dès que le tour est publié, et

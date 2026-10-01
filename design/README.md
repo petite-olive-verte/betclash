@@ -80,6 +80,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | **#192** — le code de reprise | Joueur · Entrée, pseudo pris · Moment code de reprise · Paramètres (ligne « Code de reprise ») |
 | **#193** — le draft du capitaine | Joueur · Draft capitaine |
 | **#194** — garder mon historique | Joueur · Moi (bouton du bas) · Paramètres (« Mon historique ») |
+| **#212** — la première arrivée | Joueur · Info-bulle · Essentiel 1 · Essentiel 2 · Essentiel 3 |
 | **#170** — mes évènements | Orga · Mes évènements vide · Mes évènements |
 | **#172 à #175** — l'assistant et le tableau de bord | Orga · 1 Évènement · 2 Format · 3 Points et jetons · 4 Jeux · 5 Organisation · 6 Récap · Tableau de bord |
 
@@ -88,7 +89,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | Fichier | Quoi |
 |---|---|
 | `Écran Maître.dc.html` | 12 artboards 1920×1080 — l'écran projeté |
-| `Écran Joueur.dc.html` | 20 artboards 390×844 — le téléphone |
+| `Écran Joueur.dc.html` | 24 artboards 390×844 — le téléphone |
 | `Desk.dc.html` | 8 artboards 390×844 (greffier, commissaire) + « Maître · Draft » en 1200×675 |
 | `Organisateur Web.dc.html` | 11 artboards 1280×800 : la connexion en clair, puis mes évènements, l'assistant en six étapes et le tableau de bord en sombre. Les emoji du canvas ne passent pas dans le Twig : l'appli dessine en Lucide (ADR-037) |
 | `_ds/olympiade-…/` | le design system importé : tokens, `styles.css`, son `readme.md` |

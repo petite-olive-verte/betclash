@@ -1,0 +1,96 @@
+{#- La première arrivée (#212, artboards « Joueur · Info-bulle » et
+    « Joueur · Essentiel 1, 2, 3 ») : le bouton « ? », l'info-bulle qui le
+    pointe une seule fois, et « l'essentiel » en trois cartes.
+
+    Le tout vit dans l'en-tête, sous un seul contrôleur. Les chiffres sont
+    ceux de la partie, jamais ceux de la maquette. -#}
+{% set betting = event.rules.betting %}
+{% set titles = event.rules.titles %}
+<button class="essentials-open{{ firstVisit ? ' essentials-open--new' }}" type="button" aria-haspopup="dialog"
+        {{ stimulus_action('essentials', 'open') }}>?<span class="visually-hidden"> L'essentiel de la partie</span></button>
+
+{% if firstVisit %}
+    <div class="hint" role="status" {{ stimulus_target('essentials', 'hint') }}>
+        <p class="hint__title">Première fois ici ?</p>
+        <p class="hint__text">L'essentiel de la partie en 30 secondes. Tu pourras le revoir ici quand tu veux.</p>
+        <p class="hint__actions">
+            <button class="hint__later" type="button" {{ stimulus_action('essentials', 'later') }}>Plus tard</button>
+            <button class="hint__see" type="button" {{ stimulus_action('essentials', 'open') }}>Voir</button>
+        </p>
+    </div>
+{% endif %}
+
+<dialog class="essentials" aria-labelledby="essentials-title-1" {{ stimulus_target('essentials', 'sheet') }}
+        {{ stimulus_action('essentials', 'outside', 'click') }}>
+    {% for card in 1..3 %}
+        <section class="essentials__card" {{ stimulus_target('essentials', 'card') }}{{ card > 1 ? ' hidden' }}>
+            <header class="essentials__top">
+                <span class="essentials__steps" aria-label="Carte {{ card }} sur 3">
+                    {% for step in 1..3 %}<span class="essentials__step{{ step == card ? ' essentials__step--on' }}"></span>{% endfor %}
+                </span>
+                {% if card < 3 %}
+                    <button class="essentials__aside" type="button" {{ stimulus_action('essentials', 'close') }}>Passer</button>
+                {% else %}
+                    <button class="essentials__aside" type="button" {{ stimulus_action('essentials', 'back') }}>‹ Retour</button>
+                {% endif %}
+            </header>
+
+            {% if card == 1 %}
+                <h2 class="essentials__title" id="essentials-title-1">Deux économies,<br>jamais mélangées</h2>
+                <div class="essentials__stack">
+                    <div class="essentials__economy">
+                        <p class="essentials__economy-name"><span class="essentials__dot essentials__dot--terrain"></span>{{ icon('duel', 16) }} Les points</p>
+                        <p class="essentials__economy-text">Tu les gagnes en jouant tes duels. Ils font ton classement.</p>
+                    </div>
+                    <div class="essentials__economy">
+                        <p class="essentials__economy-name"><span class="essentials__dot essentials__dot--jeton"></span>{{ icon('bet', 16) }} Les jetons</p>
+                        <p class="essentials__economy-text tnum">Tu en as {{ wallet }}. Tu les mises sur les duels des autres. Ils font ta cagnotte.</p>
+                    </div>
+                </div>
+                <p class="essentials__note">Le terrain remplit la cagnotte. La cagnotte ne remplit jamais le terrain.</p>
+            {% elseif card == 2 %}
+                <h2 class="essentials__title">Ce sont les mises<br>qui font les cotes</h2>
+                {#- Un exemple, pas un marché : deux camps inventés, pour
+                    montrer qu'une cote baisse quand les jetons s'y posent. -#}
+                <div class="essentials__odds" aria-hidden="true">
+                    <div class="essentials__side">
+                        <span class="essentials__side-name">Alice</span>
+                        <span class="essentials__side-odds essentials__side-odds--down tnum">1,54 ↓</span>
+                        <span class="essentials__side-share tnum">78 % des jetons</span>
+                    </div>
+                    <div class="essentials__side">
+                        <span class="essentials__side-name">Bob</span>
+                        <span class="essentials__side-odds essentials__side-odds--up tnum">2,86 ↑</span>
+                        <span class="essentials__side-share tnum">22 % des jetons</span>
+                    </div>
+                </div>
+                <ol class="essentials__rules">
+                    {#- Un `<span>` par règle : la ligne est une boîte flexible, et un
+                        mot en gras laissé nu y deviendrait une colonne. -#}
+                    <li><span>Plus il y a de jetons sur un camp, plus sa cote baisse.</span></li>
+                    <li><span>Ta mise est réglée à la cote de <b>fermeture</b> du marché, pas à celle du moment.</span></li>
+                    <li><span class="tnum">{{ (betting.maxStakeRatio * 100)|round }} % de ta cagnotte max par duel. Jamais sur ton propre duel.</span></li>
+                </ol>
+            {% else %}
+                <h2 class="essentials__title">Le programme,<br>{{ titles|length }} titre{{ titles|length > 1 ? 's' }}</h2>
+                <div class="essentials__stack essentials__stack--tight">
+                    {% for phase in event.phases %}
+                        <p class="essentials__phase">{{ icon(phase.kind.icon, 16) }} {{ phase.label }}</p>
+                    {% endfor %}
+                </div>
+                <p class="essentials__titles">
+                    {% for key in titles %}
+                        <span class="essentials__title-chip{{ loop.last ? ' essentials__title-chip--top' }}">{{ loop.last ? icon('trophy', 14) }}{{ enum('App\\Module\\Titles\\Domain\\TitleKey').from(key).label }}</span>
+                    {% endfor %}
+                </p>
+                <p class="essentials__text">Quand ton duel est annoncé, ton écran te le dit. Un doute ? Le commissaire tranche.</p>
+            {% endif %}
+
+            {% if card < 3 %}
+                <button class="button" type="button" {{ stimulus_action('essentials', 'next') }}>Suivant</button>
+            {% else %}
+                <button class="button" type="button" {{ stimulus_action('essentials', 'close') }}>C'est parti</button>
+            {% endif %}
+        </section>
+    {% endfor %}
+</dialog>
