@@ -78,7 +78,7 @@ final class CheckInTest extends WebTestCase
         self::assertResponseRedirects('/e/'.$this->code);
         $this->client->followRedirect();
 
-        self::assertSelectorTextContains('.focus__ready-done', 'Le greffier sait que tu es là');
+        self::assertSelectorTextContains('.focus__ready-done', 'Le commissaire sait que tu es là');
         self::assertTrue($this->duel($duel)->isReady($this->participant('Alice')));
 
         // La ligne du duel repart au desk, sur le canal du duel.

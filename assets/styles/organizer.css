@@ -268,7 +268,7 @@ a.organizer-step__link:hover{background:var(--surface-2)}
 .organizer-member__state{font-size:var(--text-xs); color:var(--text-muted)}
 .organizer-member__state--owner{color:var(--gold)}
 .organizer-member__state--accepted{color:var(--ink-jeton)}
-.organizer-invite{display:grid; grid-template-columns:minmax(0, 1fr) 180px auto; gap:var(--sp-3); align-items:end}
+.organizer-invite{display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:var(--sp-3); align-items:end}
 
 @media (max-width:720px){
   .organizer-member{grid-template-columns:36px minmax(0, 1fr); row-gap:var(--sp-2)}

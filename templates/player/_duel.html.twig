@@ -60,7 +60,7 @@
             <p class="focus__meta">
                 manches{% if duel.isDecisive %} · manche décisive en cours{% endif %}
             </p>
-            <p class="card__note">Le greffier saisit les manches — ton score se met à jour tout seul.</p>
+            <p class="card__note">Le commissaire saisit les manches — ton score se met à jour tout seul.</p>
         {% else %}
             <p class="focus__eyebrow">{{ icon('duel', 16) }} Ton duel — Tour {{ duel.round }}</p>
             <div class="card focus__facing">
@@ -102,7 +102,7 @@
             {% if duel.duelId %}
                 <div class="focus__ready">
                     {% if duel.ready %}
-                        <p class="focus__ready-done">{{ icon('check', 16) }} Le greffier sait que tu es là.
+                        <p class="focus__ready-done">{{ icon('check', 16) }} Le commissaire sait que tu es là.
                             {%- if duel.opponent %} {{ duel.opponentReady ? duel.opponent ~ ' aussi.' : 'On attend ' ~ duel.opponent ~ '.' }}{% endif %}</p>
                     {% else %}
                         {# Sans jeton CSRF : ce fragment est aussi rendu par
