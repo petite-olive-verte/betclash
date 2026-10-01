@@ -12,6 +12,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 
@@ -38,6 +39,25 @@ final class OrganizerLoginTest extends WebTestCase
             self::getContainer()->get('limiter.organizer_login_link')->create($address)->reset();
         }
         self::getContainer()->get('limiter.organizer_login_link_ip')->create('127.0.0.1')->reset();
+    }
+
+    #[TestDox("L'e-mail de connexion reprend la maquette : « Te revoilà », l'adresse, un bouton et le lien en clair")]
+    public function testTheLoginEmailFollowsTheMockup(): void
+    {
+        $this->asksForALink('camille@exemple.fr');
+
+        $email = self::getMailerMessage();
+        \assert($email instanceof Email);
+        self::assertSame('Ton lien de connexion BetClash', $email->getSubject());
+        $link = $this->linkIn($email);
+        $html = new Crawler((string) $email->getHtmlBody());
+
+        self::assertSame('Te revoilà', $html->filter('title')->text());
+        self::assertStringContainsString('camille@exemple.fr', $html->filter('b')->text());
+        self::assertSame($link, $html->selectLink('Me connecter')->attr('href'));
+        // Le lien en clair, pour le client qui n'affiche pas le bouton (#211).
+        self::assertSame($link, $html->selectLink($link)->attr('href'));
+        self::assertStringContainsString($link, (string) $email->getTextBody());
     }
 
     #[TestDox("Demander un lien envoie à l'adresse un e-mail qui porte le lien de connexion")]

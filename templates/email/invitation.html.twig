@@ -1,4 +1,37 @@
-<p>Bonjour,</p>
-<p>{{ inviter ?? 'L\'organisateur' }} t'invite dans l'équipe d'organisation de « {{ event }} », comme {{ role|lower }}. {{ duty }}</p>
-<p><a href="{{ url }}">Rejoindre l'organisation</a></p>
-<p>Le lien est valable {{ minutes }} minutes et ne sert qu'une fois. Passé ce délai, connecte-toi avec cette adresse sur BetClash : l'invitation t'attend.</p>
+{# « Invitation à l'organisation », artboard du canvas E-mails (#211). Un
+   gabarit pour les deux rôles : « Tu es greffier », ou la variante
+   commissaire que la maquette annonce en pied d'artboard. #}
+{% extends 'email/_layout.html.twig' %}
+{% import 'email/_parts.html.twig' as m %}
+
+{% set scorekeeper = role_key == 'scorekeeper' %}
+
+{% block preheader %}{{ event }} · {{ dates }}.{% endblock %}
+
+{% block title %}Tu es {{ role|lower }}{% endblock %}
+
+{% block subtitle %}{{ event }}{% if edition %} · {{ edition }}{% endif %}{% endblock %}
+
+{% block content %}
+    {% if scorekeeper %}
+        {{ m.paragraph('<b>' ~ (inviter ?? 'L\'organisateur')|e ~ '</b> t\'a ajouté à l\'organisation. Ton rôle : saisir les manches depuis ton téléphone, au bord du terrain. Rien d\'autre.') }}
+        {{ m.steps([
+            'Tu choisis le duel à saisir.',
+            'Un tap par manche gagnée.',
+            'Tu confirmes le résultat — le marché se règle tout seul.',
+        ]) }}
+    {% else %}
+        {{ m.paragraph('<b>' ~ (inviter ?? 'L\'organisateur')|e ~ '</b> t\'a ajouté à l\'organisation. Ton rôle : piloter la partie depuis le desk, sur ton téléphone.') }}
+        {{ m.steps([
+            'Tu lances la partie et passes d\'une phase à l\'autre.',
+            'Tu génères les tours et publies les duels.',
+            'Tu tranches les litiges : un duel arrêté, une sanction.',
+        ]) }}
+    {% endif %}
+    {{ m.paragraph('Tu peux aussi jouer : entre dans la partie avec son code, comme tout le monde.', true) }}
+    {{ m.button(url, 'Accepter') }}
+    {{ m.fallback(url) }}
+    {{ m.paragraph('Le lien vaut ' ~ minutes ~ ' minutes et ne sert qu\'une fois. Passé ce délai, connecte-toi sur BetClash avec cette adresse : l\'invitation t\'attend.', true) }}
+{% endblock %}
+
+{% block footer %}Tu reçois cet e-mail parce que {{ inviter ?? 'l\'organisateur' }} a saisi ton adresse dans l'équipe de « {{ event }} ». Ignore-le si tu ne veux pas en être : rien ne se passera.{% endblock %}
