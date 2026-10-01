@@ -57,7 +57,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox("Inviter envoie à l'adresse un e-mail qui porte son lien, et la ligne attend")]
     public function testInvitingSendsTheAddressAnEmailWithItsLinkAndTheRowWaits(): void
     {
-        $this->invites('Karim@Exemple.fr', 'scorekeeper');
+        $this->invites('Karim@Exemple.fr');
 
         self::assertEmailCount(1);
         $email = self::getMailerMessage();
@@ -75,7 +75,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox("Suivre le lien de l'invitation connecte, l'accepte, et la partie apparaît chez l'invité")]
     public function testFollowingTheInvitationLinkLogsInAcceptsItAndTheGameShowsUp(): void
     {
-        $this->invites('karim@exemple.fr', 'commissioner');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
 
         $this->client->request('GET', '/deconnexion');
@@ -117,7 +117,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox('Un membre invité qui a accepté prend le desk ; retiré, il le perd')]
     public function testAnAcceptedMemberTakesTheDeskAndLosesItOnceRevoked(): void
     {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
         $this->client->request('GET', '/deconnexion');
         $this->client->request('GET', $link);
@@ -172,7 +172,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox("Une invitation retirée n'ouvre plus rien")]
     public function testARevokedInvitationOpensNothingAnymore(): void
     {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
         $this->client->followRedirect();
         $this->client->submitForm('Retirer karim@exemple.fr');
@@ -186,29 +186,16 @@ final class OrganizerStaffTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    #[TestDox('Le rôle d\'un membre se change')]
-    public function testAMembersRoleChanges(): void
-    {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
-        $this->client->followRedirect();
-
-        $select = (string) $this->client->getCrawler()->filter('select[name^="members["]')->attr('name');
-        $this->client->submitForm('Enregistrer', [$select => 'commissioner']);
-        $this->client->followRedirect();
-
-        self::assertSelectorExists('select[name="'.$select.'"] option[value="commissioner"][selected]');
-    }
-
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/evenements/'.$this->code().'/desk');
         $this->client->submitForm('Prendre le desk');
     }
 
-    private function invites(string $address, string $role): void
+    private function invites(string $address): void
     {
         $this->client->request('GET', '/evenements/'.$this->code().'/assistant/organisation');
-        $this->client->submitForm('Inviter', ['invite[email]' => $address, 'invite[role]' => $role]);
+        $this->client->submitForm('Inviter', ['invite[email]' => $address]);
     }
 
     private function joins(string $nickname): void

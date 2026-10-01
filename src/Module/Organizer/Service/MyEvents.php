@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
@@ -38,7 +39,7 @@ final readonly class MyEvents
         // on ne les règle pas.
         foreach ($this->staff->heldBy($owner) as $member) {
             if (EventStatus::Archived !== $member->getEvent()->getStatus()) {
-                $cards[] = $this->card($member->getEvent(), $member->getRole()->label());
+                $cards[] = $this->card($member->getEvent(), StaffRole::Commissioner->label());
             }
         }
 

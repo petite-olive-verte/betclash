@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\PhaseKind;
-use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Games\Contract\CatalogueEditorInterface;
 use App\Module\Games\Contract\CatalogueReaderInterface;
@@ -37,8 +36,9 @@ final readonly class Recap
         $programme = $this->setup->programmeOf($event);
         $games = $this->catalogue->games($event);
         $members = $this->team->of($event);
-        $commissioners = 1 + \count(\array_filter($members, static fn ($member): bool => StaffRole::Commissioner === $member->getRole()));
-        $scorekeepers = \count($members) + 1 - $commissioners;
+        // Le propriétaire, plus toute l'équipe : l'écran ne connaît qu'un rôle
+        // tant que les deux donnent le desk entier (ADR-042).
+        $commissioners = 1 + \count($members);
 
         return [
             ['label' => 'Évènement', 'step' => SetupStep::Event, 'value' => \implode(' · ', \array_filter(
@@ -70,11 +70,9 @@ final readonly class Recap
                 \count($games),
             )],
             ['label' => 'Organisation', 'step' => SetupStep::Staff, 'value' => \sprintf(
-                '%d commissaire%s · %d greffier%s',
+                '%d commissaire%s',
                 $commissioners,
                 $commissioners > 1 ? 's' : '',
-                $scorekeepers,
-                $scorekeepers > 1 ? 's' : '',
             )],
         ];
     }
