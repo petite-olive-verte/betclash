@@ -19,6 +19,7 @@ use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Duels\Service\UndoLastLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Shared\Realtime\Subscription;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -57,6 +58,7 @@ final class DeskScoringController extends DeskController
         private readonly RecordLeg $recordLeg,
         private readonly UndoLastLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
+        private readonly Subscription $subscription,
     ) {
         parent::__construct($events);
     }
@@ -74,6 +76,9 @@ final class DeskScoringController extends DeskController
                 'duels' => $duels,
                 'counts' => $this->counts($duels),
                 'games' => $this->gameNames($event),
+                // Les canaux publics : la présence des joueurs arrive sur
+                // celui de chaque duel (#185).
+                'topics' => $this->subscription->forMaster($request, $event->getId()),
             ]);
         });
     }

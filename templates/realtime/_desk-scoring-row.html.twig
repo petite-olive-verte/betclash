@@ -1,0 +1,5 @@
+{# Un joueur s'est signalé à sa table (#185) : sa ligne repart à la liste du
+   greffier. Aucun autre écran ne porte cette cible. #}
+<turbo-stream action="replace" target="desk-duel-{{ duel.id }}">
+    <template>{{ include('desk/_scoring-row.html.twig') }}</template>
+</turbo-stream>

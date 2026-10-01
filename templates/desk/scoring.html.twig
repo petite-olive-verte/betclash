@@ -5,6 +5,11 @@
 {% block body %}
     {# Artboard « Desk · Liste greffier » : le titre et le tour à gauche, les
        trois onglets, puis les duels rangés dans leur ordre de passage. #}
+    {# La présence des joueurs (« je suis là », #185) arrive en direct, sur
+       le canal de chaque duel : la ligne se remplace. Pas de filet de
+       rechargement ici, le greffier peut être au milieu d'un geste. #}
+    <div {{ stimulus_controller('symfony/ux-turbo/mercure-turbo-stream', {hub: mercure(), topics: topics, withCredentials: true}) }}></div>
+
     <main class="screen">
         <header class="header desk-head">
             <h1 class="header__title">Les duels</h1>
@@ -41,20 +46,7 @@
                             <span class="row__state">{{ icon(duel.status.icon, 16) }} {{ duel.status.label }}</span>
                         </p>
                     {% else %}
-                        <a class="row row--duel row--tap"
-                           href="{{ path('desk_scoring_duel', {code: event.joinCode, duelId: duel.id}) }}">
-                            <span class="row__what">
-                                <span class="row__nickname">
-                                    {{- camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) }} — {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) -}}
-                                </span><br>
-                                <span class="row__role row__role--under">
-                                    Tour {{ duel.round.number }}{% if duel.position %} · passage {{ duel.position }}{% endif %}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
-                                </span>
-                            </span>
-                            <span class="row__state row__state--{{ duel.status.value }}">
-                                {{ icon(duel.status.icon, 16) }} {{ duel.status.label }}{% if duel.status.value == 'running' %} · {{ duel.scoreA }}–{{ duel.scoreB }}{% endif %}
-                            </span>
-                        </a>
+                        {{ include('desk/_scoring-row.html.twig') }}
                     {% endif %}
                 {% endif %}
             {% endfor %}

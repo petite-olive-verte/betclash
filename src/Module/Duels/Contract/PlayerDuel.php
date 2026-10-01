@@ -57,6 +57,11 @@ final readonly class PlayerDuel
         public ?int $opponentPoints = null,
         public string $gameRules = '',
         public string $gameWinCondition = '',
+        /** Le joueur s'est-il signalé à sa table ? Et son adversaire ? (#185) */
+        public bool $ready = false,
+        public bool $opponentReady = false,
+        /** Le code de la partie : le fragment poussé n'a pas de page autour pour le lui donner. */
+        public string $eventCode = '',
     ) {
     }
 

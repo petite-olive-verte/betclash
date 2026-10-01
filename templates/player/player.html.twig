@@ -29,6 +29,11 @@
            programme et la salle s'effacent, par la feuille de style, tant que
            la carte porte `focus--live`. C'est la feuille qui décide, pas le
            serveur : la carte arrive par Mercure, la page autour ne bouge pas. #}
+        {# Le refus d'un « je suis là » (#185), rare : un duel déjà lancé. #}
+        {% for message in app.flashes('ready') %}
+            <p class="slip__error" role="alert">{{ message }}</p>
+        {% endfor %}
+
         {{ include('player/_team-match.html.twig') }}
         {{ include('player/_duel.html.twig') }}
 

@@ -52,6 +52,37 @@ final class DuelTest extends TestCase
         self::assertNotNull($duel->getStartedAt());
     }
 
+    #[TestDox('Chaque joueur du duel se signale pour lui-même (#185)')]
+    public function testEachPlayerChecksInForThemselves(): void
+    {
+        $duel = $this->duel();
+
+        $duel->checkIn($this->bob);
+
+        self::assertTrue($duel->isReady($this->bob));
+        self::assertFalse($duel->isReady($this->alice));
+    }
+
+    #[TestDox('Se signaler sur le duel des autres est refusé')]
+    public function testCheckingInOnSomeoneElsesDuelIsRefused(): void
+    {
+        $duel = $this->duel();
+        $chloe = $this->player($duel->getEvent(), 'Chloé');
+
+        $this->expectException(InvalidDuel::class);
+        $duel->checkIn($chloe);
+    }
+
+    #[TestDox('Un duel lancé ne prend plus de présence')]
+    public function testAStartedDuelTakesNoMoreCheckIn(): void
+    {
+        $duel = $this->duel();
+        $duel->start();
+
+        $this->expectException(InvalidDuel::class);
+        $duel->checkIn($this->alice);
+    }
+
     #[TestDox('Un duel déjà démarré ne redémarre pas')]
     public function testAnAlreadyStartedDuelDoesNotStartAgain(): void
     {

@@ -81,6 +81,9 @@ final readonly class PlayerDuelReader implements PlayerDuelReaderInterface
             $standing?->points,
             $game->rules ?? '',
             $game->winCondition ?? '',
+            $duel->isReady($participant),
+            $opponent instanceof Participant && $duel->isReady($opponent),
+            $duel->getEvent()->getJoinCode()->value,
         );
     }
 

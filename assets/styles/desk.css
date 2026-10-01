@@ -586,3 +586,9 @@ a.guide__body:hover .guide__label{text-decoration:underline; text-underline-offs
 .pick__radio:checked + .pick{background:var(--gold-wash); border-color:var(--gold); box-shadow:0 0 0 1px var(--gold); color:var(--gold)}
 .pick__radio:focus-visible + .pick{box-shadow:var(--focus-ring)}
 .tab{gap:var(--sp-2)}
+
+/* « Je suis là » (#185) : le camp présent porte une coche verte, et la ligne
+   dont les deux camps sont là se borde de vert, pour être appelée la
+   première. */
+.row__ready{color:var(--ink-jeton); vertical-align:-.1em}
+.row--ready{border-color:var(--ink-jeton)}
