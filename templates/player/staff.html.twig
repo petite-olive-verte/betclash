@@ -5,7 +5,7 @@
 {% block body %}
     <main class="screen">
         <header class="header">
-            <p class="header__brand">BetClash</p>
+            {{ include('_logo.html.twig', {size: 'sm', class: 'header__logo'}) }}
             <h1 class="header__title">Le desk</h1>
             <p class="header__meta">Réservé au commissaire.</p>
         </header>

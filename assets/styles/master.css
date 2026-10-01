@@ -58,14 +58,8 @@
   color:var(--text);
 }
 
-.master__brand{
-  margin:0;
-  font-size:var(--text-base);
-  font-weight:700;
-  letter-spacing:var(--tracking-widest);
-  text-transform:uppercase;
-  color:var(--text-muted);
-}
+/* Le logo (#213), en haut du lobby. */
+.master__brand{margin:0; line-height:0}
 
 .invitation{display:flex; align-items:center; gap:var(--sp-11)}
 .invitation__qr{

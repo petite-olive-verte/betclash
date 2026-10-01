@@ -1,0 +1,17 @@
+/* ==========================================================================
+   Le logo (#213) — piste 1d de « BetClash Logo.dc.html » : BET au-dessus de
+   CLASH, interligne 0,92, CLASH décalé de 44 px pour un corps de 64 (0,69 em).
+   Le gabarit est `templates/_logo.html.twig`.
+   ========================================================================== */
+.logo{
+  display:inline-flex; flex-direction:column; align-items:flex-start;
+  font-family:var(--font-display); font-weight:400; line-height:.92;
+  letter-spacing:0; text-transform:none; text-decoration:none;
+}
+.logo__bet{color:var(--text)}
+.logo__clash{color:var(--ink-brand); padding-left:.69em}
+
+.logo--sm{font-size:var(--text-md)}
+.logo--md{font-size:var(--text-xl)}
+.logo--lg{font-size:var(--display-md)}
+.logo--xl{font-size:64px}   /* le corps de la maquette */

@@ -4,7 +4,7 @@
 
 {% block body %}
     <main data-controller="probe">
-        <h1>BetClash</h1>
+        <h1>{{ include('_logo.html.twig', {size: 'xl'}) }}</h1>
         <p>Olympiade de l'adresse — 10 &amp; 11 octobre 2026.</p>
         <p data-probe-target="state">Le socle répond.</p>
         <p><a href="{{ path('organizer_login') }}">Organiser une partie</a></p>
