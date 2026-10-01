@@ -18,11 +18,10 @@ final class RulesForm
     /** Les bornes de ce qu'on règle à la main : au-delà, une partie ne se joue plus en un week-end. */
     public const int MAX_LEGS_TO_WIN = 5;
 
-    public const int MAX_TEAM_SIZE = 8;
-
     /**
-     * L'étape 2 : les manches gagnantes des duels et des matchs, la taille
-     * des équipes. Elles valent pour toute la partie (ADR-041).
+     * L'étape 2 : les manches gagnantes des duels et des matchs. Elles valent
+     * pour toute la partie (ADR-041). La taille des équipes se choisit au
+     * desk, quand on sait combien de joueurs sont là.
      *
      * @param array<array-key, mixed> $form
      */
@@ -32,7 +31,7 @@ final class RulesForm
 
         return $rules->withTeamFormat(
             self::bounded($form, 'team_legs_to_win', 1, self::MAX_LEGS_TO_WIN, $rules->teams->legsToWin),
-            self::bounded($form, 'team_size', 2, self::MAX_TEAM_SIZE, $rules->teams->size),
+            $rules->teams->size,
         );
     }
 
