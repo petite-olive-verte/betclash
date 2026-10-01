@@ -1,4 +1,19 @@
-<p>Bonjour {{ nickname }},</p>
-<p>Pour garder ta partie de {{ event }} — tes duels, tes paris et tes titres —, confirme ton adresse :</p>
-<p><a href="{{ url }}">Garder mon historique</a></p>
-<p>Le lien est valable un jour. Si tu n'as rien demandé, ignore cet e-mail : sans le lien, rien n'est rattaché.</p>
+{# « Garder mon historique » (#194), absent du canvas E-mails : il prend le
+   même gabarit que les autres (#211). #}
+{% extends 'email/_layout.html.twig' %}
+{% import 'email/_parts.html.twig' as m %}
+
+{% block preheader %}Tes duels, tes paris et tes titres, gardés sous cette adresse.{% endblock %}
+
+{% block title %}Garde ta partie{% endblock %}
+
+{% block subtitle %}{{ event }}{% if edition %} · {{ edition }}{% endif %}{% endblock %}
+
+{% block content %}
+    {{ m.paragraph('Salut <b>' ~ nickname|e ~ '</b>,<br><br>Pour garder ta partie — tes duels, tes paris et tes titres —, confirme ton adresse. Le compte ne donne aucun droit dans la partie.') }}
+    {{ m.button(url, 'Garder mon historique') }}
+    {{ m.fallback(url) }}
+    {{ m.paragraph('Le lien est valable un jour. Pas toi ? Ignore cet e-mail : sans le lien, rien n\'est rattaché.', true) }}
+{% endblock %}
+
+{% block footer %}Les jetons n'ont aucune valeur en argent.{% endblock %}

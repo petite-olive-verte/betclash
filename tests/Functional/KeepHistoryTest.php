@@ -13,6 +13,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Mime\Email;
 
 /**
@@ -29,6 +30,9 @@ final class KeepHistoryTest extends WebTestCase
     private ?string $link = null;
 
     private int $sent = 0;
+
+    /** Le corps HTML du dernier e-mail parti. */
+    private ?string $html = null;
 
     protected function setUp(): void
     {
@@ -61,6 +65,20 @@ final class KeepHistoryTest extends WebTestCase
         self::assertSame(1, $this->sent);
         self::assertSelectorTextContains('#settings-history', 'Un lien est parti à bob@example.org');
         self::assertNull($this->participant()->getAccount());
+    }
+
+    #[TestDox("L'e-mail prend le gabarit des autres : « Garde ta partie », un bouton et le lien en clair")]
+    public function testTheEmailTakesTheCommonLayout(): void
+    {
+        $this->asks('bob@example.org');
+
+        $html = new Crawler((string) $this->html);
+        $link = $this->linkInTheEmail();
+
+        self::assertSame('Garde ta partie', $html->filter('title')->text());
+        self::assertStringContainsString('Salut Bob', $html->text());
+        self::assertSame($link, $html->selectLink('Garder mon historique')->attr('href'));
+        self::assertSame($link, $html->selectLink($link)->attr('href'));
     }
 
     #[TestDox('Le lien confirmé rattache la partie au compte de cette adresse')]
@@ -138,6 +156,7 @@ final class KeepHistoryTest extends WebTestCase
         if ($message instanceof Email) {
             self::assertSame(1, \preg_match('#https?://\S+/historique\?\S+#', (string) $message->getTextBody(), $match));
             $this->link = $match[0];
+            $this->html = (string) $message->getHtmlBody();
         }
 
         $this->client->followRedirect();

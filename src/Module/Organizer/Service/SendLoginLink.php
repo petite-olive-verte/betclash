@@ -7,6 +7,7 @@ namespace App\Module\Organizer\Service;
 use App\Module\Core\Domain\EmailAddress;
 use App\Module\Core\Entity\StaffMember;
 use App\Module\Core\Security\OrganizerProvider;
+use App\Module\Organizer\Domain\EventDates;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -56,10 +57,10 @@ final readonly class SendLoginLink
             (new TemplatedEmail())
                 ->from(Address::create($this->from))
                 ->to($email->value)
-                ->subject('Ton lien de connexion à BetClash')
+                ->subject('Ton lien de connexion BetClash')
                 ->htmlTemplate('email/login-link.html.twig')
                 ->textTemplate('email/login-link.txt.twig')
-                ->context(['url' => $link->getUrl(), 'minutes' => \intdiv($this->lifetime, 60)]),
+                ->context(['url' => $link->getUrl(), 'minutes' => \intdiv($this->lifetime, 60), 'address' => $email->value]),
         );
 
         return true;
@@ -88,14 +89,17 @@ final readonly class SendLoginLink
             (new TemplatedEmail())
                 ->from(Address::create($this->from))
                 ->to($email->value)
-                ->subject(\sprintf('Rejoins l\'organisation de « %s »', $event->getName()))
+                ->subject(\sprintf('%s te propose d\'être %s de « %s »', $member->getInvitedBy()?->getEmail()->value ?? 'L\'organisateur', \mb_strtolower($member->getRole()->label()), $event->getName()))
                 ->htmlTemplate('email/invitation.html.twig')
                 ->textTemplate('email/invitation.txt.twig')
                 ->context([
                     'url' => $link->getUrl(),
                     'minutes' => \intdiv($this->lifetime, 60),
                     'event' => $event->getName(),
+                    'edition' => $event->getEdition(),
+                    'dates' => EventDates::describe($event->getStartsAt(), $event->getEndsAt(), $event->getTimezone()),
                     'role' => $member->getRole()->label(),
+                    'role_key' => $member->getRole()->value,
                     'duty' => $member->getRole()->duty(),
                     'inviter' => $member->getInvitedBy()?->getEmail()->value,
                 ]),

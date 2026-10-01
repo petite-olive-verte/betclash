@@ -16,6 +16,7 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\Email;
 
@@ -70,6 +71,41 @@ final class OrganizerStaffTest extends WebTestCase
         $row = $this->client->getCrawler()->filter('.organizer-member')->last();
         self::assertStringContainsString('karim@exemple.fr', $row->text());
         self::assertStringContainsString('En attente', $row->text());
+    }
+
+    #[TestDox("L'invitation reprend la maquette : qui invite, « Tu es greffier », ses trois gestes, « Accepter » et le lien en clair")]
+    public function testTheInvitationEmailFollowsTheMockup(): void
+    {
+        $this->invites('karim@exemple.fr', 'scorekeeper');
+
+        $email = self::getMailerMessage();
+        \assert($email instanceof Email);
+        self::assertSame('camille@exemple.fr te propose d\'être greffier de « Olympiade de Camille »', $email->getSubject());
+        $link = $this->linkIn($email);
+        $html = new Crawler((string) $email->getHtmlBody());
+
+        self::assertSame('Tu es greffier', $html->filter('title')->text());
+        self::assertStringContainsString('Olympiade de Camille', $html->text());
+        self::assertStringContainsString('camille@exemple.fr t\'a ajouté à l\'organisation', $html->text());
+        self::assertStringContainsString('Un tap par manche gagnée.', $html->text());
+        self::assertSame($link, $html->selectLink('Accepter')->attr('href'));
+        self::assertSame($link, $html->selectLink($link)->attr('href'));
+        self::assertStringContainsString($link, (string) $email->getTextBody());
+    }
+
+    #[TestDox("Le commissaire reçoit la variante de la maquette : « Tu es commissaire », et ce qu'il pilote")]
+    public function testTheCommissionerGetsHisOwnInvitation(): void
+    {
+        $this->invites('karim@exemple.fr', 'commissioner');
+
+        $email = self::getMailerMessage();
+        \assert($email instanceof Email);
+        self::assertStringContainsString('te propose d\'être commissaire', (string) $email->getSubject());
+        $html = new Crawler((string) $email->getHtmlBody());
+
+        self::assertSame('Tu es commissaire', $html->filter('title')->text());
+        self::assertStringContainsString('Tu tranches les litiges', $html->text());
+        self::assertStringNotContainsString('Un tap par manche gagnée.', $html->text());
     }
 
     #[TestDox("Suivre le lien de l'invitation connecte, l'accepte, et la partie apparaît chez l'invité")]
