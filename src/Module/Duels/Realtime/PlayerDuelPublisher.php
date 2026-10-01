@@ -10,7 +10,9 @@ use App\Module\Duels\Contract\PlayerDuelReaderInterface;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\LegRecorded;
+use App\Module\Duels\Event\PlayerCheckedIn;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,6 +42,7 @@ final readonly class PlayerDuelPublisher
         private PlayerDuelReaderInterface $reader,
         private Publish $publish,
         private MarketLocatorInterface $markets,
+        private CatalogueReaderInterface $catalogue,
     ) {
     }
 
@@ -67,6 +70,29 @@ final readonly class PlayerDuelPublisher
         }
     }
 
+    /**
+     * « Je suis là » (#185) : les deux téléphones du duel l'apprennent — le
+     * sien confirme, celui d'en face lit que l'adversaire attend — et la
+     * ligne du duel repart au desk, sur le canal du duel.
+     */
+    #[AsMessageHandler]
+    public function onPlayerCheckedIn(PlayerCheckedIn $checkedIn): void
+    {
+        $duel = $this->entityManager->find(Duel::class, $checkedIn->duelId);
+
+        if (!$duel instanceof Duel) {
+            return;
+        }
+
+        $this->push($duel);
+
+        $this->publish->stream(
+            Topic::duel($duel->getEvent()->getId(), $duel->getId()),
+            'realtime/_desk-scoring-row.html.twig',
+            ['duel' => $duel, 'games' => $this->gameNames($duel)],
+        );
+    }
+
     /** Au seul joueur du joker, qui n'a pas d'adversaire — aux deux sinon. */
     private function push(Duel $duel): void
     {
@@ -88,5 +114,21 @@ final readonly class PlayerDuelPublisher
                 );
             }
         }
+    }
+
+    /**
+     * Les noms des jeux, comme la liste du desk les lit.
+     *
+     * @return array<string, string>
+     */
+    private function gameNames(Duel $duel): array
+    {
+        $names = [];
+
+        foreach ($this->catalogue->forDuels($duel->getEvent()) as $game) {
+            $names[$game->id->toRfc4122()] = $game->name;
+        }
+
+        return $names;
     }
 }

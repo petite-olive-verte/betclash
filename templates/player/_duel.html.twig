@@ -97,6 +97,27 @@
                     </details>
                 {% endif %}
             </div>
+            {# « Je suis là » (#185) : le greffier voit qui il peut appeler. Le
+               bouton cède la place à la confirmation une fois appuyé. #}
+            {% if duel.duelId %}
+                <div class="focus__ready">
+                    {% if duel.ready %}
+                        <p class="focus__ready-done">{{ icon('check', 16) }} Le greffier sait que tu es là.
+                            {%- if duel.opponent %} {{ duel.opponentReady ? duel.opponent ~ ' aussi.' : 'On attend ' ~ duel.opponent ~ '.' }}{% endif %}</p>
+                    {% else %}
+                        {# Sans jeton CSRF : ce fragment est aussi rendu par
+                           Mercure, dans la requête du desk, et un jeton de
+                           session y serait celui du greffier. Le cookie de
+                           session est `SameSite=Lax` : un POST d'un autre site
+                           n'arrive pas authentifié. #}
+                        <form method="post" action="{{ path('player_ready', {code: duel.eventCode}) }}">
+                            <input type="hidden" name="duel" value="{{ duel.duelId }}">
+                            <button class="button" type="submit">Je suis là{% if duel.position %} pour le passage {{ duel.position }}{% endif %}</button>
+                        </form>
+                        {% if duel.opponentReady and duel.opponent %}<p class="focus__ready-hint">{{ duel.opponent }} est déjà là.</p>{% endif %}
+                    {% endif %}
+                </div>
+            {% endif %}
             {% if duelMarket|default(null) and duelMarket.camps|length == 2 %}
                 {# Les parts partent à toute la salle, sans savoir qui les lit :
                    c'est ce conteneur, rendu pour le joueur, qui dit de quel

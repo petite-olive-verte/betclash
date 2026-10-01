@@ -1,0 +1,23 @@
+{# Une ligne de la liste du greffier (artboard « Desk · Liste greffier »).
+   Elle porte son identifiant : la présence d'un joueur (« je suis là », #185)
+   la fait repartir seule, par le canal du duel. Un camp présent porte une
+   coche ; les deux présents, la ligne le dit. #}
+{% set readyA = duel.status.value == 'announced' and duel.isReady(duel.participantA) %}
+{% set readyB = duel.status.value == 'announced' and duel.isReady(duel.participantB) %}
+<a class="row row--duel row--tap{{ readyA and readyB ? ' row--ready' }}" id="desk-duel-{{ duel.id }}"
+   href="{{ path('desk_scoring_duel', {code: duel.event.joinCode, duelId: duel.id}) }}">
+    <span class="row__what">
+        <span class="row__nickname">
+            {{- camp(duel.participantA.nickname, duel.holdsJoker(duel.participantA)) -}}
+            {%- if readyA %} <span class="row__ready" title="{{ duel.participantA.nickname }} est là">{{ icon('check', 14) }}</span>{% endif %} — {{ camp(duel.participantB.nickname, duel.holdsJoker(duel.participantB)) -}}
+            {%- if readyB %} <span class="row__ready" title="{{ duel.participantB.nickname }} est là">{{ icon('check', 14) }}</span>{% endif -%}
+        </span><br>
+        <span class="row__role row__role--under">
+            Tour {{ duel.round.number }}{% if duel.position %} · passage {{ duel.position }}{% endif %}{% if games[duel.gameId] is defined %} · {{ games[duel.gameId] }}{% endif %}
+            {%- if readyA and readyB %} · les deux sont là{% endif %}
+        </span>
+    </span>
+    <span class="row__state row__state--{{ duel.status.value }}">
+        {{ icon(duel.status.icon, 16) }} {{ duel.status.label }}{% if duel.status.value == 'running' %} · {{ duel.scoreA }}–{{ duel.scoreB }}{% endif %}
+    </span>
+</a>

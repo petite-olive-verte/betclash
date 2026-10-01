@@ -128,6 +128,17 @@ class Duel
     #[ORM\Column(type: Types::JSON)]
     private array $relaxations;
 
+    /**
+     * Quand chaque camp a dit « je suis là » (#185). Le greffier voit qui il
+     * peut appeler ; le coup d'envoi rend l'information sans objet, mais elle
+     * reste en base pour qui voudra relire la journée.
+     */
+    #[ORM\Column(name: 'ready_a_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $readyAAt = null;
+
+    #[ORM\Column(name: 'ready_b_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $readyBAt = null;
+
     #[ORM\Column(name: 'started_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $startedAt = null;
 
@@ -382,6 +393,46 @@ class Duel
     public function pointsAwardedTo(DuelSide $side, int $points): int
     {
         return $side === $this->jokerSide ? 0 : $points;
+    }
+
+    /**
+     * Un joueur du duel se signale à sa table (#185). Seulement sur un duel
+     * annoncé : une fois lancé, le greffier n'a plus personne à chercher. Se
+     * signaler deux fois ne change rien.
+     */
+    public function checkIn(Participant $player): void
+    {
+        if (DuelStatus::Announced !== $this->status) {
+            throw new InvalidDuel('Le duel a déjà commencé : le greffier sait que tu es là.');
+        }
+
+        if ($this->participantA->getId()->equals($player->getId())) {
+            $this->readyAAt ??= new \DateTimeImmutable();
+
+            return;
+        }
+
+        if ($this->participantB?->getId()->equals($player->getId()) ?? false) {
+            $this->readyBAt ??= new \DateTimeImmutable();
+
+            return;
+        }
+
+        throw new InvalidDuel('Ce n\'est pas ton duel.');
+    }
+
+    /** Ce joueur s'est-il signalé ? Faux pour qui n'est pas du duel. */
+    public function isReady(Participant $player): bool
+    {
+        if ($this->participantA->getId()->equals($player->getId())) {
+            return null !== $this->readyAAt;
+        }
+
+        if ($this->participantB?->getId()->equals($player->getId()) ?? false) {
+            return null !== $this->readyBAt;
+        }
+
+        return false;
     }
 
     /**
