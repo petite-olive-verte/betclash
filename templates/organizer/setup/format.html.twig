@@ -4,12 +4,22 @@
 
 {% block step %}
     {% set rules = event.rules %}
-    <ol class="organizer-phases" role="list">
+    <ol class="organizer-phases" role="list" data-controller="reorder">
         {% for phase in programme.phases %}
             {% set i = loop.index0 %}
             {% set ceremony = phase.kind.value == 'ceremony' %}
-            <li class="organizer-phase{{ ceremony ? ' organizer-phase--fixed' }}">
-                <span class="organizer-phase__icon">{{ icon(phase.kind.icon) }}</span>
+            {#- La cérémonie ne se glisse pas, mais on lâche au-dessus d'elle :
+                c'est le dernier rang qu'une phase peut prendre. -#}
+            <li class="organizer-phase{{ ceremony ? ' organizer-phase--fixed' }}" data-reorder-target="item" data-index="{{ i }}"
+                data-action="dragover->reorder#over drop->reorder#drop{{ not ceremony ? ' dragstart->reorder#start dragend->reorder#end' }}">
+                <span class="organizer-phase__icon">
+                    {% if not ceremony %}
+                        {#- Sans JavaScript, pas de poignée : « Monter » et « Descendre » font le geste. -#}
+                        <span class="organizer-phase__grip" data-reorder-target="handle" title="Glisser pour déplacer" aria-hidden="true" hidden
+                              data-action="pointerdown->reorder#arm pointerup->reorder#disarm">{{ icon('grip') }}</span>
+                    {% endif %}
+                    {{ icon(phase.kind.icon) }}
+                </span>
                 <div class="organizer-phase__body">
                     <div class="organizer-pair">
                         <label class="field">

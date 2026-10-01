@@ -61,6 +61,19 @@
 .organizer-bar__logout{display:inline-flex; align-items:center; gap:var(--sp-1); color:var(--text-muted); font-size:var(--text-xs); text-decoration:none}
 .organizer-bar__logout:hover{color:var(--text)}
 
+/* Clair, sombre, auto */
+.organizer-appearance{
+  display:inline-flex; gap:2px; padding:2px; border-radius:var(--radius-pill);
+  background:var(--surface-2); border:1px solid var(--line);
+}
+.organizer-appearance--corner{position:absolute; top:var(--sp-4); right:var(--sp-4); z-index:1}
+.organizer-appearance__choice{
+  width:30px; height:30px; border-radius:50%; border:none; background:none; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; color:var(--text-muted);
+}
+.organizer-appearance__choice:hover{color:var(--text)}
+.organizer-appearance__choice--on{background:var(--surface); color:var(--text); box-shadow:0 0 0 1px var(--line-strong)}
+
 .organizer-page{padding:var(--sp-7); display:flex; flex-direction:column; gap:var(--sp-5); width:100%; max-width:var(--container-web); margin:0 auto}
 .organizer-page__title{font-family:var(--font-display); font-size:var(--display-sm); text-transform:uppercase; margin:0}
 
@@ -168,7 +181,13 @@ a.organizer-step__link:hover{background:var(--surface-2)}
   padding:var(--sp-4) var(--sp-5); display:grid; grid-template-columns:32px 1fr auto; gap:var(--sp-4); align-items:center;
 }
 .organizer-phase--fixed{box-shadow:none}
-.organizer-phase__icon{color:var(--gold)}
+.organizer-phase__icon{color:var(--gold); display:flex; flex-direction:column; align-items:center; gap:var(--sp-2)}
+.organizer-phase__grip{color:var(--text-muted); cursor:grab; display:inline-flex; padding:var(--sp-1); border-radius:var(--radius-sm, 6px); touch-action:none}
+.organizer-phase__grip[hidden]{display:none}
+.organizer-phase__grip:hover{color:var(--text); background:var(--surface-2)}
+.organizer-phase.is-dragged{opacity:.45}
+.organizer-phase.is-drop-before{box-shadow:0 -3px 0 0 var(--gold)}
+.organizer-phase.is-drop-after{box-shadow:0 3px 0 0 var(--gold)}
 .organizer-phase__body{display:flex; flex-direction:column; gap:var(--sp-3)}
 .organizer-phase__moves{display:flex; flex-direction:column; gap:var(--sp-1)}
 .organizer-icon-button{

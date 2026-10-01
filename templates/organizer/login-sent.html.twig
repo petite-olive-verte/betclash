@@ -3,6 +3,7 @@
 {% block title %}Regarde tes e-mails · BetClash{% endblock %}
 
 {% block body %}
+    {{ include('organizer/_appearance.html.twig', {corner: true}) }}
     <main class="organizer-sent">
         <span class="organizer-sent__icon">{{ icon('mail', 40) }}</span>
         <h1 class="organizer-sent__title">Regarde tes e-mails</h1>

@@ -1,0 +1,35 @@
+{#- Clair, sombre ou auto. `appearance` vient du gabarit parent, qui a lu le
+    cookie ; `corner` épingle le sélecteur en haut à droite des pages
+    publiques, qui n'ont pas de barre. -#}
+{% if appearance == 'auto' %}
+    {#- « Auto » suit l'appareil, que le serveur ne connaît pas : ce script
+        s'exécute avant le premier affichage, donc rien ne scintille. Il est
+        en ligne exprès — un module arriverait après. L'écoute, posée une
+        fois par document, suit l'appareil quand il change de mode, tant que
+        la page affichée est encore en « auto ». -#}
+    <script>
+        (() => {
+            const light = matchMedia('(prefers-color-scheme: light)');
+            const follow = () => { document.body.dataset.theme = light.matches ? 'light' : 'dark'; };
+            follow();
+
+            if (!window.betclashFollowsDevice) {
+                window.betclashFollowsDevice = true;
+                light.addEventListener('change', () => document.querySelector('[data-appearance="auto"]') && follow());
+            }
+        })();
+    </script>
+{% endif %}
+<form class="organizer-appearance{{ corner|default(false) ? ' organizer-appearance--corner' }}" method="post" action="{{ path('organizer_appearance') }}" role="group" aria-label="Affichage" data-appearance="{{ appearance }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_appearance') }}">
+    <input type="hidden" name="back" value="{{ app.request.requestUri }}">
+    {% for choice in [
+        {value: 'light', label: 'Clair', icon: 'light'},
+        {value: 'dark', label: 'Sombre', icon: 'dark'},
+        {value: 'auto', label: 'Auto', icon: 'system'},
+    ] %}
+        <button class="organizer-appearance__choice{{ choice.value == appearance ? ' organizer-appearance__choice--on' }}" type="submit"
+                name="appearance" value="{{ choice.value }}" title="{{ choice.label }}"
+                aria-pressed="{{ choice.value == appearance ? 'true' : 'false' }}">{{ icon(choice.icon, 16) }}<span class="visually-hidden">{{ choice.label }}</span></button>
+    {% endfor %}
+</form>

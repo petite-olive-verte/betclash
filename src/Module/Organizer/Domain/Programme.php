@@ -78,12 +78,17 @@ final readonly class Programme
 
     /**
      * Le geste d'un des boutons de l'étape 2 : `add` avec le type choisi,
-     * `remove:i`, `up:i` ou `down:i`. Sans geste, le programme ne bouge pas.
+     * `remove:i`, `up:i`, `down:i`, ou `move:i:j` quand la phase est glissée
+     * à sa place. Sans geste, le programme ne bouge pas.
      */
     public function apply(string $gesture, string $kind): self
     {
         if ('add' === $gesture) {
             return $this->add(PhaseKind::tryFrom($kind) ?? throw new InvalidSetup('Choisis la phase à ajouter.'));
+        }
+
+        if (1 === \preg_match('/^move:(\d+):(\d+)$/', $gesture, $match)) {
+            return $this->move((int) $match[1], (int) $match[2]);
         }
 
         if (1 !== \preg_match('/^(remove|up|down):(\d+)$/', $gesture, $match)) {
@@ -144,6 +149,21 @@ final readonly class Programme
         $this->refuseTheCeremony($index);
 
         return $index + 1 >= \count($this->phases) - 1 ? $this : $this->swap($index, $index + 1);
+    }
+
+    /**
+     * La phase prend le rang demandé, les autres se resserrent autour d'elle.
+     * Un rang au-delà de la cérémonie s'arrête juste avant elle.
+     */
+    public function move(int $from, int $to): self
+    {
+        $this->refuseTheCeremony($from);
+
+        $phases = $this->phases;
+        $moved = \array_splice($phases, $from, 1);
+        \array_splice($phases, \min($to, \count($phases) - 1), 0, $moved);
+
+        return new self($phases);
     }
 
     /**

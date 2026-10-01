@@ -3,6 +3,7 @@
 {% block title %}Se connecter · BetClash{% endblock %}
 
 {% block body %}
+    {{ include('organizer/_appearance.html.twig', {corner: true}) }}
     <main class="organizer-login">
         <section class="organizer-login__pitch">
             {{ include('_logo.html.twig', {size: 'md', class: 'organizer-brand'}) }}
