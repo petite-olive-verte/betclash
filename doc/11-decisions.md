@@ -581,6 +581,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 - Les onglets de la maquette : « Réglages » et « Jeux » mènent aux étapes de l'assistant tant que personne n'est entré dans la partie (ADR-041), une règle plus étroite que le « tant que la partie n'est pas lancée » de l'issue ; « L'organisation » reste toujours ; « Joueurs » n'existe pas, puisque la salle est sur la vue d'ensemble et qu'il n'y a rien à y régler.
 - Le module Organizer lit des services et dépôts du Core (`ChangePhase`, `ParticipantRepository`), comme les autres modules le font déjà. La lettre de doc/01 §3.4 ne l'autorise pas, et aucune règle ne le vérifie en CI.
 
+## ADR-044 — Le code de reprise à 4 chiffres revient à côté du lien du commissaire
+
+**Contexte.** ADR-014 avait remplacé le code de reprise d'ADR-007 par le lien signé que le commissaire montre en QR. Le 30 septembre 2026, Oli a demandé que le téléphone ressemble aux maquettes, qui dessinent ce code : « Joueur · Entrée, pseudo pris », « Joueur · Moment code de reprise », et la ligne « Code de reprise » de « Joueur · Paramètres » (#192). Le jour J, le commissaire a autre chose à faire que reconnecter les téléphones à plat.
+
+**Décision.**
+
+1. **Le code naît avec le participant**, quatre chiffres tirés au hasard, gardés hachés (`RecoveryCode`, `core_participant.recovery_code_hash`). Il est montré une fois, en plein écran, sur la page qui suit l'entrée.
+2. **« C'est toi ? »** : quand le pseudo est pris, la page d'entrée propose de taper le code. Le bon code ouvre une session neuve sur ce participant et révoque les autres, par le même geste que le lien (`RecoveryLink::reopen()`). La session n'est pas staff.
+3. **Cinq essais par pseudo et par quart d'heure** (`limiter.code_de_reprise`, compté par participant). C'est la limite qui protège quatre chiffres, pas le hachage. Le bon code remet le compteur à zéro.
+4. **« Afficher » tire un nouveau code** dans les paramètres : l'empreinte ne se relit pas, et l'ancien code ne vaut plus.
+5. **Le lien du commissaire reste**, pour qui a perdu son code ou s'est fait verrouiller.
+
+**Conséquences.** Cette décision **amende ADR-014** sans le supplanter : les deux chemins coexistent. Un participant entré avant la migration n'a pas de code ; « Afficher » lui en donne un. Un spectateur malveillant qui connaît un pseudo peut verrouiller sa reprise par code un quart d'heure en tapant cinq faux codes ; le lien du commissaire reste alors le recours, et c'est un abus qui se voit dans la salle.
+
 ---
 
 ## À trancher (décisions ouvertes)

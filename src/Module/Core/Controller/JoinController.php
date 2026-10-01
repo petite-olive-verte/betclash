@@ -109,9 +109,17 @@ final class JoinController extends AbstractController
         try {
             $nickname = Nickname::fromString($rawNickname);
             $joined = ($this->join)($event, $nickname, $avatar, $role, $request->headers->get('User-Agent'));
-        } catch (InvalidNickname|NicknameAlreadyTaken $rejection) {
+        } catch (InvalidNickname $rejection) {
             return $this->form($event, $rawNickname, $avatar, $role, $rejection->getMessage());
+        } catch (NicknameAlreadyTaken $rejection) {
+            // Le pseudo est pris : c'est peut-être le sien, sur un autre
+            // téléphone. La page propose le code de reprise (#192).
+            return $this->form($event, $rawNickname, $avatar, $role, $rejection->getMessage(), claim: true);
         }
+
+        // Le code de reprise, montré une fois en grand sur la page du joueur
+        // qui suit (#192, artboard « Joueur · Moment code de reprise »).
+        $this->addFlash('recovery_code', $joined->recoveryCode);
 
         $response = $this->redirectToRoute('player', ['code' => $event->getJoinCode()->value]);
         $response->headers->setCookie(SessionCookie::create($joined->token, $request->isSecure()));
@@ -125,8 +133,12 @@ final class JoinController extends AbstractController
         string $avatar = '',
         ?ParticipantRole $role = null,
         ?string $error = null,
+        bool $claim = false,
     ): Response {
         return $this->render('player/join.html.twig', [
+            // « C'est toi ? » : le pseudo est pris, le code de reprise peut
+            // rendre la place (#192).
+            'claim' => $claim,
             'event' => $event,
             'avatars' => Avatar::GLYPHS,
             'nickname' => $nickname,

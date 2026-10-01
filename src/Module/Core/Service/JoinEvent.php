@@ -46,11 +46,14 @@ final readonly class JoinEvent
         }
 
         $token = SessionCookie::newToken();
+        $code = '';
 
         try {
             $participant = $this->entityManager->wrapInTransaction(
-                static function (EntityManagerInterface $entityManager) use ($event, $nickname, $avatar, $role, $userAgent, $token): Participant {
+                static function (EntityManagerInterface $entityManager) use ($event, $nickname, $avatar, $role, $userAgent, $token, &$code): Participant {
                     $participant = new Participant($event, $nickname, $avatar, $role);
+                    // Le code de reprise naît avec le participant (#192).
+                    $code = $participant->drawRecoveryCode();
                     $entityManager->persist($participant);
                     $entityManager->persist(new Session(
                         $participant,
@@ -73,6 +76,6 @@ final readonly class JoinEvent
             $participant->getRole(),
         ));
 
-        return new JoinResult($participant, $token);
+        return new JoinResult($participant, $token, $code);
     }
 }

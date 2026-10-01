@@ -8,7 +8,7 @@
 |---|---|---|
 | Système de modules (`ModuleInterface`, `ModuleConfig`, tags, JSON Schema, composition d'onglets) | **Un fichier `config/betclash.yaml`** avec les paramètres de l'édition ; tous les « modules » sont actifs. Le code garde les **namespaces** `src/Module/*` et les **évènements de domaine** : c'est gratuit et ça évite de tout réécrire plus tard. | On organise un second évènement |
 | ~~Comptes utilisateurs~~ **rouvert pour l'organisateur (#169, ADR-038)** | L'organisateur a un compte, par lien magique. Les joueurs n'ont **que** la session anonyme ; `/me` et le rattachement d'un participant à un compte attendent toujours. | Édition 3 pour les joueurs |
-| Reconnexion par code de reprise | Le commissaire a un bouton « donner un nouveau lien » par participant (URL signée, valable 10 min, à montrer en QR sur son téléphone). | v1 |
+| ~~Reconnexion par code de reprise~~ **rouvert (#192, ADR-044)** | Le code à 4 chiffres revient à côté du lien du commissaire (URL signée, valable 10 min, en QR), qui reste le recours. | fait |
 | Configuration en UI, assistant de création, check-list | Fixtures + commande `seed`. L'évènement est créé par le code. | v1 |
 | Draft en direct sur les téléphones | Le draft se fait **à voix haute** ; le commissaire saisit les équipes sur le desk. L'écran maître affiche les équipes qui se forment (Turbo Stream). | v1 |
 | Paris annexes, boost, feed riche, stats parieur, face-à-face | Marché `winner` seulement. Le feed = les 5 dernières mises sur l'écran maître. | v1 |

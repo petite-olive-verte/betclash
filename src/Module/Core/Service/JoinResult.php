@@ -15,6 +15,8 @@ final readonly class JoinResult
     public function __construct(
         public Participant $participant,
         public string $token,
+        /** Le code de reprise en clair, à montrer une fois (#192). */
+        public string $recoveryCode = '',
     ) {
     }
 }

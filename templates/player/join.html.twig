@@ -31,6 +31,23 @@
             {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
         </div>
 
+        {# « C'est toi ? » (#192, artboard « Joueur · Entrée, pseudo pris ») : le
+           pseudo est pris, le code de reprise rend la place. Ses champs
+           appartiennent au formulaire `resume-form`, posé hors de celui-ci —
+           un formulaire ne s'imbrique pas dans un autre. #}
+        {% if claim|default(false) %}
+            <section class="card claim">
+                <h2 class="claim__title">C'est toi ?</h2>
+                <p class="card__text">Si tu reviens dans la partie, entre ton code de reprise à 4 chiffres.</p>
+                <label class="visually-hidden" for="recovery">Code de reprise</label>
+                <input class="claim__code tnum{{ claimError|default(null) ? ' claim__code--rejected' }}" id="recovery" name="recovery" form="resume-form"
+                       inputmode="numeric" pattern="[0-9 ]*" maxlength="4" autocomplete="one-time-code" placeholder="····" required>
+                {% if claimError|default(null) %}<p class="field__error" role="alert">{{ claimError }}</p>{% endif %}
+                <button class="button" type="submit" form="resume-form">Reprendre ma place</button>
+            </section>
+            <p class="claim__other">Pas toi ? <strong>Choisis un autre pseudo</strong><br>ou demande au commissaire.</p>
+        {% endif %}
+
         <div class="field">
             <span class="field__label">Ton avatar</span>
             <div class="avatars">
@@ -53,4 +70,11 @@
 
         <button class="button push" type="submit">Entrer dans la partie</button>
     </form>
+
+    {% if claim|default(false) %}
+        <form id="resume-form" method="post" action="{{ path('join_resume', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('join') }}">
+            <input type="hidden" name="nickname" value="{{ nickname }}">
+        </form>
+    {% endif %}
 {% endblock %}

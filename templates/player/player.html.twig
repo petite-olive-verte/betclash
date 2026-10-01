@@ -29,6 +29,20 @@
            programme et la salle s'effacent, par la feuille de style, tant que
            la carte porte `focus--live`. C'est la feuille qui décide, pas le
            serveur : la carte arrive par Mercure, la page autour ne bouge pas. #}
+        {# Le code de reprise, montré une fois en grand juste après l'entrée
+           (#192, artboard « Joueur · Moment code de reprise »). Un toucher le
+           ferme ; il reste dans « Paramètres ». #}
+        {% for code in app.flashes('recovery_code') %}
+            <div class="moment" role="dialog" aria-modal="true" aria-labelledby="moment-code-title"
+                 {{ stimulus_controller('moment') }}>
+                <p class="moment__eyebrow">Bienvenue, {{ identity.nickname }}</p>
+                <p class="moment__title" id="moment-code-title">Ton code de reprise</p>
+                <p class="moment__code tnum" id="recovery-code">{{ code }}</p>
+                <p class="moment__note">Note-le. C'est lui qui te permet de revenir si tu changes de téléphone.</p>
+                <button class="button moment__done" type="button" {{ stimulus_action('moment', 'close') }}>C'est noté</button>
+            </div>
+        {% endfor %}
+
         {# Le refus d'un « je suis là » (#185), rare : un duel déjà lancé. #}
         {% for message in app.flashes('ready') %}
             <p class="slip__error" role="alert">{{ message }}</p>

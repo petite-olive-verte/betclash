@@ -47,6 +47,21 @@
                     <button class="button" type="submit">Enregistrer</button>
                 </form>
             </details>
+
+            {# Le code de reprise (#192). Gardé haché : « Afficher » en tire un
+               nouveau et le montre, l'ancien ne vaut plus. #}
+            {% set shown = app.flashes('settings_code')|first %}
+            <form class="settings__row settings__row--ruled" id="settings-code" method="post" action="{{ path('player_recovery_code', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                <span class="settings__who">
+                    <span class="settings__label">Code de reprise</span>
+                    <span class="settings__hint">{{ shown ? 'Ton nouveau code : l\'ancien ne vaut plus.' : 'Pour revenir depuis un autre téléphone' }}</span>
+                </span>
+                <span class="settings__code tnum">{{ shown ?: '••••' }}</span>
+            </form>
+            {% if not shown %}
+                <p class="settings__show"><button class="settings__action" type="submit" form="settings-code">Afficher</button></p>
+            {% endif %}
         </section>
 
         <section class="card" id="settings-display">

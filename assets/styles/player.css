@@ -1080,6 +1080,9 @@
 .settings__label{font-size:var(--text-sm); font-weight:600}
 .settings__hint{margin:0; font-size:var(--text-xs); color:var(--text-muted)}
 .settings__action{font-size:var(--text-sm); font-weight:700; color:var(--info)}
+button.settings__action{padding:var(--sp-2) 0; background:none; border:none; font-family:var(--font-body); cursor:pointer}
+.settings__show{margin:0; display:flex; justify-content:flex-end}
+.settings__code{padding:var(--sp-2) var(--sp-3); font-family:var(--font-mono); font-size:var(--text-md); font-weight:700; letter-spacing:.14em; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm)}
 .settings__form{display:flex; flex-direction:column; gap:var(--sp-4); padding-top:var(--sp-4)}
 .switch--compact .switch__choice{min-height:40px; padding:var(--sp-2) var(--sp-3)}
 
@@ -1158,3 +1161,33 @@
 .games__form summary::-webkit-details-marker{display:none}
 .games__form-title{font-size:var(--text-md); font-weight:700}
 .games__form form{display:flex; flex-direction:column; gap:var(--sp-4)}
+
+/* ---- « C'est toi ? » et le code de reprise (#192) ---- */
+.claim{gap:var(--sp-3)}
+.claim__title{margin:0; font-size:var(--text-md); font-weight:700}
+.claim__code{
+  align-self:center;
+  width:220px;
+  padding:var(--sp-3) var(--sp-4);
+  font-family:var(--font-mono);
+  font-size:var(--text-xl);
+  font-weight:700;
+  letter-spacing:.5em;
+  text-align:center;
+  text-indent:.5em;
+  background:var(--surface-2);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  color:var(--text);
+}
+.claim__code:focus{outline:none; border-color:var(--gold); box-shadow:var(--focus-ring)}
+.claim__code--rejected{border-color:var(--error)}
+.claim__other{margin:0; text-align:center; font-size:var(--text-sm); color:var(--text-muted)}
+.claim__other strong{color:var(--text)}
+
+/* Le moment du code, juste après l'entrée : le même registre que le moment
+   « +26 » (#186), le code en très grand. */
+.moment__code{font-family:var(--font-mono); font-size:var(--display-xl); font-weight:700; line-height:1; letter-spacing:.16em; color:var(--moment-gold)}
+.moment__title{font-family:var(--font-display); font-size:var(--display-sm); letter-spacing:.04em; text-transform:uppercase}
+.moment__note{max-width:280px; font-size:var(--text-base); line-height:1.5; color:rgba(255,255,255,.8)}
+.moment__done{width:auto; margin-top:var(--sp-3); padding:0 var(--sp-7)}
