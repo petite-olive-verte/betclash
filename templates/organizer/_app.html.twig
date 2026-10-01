@@ -10,7 +10,7 @@
 {% block body %}
     <div class="organizer">
         <header class="organizer-bar">
-            <a class="organizer-brand" href="{{ path('organizer_events') }}"><span class="organizer-brand__mark" aria-hidden="true"></span>BetClash</a>
+            <a class="organizer-brand" href="{{ path('organizer_events') }}">{{ include('_logo.html.twig', {size: 'sm'}) }}</a>
             <a class="organizer-bar__title" href="{{ path('organizer_events') }}">Mes évènements</a>
             <div class="organizer-bar__account">
                 <span class="organizer-bar__email">{{ app.user.email }}</span>

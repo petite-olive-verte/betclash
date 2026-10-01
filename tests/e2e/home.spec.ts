@@ -5,5 +5,6 @@ test("L'accueil répond", async ({ page }) => {
 
   expect(response?.status()).toBe(200)
   await expect(page).toHaveTitle('BetClash')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('BetClash')
+  // Le logo 1d (#213) : BET et CLASH à l'écran, « BetClash » pour le lecteur d'écran.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('BetClash')
 })

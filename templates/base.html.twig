@@ -4,8 +4,15 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}Welcome!{% endblock %}</title>
-        {# La cible de Lucide, l'icône du duel (#165), en or sur le fond sombre. #}
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%230b0d12%22/><g fill=%22none%22 stroke=%22%23f5c542%22 stroke-width=%221.75%22><circle cx=%2212%22 cy=%2212%22 r=%228%22/><circle cx=%2212%22 cy=%2212%22 r=%224.8%22/><circle cx=%2212%22 cy=%2212%22 r=%221.6%22/></g></svg>">
+        {# L'icône d'app du logo 1d (#213) : B au-dessus de C, en Anton vectorisé
+           (un favicon ne charge pas de police). Le PNG sert les navigateurs sans
+           SVG, l'icône carrée l'écran d'accueil d'iOS, qui arrondit lui-même
+           les coins. Les fichiers sont dans `public/`, à chemin fixe : l'appli
+           n'a pas `symfony/asset`, et `/favicon.ico` doit y être de toute façon,
+           pour les navigateurs qui le demandent d'office. #}
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         {% block stylesheets %}
         {% endblock %}
 

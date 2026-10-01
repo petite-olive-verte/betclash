@@ -6,7 +6,7 @@
     `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
     soit le mode du `<body>`. -#}
 <main class="master" data-theme="dark">
-    <p class="master__brand">BetClash</p>
+    <p class="master__brand">{{ include('_logo.html.twig', {size: 'lg'}) }}</p>
 
     <div class="invitation">
         <div class="invitation__qr">{{ qr_svg(link) }}</div>

@@ -1,0 +1,10 @@
+{#- Le logo de BetClash (#213), piste 1d de « BetClash Logo.dc.html » : BET
+    au-dessus de CLASH, en Anton, CLASH en or et décalé. En texte et non en
+    image : il suit le thème clair ou sombre et reste net à toutes les tailles.
+
+    Paramètres : `size` (sm, md, lg, xl ; md par défaut) et `class`, posée en
+    plus sur la racine par l'écran qui le place. Les lecteurs d'écran lisent
+    « BetClash », pas « BET CLASH ». -#}
+<span class="logo logo--{{ size|default('md') }}{{ class is defined ? ' ' ~ class }}" role="img" aria-label="BetClash">
+    {{- '' -}}<span class="logo__bet" aria-hidden="true">BET</span><span class="logo__clash" aria-hidden="true">CLASH</span>
+{{- '' -}}</span>

@@ -82,6 +82,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | **#194** — garder mon historique | Joueur · Moi (bouton du bas) · Paramètres (« Mon historique ») |
 | **#170** — mes évènements | Orga · Mes évènements vide · Mes évènements |
 | **#172 à #175** — l'assistant et le tableau de bord | Orga · 1 Évènement · 2 Format · 3 Points et jetons · 4 Jeux · 5 Organisation · 6 Récap · Tableau de bord |
+| **#213** — le logo | `BetClash Logo.dc.html`, piste **1d** : « Le duel — BET contre CLASH, empilés » |
 
 ## Le contenu du dossier
 
@@ -91,6 +92,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | `Écran Joueur.dc.html` | 20 artboards 390×844 — le téléphone |
 | `Desk.dc.html` | 8 artboards 390×844 (greffier, commissaire) + « Maître · Draft » en 1200×675 |
 | `Organisateur Web.dc.html` | 11 artboards 1280×800 : la connexion en clair, puis mes évènements, l'assistant en six étapes et le tableau de bord en sombre. Les emoji du canvas ne passent pas dans le Twig : l'appli dessine en Lucide (ADR-037) |
+| `BetClash Logo.dc.html` | les pistes de logo, d'un autre projet Claude Design ([*BetClash Logo*](https://claude.ai/design/p/46b6d1e3-4b3d-45e9-9f3f-305cbf07d980)). La retenue est la **1d** : `templates/_logo.html.twig` pour le mot, `public/favicon.svg` pour l'icône (B et C d'Anton vectorisés) |
 | `_ds/olympiade-…/` | le design system importé : tokens, `styles.css`, son `readme.md` |
 | `support.js` | le moteur de rendu du canvas, pour l'éditeur |
 | `github.md` | marqueur de synchro Claude Design ↔ dépôt |

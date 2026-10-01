@@ -40,7 +40,7 @@
             <p class="field__label">Aperçu · en-tête côté joueur</p>
             <div class="organizer-preview">
                 <header class="header">
-                    <p class="header__brand">BetClash</p>
+                    {{ include('_logo.html.twig', {size: 'sm', class: 'header__logo'}) }}
                     <p class="header__title" {{ stimulus_target('header-preview', 'title') }}>{{ values.name ?: 'Ton évènement' }}</p>
                     <p class="header__meta" {{ stimulus_target('header-preview', 'meta') }}>{{ values.subtitle }}</p>
                 </header>

@@ -18,6 +18,10 @@
   --gold-strong:#ffd766;
   --gold-wash:rgba(245,197,66,.12);
   --gold-line:rgba(245,197,66,.4);
+  /* L'or du logo (#213) : celui du thème en sombre, plus dense en clair,
+     comme dans « BetClash Logo.dc.html ». Absent du design system : à y
+     reporter. */
+  --ink-brand:var(--gold);
 
   /* ---- semantic pairs kept DELIBERATELY separate (see readme) ---- */
   --jeton:#35d07f;           /* solde / gains en jetons — jamais un score */
@@ -87,4 +91,5 @@
   --ink-loss:#c04848;
   --ink-rank-1:#a67c00;
   --ink-rank-3:#a8642a;
+  --ink-brand:#d9a514;
 }
