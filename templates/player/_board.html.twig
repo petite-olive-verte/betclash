@@ -1,0 +1,41 @@
+{# Un classement du téléphone, en cartes (#189, composant `LeaderboardTable`
+   du design system, artboard « Joueur · Classements ») : le rang à la couleur
+   du podium, le nom, la valeur en display avec son unité. Le détail — V–D,
+   manches, Buchholz — reste au desk et au mur.
+
+   Le même fragment repart par Mercure quand le classement individuel est
+   recalculé (`realtime/_ranking.html.twig`) : il ne dépend d'aucun lecteur. #}
+<ol class="board-list" id="player-board-{{ kind }}">
+    {% for row in rows %}
+        {% if kind == 'bettor' %}
+            {% set value = (row.net > 0 ? '+') ~ row.net|replace({'-': '−'}) %}
+            {% set unit = 'jetons' %}
+        {% elseif kind == 'creator' %}
+            {% set value = row.points %}
+            {% set unit = 'pts de vote' %}
+        {% else %}
+            {% set value = row.points %}
+            {% set unit = 'pts' %}
+        {% endif %}
+        <li class="board-list__row board-list__row--{{ row.rank <= 3 ? 'podium-' ~ row.rank : 'rest' }}">
+            <span class="board-list__rank tnum">{{ row.rank }}</span>
+            <span class="board-list__name">
+                {%- if row.avatar is defined %}<span class="board-list__avatar">{{ avatar_glyph(row.avatar) }}</span>{% endif -%}
+                <span class="board-list__who">{{ row.nickname ?? row.name }}</span>
+            </span>
+            <span class="board-list__value tnum{{ kind == 'bettor' and row.net < 0 ? ' board-list__value--loss' : (kind == 'bettor' and row.net > 0 ? ' board-list__value--gain') }}">
+                <span class="board-list__number">{{ value }}</span>
+                {%- if kind == 'individual' and row.penalty != 0 %} <span class="ranking__penalty" title="Pénalité du commissaire">−{{ -row.penalty }}</span>{% endif -%}
+                <span class="board-list__unit">{{ unit }}</span>
+            </span>
+        </li>
+    {% else %}
+        <li class="board-list__empty">
+            {%- if kind == 'bettor' -%}
+                Personne n'a encore parié. Le premier marché ouvert lancera le classement.
+            {%- else -%}
+                Aucun duel réglé : le classement s'ouvrira au premier verdict.
+            {%- endif -%}
+        </li>
+    {% endfor %}
+</ol>

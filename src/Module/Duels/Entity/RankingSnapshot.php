@@ -71,6 +71,15 @@ class RankingSnapshot
     #[ORM\Column(type: Types::SMALLINT)]
     private int $penalty = 0;
 
+    /**
+     * Le rang d'avant le dernier changement de rang (#189) : le téléphone en
+     * tire « ↑1 » ou « ↓2 » sur la ligne épinglée. Il ne bouge qu'avec le
+     * rang ; un recalcul qui laisse le rang en place garde le mouvement
+     * d'avant, sans quoi le duel réglé à la table d'à côté l'effacerait.
+     */
+    #[ORM\Column(name: 'previous_rank', type: Types::SMALLINT, nullable: true)]
+    private ?int $previousRank = null;
+
     #[ORM\Column(name: 'computed_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $computedAt;
 
@@ -145,8 +154,18 @@ class RankingSnapshot
      * La ligne calculée s'écrase sur l'ancienne, entière : il n'y a pas de
      * mise à jour partielle d'un classement, seulement un recalcul.
      */
+    public function getPreviousRank(): ?int
+    {
+        return $this->previousRank;
+    }
+
     public function record(RankingRow $row): void
     {
+        // Une ligne neuve porte le rang 0 : elle n'a pas d'avant.
+        if (0 !== $this->rank && $row->rank !== $this->rank) {
+            $this->previousRank = $this->rank;
+        }
+
         $this->rank = $row->rank;
         $this->points = $row->points;
         $this->wins = $row->wins;

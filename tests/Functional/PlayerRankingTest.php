@@ -30,6 +30,7 @@ use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\CastVote;
+use App\Shared\Realtime\Topic;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -97,9 +98,41 @@ final class PlayerRankingTest extends WebTestCase
 
         $this->opens('Alice');
 
-        self::assertSelectorExists('#ranking-individual');
-        self::assertSelectorTextContains('#ranking-individual', 'Alice');
-        self::assertSelectorTextContains('#ranking-individual', 'Bob');
+        self::assertSelectorExists('#player-board-individual');
+        self::assertSelectorTextContains('#player-board-individual', 'Alice');
+        self::assertSelectorTextContains('#player-board-individual', 'Bob');
+    }
+
+    #[TestDox('Un classement à la fois, choisi par des pastilles ; l\'individuel par défaut')]
+    public function testOneRankingAtATimeChosenByPills(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+
+        $this->opens('Alice', 'nimporte');
+
+        self::assertSelectorTextSame('.pills__pill--on', 'Individuel');
+        self::assertSelectorTextContains('.pills', 'Parieurs');
+        // Le samedi, ni équipes ni créateurs : pas de pastille morte.
+        self::assertSelectorTextNotContains('.pills', 'Équipes');
+        self::assertSelectorNotExists('#player-board-bettor');
+    }
+
+    #[TestDox('Le classement recalculé part aussi en cartes, pour les téléphones')]
+    public function testTheRecomputedRankingAlsoLeavesAsCards(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob');
+        SpyHub::forget();
+        $this->settleADuel();
+
+        $pushed = \implode('', \array_map(
+            static fn ($update): string => $update->getData(),
+            SpyHub::on(Topic::ranking($this->freshEvent()->getId())),
+        ));
+
+        self::assertStringContainsString('target="player-board-individual"', $pushed);
+        self::assertStringContainsString('board-list__row', $pushed);
     }
 
     #[TestDox('Une pénalité se lit à côté des points, et pas seulement dans le total')]
@@ -115,7 +148,7 @@ final class PlayerRankingTest extends WebTestCase
         // Alice gagne 3–0, soit 4 points ; la sanction lui en reprend 3, et
         // la salle doit voir les deux nombres — un « 1 » seul n'explique rien
         // (doc/12-glossaire.md : la pénalité est publique).
-        self::assertSelectorTextContains('#ranking-individual', '−3');
+        self::assertSelectorTextContains('#player-board-individual', '−3');
     }
 
     #[TestDox('Un spectateur qui a parié figure au classement des parieurs')]
@@ -126,9 +159,9 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Chloé', 'spectator');
         $this->bets('Chloé', 'Alice', 10);
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'bettor');
 
-        self::assertSelectorTextContains('#ranking-bettor', 'Chloé');
+        self::assertSelectorTextContains('#player-board-bettor', 'Chloé');
     }
 
     #[TestDox("Un joueur qui n'a pas parié ne figure pas au classement des parieurs")]
@@ -139,9 +172,9 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Chloé', 'spectator');
         $this->bets('Chloé', 'Alice', 10);
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'bettor');
 
-        self::assertSelectorTextNotContains('#ranking-bettor', 'Bob');
+        self::assertSelectorTextNotContains('#player-board-bettor', 'Bob');
     }
 
     #[TestDox('La mise encore en jeu est comptée comme une perte, pas comme un gain')]
@@ -152,9 +185,9 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Chloé', 'spectator');
         $this->bets('Chloé', 'Alice', 10);
 
-        $this->opens('Chloé');
+        $this->opens('Chloé', 'bettor');
 
-        self::assertSelectorTextContains('#ranking-bettor', '−10');
+        self::assertSelectorTextContains('#player-board-bettor', '−10');
     }
 
     #[TestDox('Ma ligne est épinglée en haut de chaque classement')]
@@ -165,7 +198,7 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Chloé', 'spectator');
         $this->bets('Chloé', 'Alice', 10);
 
-        $this->opens('Chloé');
+        $this->opens('Chloé', 'bettor');
 
         self::assertSelectorTextContains('#pinned-bettor', 'Chloé');
     }
@@ -176,7 +209,7 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Alice');
         $this->joins('Bob');
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'bettor');
 
         self::assertSelectorTextContains('#pinned-bettor', "Tu n'as pas encore parié");
     }
@@ -189,12 +222,12 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Chloé', 'spectator');
         $this->bets('Chloé', 'Alice', 10);
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'bettor');
 
         // L'amorce de la maison est une écriture sans participant : une somme
         // groupée dessus serait une ligne fantôme en tête du classement.
-        self::assertSelectorTextNotContains('#ranking-bettor', 'maison');
-        self::assertSelectorCount(1, '#ranking-bettor .ranking__row');
+        self::assertSelectorTextNotContains('#player-board-bettor', 'maison');
+        self::assertSelectorCount(1, '#player-board-bettor .board-list__row');
     }
 
     #[TestDox("Sans un scrutin dépouillé, le classement des créateurs n'est pas là")]
@@ -203,9 +236,12 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Alice');
         $this->joins('Bob');
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'creator');
 
-        self::assertSelectorNotExists('#ranking-creator');
+        // Ni l'onglet, ni le classement : la page retombe sur l'individuel.
+        self::assertSelectorNotExists('#player-board-creator');
+        self::assertSelectorTextNotContains('.pills', 'Créateurs');
+        self::assertSelectorExists('#player-board-individual');
     }
 
     #[TestDox('Le scrutin encore ouvert ne montre rien : les votes en cours ne se lisent pas')]
@@ -216,9 +252,12 @@ final class PlayerRankingTest extends WebTestCase
         $this->sponsors('Bob', 'Ricochets de bouchon');
         $this->votesFor('Alice', 'Ricochets de bouchon', close: false);
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'creator');
 
-        self::assertSelectorNotExists('#ranking-creator');
+        // Ni l'onglet, ni le classement : la page retombe sur l'individuel.
+        self::assertSelectorNotExists('#player-board-creator');
+        self::assertSelectorTextNotContains('.pills', 'Créateurs');
+        self::assertSelectorExists('#player-board-individual');
     }
 
     #[TestDox('Le parrain du jeu voté entre au classement des créateurs')]
@@ -229,11 +268,11 @@ final class PlayerRankingTest extends WebTestCase
         $this->sponsors('Bob', 'Ricochets de bouchon');
         $this->votesFor('Alice', 'Ricochets de bouchon');
 
-        $this->opens('Alice');
+        $this->opens('Alice', 'creator');
 
-        self::assertSelectorTextContains('#ranking-creator', 'Bob');
+        self::assertSelectorTextContains('#player-board-creator', 'Bob');
         // Une première place vaut trois points (doc/12-glossaire.md).
-        self::assertSelectorTextContains('#ranking-creator', '3');
+        self::assertSelectorTextContains('#player-board-creator', '3');
     }
 
     #[TestDox("Le parrain d'un jeu que personne n'a voté n'y figure pas")]
@@ -245,9 +284,9 @@ final class PlayerRankingTest extends WebTestCase
         $this->sponsors('Alice', 'Course en sac');
         $this->votesFor('Alice', 'Ricochets de bouchon');
 
-        $this->opens('Bob');
+        $this->opens('Bob', 'creator');
 
-        self::assertSelectorTextNotContains('#ranking-creator', 'Alice');
+        self::assertSelectorTextNotContains('#player-board-creator', 'Alice');
     }
 
     /** Un jeu proposé par un participant, et validé : son parrain existe. */
@@ -387,7 +426,8 @@ final class PlayerRankingTest extends WebTestCase
         return '/e/'.$this->code.'/rankings';
     }
 
-    private function opens(string $nickname): void
+    /** Le classement de ce téléphone, sur l'onglet demandé (#189). */
+    private function opens(string $nickname, string $tab = 'individual'): void
     {
         $jar = $this->client->getCookieJar();
         $jar->clear();
@@ -396,7 +436,7 @@ final class PlayerRankingTest extends WebTestCase
             $jar->set($cookie);
         }
 
-        $this->client->request('GET', $this->url());
+        $this->client->request('GET', $this->url().'?tab='.$tab);
 
         self::assertResponseIsSuccessful();
     }

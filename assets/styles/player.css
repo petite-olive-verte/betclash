@@ -787,6 +787,48 @@
 .pinned__rank{font-family:var(--font-display); color:var(--text-muted)}
 .pinned__who{font-weight:700}
 .pinned__value{margin-left:auto; font-weight:800}
+.pinned__value--terrain{color:var(--ink-terrain)}
+.pinned__value--jeton{color:var(--ink-jeton)}
+.pinned__move{font-size:var(--text-xs); color:var(--text-muted)}
+
+/* Les classements en pastilles (#189) : un seul visible à la fois. */
+.pills{display:flex; flex-wrap:wrap; gap:var(--sp-2)}
+.pills__pill{
+  padding:7px 14px;
+  border-radius:var(--radius-pill);
+  background:var(--surface);
+  border:1px solid var(--line);
+  font-size:var(--text-sm);
+  font-weight:600;
+  color:var(--text-muted);
+  text-decoration:none;
+}
+.pills__pill--on{background:var(--gold); border-color:var(--gold); color:#181205; font-weight:700}
+.pills__pill--on:hover{color:#181205}
+
+/* Un classement en cartes (`LeaderboardTable` du design system). */
+.board-list{display:flex; flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.board-list__row{
+  display:grid;
+  grid-template-columns:32px 1fr auto;
+  align-items:center;
+  gap:var(--sp-3);
+  padding:var(--sp-3) var(--sp-4);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  border-radius:var(--radius-sm);
+}
+.board-list__rank{font-family:var(--font-display); font-size:var(--text-md); color:var(--text-muted)}
+.board-list__row--podium-1 .board-list__rank{color:var(--rank-1)}
+.board-list__row--podium-2 .board-list__rank{color:var(--rank-2)}
+.board-list__row--podium-3 .board-list__rank{color:var(--ink-rank-3)}
+.board-list__name{min-width:0; font-size:var(--text-sm); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.board-list__avatar{margin-right:var(--sp-2)}
+.board-list__value{font-family:var(--font-display); font-size:var(--text-lg); line-height:1; white-space:nowrap}
+.board-list__value--gain{color:var(--ink-jeton)}
+.board-list__value--loss{color:var(--ink-loss)}
+.board-list__unit{margin-left:var(--sp-1); font-family:var(--font-body); font-size:var(--text-micro); color:var(--text-muted)}
+.board-list__empty{font-size:var(--text-sm); color:var(--text-faint)}
 .pinned__empty{color:var(--text-muted); line-height:var(--lh-normal)}
 
 /* Un classement large défile seul, à l'horizontale : la page, elle, ne

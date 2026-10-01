@@ -400,10 +400,10 @@ final class RehearsalTest extends WebTestCase
 
         // Le classement par équipe s'ouvre au premier match réglé.
         $this->on(self::ROOM[2]);
-        $crawler = $this->client->request('GET', $this->url('/rankings'));
+        $crawler = $this->client->request('GET', $this->url('/rankings?tab=teams'));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $crawler->filter('#ranking-teams .ranking__row'));
+        self::assertCount(2, $crawler->filter('#player-board-teams .board-list__row'));
 
         // Dimanche soir : le seul match du tour est joué, et le
         // commissaire lit qu'il ne laisse rien en suspens avant d'appuyer.
@@ -433,10 +433,10 @@ final class RehearsalTest extends WebTestCase
         self::assertSame($sponsored, $this->balanceOf(self::SPONSOR), 'Le vote a versé des jetons.');
 
         $this->on(self::ROOM[1]);
-        $crawler = $this->client->request('GET', $this->url('/rankings'));
+        $crawler = $this->client->request('GET', $this->url('/rankings?tab=creator'));
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString(self::SPONSOR, $crawler->filter('#ranking-creator')->text());
+        self::assertStringContainsString(self::SPONSOR, $crawler->filter('#player-board-creator')->text());
 
         $crawler = $this->client->request('GET', $this->url('/vote'));
 
@@ -1164,10 +1164,12 @@ final class RehearsalTest extends WebTestCase
     {
         $standings = [];
 
-        foreach ($crawler->filter('#ranking-individual .ranking__row') as $row) {
+        // Le téléphone range le classement en cartes depuis #189 : le pseudo
+        // et les points ont chacun leur case.
+        foreach ($crawler->filter('#player-board-individual .board-list__row') as $row) {
             $cells = new Crawler($row);
 
-            $standings[\trim($cells->filter('th')->text())] = \trim($cells->filter('td')->eq(1)->text());
+            $standings[\trim($cells->filter('.board-list__who')->text())] = \trim($cells->filter('.board-list__number')->text());
         }
 
         return $standings;

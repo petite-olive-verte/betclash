@@ -71,8 +71,20 @@ final class PlayerRankingController extends AbstractController
         // Games rend une liste vide tant qu'aucun scrutin n'est dépouillé.
         $creators = $this->creators->creators($event);
 
+        // Un classement à la fois (#189), dans l'ordre de l'artboard. Équipes
+        // et créateurs n'ont leur pastille qu'une fois qu'ils existent.
+        $tabs = \array_filter([
+            'individual' => 'Individuel',
+            'teams' => [] === $teams ? null : 'Équipes',
+            'bettor' => 'Parieurs',
+            'creator' => [] === $creators ? null : 'Créateurs',
+        ]);
+        $tab = $request->query->getString('tab');
+
         return $this->render('player/rankings.html.twig', [
             'event' => $event,
+            'tabs' => $tabs,
+            'tab' => \array_key_exists($tab, $tabs) ? $tab : 'individual',
             'identity' => $identity,
             'rows' => $rows,
             'bettors' => $bettors,

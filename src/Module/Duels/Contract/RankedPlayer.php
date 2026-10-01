@@ -27,6 +27,17 @@ final readonly class RankedPlayer
         public int $buchholz,
         /** Les points retirés par le commissaire, négatifs, déjà déduits de `points`. */
         public int $penalty = 0,
+        /** Le rang d'avant son dernier changement, `null` s'il n'a jamais bougé (#189). */
+        public ?int $previousRank = null,
     ) {
+    }
+
+    /**
+     * Les places gagnées depuis le dernier changement de rang : positif quand
+     * le joueur monte, négatif quand il descend, zéro s'il n'a jamais bougé.
+     */
+    public function movement(): int
+    {
+        return null === $this->previousRank ? 0 : $this->previousRank - $this->rank;
     }
 }
