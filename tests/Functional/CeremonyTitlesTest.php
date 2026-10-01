@@ -17,6 +17,9 @@ use App\Module\Core\Service\ChangePhase;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
+use App\Module\Games\Domain\GameFormat;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Service\CastVote;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\ComposeTeams;
@@ -232,6 +235,71 @@ final class CeremonyTitlesTest extends WebTestCase
         self::assertSame($title->getWinnerTeamId()->toRfc4122(), $title->getStandings()[0]->teamId);
     }
 
+    #[TestDox("L'équipe championne est figée avec ses joueurs, capitaine en tête, et son bilan")]
+    public function testTheChampionTeamIsFrozenWithItsPlayersCaptainFirstAndItsRecord(): void
+    {
+        $this->opensTheCeremony(withATeamMatch: true);
+
+        $winner = $this->rowNamed('team_champion')->getStandings()[0];
+
+        // Les équipes de ce test n'ont que leur capitaine : `forms()` ne
+        // distribue pas les autres joueurs.
+        self::assertNotSame([], $winner->members);
+        self::assertTrue($winner->members[0]['captain']);
+        self::assertContains($winner->members[0]['name'], ['Alice', 'Bob']);
+        self::assertSame([], \array_filter(\array_slice($winner->members, 1), static fn (array $member): bool => $member['captain']));
+        self::assertSame('1 match gagné sur 1', $winner->record);
+    }
+
+    #[TestDox('Le meilleur créateur est figé avec le jeu qui lui vaut ses voix')]
+    public function testTheBestCreatorIsFrozenWithTheGameThatEarnedTheVotes(): void
+    {
+        $this->sponsors('Bob', 'Ricochets de bouchon');
+        $this->opensTheCeremony(voting: ['Alice' => 'Ricochets de bouchon']);
+
+        $winner = $this->rowNamed('best_creator')->getStandings()[0];
+
+        self::assertSame('Bob', $winner->name);
+        self::assertSame('Ricochets de bouchon', $winner->game);
+        self::assertSame([], $winner->members);
+    }
+
+    /** Un jeu proposé par un participant, et validé : son parrain existe. */
+    private function sponsors(string $nickname, string $name): void
+    {
+        $event = $this->event();
+        $sponsor = self::getContainer()->get(ParticipantRepository::class)->findOneBy(['event' => $event, 'nickname' => $nickname]);
+        self::assertInstanceOf(Participant::class, $sponsor);
+
+        $game = new Game($event, $name, 'Un bouchon, un seau.', 'Trois lancers chacun.', 'Le plus de ricochets.', GameFormat::Duel, 5, $sponsor);
+        $game->approve();
+
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($game);
+        $entityManager->flush();
+    }
+
+    /**
+     * Le bulletin de chaque votant, posé pendant que le scrutin est ouvert.
+     *
+     * @param array<string, string> $voting le pseudo du votant, et le jeu qu'il met premier
+     */
+    private function votes(Event $event, array $voting): void
+    {
+        $phase = $event->getActivePhase();
+        self::assertInstanceOf(Phase::class, $phase);
+
+        foreach ($voting as $voter => $name) {
+            $participant = self::getContainer()->get(ParticipantRepository::class)->findOneBy(['event' => $event, 'nickname' => $voter]);
+            $game = self::getContainer()->get(EntityManagerInterface::class)->getRepository(Game::class)->findOneBy(['event' => $event, 'name' => $name]);
+
+            self::assertInstanceOf(Participant::class, $participant);
+            self::assertInstanceOf(Game::class, $game);
+
+            self::getContainer()->get(CastVote::class)($phase, $participant, [$game->getId()->toRfc4122()]);
+        }
+    }
+
     #[TestDox("Un titre sans candidat n'a de vainqueur ni d'un côté ni de l'autre")]
     public function testATitleWithoutACandidateHasNoWinnerOnEitherSide(): void
     {
@@ -329,7 +397,10 @@ final class CeremonyTitlesTest extends WebTestCase
      * instantané, qui n'existe qu'à partir du premier verdict. Sans lui, quatre
      * des cinq titres seraient vides et le test ne dirait plus rien.
      */
-    private function opensTheCeremony(bool $withATeamMatch = false): void
+    /**
+     * @param array<string, string> $voting les bulletins à poser quand le scrutin s'ouvre
+     */
+    private function opensTheCeremony(bool $withATeamMatch = false, array $voting = []): void
     {
         $changePhase = self::getContainer()->get(ChangePhase::class);
         $event = $this->event();
@@ -351,6 +422,10 @@ final class CeremonyTitlesTest extends WebTestCase
                 // plus à l'activation de la phase (#148).
                 self::publishTeamRounds($event);
                 $this->settlesATeamMatch();
+            }
+
+            if ([] !== $voting && PhaseKind::Vote === $event->getActivePhase()?->getKind()) {
+                $this->votes($this->event(), $voting);
             }
 
             $event = $this->event();
