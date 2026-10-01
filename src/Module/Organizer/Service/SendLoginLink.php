@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\StaffMember;
 use App\Module\Core\Security\OrganizerProvider;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
@@ -95,8 +96,8 @@ final readonly class SendLoginLink
                     'url' => $link->getUrl(),
                     'minutes' => \intdiv($this->lifetime, 60),
                     'event' => $event->getName(),
-                    'role' => $member->getRole()->label(),
-                    'duty' => $member->getRole()->duty(),
+                    'role' => StaffRole::Commissioner->label(),
+                    'duty' => StaffRole::Commissioner->duty(),
                     'inviter' => $member->getInvitedBy()?->getEmail()->value,
                 ]),
         );
