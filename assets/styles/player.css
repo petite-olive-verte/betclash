@@ -1215,3 +1215,79 @@ a.draft__player:active{border-color:var(--gold)}
 .draft-call__title{font-size:var(--text-md); font-weight:800}
 .draft-call--mine .draft-call__title{color:var(--gold)}
 .draft-call__meta{font-size:var(--text-xs); color:var(--text-muted)}
+
+/* ---- La première arrivée (#212, artboards « Joueur · Info-bulle » et
+   « Joueur · Essentiel 1, 2, 3 ») ---- */
+
+.identity{position:relative}
+.identity .wallet + .essentials-open{margin-left:calc(-1 * var(--sp-2))}
+.essentials-open{
+  flex:none; width:44px; height:44px; border-radius:50%; border:1px solid var(--line);
+  display:flex; align-items:center; justify-content:center;
+  background:var(--surface); color:var(--text-muted);
+  font-family:var(--font-body); font-size:var(--text-md); font-weight:800; cursor:pointer;
+}
+.essentials-open:hover{color:var(--text)}
+/* Tant que l'info-bulle le pointe, le bouton est en or, dans son halo. */
+.essentials-open--new:has(+ .hint){background:var(--gold); border-color:var(--gold); color:#181205; box-shadow:0 0 0 6px var(--gold-wash)}
+
+.hint{
+  position:absolute; top:calc(100% + var(--sp-4)); right:calc(-1 * var(--sp-1)); z-index:6; width:260px;
+  display:flex; flex-direction:column; gap:var(--sp-3); padding:var(--sp-4);
+  background:var(--surface); border:1px solid var(--gold-line); border-radius:var(--radius-md); box-shadow:var(--shadow-float);
+  animation:vote-call-in var(--dur-slow) var(--ease-out);
+}
+/* La pointe vise le bouton « ? », juste au-dessus. */
+.hint::before{
+  content:""; position:absolute; top:-7px; right:20px; width:12px; height:12px; transform:rotate(45deg);
+  background:var(--surface); border-left:1px solid var(--gold-line); border-top:1px solid var(--gold-line);
+}
+.hint p{margin:0}
+.hint__title{font-size:var(--text-base); font-weight:800}
+.hint__text{font-size:var(--text-sm); color:var(--text-muted); line-height:1.45}
+.hint__actions{display:flex; gap:var(--sp-2); justify-content:flex-end}
+.hint__later, .hint__see{min-height:40px; padding:0 var(--sp-4); border-radius:var(--radius-pill); font-family:var(--font-body); font-size:var(--text-sm); cursor:pointer}
+.hint__later{background:none; border:1px solid var(--line); color:var(--text-muted); font-weight:600}
+.hint__see{background:var(--gold); border:none; color:#181205; font-weight:800}
+
+.essentials{
+  position:fixed; inset:auto 0 0 0; margin:0 auto; width:100%; max-width:var(--container-mobile); max-height:92dvh; overflow-y:auto;
+  padding:var(--sp-4) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
+  background:var(--bg); color:var(--text); border:none; border-top:1px solid var(--line);
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.essentials::backdrop{background:rgba(5,6,10,.72)}
+.essentials[open]{animation:vote-call-in var(--dur-slow) var(--ease-out)}
+.essentials p{margin:0}
+.essentials__card{display:flex; flex-direction:column; gap:var(--sp-4)}
+.essentials__card[hidden]{display:none}
+.essentials__top{display:flex; align-items:center; justify-content:space-between}
+.essentials__steps{display:flex; gap:6px}
+.essentials__step{width:8px; height:5px; border-radius:3px; background:var(--line-strong)}
+.essentials__step--on{width:22px; background:var(--gold)}
+.essentials__aside{min-height:44px; padding:0 var(--sp-2); margin-right:calc(-1 * var(--sp-2)); background:none; border:none; color:var(--text-muted); font-family:var(--font-body); font-size:var(--text-sm); font-weight:600; cursor:pointer}
+.essentials__title{margin:0; font-family:var(--font-display); font-size:30px; font-weight:400; line-height:1.05; text-transform:uppercase}
+.essentials__stack{display:flex; flex-direction:column; gap:var(--sp-3)}
+/* Le programme tient dans une seule carte : cinq phases en cinq boîtes pousseraient « C'est parti » hors de l'écran. */
+.essentials__stack--tight{gap:var(--sp-2); padding:var(--sp-3) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
+.essentials__economy{display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
+.essentials__economy-name{display:flex; align-items:center; gap:var(--sp-2); font-size:var(--text-base); font-weight:800}
+.essentials__economy-text, .essentials__text{font-size:var(--text-sm); color:var(--text-muted); line-height:1.45}
+.essentials__dot{width:8px; height:8px; border-radius:50%}
+.essentials__dot--terrain{background:var(--ink-terrain)}
+.essentials__dot--jeton{background:var(--ink-jeton)}
+.essentials__note{font-size:var(--text-sm); color:var(--text-faint)}
+.essentials__odds{display:flex; gap:var(--sp-3)}
+.essentials__side{flex:1; display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-3) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
+.essentials__side-name{font-size:var(--text-sm); font-weight:700}
+.essentials__side-odds{font-family:var(--font-display); font-size:28px; line-height:1}
+.essentials__side-odds--down{color:var(--market-down)}
+.essentials__side-odds--up{color:var(--market-up)}
+.essentials__side-share{font-size:var(--text-micro); color:var(--text-muted)}
+.essentials__rules{margin:0; padding:0; list-style:none; counter-reset:rule; display:flex; flex-direction:column; gap:var(--sp-3); font-size:var(--text-sm); line-height:1.45}
+.essentials__rules li{display:flex; gap:var(--sp-3); counter-increment:rule}
+.essentials__rules li::before{content:counter(rule); flex:none; width:16px; font-weight:800; color:var(--gold)}
+.essentials__phase{display:flex; align-items:center; gap:var(--sp-2); font-size:var(--text-sm)}
+.essentials__titles{display:flex; flex-wrap:wrap; gap:6px}
+.essentials__title-chip{display:inline-flex; align-items:center; gap:var(--sp-1); padding:6px var(--sp-3); border-radius:var(--radius-pill); background:var(--surface-2); border:1px solid transparent; font-size:var(--text-xs); white-space:nowrap}
+.essentials__title-chip--top{background:var(--gold-wash); border-color:var(--gold-line); font-weight:700}

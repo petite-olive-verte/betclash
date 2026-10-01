@@ -153,6 +153,126 @@
     </div>
   </div>
 
+  <!-- ============ PREMIÈRE ARRIVÉE ============ -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5b6478">Première arrivée — info-bulle puis « l'essentiel » en 3 cartes</div>
+    <div style="display:flex;gap:32px;align-items:flex-start">
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Info-bulle sur le bouton « ? » — une seule fois</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Joueur · Info-bulle" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:var(--bg);color:var(--text);display:flex;flex-direction:column;padding:24px 20px;gap:18px;position:relative">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--surface);border:1px solid var(--line)">🐻</div>
+              <div><div style="font-size:16px;font-weight:700">Bob</div><div style="font-size:12px;color:var(--text-muted)">Joueur</div></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <x-import component-from-global-scope="OlympiadeDeLAdresseDesignSystem_c81a89.BalancePill" amount="100" hint-size="110px,32px"></x-import>
+              <div style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;background:var(--gold);color:#181205;box-shadow:0 0 0 6px var(--gold-wash)">?</div>
+            </div>
+          </div>
+          <div style="position:absolute;top:84px;right:14px;width:260px;background:var(--surface);border:1px solid var(--gold-line);border-radius:var(--radius-md);box-shadow:var(--shadow-float);padding:14px 16px;display:flex;flex-direction:column;gap:10px;z-index:2">
+            <div style="position:absolute;top:-7px;right:20px;width:12px;height:12px;background:var(--surface);border-left:1px solid var(--gold-line);border-top:1px solid var(--gold-line);transform:rotate(45deg)"></div>
+            <div style="font-size:15px;font-weight:800">Première fois ici ?</div>
+            <div style="font-size:13px;color:var(--text-muted);line-height:1.45">L'essentiel de la partie en 30 secondes. Tu pourras le revoir ici quand tu veux.</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end">
+              <button style="min-height:40px;padding:0 14px;border-radius:var(--radius-pill);background:none;border:1px solid var(--line);color:var(--text-muted);font-size:13px;font-weight:600;font-family:var(--font-body);cursor:pointer">Plus tard</button>
+              <button style="min-height:40px;padding:0 16px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:13px;font-weight:800;font-family:var(--font-body);cursor:pointer">Voir</button>
+            </div>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:10px;margin-top:150px;opacity:.6">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)">Programme</div>
+            <div style="display:flex;justify-content:space-between;font-size:14.5px"><span>🎯 Samedi — duels</span><span style="color:var(--text-muted)">5 tours</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:14.5px"><span>👥 Dimanche — équipes</span><span style="color:var(--text-muted)">draft + matchs</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Modal 1 / 3 — deux économies</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Joueur · Essentiel 1" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:rgba(5,6,10,.72);color:var(--text);display:flex;flex-direction:column;justify-content:flex-end">
+          <div style="background:var(--bg);border-radius:var(--radius-lg) var(--radius-lg) 0 0;border-top:1px solid var(--line);padding:18px 22px 24px;display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="display:flex;gap:6px"><span style="width:22px;height:5px;border-radius:3px;background:var(--gold)"></span><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span></div>
+              <span style="font-size:13px;font-weight:600;color:var(--text-muted)">Passer</span>
+            </div>
+            <div style="font-family:var(--font-display);font-size:30px;line-height:1.05;text-transform:uppercase">Deux économies,<br>jamais mélangées</div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:14px 16px;display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--ink-terrain)"></span><span style="font-size:15px;font-weight:800">🎯 Les points</span></div>
+                <div style="font-size:13.5px;color:var(--text-muted);line-height:1.45">Tu les gagnes en jouant tes duels. Ils font ton classement.</div>
+              </div>
+              <div style="background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:14px 16px;display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--ink-jeton)"></span><span style="font-size:15px;font-weight:800">🎲 Les jetons</span></div>
+                <div class="tnum" style="font-size:13.5px;color:var(--text-muted);line-height:1.45">Tu en as 100. Tu les mises sur les duels des autres. Ils font ta cagnotte.</div>
+              </div>
+            </div>
+            <div style="font-size:13px;color:var(--text-faint)">Le terrain remplit la cagnotte. La cagnotte ne remplit jamais le terrain.</div>
+            <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer">Suivant</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Modal 2 / 3 — comment on parie</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Joueur · Essentiel 2" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:rgba(5,6,10,.72);color:var(--text);display:flex;flex-direction:column;justify-content:flex-end">
+          <div style="background:var(--bg);border-radius:var(--radius-lg) var(--radius-lg) 0 0;border-top:1px solid var(--line);padding:18px 22px 24px;display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="display:flex;gap:6px"><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span><span style="width:22px;height:5px;border-radius:3px;background:var(--gold)"></span><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span></div>
+              <span style="font-size:13px;font-weight:600;color:var(--text-muted)">Passer</span>
+            </div>
+            <div style="font-family:var(--font-display);font-size:30px;line-height:1.05;text-transform:uppercase">Ce sont les mises<br>qui font les cotes</div>
+            <div style="display:flex;gap:10px">
+              <div style="flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;display:flex;flex-direction:column;gap:4px">
+                <span style="font-size:14px;font-weight:700">Alice</span>
+                <span class="tnum" style="font-family:var(--font-display);font-size:28px;line-height:1;color:var(--market-down)">1,54 ↓</span>
+                <span class="tnum" style="font-size:11.5px;color:var(--text-muted)">78 % des jetons</span>
+              </div>
+              <div style="flex:1;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px;display:flex;flex-direction:column;gap:4px">
+                <span style="font-size:14px;font-weight:700">Bob</span>
+                <span class="tnum" style="font-family:var(--font-display);font-size:28px;line-height:1;color:var(--market-up)">2,86 ↑</span>
+                <span class="tnum" style="font-size:11.5px;color:var(--text-muted)">22 % des jetons</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.45">
+              <div style="display:flex;gap:10px"><span class="tnum" style="font-weight:800;color:var(--gold);width:16px">1</span><span>Plus il y a de jetons sur un camp, plus sa cote baisse.</span></div>
+              <div style="display:flex;gap:10px"><span class="tnum" style="font-weight:800;color:var(--gold);width:16px">2</span><span>Ta mise est réglée à la cote de <b>fermeture</b> du marché, pas à celle du moment.</span></div>
+              <div style="display:flex;gap:10px"><span class="tnum" style="font-weight:800;color:var(--gold);width:16px">3</span><span>20 % de ta cagnotte max par duel. Jamais sur ton propre duel.</span></div>
+            </div>
+            <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer">Suivant</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;flex:none">
+        <div style="font-size:12px;color:#8d95a9">Modal 3 / 3 — le week-end &amp; les titres</div>
+        <div data-theme="{{ themeAttr }}" data-screen-label="Joueur · Essentiel 3" style="width:390px;height:844px;flex:none;overflow:hidden;border-radius:24px;outline:1px solid #272e3c;background:rgba(5,6,10,.72);color:var(--text);display:flex;flex-direction:column;justify-content:flex-end">
+          <div style="background:var(--bg);border-radius:var(--radius-lg) var(--radius-lg) 0 0;border-top:1px solid var(--line);padding:18px 22px 24px;display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="display:flex;gap:6px"><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span><span style="width:8px;height:5px;border-radius:3px;background:var(--line-strong)"></span><span style="width:22px;height:5px;border-radius:3px;background:var(--gold)"></span></div>
+              <span style="font-size:13px;font-weight:600;color:var(--text-muted)">‹ Retour</span>
+            </div>
+            <div style="font-family:var(--font-display);font-size:30px;line-height:1.05;text-transform:uppercase">Le week-end,<br>cinq titres</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 14px;font-size:14px"><span>🎯 Samedi</span><span style="color:var(--text-muted)">5 tours de duels</span></div>
+              <div style="display:flex;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 14px;font-size:14px"><span>👥 Dimanche</span><span style="color:var(--text-muted)">draft + matchs d'équipe</span></div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <span style="background:var(--surface-2);border-radius:var(--radius-pill);padding:6px 12px;font-size:12.5px;white-space:nowrap">🎯 Champion des duels</span>
+              <span style="background:var(--surface-2);border-radius:var(--radius-pill);padding:6px 12px;font-size:12.5px;white-space:nowrap">👥 Équipe championne</span>
+              <span style="background:var(--surface-2);border-radius:var(--radius-pill);padding:6px 12px;font-size:12.5px;white-space:nowrap">🎲 Meilleur parieur</span>
+              <span style="background:var(--surface-2);border-radius:var(--radius-pill);padding:6px 12px;font-size:12.5px;white-space:nowrap">🎨 Meilleur créateur</span>
+              <span style="background:var(--gold-wash);border:1px solid var(--gold-line);border-radius:var(--radius-pill);padding:6px 12px;font-size:12.5px;font-weight:700;white-space:nowrap">🏆 Champion absolu</span>
+            </div>
+            <div style="font-size:13px;color:var(--text-muted);line-height:1.45">Quand ton duel est annoncé, ton écran te le dit. Un doute ? Le commissaire tranche.</div>
+            <button style="min-height:52px;border:none;border-radius:var(--radius-pill);background:var(--gold);color:#181205;font-size:16px;font-weight:800;font-family:var(--font-body);cursor:pointer">C'est parti</button>
+            <div style="text-align:center;font-size:12.5px;color:var(--text-faint)">📖 <a href="#joueur">Lire le règlement complet</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ MARCHÉ D'UN DUEL + TICKET ============ -->
   <div style="display:flex;flex-direction:column;gap:16px">
     <div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#5b6478">Marché d'un duel + ticket de pari (UX signature)</div>
