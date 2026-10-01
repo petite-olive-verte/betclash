@@ -7,7 +7,7 @@
 | Coupé | Remplacé par | Reviendra quand |
 |---|---|---|
 | Système de modules (`ModuleInterface`, `ModuleConfig`, tags, JSON Schema, composition d'onglets) | **Un fichier `config/betclash.yaml`** avec les paramètres de l'édition ; tous les « modules » sont actifs. Le code garde les **namespaces** `src/Module/*` et les **évènements de domaine** : c'est gratuit et ça évite de tout réécrire plus tard. | On organise un second évènement |
-| ~~Comptes utilisateurs~~ **rouvert pour l'organisateur (#169, ADR-038)** | L'organisateur a un compte, par lien magique. Les joueurs n'ont **que** la session anonyme ; `/me` et le rattachement d'un participant à un compte attendent toujours. | Édition 3 pour les joueurs |
+| ~~Comptes utilisateurs~~ **rouvert pour l'organisateur (#169, ADR-038), puis pour garder l'historique d'un joueur (#194, ADR-046)** | L'organisateur a un compte, par lien magique. Le joueur joue avec sa session anonyme, et peut rattacher sa partie à un compte depuis ses paramètres ; la page « mes parties » d'un joueur attend toujours. | Édition 3 pour « mes parties » |
 | ~~Reconnexion par code de reprise~~ **rouvert (#192, ADR-044)** | Le code à 4 chiffres revient à côté du lien du commissaire (URL signée, valable 10 min, en QR), qui reste le recours. | fait |
 | Configuration en UI, assistant de création, check-list | Fixtures + commande `seed`. L'évènement est créé par le code. | v1 |
 | ~~Draft en direct sur les téléphones~~ **rouvert (#193, ADR-045)** | Pendant la phase de draft, chaque capitaine choisit depuis son téléphone, en serpent ; le commissaire garde l'affectation manuelle sur le desk. | fait |

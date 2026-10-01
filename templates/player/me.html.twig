@@ -111,6 +111,12 @@
             </div>
         </section>
 
+        {# Le bouton du bas de l'artboard (#194) : il mène aux paramètres, là
+           où l'adresse se donne. Plus rien une fois l'historique gardé. #}
+        {% if not account %}
+            <a class="button button--quiet push" href="{{ path('player_settings', {code: event.joinCode}) }}#settings-history">Garder mon historique</a>
+        {% endif %}
+
         {{ include('player/_nav.html.twig', {tab: 'me'}) }}
     </main>
 {% endblock %}

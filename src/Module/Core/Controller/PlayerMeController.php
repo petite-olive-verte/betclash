@@ -94,6 +94,7 @@ final class PlayerMeController extends AbstractController
             // Sous le pseudo : l'équipe, dès le draft, et le jeu apporté.
             'team' => $this->teamOf($event, $me),
             'game' => $this->catalogue->broughtBy($me)?->name,
+            'account' => null !== $me->getAccount(),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
     }

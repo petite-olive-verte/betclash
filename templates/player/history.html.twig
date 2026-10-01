@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Garder mon historique — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Le lien reçu par e-mail (#194). Le `GET` dit ce qu'on rattache, le
+       `POST` le fait : un client de messagerie qui précharge le lien ne
+       rattache rien. #}
+    <main class="screen">
+        <header class="header">
+            <p class="header__brand">{{ event.name }}</p>
+            <h1 class="header__title">Garder mon historique</h1>
+        </header>
+
+        {% if state == 'expired' %}
+            <div class="card">
+                <p class="card__title">Ce lien n'est plus valable.</p>
+                <p class="card__text">Il a expiré, ou il a été recopié de travers. Redemande-le depuis « Paramètres », sur ton téléphone.</p>
+            </div>
+        {% elseif state == 'done' %}
+            <div class="card" id="history-done">
+                <p class="card__title">C'est gardé.</p>
+                <p class="card__text">La partie de {{ participant.nickname }} est rattachée à {{ email }} : ses duels, ses paris et ses titres restent.</p>
+            </div>
+            <a class="button button--quiet" href="{{ path('player', {code: event.joinCode}) }}">Revenir à la partie</a>
+        {% else %}
+            <form class="card" method="post" action="{{ app.request.requestUri }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('history') }}">
+                <p class="card__title">Rattacher la partie de {{ participant.nickname }} à {{ email }} ?</p>
+                <p class="card__text">Tes duels, tes paris et tes titres seront gardés sous cette adresse. Le compte ne donne aucun droit dans la partie.</p>
+                {% if error|default(null) %}<p class="field__error">{{ error }}</p>{% endif %}
+                <button class="button" type="submit">Garder mon historique</button>
+            </form>
+        {% endif %}
+    </main>
+{% endblock %}
