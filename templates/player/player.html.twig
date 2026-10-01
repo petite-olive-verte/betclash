@@ -48,6 +48,14 @@
             <p class="slip__error" role="alert">{{ message }}</p>
         {% endfor %}
 
+        {% if draft %}
+            {% set mineToPick = draft.isFor(identity.participantId.toRfc4122) %}
+            <a class="draft-call{{ mineToPick ? ' draft-call--mine' }}" href="{{ path('player_draft', {code: event.joinCode}) }}">
+                <span class="draft-call__title">{{ mineToPick ? 'Draft : c\'est à toi' : 'Le draft est ouvert' }}</span>
+                <span class="draft-call__meta tnum">{{ mineToPick ? 'Choisis ton joueur' : draft.teamName ~ ' choisit' }} · choix {{ draft.pick }} / {{ draft.picks }}</span>
+            </a>
+        {% endif %}
+
         {{ include('player/_team-match.html.twig') }}
         {{ include('player/_duel.html.twig') }}
 

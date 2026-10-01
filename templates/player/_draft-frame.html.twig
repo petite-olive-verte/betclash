@@ -1,0 +1,54 @@
+{# Le draft, rendu pour celui qui regarde (#193) : « C'est à toi » pour le
+   capitaine dont c'est le tour, « Équipe X choisit » pour les autres. Un
+   toucher sur un joueur libre mène à la confirmation, dans le même cadre. #}
+{# `data-src` et non `src` : un cadre qui porte `src` se recharge dès qu'il
+   apparaît, alors qu'il arrive ici déjà rempli. Le signal pose la source
+   quand il faut recharger. #}
+<turbo-frame id="draft" data-src="{{ path('player_draft_frame', {code: event.joinCode}) }}" class="draft">
+    {% if turn is null %}
+        <div class="card">
+            <p class="card__title">Pas de draft en cours.</p>
+            <p class="card__text">Le draft s'ouvre le samedi soir, une fois les capitaines nommés. Les équipes formées sont sur le mur.</p>
+        </div>
+    {% else %}
+        <div class="draft__banner{{ mine ? ' draft__banner--mine' }}">
+            <p class="draft__call">{{ mine ? 'C\'est à toi' : turn.teamName ~ ' choisit' }}</p>
+            <p class="draft__meta tnum">Choix {{ turn.pick }} / {{ turn.picks }}{% if mine %} · {{ turn.teamName }}{% endif %}</p>
+        </div>
+
+        {% if error|default(null) %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+
+        {% if mine and confirming|default(null) %}
+            <form class="card draft__confirm" method="post" action="{{ path('player_draft_pick', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('draft') }}">
+                <input type="hidden" name="player" value="{{ confirming.id }}">
+                <p class="card__title">Prendre {{ confirming.nickname }} dans {{ turn.teamName }} ?</p>
+                <button class="button" type="submit">Confirmer {{ confirming.nickname }}</button>
+                <a class="button button--quiet" href="{{ path('player_draft_frame', {code: event.joinCode}) }}">Choisir quelqu'un d'autre</a>
+            </form>
+        {% endif %}
+
+        <h2 class="card__eyebrow">Joueurs libres — par classement</h2>
+        <ol class="draft__free">
+            {% for entry in free %}
+                {% set player = entry.player %}
+                <li>
+                    {% if mine %}
+                        <a class="draft__player" href="{{ path('player_draft_confirm', {code: event.joinCode, playerId: player.id}) }}">
+                    {% else %}
+                        <span class="draft__player">
+                    {% endif %}
+                        <span class="draft__rank tnum">{{ entry.rank ?? '—' }}</span>
+                        <span class="draft__avatar">{{ avatar_glyph(player.avatar) }}</span>
+                        <span class="draft__name">{{ player.nickname }}</span>
+                        {% if entry.points is not null %}<span class="draft__points tnum">{{ entry.points }} pts</span>{% endif %}
+                    {% if mine %}</a>{% else %}</span>{% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+
+        {% if mine %}
+            <p class="card__note">Un tap pour choisir — confirmation avant validation.</p>
+        {% endif %}
+    {% endif %}
+</turbo-frame>

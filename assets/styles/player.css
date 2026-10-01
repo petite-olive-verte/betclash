@@ -1191,3 +1191,27 @@ button.settings__action{padding:var(--sp-2) 0; background:none; border:none; fon
 .moment__title{font-family:var(--font-display); font-size:var(--display-sm); letter-spacing:.04em; text-transform:uppercase}
 .moment__note{max-width:280px; font-size:var(--text-base); line-height:1.5; color:rgba(255,255,255,.8)}
 .moment__done{width:auto; margin-top:var(--sp-3); padding:0 var(--sp-7)}
+
+/* ---- Le draft des capitaines (#193, artboard « Joueur · Draft capitaine ») ---- */
+.draft{display:flex; flex-direction:column; gap:var(--sp-4)}
+.draft__banner{padding:var(--sp-4); text-align:center; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
+.draft__banner p{margin:0}
+.draft__banner--mine{background:var(--gold-wash); border-color:var(--gold-line)}
+.draft__call{font-family:var(--font-display); font-size:var(--display-sm); line-height:var(--lh-tight); text-transform:uppercase}
+.draft__banner--mine .draft__call{color:var(--gold)}
+.draft__meta{font-size:var(--text-sm); color:var(--text-muted)}
+.draft__confirm{gap:var(--sp-3)}
+.draft__free{display:flex; flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.draft__player{display:flex; align-items:center; gap:var(--sp-3); min-height:56px; padding:var(--sp-3) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); color:inherit; text-decoration:none}
+a.draft__player:active{border-color:var(--gold)}
+.draft__rank{width:26px; font-family:var(--font-display); font-size:var(--text-md); color:var(--text-muted)}
+.draft__avatar{font-size:var(--text-md)}
+.draft__name{font-size:var(--text-sm); font-weight:700}
+.draft__points{margin-left:auto; font-size:var(--text-xs); color:var(--ink-terrain)}
+
+/* L'appel du draft sur l'écran de la partie. */
+.draft-call{display:flex; flex-direction:column; gap:2px; padding:var(--sp-3) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md); color:inherit; text-decoration:none}
+.draft-call--mine{background:var(--gold-wash); border-color:var(--gold-line)}
+.draft-call__title{font-size:var(--text-md); font-weight:800}
+.draft-call--mine .draft-call__title{color:var(--gold)}
+.draft-call__meta{font-size:var(--text-xs); color:var(--text-muted)}

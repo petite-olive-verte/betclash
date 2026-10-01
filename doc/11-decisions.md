@@ -595,6 +595,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** Cette décision **amende ADR-014** sans le supplanter : les deux chemins coexistent. Un participant entré avant la migration n'a pas de code ; « Afficher » lui en donne un. Un spectateur malveillant qui connaît un pseudo peut verrouiller sa reprise par code un quart d'heure en tapant cinq faux codes ; le lien du commissaire reste alors le recours, et c'est un abus qui se voit dans la salle.
 
+## ADR-045 — Le capitaine choisit ses joueurs depuis son téléphone, en serpent
+
+**Contexte.** doc/13 §1 faisait faire le draft à voix haute, le commissaire saisissant les équipes sur le desk. L'artboard « Joueur · Draft capitaine » donne la main au capitaine (#193).
+
+**Décision.**
+
+1. **Le commissaire nomme toujours les capitaines** sur le desk. Pendant la phase `draft`, chaque capitaine choisit à son tour depuis `/e/{code}/draft`, parmi les joueurs libres rangés par classement ; un toucher, une confirmation.
+2. **L'ordre est un serpent, le dernier capitaine d'abord** (`SnakeDraft`) : du rang de capitaine le plus élevé au plus bas, puis retour. Il ne se stocke pas : le nombre de joueurs déjà placés dit à quel choix on en est. Une équipe pleine passe son tour.
+3. **Le commissaire garde la main.** Son affectation manuelle reste ; un joueur qu'il place compte comme un choix.
+4. **Le téléphone recharge un cadre** (`turbo-frame#draft`) rendu pour celui qui regarde, sur un simple signal du canal `state`, envoyé seulement pendant la phase de draft. Un fragment public ne saurait ni à qui c'est le tour, ni signer un formulaire.
+
+**Conséquences.** Une affectation manuelle du commissaire peut déplacer le tour d'un capitaine : c'est voulu, l'ordre se relit sur les équipes réelles. Le mur ne dit pas encore « au tour de » ; il montre les équipes se former, comme avant.
+
 ---
 
 ## À trancher (décisions ouvertes)

@@ -10,7 +10,7 @@
 | ~~Comptes utilisateurs~~ **rouvert pour l'organisateur (#169, ADR-038)** | L'organisateur a un compte, par lien magique. Les joueurs n'ont **que** la session anonyme ; `/me` et le rattachement d'un participant à un compte attendent toujours. | Édition 3 pour les joueurs |
 | ~~Reconnexion par code de reprise~~ **rouvert (#192, ADR-044)** | Le code à 4 chiffres revient à côté du lien du commissaire (URL signée, valable 10 min, en QR), qui reste le recours. | fait |
 | Configuration en UI, assistant de création, check-list | Fixtures + commande `seed`. L'évènement est créé par le code. | v1 |
-| Draft en direct sur les téléphones | Le draft se fait **à voix haute** ; le commissaire saisit les équipes sur le desk. L'écran maître affiche les équipes qui se forment (Turbo Stream). | v1 |
+| ~~Draft en direct sur les téléphones~~ **rouvert (#193, ADR-045)** | Pendant la phase de draft, chaque capitaine choisit depuis son téléphone, en serpent ; le commissaire garde l'affectation manuelle sur le desk. | fait |
 | Paris annexes, boost, feed riche, stats parieur, face-à-face | Marché `winner` seulement. Le feed = les 5 dernières mises sur l'écran maître. | v1 |
 | Correction de score après règlement, pénalités en UI | Annulation d'un duel (remboursement + rejouer) et pénalité **par commande console** avec motif. Ça arrive une fois par week-end. | v1 |
 | Audit log complet, Deptrac, test d'architecture | `recorded_by` sur les manches, `created_by` sur le ledger, logs Monolog. PHPStan reste. | v1 |

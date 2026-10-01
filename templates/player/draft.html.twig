@@ -1,0 +1,18 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Draft — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Artboard « Joueur · Draft capitaine » (#193). Le contenu est un cadre
+       rendu pour celui qui regarde ; quand une équipe bouge, le signal
+       `draft-pulse` arrive par le canal `state` et le cadre se recharge. #}
+    <main class="screen screen--tabbed">
+        <div id="draft-pulse"></div>
+
+        {{ include('player/_draft-frame.html.twig') }}
+
+        {{ include('player/_nav.html.twig', {tab: 'duel'}) }}
+    </main>
+{% endblock %}
