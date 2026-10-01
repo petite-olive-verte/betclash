@@ -1,17 +1,8 @@
 {% extends 'organizer/setup/_layout.html.twig' %}
 
-{% block lede %}Qui saisit les scores, qui tranche les litiges. Un organisateur peut aussi jouer.{% endblock %}
+{% block lede %}Qui tient le desk avec toi : saisir les scores, trancher les litiges. Un organisateur peut aussi jouer.{% endblock %}
 
 {% block step %}
-    <div class="organizer-modes">
-        {% for role in roles %}
-            <div class="organizer-mode__body">
-                <span class="organizer-mode__title">{{ icon(role.icon) }} {{ role.label }}</span>
-                <span class="organizer-muted">{{ role.duty }}</span>
-            </div>
-        {% endfor %}
-    </div>
-
     <section class="organizer-panel organizer-team">
         <ul class="organizer-team__list" role="list">
             <li class="organizer-member">
@@ -25,31 +16,18 @@
                 <li class="organizer-member">
                     <span class="organizer-bar__initial" aria-hidden="true">{{ member.email.value|first|upper }}</span>
                     <span class="organizer-member__who"><strong>{{ member.email }}</strong></span>
-                    <label>
-                        <span class="visually-hidden">Rôle de {{ member.email }}</span>
-                        <select class="field__input organizer-member__role" name="members[{{ member.id.toRfc4122 }}][role]">
-                            {% for role in roles %}<option value="{{ role.value }}"{{ role == member.role ? ' selected' }}>{{ role.label }}</option>{% endfor %}
-                        </select>
-                    </label>
+                    {# Un seul rôle à l'écran : les deux donnent le desk entier
+                       (ADR-042), et le greffier reviendra avec ses droits. #}
+                    <span class="organizer-chip">Commissaire</span>
                     <span class="organizer-member__state{{ member.accepted ? ' organizer-member__state--accepted' }}">{{ member.accepted ? 'Invitation acceptée' : 'En attente' }}</span>
                     <button class="organizer-icon-button organizer-icon-button--danger" type="submit" name="action" value="staff:revoke:{{ member.id.toRfc4122 }}">{{ icon('remove', 14) }}<span>Retirer</span><span class="visually-hidden"> {{ member.email }}</span></button>
                 </li>
             {% endfor %}
         </ul>
-        {% if members is not empty %}
-            <button class="button button--quiet organizer-inline" type="submit" name="action" value="staff:save">{{ icon('check') }}Enregistrer</button>
-        {% endif %}
-
         <div class="organizer-invite">
             <label class="field">
                 <span class="field__label">Adresse e-mail</span>
                 <input class="field__input" type="email" name="invite[email]" value="{{ invite.email }}" placeholder="adresse e-mail">
-            </label>
-            <label class="field">
-                <span class="field__label">Rôle</span>
-                <select class="field__input" name="invite[role]">
-                    {% for role in roles %}<option value="{{ role.value }}"{{ (invite.role ?: 'scorekeeper') == role.value ? ' selected' }}>{{ role.label }}</option>{% endfor %}
-                </select>
             </label>
             <button class="button organizer-inline" type="submit" name="action" value="staff:invite">{{ icon('mail') }}Inviter</button>
         </div>

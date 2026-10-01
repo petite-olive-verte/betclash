@@ -222,7 +222,7 @@ final class SetupController extends AbstractController
                 throw new InvalidSetup($refused->getMessage());
             }
 
-            $role = StaffRole::tryFrom(\is_string($invite['role'] ?? null) ? $invite['role'] : '') ?? StaffRole::Scorekeeper;
+            $role = StaffRole::tryFrom(\is_string($invite['role'] ?? null) ? $invite['role'] : '') ?? StaffRole::Commissioner;
             $this->team->invite($event, $this->organizer(), $email, $role, $ip);
         } elseif (1 === \preg_match('/^staff:revoke:(.+)$/', $gesture, $match) && Uuid::isValid($match[1])) {
             $this->team->revoke($event, Uuid::fromString($match[1]));
@@ -330,7 +330,6 @@ final class SetupController extends AbstractController
             $invite = \is_array($submitted['invite'] ?? null) ? $submitted['invite'] : [];
             $context += [
                 'members' => $this->team->of($event),
-                'roles' => StaffRole::cases(),
                 'invite' => ['email' => \is_string($invite['email'] ?? null) ? $invite['email'] : '', 'role' => \is_string($invite['role'] ?? null) ? $invite['role'] : ''],
             ];
         }

@@ -403,7 +403,7 @@ class Duel
     public function checkIn(Participant $player): void
     {
         if (DuelStatus::Announced !== $this->status) {
-            throw new InvalidDuel('Le duel a déjà commencé : le greffier sait que tu es là.');
+            throw new InvalidDuel('Le duel a déjà commencé : le commissaire sait que tu es là.');
         }
 
         if ($this->participantA->getId()->equals($player->getId())) {

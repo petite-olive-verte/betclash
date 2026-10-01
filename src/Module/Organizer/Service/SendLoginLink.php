@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\StaffMember;
 use App\Module\Core\Security\OrganizerProvider;
 use App\Module\Organizer\Domain\EventDates;
@@ -84,12 +85,16 @@ final readonly class SendLoginLink
 
         $link = $this->links->createLoginLink($this->organizers->loadUserByIdentifier($email->value));
         $event = $member->getEvent();
+        // Toujours « Tu es commissaire » : le greffier est sorti de l'interface
+        // tant que ses droits ne sont pas séparés (#215). Le gabarit garde sa
+        // variante pour quand il reviendra (#211).
+        $role = StaffRole::Commissioner;
 
         $this->mailer->send(
             (new TemplatedEmail())
                 ->from(Address::create($this->from))
                 ->to($email->value)
-                ->subject(\sprintf('%s te propose d\'être %s de « %s »', $member->getInvitedBy()?->getEmail()->value ?? 'L\'organisateur', \mb_strtolower($member->getRole()->label()), $event->getName()))
+                ->subject(\sprintf('%s te propose d\'être %s de « %s »', $member->getInvitedBy()?->getEmail()->value ?? 'L\'organisateur', \mb_strtolower($role->label()), $event->getName()))
                 ->htmlTemplate('email/invitation.html.twig')
                 ->textTemplate('email/invitation.txt.twig')
                 ->context([
@@ -98,9 +103,9 @@ final readonly class SendLoginLink
                     'event' => $event->getName(),
                     'edition' => $event->getEdition(),
                     'dates' => EventDates::describe($event->getStartsAt(), $event->getEndsAt(), $event->getTimezone()),
-                    'role' => $member->getRole()->label(),
-                    'role_key' => $member->getRole()->value,
-                    'duty' => $member->getRole()->duty(),
+                    'role' => $role->label(),
+                    'role_key' => $role->value,
+                    'duty' => $role->duty(),
                     'inviter' => $member->getInvitedBy()?->getEmail()->value,
                 ]),
         );

@@ -58,7 +58,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox("Inviter envoie à l'adresse un e-mail qui porte son lien, et la ligne attend")]
     public function testInvitingSendsTheAddressAnEmailWithItsLinkAndTheRowWaits(): void
     {
-        $this->invites('Karim@Exemple.fr', 'scorekeeper');
+        $this->invites('Karim@Exemple.fr');
 
         self::assertEmailCount(1);
         $email = self::getMailerMessage();
@@ -73,45 +73,50 @@ final class OrganizerStaffTest extends WebTestCase
         self::assertStringContainsString('En attente', $row->text());
     }
 
-    #[TestDox("L'invitation reprend la maquette : qui invite, « Tu es greffier », ses trois gestes, « Accepter » et le lien en clair")]
+    #[TestDox("L'invitation reprend la maquette : qui invite, « Tu es commissaire », ce qu'il pilote, « Accepter » et le lien en clair")]
     public function testTheInvitationEmailFollowsTheMockup(): void
     {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
+        $this->invites('karim@exemple.fr');
 
         $email = self::getMailerMessage();
         \assert($email instanceof Email);
-        self::assertSame('camille@exemple.fr te propose d\'être greffier de « Olympiade de Camille »', $email->getSubject());
+        self::assertSame('camille@exemple.fr te propose d\'être commissaire de « Olympiade de Camille »', $email->getSubject());
         $link = $this->linkIn($email);
         $html = new Crawler((string) $email->getHtmlBody());
 
-        self::assertSame('Tu es greffier', $html->filter('title')->text());
+        self::assertSame('Tu es commissaire', $html->filter('title')->text());
         self::assertStringContainsString('Olympiade de Camille', $html->text());
         self::assertStringContainsString('camille@exemple.fr t\'a ajouté à l\'organisation', $html->text());
-        self::assertStringContainsString('Un tap par manche gagnée.', $html->text());
+        self::assertStringContainsString('Tu tranches les litiges', $html->text());
         self::assertSame($link, $html->selectLink('Accepter')->attr('href'));
         self::assertSame($link, $html->selectLink($link)->attr('href'));
         self::assertStringContainsString($link, (string) $email->getTextBody());
     }
 
-    #[TestDox("Le commissaire reçoit la variante de la maquette : « Tu es commissaire », et ce qu'il pilote")]
-    public function testTheCommissionerGetsHisOwnInvitation(): void
+    #[TestDox("Le gabarit garde la variante greffier de la maquette, pour quand le rôle reviendra (#215)")]
+    public function testTheTemplateKeepsTheScorekeeperVariant(): void
     {
-        $this->invites('karim@exemple.fr', 'commissioner');
+        $html = new Crawler(self::getContainer()->get('twig')->render('email/invitation.html.twig', [
+            'url' => 'https://betclash.app/connexion/verifier?user=karim',
+            'minutes' => 15,
+            'event' => 'Olympiade de Camille',
+            'edition' => '',
+            'dates' => '10 & 11 octobre 2026',
+            'role' => 'Greffier',
+            'role_key' => 'scorekeeper',
+            'duty' => '',
+            'inviter' => 'camille@exemple.fr',
+        ]));
 
-        $email = self::getMailerMessage();
-        \assert($email instanceof Email);
-        self::assertStringContainsString('te propose d\'être commissaire', (string) $email->getSubject());
-        $html = new Crawler((string) $email->getHtmlBody());
-
-        self::assertSame('Tu es commissaire', $html->filter('title')->text());
-        self::assertStringContainsString('Tu tranches les litiges', $html->text());
-        self::assertStringNotContainsString('Un tap par manche gagnée.', $html->text());
+        self::assertSame('Tu es greffier', $html->filter('title')->text());
+        self::assertStringContainsString('Un tap par manche gagnée.', $html->text());
+        self::assertStringNotContainsString('Tu tranches les litiges', $html->text());
     }
 
     #[TestDox("Suivre le lien de l'invitation connecte, l'accepte, et la partie apparaît chez l'invité")]
     public function testFollowingTheInvitationLinkLogsInAcceptsItAndTheGameShowsUp(): void
     {
-        $this->invites('karim@exemple.fr', 'commissioner');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
 
         $this->client->request('GET', '/deconnexion');
@@ -153,7 +158,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox('Un membre invité qui a accepté prend le desk ; retiré, il le perd')]
     public function testAnAcceptedMemberTakesTheDeskAndLosesItOnceRevoked(): void
     {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
         $this->client->request('GET', '/deconnexion');
         $this->client->request('GET', $link);
@@ -208,7 +213,7 @@ final class OrganizerStaffTest extends WebTestCase
     #[TestDox("Une invitation retirée n'ouvre plus rien")]
     public function testARevokedInvitationOpensNothingAnymore(): void
     {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
+        $this->invites('karim@exemple.fr');
         $link = $this->linkIn(self::getMailerMessage());
         $this->client->followRedirect();
         $this->client->submitForm('Retirer karim@exemple.fr');
@@ -222,29 +227,16 @@ final class OrganizerStaffTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
     }
 
-    #[TestDox('Le rôle d\'un membre se change')]
-    public function testAMembersRoleChanges(): void
-    {
-        $this->invites('karim@exemple.fr', 'scorekeeper');
-        $this->client->followRedirect();
-
-        $select = (string) $this->client->getCrawler()->filter('select[name^="members["]')->attr('name');
-        $this->client->submitForm('Enregistrer', [$select => 'commissioner']);
-        $this->client->followRedirect();
-
-        self::assertSelectorExists('select[name="'.$select.'"] option[value="commissioner"][selected]');
-    }
-
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/evenements/'.$this->code().'/desk');
         $this->client->submitForm('Prendre le desk');
     }
 
-    private function invites(string $address, string $role): void
+    private function invites(string $address): void
     {
         $this->client->request('GET', '/evenements/'.$this->code().'/assistant/organisation');
-        $this->client->submitForm('Inviter', ['invite[email]' => $address, 'invite[role]' => $role]);
+        $this->client->submitForm('Inviter', ['invite[email]' => $address]);
     }
 
     private function joins(string $nickname): void
