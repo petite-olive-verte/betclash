@@ -16,10 +16,12 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * Une personne dans un évènement : pseudo, avatar, rôle. Elle porte les points
- * et les jetons. Pas de compte en MVP — la session anonyme suffit.
+ * et les jetons. La session anonyme suffit pour jouer ; un compte ne sert qu'à
+ * garder son historique (#194).
  */
 #[ORM\Entity(repositoryClass: ParticipantRepository::class)]
 #[ORM\Table(name: 'core_participant')]
+#[ORM\Index(name: 'idx_core_participant_user', columns: ['user_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_core_participant_nickname', columns: ['event_id', 'nickname'])]
 #[ORM\UniqueConstraint(name: 'uniq_core_participant_nickname_key', columns: ['event_id', 'nickname_key'])]
 class Participant
@@ -73,6 +75,15 @@ class Participant
      */
     #[ORM\Column(name: 'recovery_code_hash', length: 72, nullable: true)]
     private ?string $recoveryCodeHash = null;
+
+    /**
+     * Le compte auquel le joueur a rattaché sa partie (« Garder mon
+     * historique », #194, ADR-046). Il ne donne aucun droit dans la partie :
+     * ni desk, ni reprise de session. Il garde.
+     */
+    #[ORM\ManyToOne(targetEntity: User::class)]
+    #[ORM\JoinColumn(name: 'user_id', nullable: true, onDelete: 'SET NULL')]
+    private ?User $account = null;
 
     public function __construct(
         Event $event,
@@ -190,6 +201,17 @@ class Participant
         $this->recoveryNonce = null;
 
         return true;
+    }
+
+    public function getAccount(): ?User
+    {
+        return $this->account;
+    }
+
+    /** Rattacher sa partie à un compte (#194). Un autre compte la reprend. */
+    public function keepWith(User $account): void
+    {
+        $this->account = $account;
     }
 
     /**

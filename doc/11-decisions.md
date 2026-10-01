@@ -608,6 +608,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** Une affectation manuelle du commissaire peut déplacer le tour d'un capitaine : c'est voulu, l'ordre se relit sur les équipes réelles. Le mur ne dit pas encore « au tour de » ; il montre les équipes se former, comme avant.
 
+## ADR-046 — Le joueur peut rattacher sa partie à un compte, sans en tirer de droit
+
+**Contexte.** doc/13 §1 laissait les joueurs à la session anonyme jusqu'à l'édition 3. Les artboards « Joueur · Moi » et « Joueur · Paramètres » proposent « Garder mon historique » (#194).
+
+**Décision.**
+
+1. **Une adresse, un lien signé par e-mail** (`KeepHistory`, `UriSigner`, valable un jour, cinq demandes par adresse et par quart d'heure). Le lien n'est pas celui de l'organisateur : il ne connecte personne, il rattache.
+2. **Le lien se confirme d'un `POST`** : le `GET` dit ce qu'on rattache, et un client de messagerie qui précharge les liens ne rattache rien.
+3. **Le compte est celui de l'adresse**, créé au besoin (`core_user`) : la même adresse sur deux éditions, c'est le même compte. `core_participant.user_id` le porte, et un compte supprimé laisse le participant intact.
+4. **Le compte ne donne aucun droit dans la partie** : ni desk, ni reprise de session. La reprise passe par le code (ADR-044) ou le lien du commissaire (ADR-014).
+
+**Conséquences.** Le compte d'un joueur est un `User` comme celui d'un organisateur : il peut se connecter à `/evenements`, où il ne trouve aucune partie à lui. La page « mes parties » d'un joueur n'existe pas encore ; on garde aujourd'hui, on montrera plus tard.
+
 ---
 
 ## À trancher (décisions ouvertes)

@@ -68,6 +68,18 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | **MVP-24** (#25) — les cinq titres | Maître · Cérémonie, révélation · Cérémonie, attente · Cérémonie, champion absolu |
 | **#139** — clair le jour, sombre la nuit | Joueur · Paramètres, pour le seul contrôle « Thème ». **Le mur clair n'a pas d'artboard** : `Écran Maître.dc.html` ne dessine que le sombre, et la palette claire du registre « moment » a été proposée dans le code faute de maquette — à relire et à ré-exporter |
 | **#169** — connexion de l'organisateur | Orga · Connexion · Lien envoyé |
+| **#184** — lobby et « ton duel » repris | Joueur · Lobby · Ton duel annoncé · Ton duel en cours · Ton duel terminé |
+| **#185** — « Je suis là » | Joueur · Ton duel annoncé (le bouton du bas) — Desk · Liste greffier |
+| **#162** — le marché repris | Joueur · Marché ouvert · Ticket déplié · Ticket erreur · Marché fermé · Marché réglé · Marché, mon duel |
+| **#186** — le moment « +26 » | Joueur · Moment +26 |
+| **#187** — « Moi » en deux blocs | Joueur · Moi |
+| **#188** — Paramètres | Joueur · Paramètres |
+| **#189** — classements en onglets | Joueur · Classements |
+| **#190** — le vote au toucher | Joueur · Vote |
+| **#191** — l'onglet Jeux | Joueur · Jeux |
+| **#192** — le code de reprise | Joueur · Entrée, pseudo pris · Moment code de reprise · Paramètres (ligne « Code de reprise ») |
+| **#193** — le draft du capitaine | Joueur · Draft capitaine |
+| **#194** — garder mon historique | Joueur · Moi (bouton du bas) · Paramètres (« Mon historique ») |
 | **#170** — mes évènements | Orga · Mes évènements vide · Mes évènements |
 | **#172 à #175** — l'assistant et le tableau de bord | Orga · 1 Évènement · 2 Format · 3 Points et jetons · 4 Jeux · 5 Organisation · 6 Récap · Tableau de bord |
 

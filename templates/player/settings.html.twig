@@ -102,6 +102,49 @@
             </form>
         </section>
 
+        {# « Garder mon historique » (#194) : un compte par lien magique, qui
+           garde la partie. Il ne donne aucun droit dans la partie. #}
+        <section class="card" id="settings-history">
+            <h2 class="card__eyebrow">Mon historique</h2>
+            {% for message in app.flashes('history_error') %}<p class="slip__error" role="alert">{{ message }}</p>{% endfor %}
+            {% set sent = app.flashes('history_sent')|first %}
+            {% if me.account %}
+                {% set address = me.account.email.value %}
+                <p class="settings__row">
+                    <span class="settings__who">
+                        <span class="settings__label">Historique gardé</span>
+                        <span class="settings__hint">Rattaché à {{ address|first }}***@{{ address|split('@')|last }}</span>
+                    </span>
+                    {{ icon('check', 18) }}
+                </p>
+            {% elseif sent %}
+                <p class="settings__row">
+                    <span class="settings__who">
+                        <span class="settings__label">Regarde ta boîte</span>
+                        <span class="settings__hint">Un lien est parti à {{ sent }}. Il est valable un jour.</span>
+                    </span>
+                </p>
+            {% else %}
+                <details class="settings__edit">
+                    <summary class="settings__row">
+                        <span class="settings__who">
+                            <span class="settings__label">Garder mon historique</span>
+                            <span class="settings__hint">Crée un compte — duels, paris et titres conservés</span>
+                        </span>
+                        <span class="settings__action">Créer</span>
+                    </summary>
+                    <form class="settings__form" method="post" action="{{ path('player_history', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('settings') }}">
+                        <div class="field">
+                            <label class="field__label" for="history-email">Ton adresse e-mail</label>
+                            <input class="field__input" type="email" id="history-email" name="email" autocomplete="email" required>
+                        </div>
+                        <button class="button" type="submit">Recevoir le lien</button>
+                    </form>
+                </details>
+            {% endif %}
+        </section>
+
         <div class="settings__foot">
             {% if refused == 'leave' %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
             {# Quitter demande une confirmation : un `<details>` qui ne montre

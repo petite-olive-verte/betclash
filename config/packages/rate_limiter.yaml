@@ -22,6 +22,12 @@ framework:
             policy: 'sliding_window'
             limit: 5
             interval: '15 minutes'
+        # « Garder mon historique » (#194) : l'e-mail de rattachement, compté
+        # par adresse, comme le lien de l'organisateur.
+        historique:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '15 minutes'
         # Le lien magique de l'organisateur (#169) : une boîte qu'on bombarde
         # d'e-mails est un abus, même si chacun est légitime.
         organizer_login_link:
