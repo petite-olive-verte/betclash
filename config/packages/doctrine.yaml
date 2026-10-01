@@ -9,7 +9,11 @@ doctrine:
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
     orm:
-        auto_generate_proxy_classes: true
+        # Régénérés seulement s'ils manquent ou si l'entité a changé : à
+        # `true`, chaque requête les réécrit, et une requête concurrente tombe
+        # sur un fichier absent — des 500 dès que plusieurs téléphones jouent
+        # (#229).
+        auto_generate_proxy_classes: FILE_NOT_EXISTS_OR_CHANGED
         enable_lazy_ghost_objects: true
         report_fields_where_declared: true
         validate_xml_mapping: true
