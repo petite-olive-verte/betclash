@@ -110,6 +110,25 @@ final class PlayerSettingsController extends AbstractController
         });
     }
 
+    /**
+     * « Afficher » le code de reprise (#192). Il n'est gardé que haché : le
+     * montrer, c'est en tirer un nouveau, et l'ancien ne vaut plus.
+     */
+    #[Route('/e/{code}/settings/code', name: 'player_recovery_code', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function recoveryCode(string $code, Request $request): Response
+    {
+        return $this->onEvent($code, function (Event $event, Participant $me) use ($request): Response {
+            if (!$this->isCsrfTokenValid('settings', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, $me, $request, 'Le formulaire a expiré. Recommence.', 'profile');
+            }
+
+            $this->addFlash('settings_code', $me->drawRecoveryCode());
+            $this->entityManager->flush();
+
+            return $this->back($event);
+        });
+    }
+
     /** « Réduire les animations » : un interrupteur, qui rend la main au système quand on l'éteint. */
     #[Route('/e/{code}/settings/motion', name: 'player_motion', requirements: ['code' => self::CODE], methods: ['POST'])]
     public function motion(string $code, Request $request): Response

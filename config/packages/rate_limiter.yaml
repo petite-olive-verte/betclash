@@ -16,6 +16,12 @@ framework:
             policy: 'sliding_window'
             limit: 5
             interval: '15 minutes'
+        # Le code de reprise à 4 chiffres (#192, ADR-044), compté par pseudo :
+        # dix mille codes, cinq essais par quart d'heure.
+        code_de_reprise:
+            policy: 'sliding_window'
+            limit: 5
+            interval: '15 minutes'
         # Le lien magique de l'organisateur (#169) : une boîte qu'on bombarde
         # d'e-mails est un abus, même si chacun est légitime.
         organizer_login_link:

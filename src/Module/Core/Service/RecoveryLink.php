@@ -71,6 +71,17 @@ final readonly class RecoveryLink
             return null;
         }
 
+        return $this->reopen($participant, $userAgent);
+    }
+
+    /**
+     * Rend sa place au participant sur ce téléphone : les autres sessions
+     * sont révoquées, une neuve s'ouvre. C'est le geste commun au lien du
+     * commissaire et au code à 4 chiffres (#192). La session ouverte n'est
+     * pas staff.
+     */
+    public function reopen(Participant $participant, ?string $userAgent): string
+    {
         $token = SessionCookie::newToken();
 
         $this->entityManager->wrapInTransaction(function () use ($participant, $token, $userAgent): void {

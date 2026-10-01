@@ -7,6 +7,7 @@ namespace App\Module\Core\Entity;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Domain\ParticipantStatus;
+use App\Module\Core\Domain\RecoveryCode;
 use App\Module\Core\Repository\ParticipantRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -64,6 +65,14 @@ class Participant
      */
     #[ORM\Column(name: 'recovery_nonce', length: 32, nullable: true)]
     private ?string $recoveryNonce = null;
+
+    /**
+     * L'empreinte du code de reprise à 4 chiffres (#192, ADR-044). Vide pour
+     * un participant entré avant : « Afficher », dans ses paramètres, lui en
+     * tire un.
+     */
+    #[ORM\Column(name: 'recovery_code_hash', length: 72, nullable: true)]
+    private ?string $recoveryCodeHash = null;
 
     public function __construct(
         Event $event,
@@ -181,6 +190,24 @@ class Participant
         $this->recoveryNonce = null;
 
         return true;
+    }
+
+    /**
+     * Un code de reprise neuf (#192) : l'ancien ne vaut plus. Le code en clair
+     * n'est rendu qu'ici, pour être montré une fois.
+     */
+    public function drawRecoveryCode(): string
+    {
+        $code = RecoveryCode::draw();
+        $this->recoveryCodeHash = RecoveryCode::hash($code);
+
+        return $code;
+    }
+
+    /** Ce code tapé est-il le bon ? Faux tant qu'aucun code n'a été tiré. */
+    public function hasRecoveryCode(string $typed): bool
+    {
+        return null !== $this->recoveryCodeHash && RecoveryCode::matches($typed, $this->recoveryCodeHash);
     }
 
     /**
