@@ -62,7 +62,7 @@ final class ThemeTest extends WebTestCase
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
 
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         self::assertSame('light', $this->themeOfTheBody());
     }
@@ -73,7 +73,7 @@ final class ThemeTest extends WebTestCase
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 20:30:00');
 
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         self::assertSame('dark', $this->themeOfTheBody());
     }
@@ -95,7 +95,7 @@ final class ThemeTest extends WebTestCase
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
 
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         $switches = $this->switchesOfTheBody();
 
@@ -107,18 +107,18 @@ final class ThemeTest extends WebTestCase
         );
     }
 
-    #[TestDox('La page Moi propose les trois choix, et marque celui qui tient')]
+    #[TestDox('La page Paramètres propose les trois choix, et marque celui qui tient')]
     public function testTheMePageOffersTheThreeChoicesAndMarksTheOneThatHolds(): void
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
 
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
-        self::assertSelectorTextContains('#me-display', 'Clair');
-        self::assertSelectorTextContains('#me-display', 'Sombre');
-        self::assertSelectorTextContains('#me-display', "L'heure de la partie");
-        self::assertSelectorExists('#me-display [aria-pressed="true"]');
+        self::assertSelectorTextContains('#settings-display', 'Clair');
+        self::assertSelectorTextContains('#settings-display', 'Sombre');
+        self::assertSelectorTextContains('#settings-display', 'Auto');
+        self::assertSelectorExists('#settings-display [aria-pressed="true"]');
     }
 
     #[TestDox('Le joueur qui choisit sombre en plein jour obtient sombre')]
@@ -126,7 +126,7 @@ final class ThemeTest extends WebTestCase
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         $this->chooses('Sombre');
 
@@ -139,7 +139,7 @@ final class ThemeTest extends WebTestCase
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
         $this->chooses('Sombre');
 
         $this->opens('/e/'.$this->code.'/rankings');
@@ -152,10 +152,10 @@ final class ThemeTest extends WebTestCase
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
         $this->chooses('Sombre');
 
-        $this->chooses("L'heure de la partie");
+        $this->chooses('Auto');
 
         self::assertSame('light', $this->themeOfTheBody());
         self::assertNotSame([], $this->switchesOfTheBody());
@@ -166,7 +166,7 @@ final class ThemeTest extends WebTestCase
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 14:00:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         $this->client->submitForm('Sombre');
 
@@ -177,7 +177,7 @@ final class ThemeTest extends WebTestCase
         // pose l'attribut, dès le premier octet du rendu.
         self::assertTrue($posed->isHttpOnly());
         self::assertSame(Cookie::SAMESITE_LAX, $posed->getSameSite());
-        // Toutes les pages du téléphone, et non la seule page Moi.
+        // Toutes les pages du téléphone, et non la seule page Paramètres.
         self::assertSame('/', $posed->getPath());
         // Le joueur le retrouve le lendemain.
         self::assertGreaterThan(
@@ -186,7 +186,7 @@ final class ThemeTest extends WebTestCase
         );
 
         $this->client->followRedirect();
-        $this->client->submitForm("L'heure de la partie");
+        $this->client->submitForm('Auto');
 
         $cleared = $this->themeCookie();
 
@@ -195,12 +195,12 @@ final class ThemeTest extends WebTestCase
         self::assertLessThan((new \DateTimeImmutable())->getTimestamp(), $cleared->getExpiresTime());
     }
 
-    #[TestDox('Le desk suit le choix fait sur la page Moi, sans réglage à lui')]
+    #[TestDox('Le desk suit le choix fait sur la page Paramètres, sans réglage à lui')]
     public function testTheDeskFollowsTheChoiceMadeOnTheMePage(): void
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 20:30:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
         $this->chooses('Clair');
 
@@ -217,8 +217,8 @@ final class ThemeTest extends WebTestCase
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 20:30:00');
 
-        // Le greffier règle **son** téléphone en clair, depuis sa page Moi.
-        $this->opens('/e/'.$this->code.'/me');
+        // Le greffier règle **son** téléphone en clair, depuis ses paramètres.
+        $this->opens('/e/'.$this->code.'/settings');
         $this->chooses('Clair');
 
         // Puis il pose une vue au mur : c'est **sa** requête, avec son cookie,
@@ -248,12 +248,12 @@ final class ThemeTest extends WebTestCase
     public function testASettingWithoutATokenIsRejected(): void
     {
         $this->joins('Alice');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
-        $this->client->request('POST', '/e/'.$this->code.'/me/theme', ['theme' => 'dark']);
+        $this->client->request('POST', '/e/'.$this->code.'/settings/theme', ['theme' => 'dark']);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('#me-display', 'Le formulaire a expiré');
+        self::assertSelectorTextContains('#settings-display', 'Le formulaire a expiré');
     }
 
     #[TestDox("Le mur suit l'heure de la partie, et ne lit aucun cookie")]
@@ -261,7 +261,7 @@ final class ThemeTest extends WebTestCase
     {
         $this->joins('Alice');
         $this->atTheTimeOfTheEvent('2026-10-10 20:30:00');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
         $this->chooses('Clair');
 
         // Le même navigateur, le même cookie : le mur n'en veut pas.
@@ -322,17 +322,17 @@ final class ThemeTest extends WebTestCase
     public function testAModeThatDoesNotExistIsRefusedNeverSilentlyTranslated(): void
     {
         $this->joins('Alice');
-        $this->opens('/e/'.$this->code.'/me');
+        $this->opens('/e/'.$this->code.'/settings');
 
-        $token = $this->client->getCrawler()->filter('#me-display input[name="_csrf_token"]')->attr('value') ?? '';
+        $token = $this->client->getCrawler()->filter('#settings-display input[name="_csrf_token"]')->attr('value') ?? '';
 
-        $this->client->request('POST', '/e/'.$this->code.'/me/theme', [
+        $this->client->request('POST', '/e/'.$this->code.'/settings/theme', [
             '_csrf_token' => $token,
             'theme' => 'sepia',
         ]);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('#me-display', 'Ce mode d\'affichage n\'existe pas');
+        self::assertSelectorTextContains('#settings-display', 'Ce mode d\'affichage n\'existe pas');
     }
 
     #[TestDox('Le desk refuse aussi un mode qui n\'existe pas, et garde le mur en place')]

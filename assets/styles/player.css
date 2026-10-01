@@ -951,3 +951,46 @@
 .vote-call::after{content:""; position:absolute; bottom:-6px; right:10%; width:12px; height:12px; background:var(--gold); transform:rotate(45deg)}
 @keyframes vote-call-in{from{transform:translateY(12px); opacity:0} to{transform:none; opacity:1}}
 .screen--tabbed:has(.vote-call){padding-bottom:calc(var(--sp-6) + 150px)}
+
+/* ---- Paramètres (#188, artboard « Joueur · Paramètres ») ---- */
+
+.identity__settings{margin-left:auto; display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:var(--radius-pill); color:var(--text-muted)}
+.identity__settings:hover{color:var(--text)}
+
+.settings__top{display:flex; align-items:center; gap:var(--sp-3)}
+.settings__back{display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; margin-left:calc(-1 * var(--sp-3)); font-size:var(--text-lg); color:var(--text-muted)}
+.settings__row{display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); min-height:48px; margin:0}
+.settings__row--ruled{border-top:1px solid var(--line); padding-top:var(--sp-3)}
+.settings__edit summary{list-style:none; cursor:pointer}
+.settings__edit summary::-webkit-details-marker{display:none}
+.settings__edit[open] .settings__action{visibility:hidden}
+.settings__avatar{width:48px; height:48px; flex:none; display:flex; align-items:center; justify-content:center; font-size:var(--text-lg); background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-pill)}
+.settings__who{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.settings__name{font-size:var(--text-md); font-weight:700}
+.settings__label{font-size:var(--text-sm); font-weight:600}
+.settings__hint{margin:0; font-size:var(--text-xs); color:var(--text-muted)}
+.settings__action{font-size:var(--text-sm); font-weight:700; color:var(--info)}
+.settings__form{display:flex; flex-direction:column; gap:var(--sp-4); padding-top:var(--sp-4)}
+.switch--compact .switch__choice{min-height:40px; padding:var(--sp-2) var(--sp-3)}
+
+/* L'interrupteur de l'artboard : 52 × 32, la pastille à gauche éteint. */
+.toggle{flex:none; width:52px; height:32px; padding:3px; display:flex; align-items:center; border-radius:var(--radius-pill); background:var(--surface-2); border:1px solid var(--line); cursor:pointer}
+.toggle__knob{width:24px; height:24px; border-radius:var(--radius-pill); background:var(--text-faint); transition:transform var(--dur-fast) var(--ease-out)}
+.toggle--on{background:var(--gold-wash); border-color:var(--gold-line)}
+.toggle--on .toggle__knob{background:var(--gold); transform:translateX(20px)}
+
+.settings__foot{margin-top:auto; display:flex; flex-direction:column; gap:var(--sp-2)}
+.settings__leave summary{list-style:none}
+.settings__leave summary::-webkit-details-marker{display:none}
+.settings__leave form{display:flex; flex-direction:column; gap:var(--sp-3); padding-top:var(--sp-3)}
+.settings__leave[open] summary{display:none}
+.settings__note{margin:0; text-align:center; font-size:var(--text-micro); color:var(--text-faint)}
+/* Les boutons rouges sont ceux du desk (`.button--danger`, `--danger-quiet`). */
+.settings__leave .button--danger-quiet{font-weight:700}
+
+/* « Réduire les animations », posé par le téléphone : pulsations, flèches de
+   cote, entrées de ligne et tiroirs s'arrêtent net. */
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after{animation:none !important; transition:none !important}
+@media (prefers-reduced-motion:reduce){
+  .screen *, .screen *::before, .screen *::after{animation:none !important; transition:none !important}
+}
