@@ -34,6 +34,7 @@ export const test = base.extend<Fixtures>({
       await page.goto(`/j/${joinCode}`)
       await fillJoinForm(page, name, role)
       await page.getByRole('button', { name: 'Entrer dans la partie' }).click()
+      await dismissTheRecoveryCode(page)
     })
   },
 })
@@ -47,6 +48,21 @@ export async function fillJoinForm(page: Page, nickname: string, role: Role = 'p
   await page.fill('#nickname', nickname)
   await page.click('label[for="avatar-hibou"]')
   await page.click(`label[for="role-${role}"]`)
+}
+
+/**
+ * Juste après l'entrée, le code de reprise s'affiche en plein écran (#192) :
+ * il recouvre la page, et le geste suivant du cas toucherait l'écran du code.
+ * On le ferme comme un joueur, d'un « C'est noté ».
+ */
+export async function dismissTheRecoveryCode(page: Page): Promise<void> {
+  await page.waitForURL(/\/e\/[^/]+$/)
+
+  const noted = page.getByRole('button', { name: 'C\'est noté' })
+
+  if (0 < (await noted.count())) {
+    await noted.click()
+  }
 }
 
 /**
