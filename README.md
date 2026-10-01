@@ -107,6 +107,25 @@ console à appeler par `PLAYTEST_CONSOLE`, que `make` remplit avec le runner dé
 rien écrire sur le disque, et `PLAYTEST_CHROME` dit où trouver Chrome — sans lui, le script
 l'annonce, imprime les URL et la commande d'avancée à lancer à la main.
 
+### Depuis l'inscription de l'organisateur
+
+```bash
+make playtest-organisateur            # la fenêtre de l'organisateur, puis 5 fenêtres joueurs
+make playtest-organisateur joueurs=3
+```
+
+`make playtest` monte la partie à ta place. Celle-ci ne crée rien : elle ouvre une fenêtre
+Chrome vierge sur `/connexion`, avec la boîte Mailpit (<http://localhost:8026>) où tombe le
+lien, et attend. À toi de demander le lien, de le suivre, de créer l'évènement et de
+dérouler l'assistant jusqu'à « Ouvrir le lobby » — le terminal dit à quelle étape en est le
+brouillon. Le lobby ouvert, le mur s'ajoute à la fenêtre de l'organisateur et les fenêtres
+des joueurs s'ouvrent sur le code de la partie.
+
+Sous le capot, `betclash:playtest:attend` guette une partie née après son lancement, avec
+un organisateur, et `bin/playtest-organisateur` ouvre les fenêtres. L'attente dure une
+demi-heure, réglable par `PLAYTEST_ATTENTE` (en secondes) ; `PLAYTEST_DRY_RUN` et
+`PLAYTEST_CHROME` valent comme pour `bin/playtest`.
+
 ### La répétition générale, à cinq vrais téléphones
 
 `tests/Functional/RehearsalTest.php` rejoue le week-end entier à chaque `make test` :

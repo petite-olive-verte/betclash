@@ -49,6 +49,27 @@ final class EventRepository extends ServiceEntityRepository
         return $events;
     }
 
+    /**
+     * Les parties qu'un organisateur a créées depuis un instant, la plus
+     * ancienne d'abord : ce que guette `betclash:playtest:attend`. Celles de
+     * `seed` et de `playtest` n'ont pas d'organisateur, et n'en sont pas.
+     *
+     * @return list<Event>
+     */
+    public function ownedSince(\DateTimeImmutable $since): array
+    {
+        /** @var list<Event> $events */
+        $events = $this->createQueryBuilder('e')
+            ->andWhere('e.owner IS NOT NULL')
+            ->andWhere('e.createdAt >= :since')
+            ->setParameter('since', $since)
+            ->orderBy('e.createdAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $events;
+    }
+
     public function findOneByJoinCode(JoinCode $code): ?Event
     {
         return $this->findOneBy(['joinCode' => $code->value]);
