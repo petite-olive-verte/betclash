@@ -130,12 +130,11 @@ final class OrganizerSetupTest extends WebTestCase
         $draft = $this->aDraft();
         $this->client->request('GET', $this->step($draft, 'format'));
 
-        $this->client->submitForm('Continuer', ['duel_legs_to_win' => '2', 'team_size' => '3']);
+        $this->client->submitForm('Continuer', ['duel_legs_to_win' => '2']);
 
         self::assertResponseRedirects($this->step($draft, 'points'));
         $rules = $this->reloaded($draft)->getRules();
         self::assertSame(['2-0', '2-1', '1-2', '0-2'], \array_keys($rules->duels->points));
-        self::assertSame(3, $rules->teams->size);
 
         $this->client->followRedirect();
         self::assertCount(4, $this->client->getCrawler()->filter('input[name^="duel_points"]'));

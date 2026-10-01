@@ -306,7 +306,6 @@ final class SetupController extends AbstractController
                 'programme' => $this->setup->programmeOf($event),
                 'addable' => Programme::ADDABLE,
                 'max_legs' => RulesForm::MAX_LEGS_TO_WIN,
-                'max_team_size' => RulesForm::MAX_TEAM_SIZE,
                 'kind_labels' => \array_combine(
                     \array_map(static fn (PhaseKind $kind): string => $kind->value, PhaseKind::cases()),
                     \array_map(PhasePlan::labelFor(...), PhaseKind::cases()),

@@ -533,7 +533,7 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
    - Pas de nombre de tours : un tour, c'est un jeu (#99, #133).
    - Pas de réglage du draft : il se fait à voix haute (ADR-015).
    - Les matchs d'équipe tournent comme les duels (#148).
-   - Ce qui se règle : les manches gagnantes des duels et des matchs, la taille des équipes, les barèmes (celui des matchs aussi, quand le programme en compte), les jetons et le plafond.
+   - Ce qui se règle : les manches gagnantes des duels et des matchs, les barèmes (celui des matchs aussi, quand le programme en compte), les jetons et le plafond.
    - Les manches gagnantes valent pour toute la partie et non pour une phase : deux phases de duels jouent au même format, puisque les règles portent un seul barème de duel (ADR-039).
 3. **Changer le nombre de manches redonne le barème par défaut de ce format** (`Scale::byDefault`) : 4 points pour une victoire sans perdre une manche, 3 pour les autres, 1 au perdant qui en a pris une, 0 sinon. À trois manches, c'est celui de `betclash.yaml`.
 4. **Le programme se remplace d'un bloc.** Aucune phase n'a servi avant le lancement, donc rien ne dépend d'elles. La cérémonie reste dernière et ne se retire pas. Les phases montent et descendent par des boutons, sans glisser-déposer.
