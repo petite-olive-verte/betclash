@@ -98,6 +98,27 @@
                                 </span>
                                 <button class="pill pill--danger" type="submit">Retirer<span class="visually-hidden"> {{ game.name }}</span></button>
                             </form>
+                            {# Un jeu saisi dans l'assistant n'a pas de parrain :
+                               personne n'avait encore rejoint. On dit ici à
+                               qui il est, pour que ses voix comptent (#231). #}
+                            {% if sponsored and game.sponsor is null and lobby is not empty %}
+                                <form class="row row--sponsor" method="post" action="{{ path('desk_games_sponsor', {code: event.joinCode}) }}">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                    <input type="hidden" name="game" value="{{ game.id }}">
+                                    <label class="visually-hidden" for="sponsor-{{ game.id }}">Le joueur à qui associer {{ game.name }}</label>
+                                    <select class="field__input" id="sponsor-{{ game.id }}" name="sponsor" required>
+                                        <option value="">Associer à un joueur…</option>
+                                        {% for participant in lobby %}
+                                            {% set brought = brings[participant.id.toRfc4122]|default(null) %}
+                                            <option value="{{ participant.id }}"{{ brought ? ' disabled' }}>
+                                                {{- avatar_glyph(participant.avatar) }} {{ participant.nickname }}
+                                                {%- if brought %} — apporte déjà « {{ brought }} »{% endif -%}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                    <button class="pill pill--on" type="submit">Associer<span class="visually-hidden"> {{ game.name }}</span></button>
+                                </form>
+                            {% endif %}
                         {% else %}
                             <p class="row">
                                 <span class="row__what">

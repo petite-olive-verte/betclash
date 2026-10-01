@@ -19,6 +19,7 @@ use App\Module\Games\Service\CatalogueOutlook;
 use App\Module\Games\Service\CatalogueWindow;
 use App\Module\Games\Service\RetireGame;
 use App\Module\Games\Service\ReviewProposal;
+use App\Module\Games\Service\SponsorGame;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -60,6 +61,7 @@ final class DeskGamesController extends AbstractController
         private readonly RetireGame $retire,
         private readonly CatalogueWindow $window,
         private readonly ReviewProposal $review,
+        private readonly SponsorGame $sponsor,
     ) {
     }
 
@@ -149,6 +151,20 @@ final class DeskGamesController extends AbstractController
             $event,
             $request,
             $this->review->reject(...),
+        ));
+    }
+
+    /**
+     * Associer un joueur à un jeu déjà au catalogue (#231) : il en devient le
+     * parrain, prime comprise.
+     */
+    #[Route('/e/{code}/desk/games/sponsor', name: 'desk_games_sponsor', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function sponsor(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, fn (Event $event): Response => $this->move(
+            $event,
+            $request,
+            fn (Game $game) => ($this->sponsor)($game, \trim($request->getPayload()->getString('sponsor'))),
         ));
     }
 

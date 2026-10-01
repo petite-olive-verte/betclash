@@ -1426,8 +1426,9 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // Son nom est grisé dans la liste des parrains : l'écran le dit avant
-        // qu'on essaie.
-        self::assertCount(1, $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"][disabled]', $this->participant($sponsor)->getId()->toRfc4122())));
+        // qu'on essaie. Celle du formulaire d'ajout : chaque jeu sans parrain
+        // porte aussi la sienne (#231).
+        self::assertCount(1, $crawler->filter(\sprintf('form[action$="/desk/games/add"] select[name="sponsor"] option[value="%s"][disabled]', $this->participant($sponsor)->getId()->toRfc4122())));
 
         // Et le serveur le refuse quand même, si la liste est contournée.
         $this->client->request('POST', $this->url('/desk/games/add'), [

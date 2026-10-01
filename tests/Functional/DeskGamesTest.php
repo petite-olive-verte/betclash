@@ -237,8 +237,11 @@ final class DeskGamesTest extends WebTestCase
 
         $crawler = $this->client->request('GET', $this->games());
 
-        self::assertCount(1, $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"][disabled]', $chloe)));
-        self::assertStringContainsString('apporte déjà « Ricochets de bouchon »', $crawler->filter(\sprintf('select[name="sponsor"] option[value="%s"]', $chloe))->text());
+        // La liste du formulaire d'ajout : chaque jeu sans parrain porte
+        // aussi la sienne depuis #231.
+        $add = 'form[action$="/desk/games/add"] select[name="sponsor"]';
+        self::assertCount(1, $crawler->filter(\sprintf('%s option[value="%s"][disabled]', $add, $chloe)));
+        self::assertStringContainsString('apporte déjà « Ricochets de bouchon »', $crawler->filter(\sprintf('%s option[value="%s"]', $add, $chloe))->text());
 
         // La liste grisée ne se soumet pas : on poste comme le ferait un
         // formulaire contourné, et le serveur refuse quand même.
@@ -274,6 +277,89 @@ final class DeskGamesTest extends WebTestCase
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Palet sur table »');
         self::assertSame(GameStatus::Retired, $this->game('Ricochets de bouchon')->getStatus());
+    }
+
+    #[TestDox("Un jeu déjà au catalogue sans parrain s'associe à un joueur, qui touche sa prime une seule fois")]
+    public function testAGameAlreadyInTheCatalogueWithoutASponsorIsGivenToAPlayerPaidOnce(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon']);
+        self::assertSame(0, $this->ledgerEntries());
+
+        $this->associates('Ricochets de bouchon', 'Chloé');
+
+        self::assertResponseRedirects($this->games());
+        self::assertSame('Chloé', $this->game('Ricochets de bouchon')->getSponsor()?->getNickname());
+        self::assertSame(10, $this->rewardOf('Chloé'));
+
+        // Le jeu a son parrain : la ligne le nomme et n'offre plus le geste.
+        $crawler = $this->client->request('GET', $this->games());
+        self::assertStringContainsString('parrain Chloé', $crawler->filter('[data-part="duel"]')->text());
+        self::assertCount(0, $crawler->filter(\sprintf(
+            'form[action$="/desk/games/sponsor"] input[name="game"][value="%s"]',
+            $this->game('Ricochets de bouchon')->getId()->toRfc4122(),
+        )));
+    }
+
+    #[TestDox('Associer un joueur qui apporte déjà un jeu est refusé, et son nom est grisé dans la liste')]
+    public function testGivingAGameToAPlayerWhoAlreadyBringsOneIsRefused(): void
+    {
+        $chloe = $this->participant('Chloé')->getId()->toRfc4122();
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $chloe]);
+        $this->adds(['name' => 'Palet sur table']);
+
+        $crawler = $this->client->request('GET', $this->games());
+        self::assertGreaterThan(0, $crawler->filter(\sprintf('form[action$="/desk/games/sponsor"] option[value="%s"][disabled]', $chloe))->count());
+
+        $this->client->request('POST', $this->games().'/sponsor', [
+            '_csrf_token' => $this->token(),
+            'game' => $this->game('Palet sur table')->getId()->toRfc4122(),
+            'sponsor' => $chloe,
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'Chloé apporte déjà « Ricochets de bouchon »');
+        self::assertNull($this->game('Palet sur table')->getSponsor());
+        self::assertSame(10, $this->rewardOf('Chloé'));
+    }
+
+    #[TestDox("Un jeu qui a son parrain n'en change pas")]
+    public function testAGameThatHasItsSponsorDoesNotChangeIt(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon', 'sponsor' => $this->participant('Chloé')->getId()->toRfc4122()]);
+
+        $this->client->request('GET', $this->games());
+        $this->client->request('POST', $this->games().'/sponsor', [
+            '_csrf_token' => $this->token(),
+            'game' => $this->game('Ricochets de bouchon')->getId()->toRfc4122(),
+            'sponsor' => $this->participant('Bob')->getId()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'a déjà son parrain');
+        self::assertSame('Chloé', $this->game('Ricochets de bouchon')->getSponsor()?->getNickname());
+        self::assertSame(0, $this->rewardOf('Bob'));
+    }
+
+    #[TestDox("Une fois la partie lancée, un jeu de duel ne s'associe plus à personne")]
+    public function testOnceTheEventIsRunningADuelGameIsNoLongerGivenToAnyone(): void
+    {
+        $this->adds(['name' => 'Ricochets de bouchon']);
+        $this->client->request('GET', $this->games());
+        $token = $this->token();
+        $this->starts();
+
+        $crawler = $this->client->request('GET', $this->games());
+        self::assertCount(0, $crawler->filter('form[action$="/desk/games/sponsor"]'));
+
+        $this->client->request('POST', $this->games().'/sponsor', [
+            '_csrf_token' => $token,
+            'game' => $this->game('Ricochets de bouchon')->getId()->toRfc4122(),
+            'sponsor' => $this->participant('Chloé')->getId()->toRfc4122(),
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertNull($this->game('Ricochets de bouchon')->getSponsor());
+        self::assertSame(0, $this->ledgerEntries());
     }
 
     #[TestDox("Un jeu de l'organisateur peut être parrainé par un spectateur")]
@@ -543,6 +629,13 @@ final class DeskGamesTest extends WebTestCase
             'duration' => '6',
             'sponsor' => '',
         ]);
+    }
+
+    /** Le geste « Associer » de la ligne de ce jeu, pour ce joueur. */
+    private function associates(string $name, string $nickname): void
+    {
+        $this->client->request('GET', $this->games());
+        $this->client->submitForm('Associer '.$name, ['sponsor' => $this->participant($nickname)->getId()->toRfc4122()]);
     }
 
     /** Le bouton « Retirer » de la ligne de ce jeu. */
