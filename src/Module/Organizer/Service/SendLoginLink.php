@@ -8,6 +8,7 @@ use App\Module\Core\Domain\EmailAddress;
 use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\StaffMember;
 use App\Module\Core\Security\OrganizerProvider;
+use App\Module\Organizer\Domain\EventDates;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mailer\MailerInterface;
@@ -57,10 +58,10 @@ final readonly class SendLoginLink
             (new TemplatedEmail())
                 ->from(Address::create($this->from))
                 ->to($email->value)
-                ->subject('Ton lien de connexion à BetClash')
+                ->subject('Ton lien de connexion BetClash')
                 ->htmlTemplate('email/login-link.html.twig')
                 ->textTemplate('email/login-link.txt.twig')
-                ->context(['url' => $link->getUrl(), 'minutes' => \intdiv($this->lifetime, 60)]),
+                ->context(['url' => $link->getUrl(), 'minutes' => \intdiv($this->lifetime, 60), 'address' => $email->value]),
         );
 
         return true;
@@ -84,20 +85,27 @@ final readonly class SendLoginLink
 
         $link = $this->links->createLoginLink($this->organizers->loadUserByIdentifier($email->value));
         $event = $member->getEvent();
+        // Toujours « Tu es commissaire » : le greffier est sorti de l'interface
+        // tant que ses droits ne sont pas séparés (#215). Le gabarit garde sa
+        // variante pour quand il reviendra (#211).
+        $role = StaffRole::Commissioner;
 
         $this->mailer->send(
             (new TemplatedEmail())
                 ->from(Address::create($this->from))
                 ->to($email->value)
-                ->subject(\sprintf('Rejoins l\'organisation de « %s »', $event->getName()))
+                ->subject(\sprintf('%s te propose d\'être %s de « %s »', $member->getInvitedBy()?->getEmail()->value ?? 'L\'organisateur', \mb_strtolower($role->label()), $event->getName()))
                 ->htmlTemplate('email/invitation.html.twig')
                 ->textTemplate('email/invitation.txt.twig')
                 ->context([
                     'url' => $link->getUrl(),
                     'minutes' => \intdiv($this->lifetime, 60),
                     'event' => $event->getName(),
-                    'role' => StaffRole::Commissioner->label(),
-                    'duty' => StaffRole::Commissioner->duty(),
+                    'edition' => $event->getEdition(),
+                    'dates' => EventDates::describe($event->getStartsAt(), $event->getEndsAt(), $event->getTimezone()),
+                    'role' => $role->label(),
+                    'role_key' => $role->value,
+                    'duty' => $role->duty(),
                     'inviter' => $member->getInvitedBy()?->getEmail()->value,
                 ]),
         );

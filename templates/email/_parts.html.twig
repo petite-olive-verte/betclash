@@ -1,0 +1,95 @@
+{# Les pièces des e-mails (#211). Chaque macro rend une ligne du tableau de
+   `email/_layout.html.twig`, sauf `color` et `font`, qui rendent une valeur.
+
+   Les couleurs sont celles du thème clair de `assets/styles/tokens/colors.css`
+   (le texte des liens est `--ink-terrain`, comme `a{}` dans la maquette ; l'or
+   du logo est `--ink-brand`, #213). Le
+   bouton garde l'or du thème sombre et son encre `#181205`. #}
+
+{% macro color(name) -%}
+    {{- {
+        'bg': '#ffffff',
+        'surface': '#f7f6f2',
+        'surface-2': '#eeece4',
+        'line': '#e2ded2',
+        'text': '#14161c',
+        'text-muted': '#5b5748',
+        'text-faint': '#8b8674',
+        'gold': '#f5c542',
+        'gold-ink': '#181205',
+        'rank-1': '#a67c00',
+        'link': '#2f6fb8',
+        'brand': '#d9a514',
+    }[name] -}}
+{%- endmacro %}
+
+{% macro font(name) -%}
+    {{- {
+        'display': "Anton,Impact,'Arial Narrow Bold',sans-serif",
+        'body': "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+        'mono': 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
+    }[name] -}}
+{%- endmacro %}
+
+{# Un paragraphe. `text` est du HTML : l'appelant échappe ce qui vient des
+   données (`|e`), le reste est écrit dans le gabarit. #}
+{% macro paragraph(text, muted = false) %}
+    {% import _self as m %}
+    <tr>
+        <td style="padding:{{ muted ? '20px' : '22px' }} 36px 0;font-family:{{ m.font('body') }};font-size:{{ muted ? '14px' : '16px' }};line-height:1.55;color:{{ muted ? m.color('text-muted') : m.color('text') }};">{{ text|raw }}</td>
+    </tr>
+{% endmacro %}
+
+{# La seule action de l'e-mail : un bouton or, tracé en tableau pour
+   qu'Outlook garde son fond. #}
+{% macro button(url, label) %}
+    {% import _self as m %}
+    <tr>
+        <td align="center" style="padding:24px 36px 0;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td align="center" bgcolor="{{ m.color('gold') }}" style="border-radius:999px;background-color:{{ m.color('gold') }};">
+                        <a href="{{ url }}" style="display:inline-block;padding:16px 32px;font-family:{{ m.font('body') }};font-size:16px;font-weight:800;line-height:20px;color:{{ m.color('gold-ink') }};text-decoration:none;border-radius:999px;">{{ label }}</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+{% endmacro %}
+
+{# Le lien en clair, dans un encart : « toujours lisible même si le bouton ne
+   s'affiche pas ». Il tient la place du code de la maquette. #}
+{% macro fallback(url) %}
+    {% import _self as m %}
+    <tr>
+        <td style="padding:22px 36px 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ m.color('surface') }}" style="background-color:{{ m.color('surface') }};border:1px solid {{ m.color('line') }};border-radius:8px;">
+                <tr>
+                    <td style="padding:14px 16px;font-family:{{ m.font('body') }};font-size:12px;line-height:1.5;color:{{ m.color('text-muted') }};">
+                        Le bouton ne s'affiche pas ? Ouvre ce lien :<br>
+                        <a href="{{ url }}" style="font-family:{{ m.font('mono') }};font-size:12px;color:{{ m.color('link') }};word-break:break-all;">{{ url }}</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+{% endmacro %}
+
+{# Les étapes numérotées, dans un encart. #}
+{% macro steps(items) %}
+    {% import _self as m %}
+    <tr>
+        <td style="padding:22px 36px 0;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ m.color('surface') }}" style="background-color:{{ m.color('surface') }};border:1px solid {{ m.color('line') }};border-radius:14px;">
+                <tr><td colspan="2" style="padding:8px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+                {% for item in items %}
+                    <tr>
+                        <td valign="top" width="34" style="padding:5px 0 5px 20px;font-family:{{ m.font('body') }};font-size:14px;font-weight:800;line-height:1.45;color:{{ m.color('rank-1') }};">{{ loop.index }}</td>
+                        <td style="padding:5px 20px 5px 0;font-family:{{ m.font('body') }};font-size:14px;line-height:1.45;color:{{ m.color('text') }};">{{ item }}</td>
+                    </tr>
+                {% endfor %}
+                <tr><td colspan="2" style="padding:8px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+            </table>
+        </td>
+    </tr>
+{% endmacro %}

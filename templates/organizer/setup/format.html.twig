@@ -73,12 +73,9 @@
                         {% for n in 1..max_legs %}<option value="{{ n }}"{{ n == rules.teams.legsToWin ? ' selected' }}>{{ n }} · {{ 2 * n - 1 }} au plus</option>{% endfor %}
                     </select>
                 </label>
-                <label class="field">
-                    <span class="field__label">Joueurs par équipe</span>
-                    <select class="field__input" name="team_size">
-                        {% for n in 2..max_team_size %}<option value="{{ n }}"{{ n == rules.teams.size ? ' selected' }}>{{ n }}</option>{% endfor %}
-                    </select>
-                </label>
+                {# La taille des équipes ne se règle pas ici : on ne sait pas
+                   encore combien de joueurs viendront. Elle se choisit au
+                   desk, section « Les équipes », sur les joueurs présents. #}
             {% endif %}
         </div>
         <p class="organizer-faint">Changer le nombre de manches redonne le barème par défaut de ce format, que tu règles à l'étape suivante.</p>

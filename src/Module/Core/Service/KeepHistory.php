@@ -70,7 +70,7 @@ final readonly class KeepHistory
                 ->subject(\sprintf('Garder ta partie de %s', $event->getName()))
                 ->htmlTemplate('email/history-link.html.twig')
                 ->textTemplate('email/history-link.txt.twig')
-                ->context(['url' => $link, 'nickname' => $participant->getNickname(), 'event' => $event->getName()]),
+                ->context(['url' => $link, 'nickname' => $participant->getNickname(), 'event' => $event->getName(), 'edition' => $event->getEdition()]),
         );
 
         return true;

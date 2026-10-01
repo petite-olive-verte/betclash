@@ -14,6 +14,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
+use App\Module\Core\Security\ThemeCookie;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Contract\PlayerDuel;
 use App\Module\Duels\Contract\PlayerDuelReaderInterface;
@@ -25,6 +26,7 @@ use App\Module\Teams\Contract\PlayerTeamMatchReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -37,6 +39,9 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class PlayerController extends AbstractController
 {
+    /** Ce téléphone a déjà vu l'info-bulle « Première fois ici ? » (#212). */
+    private const string ESSENTIALS_SEEN = 'bc_essentials_seen';
+
     public function __construct(
         private readonly EventFinder $events,
         private readonly ParticipantRepository $participants,
@@ -79,7 +84,12 @@ final class PlayerController extends AbstractController
         $duel = $this->duels->duelOf($me);
         $duel = PlayerFocus::keepsDuel($duel, $teamMatch) ? $duel : null;
 
-        return $this->render('player/player.html.twig', [
+        // L'info-bulle de la première arrivée (#212) ne se montre qu'une fois
+        // par téléphone : la rendre, c'est poser le cookie qui la retient.
+        $firstVisit = !$request->cookies->has(self::ESSENTIALS_SEEN);
+
+        $response = $this->render('player/player.html.twig', [
+            'firstVisit' => $firstVisit,
             'event' => $event,
             'identity' => $identity,
             'staff' => $this->isGranted(EventVoter::STAFF, $event),
@@ -125,6 +135,19 @@ final class PlayerController extends AbstractController
             'launchIn' => $event->isRunning() ? null : Countdown::label($this->clock->now(), $event->getStartsAt()),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
+
+        if ($firstVisit) {
+            $response->headers->setCookie(
+                Cookie::create(self::ESSENTIALS_SEEN, '1')
+                    ->withExpires(new \DateTimeImmutable(ThemeCookie::LIFETIME))
+                    ->withPath('/')
+                    ->withHttpOnly(true)
+                    ->withSecure($request->isSecure())
+                    ->withSameSite(Cookie::SAMESITE_LAX),
+            );
+        }
+
+        return $response;
     }
 
     private function duelMarket(Event $event, ?PlayerDuel $duel): ?MarketSnapshot
