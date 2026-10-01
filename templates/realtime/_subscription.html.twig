@@ -1,6 +1,10 @@
 {# La prise SSE de l'écran : elle branche Turbo sur le hub, qui pousse les
    fragments. `withCredentials` envoie le cookie d'abonnement au hub, qui vit
    sur un autre port en développement (doc/07-temps-reel.md §4). #}
+{# L'emplacement du moment plein écran du téléphone (#186) : le règlement
+   d'un marché y arrive sur le canal privé du parieur. Vide le reste du temps. #}
+<div id="moment"></div>
+
 <div {{ stimulus_controller('symfony/ux-turbo/mercure-turbo-stream', {
     hub: mercure(),
     topics: topics,

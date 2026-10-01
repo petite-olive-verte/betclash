@@ -1104,3 +1104,36 @@
 @media (prefers-reduced-motion:reduce){
   .screen *, .screen *::before, .screen *::after{animation:none !important; transition:none !important}
 }
+
+/* ---- Le moment « +26 » (#186, artboard « Joueur · Moment +26 ») ----
+   Registre « moment » : plein écran, fond violet saturé, le net en très
+   grand, vert jeton s'il gagne, encre perte s'il perd. */
+.moment{
+  position:fixed;
+  inset:0;
+  z-index:20;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:var(--sp-4);
+  padding:var(--sp-7);
+  text-align:center;
+  background:radial-gradient(500px 700px at 50% -10%, var(--moment-bg), var(--moment-bg-2) 75%);
+  color:var(--moment-ink);
+  cursor:pointer;
+  animation:moment-in var(--dur-slow) var(--ease-out);
+}
+.moment p{margin:0}
+.moment__eyebrow{font-size:var(--text-sm); font-weight:700; letter-spacing:var(--tracking-widest); text-transform:uppercase; color:rgba(255,255,255,.55)}
+.moment__bet{font-size:var(--text-md); color:rgba(255,255,255,.8)}
+.moment__bet strong{color:var(--moment-ink)}
+.moment__net{font-family:var(--font-display); font-size:var(--display-xl); line-height:1}
+.moment__net--gain{color:var(--jeton); text-shadow:0 0 48px rgba(53,208,127,.35)}
+.moment__net--loss{color:var(--ink-loss)}
+.moment__net--back{color:var(--moment-gold)}
+.moment__unit{font-size:var(--text-base); color:rgba(255,255,255,.8)}
+.moment__reason{max-width:280px; font-size:var(--text-sm); color:rgba(255,255,255,.7)}
+.moment__balance{margin-top:var(--sp-2) !important; font-size:var(--text-sm); color:rgba(255,255,255,.55)}
+.moment__close{position:absolute; bottom:calc(var(--sp-6) + env(safe-area-inset-bottom, 0px)); font-size:var(--text-xs); color:rgba(255,255,255,.35)}
+@keyframes moment-in{from{opacity:0; transform:scale(.96)} to{opacity:1; transform:none}}

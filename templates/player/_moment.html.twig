@@ -1,0 +1,26 @@
+{# Le moment « +26 » (#186, artboard « Joueur · Moment +26 »), dans le
+   registre « moment » : plein écran, fond violet, le net en très grand. Un
+   toucher n'importe où le ferme (contrôleur « moment »). #}
+{% set gain = moment.net > 0 %}
+<div class="moment" role="dialog" aria-modal="true" aria-labelledby="moment-title"
+     {{ stimulus_controller('moment') }} {{ stimulus_action('moment', 'close') }}>
+    {% if moment.kind == 'voided' %}
+        <p class="moment__eyebrow" id="moment-title">Marché annulé</p>
+        <p class="moment__bet">Ta mise sur <strong>{{ moment.camp }}</strong> t'est rendue</p>
+        <p class="moment__net moment__net--back tnum">{{ moment.net }}</p>
+        <p class="moment__unit">jetons rendus</p>
+        {% if moment.reason %}<p class="moment__reason">{{ moment.reason }}</p>{% endif %}
+    {% else %}
+        <p class="moment__eyebrow" id="moment-title">Marché réglé</p>
+        <p class="moment__bet">
+            Ton pari sur <strong>{{ moment.camp }}</strong>
+            {%- if moment.odds %} @ {{ moment.odds|number_format(2, ',', ' ') }}{% endif %}
+        </p>
+        <p class="moment__net tnum{{ gain ? ' moment__net--gain' : ' moment__net--loss' }}">
+            {{- gain ? '+' ~ moment.net : moment.net|replace({'-': '−'}) -}}
+        </p>
+        <p class="moment__unit">jetons</p>
+    {% endif %}
+    <p class="moment__balance tnum">Nouveau solde : {{ moment.balance }} jetons</p>
+    <p class="moment__close">Touche n'importe où pour fermer</p>
+</div>

@@ -1,0 +1,6 @@
+{# Le règlement d'un marché sur lequel ce joueur a misé (#186) : le moment
+   plein écran arrive sur son canal privé, dans l'emplacement que chaque page
+   du téléphone tient prêt (`realtime/_subscription.html.twig`). #}
+<turbo-stream action="update" target="moment">
+    <template>{{ include('player/_moment.html.twig') }}</template>
+</turbo-stream>
