@@ -5,3 +5,8 @@
 <turbo-stream action="replace" target="ranking-individual">
     <template>{{ include('ranking/_individual.html.twig') }}</template>
 </turbo-stream>
+
+{# La même chose en cartes, pour le téléphone (#189). #}
+<turbo-stream action="replace" target="player-board-individual">
+    <template>{{ include('player/_board.html.twig', {kind: 'individual', rows: rows}) }}</template>
+</turbo-stream>

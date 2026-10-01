@@ -5,86 +5,75 @@
 {% block body %}
     {{ include('realtime/_subscription.html.twig') }}
 
-    {# Artboard « Joueur · Classements ». Les créateurs apparaissent au premier
+    {# Artboard « Joueur · Classements » (#189) : un classement à la fois,
+       choisi par des pastilles. Les créateurs apparaissent au premier
        scrutin dépouillé, les équipes au premier match du dimanche réglé, et
        pas avant : une pastille morte est un mensonge, et le samedi ne doit
-       rien voir changer (MVP-21, MVP-23). #}
+       rien voir changer (MVP-21, MVP-23). Les pastilles sont des liens : la
+       page reste entière sans JavaScript. #}
     <main class="screen screen--tabbed">
-        <header class="header">
-            <p class="header__brand">{{ event.name }}</p>
-            <h1 class="header__title">Classements</h1>
-        </header>
+        <h1 class="header__title">Classements</h1>
 
-        <section class="board-section">
-            <h2 class="card__eyebrow">Individuel</h2>
+        <nav class="pills" aria-label="Les classements">
+            {% for key, label in tabs %}
+                <a class="pills__pill{{ key == tab ? ' pills__pill--on' }}"
+                   href="{{ path('player_rankings', {code: event.joinCode, tab: key}) }}"
+                   {%- if key == tab %} aria-current="page"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
 
+        {% if tab == 'individual' %}
             {# Ma ligne épinglée en haut (doc/14-design-brief.md §6.11) : se
-               trouver sans faire défiler vingt lignes. #}
+               trouver sans faire défiler vingt lignes, et voir d'où l'on vient. #}
             <p class="pinned" id="pinned-individual">
                 {%- if mine -%}
                     <span class="pinned__rank tnum">{{ mine.rank }}</span>
                     <span class="pinned__who">{{ identity.nickname }} · toi</span>
-                    <span class="pinned__value tnum">{{ mine.points }} pt{{ mine.points > 1 ? 's' }}</span>
+                    <span class="pinned__value pinned__value--terrain tnum">{{ mine.points }} pt{{ mine.points > 1 ? 's' }}</span>
+                    {% set moved = mine.movement %}
+                    {% if moved != 0 %}
+                        <span class="pinned__move tnum" title="Depuis ton dernier changement de place">{{ moved > 0 ? '↑' ~ moved : '↓' ~ (-moved) }}</span>
+                    {% endif %}
                 {%- else -%}
                     <span class="pinned__empty">Tu entres au classement à ton premier duel réglé.</span>
                 {%- endif -%}
             </p>
 
-            {{ include('ranking/_individual.html.twig') }}
-        </section>
-
-        <section class="board-section">
-            <h2 class="card__eyebrow">Parieurs</h2>
-
+            {{ include('player/_board.html.twig', {kind: 'individual', rows: rows}) }}
+        {% elseif tab == 'bettor' %}
             {# Qui n'a pas parié n'est pas au classement : la phrase le dit
                plutôt que de le laisser se chercher (récit 10). #}
             <p class="pinned" id="pinned-bettor">
                 {%- if myBet -%}
                     <span class="pinned__rank tnum">{{ myBet.rank }}</span>
                     <span class="pinned__who">{{ identity.nickname }} · toi</span>
-                    <span class="pinned__value tnum">{{ myBet.net > 0 ? '+' }}{{ myBet.net|replace({'-': '−'}) }}</span>
+                    <span class="pinned__value pinned__value--jeton tnum">{{ myBet.net > 0 ? '+' }}{{ myBet.net|replace({'-': '−'}) }}</span>
                 {%- else -%}
                     <span class="pinned__empty">Tu n'as pas encore parié : le classement des parieurs t'attend au premier marché.</span>
                 {%- endif -%}
             </p>
 
-            {{ include('ranking/_bettor.html.twig') }}
+            {{ include('player/_board.html.twig', {kind: 'bettor', rows: bettors}) }}
 
             <p class="card__note">
                 Une mise encore en jeu est comptée comme une perte : les jetons sont
                 partis, le gain n'arrive qu'au règlement.
             </p>
-        </section>
+        {% elseif tab == 'creator' %}
+            {# Pas de ligne épinglée ici : la plupart des joueurs n'ont pas
+               apporté de jeu, et « tu n'y es pas » n'apprendrait rien. #}
+            {{ include('player/_board.html.twig', {kind: 'creator', rows: creators}) }}
+        {% elseif tab == 'teams' %}
+            {# Ma ligne épinglée, et seulement si j'ai une équipe. #}
+            {% if myTeam %}
+                <p class="pinned" id="pinned-team">
+                    <span class="pinned__rank tnum">{{ myTeam.rank }}</span>
+                    <span class="pinned__who">{{ myTeam.name }} · la tienne</span>
+                    <span class="pinned__value pinned__value--terrain tnum">{{ myTeam.points }} pt{{ myTeam.points > 1 ? 's' }}</span>
+                </p>
+            {% endif %}
 
-        {% if creators is not empty %}
-            <section class="board-section">
-                <h2 class="card__eyebrow">Créateurs</h2>
-
-                {# Pas de ligne épinglée ici, contrairement aux trois autres
-                   classements : la plupart des joueurs n'ont pas apporté de
-                   jeu, et « tu n'y es pas » n'apprendrait rien à personne. #}
-                {{ include('ranking/_creator.html.twig') }}
-            </section>
-        {% endif %}
-
-        {% if teams is not empty %}
-            <section class="board-section">
-                <h2 class="card__eyebrow">Équipes</h2>
-
-                {# Ma ligne épinglée, et seulement si j'ai une équipe. Dire au
-                   joueur sans équipe qu'il est « du public » est le sujet de
-                   « mon match » / « tu es public : parie », qui appartient à
-                   MVP-22 (#23). #}
-                {% if myTeam %}
-                    <p class="pinned" id="pinned-team">
-                        <span class="pinned__rank tnum">{{ myTeam.rank }}</span>
-                        <span class="pinned__who">{{ myTeam.name }} · la tienne</span>
-                        <span class="pinned__value tnum">{{ myTeam.points }} pt{{ myTeam.points > 1 ? 's' }}</span>
-                    </p>
-                {% endif %}
-
-                {{ include('ranking/_teams.html.twig') }}
-            </section>
+            {{ include('player/_board.html.twig', {kind: 'teams', rows: teams}) }}
         {% endif %}
 
         {{ include('player/_nav.html.twig', {tab: 'rankings'}) }}

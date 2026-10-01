@@ -250,10 +250,10 @@ final class DeskTeamMatchTest extends WebTestCase
         // Le samedi ne doit rien voir changer : des équipes toutes à zéro, ce
         // n'est pas un classement, c'est la liste des équipes (récit 20).
         $this->watchesAsAPlayer();
-        $this->client->request('GET', '/e/'.$this->code.'/rankings');
+        $this->client->request('GET', '/e/'.$this->code.'/rankings?tab=teams');
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('#ranking-individual');
-        self::assertSelectorNotExists('#ranking-teams');
+        self::assertSelectorExists('#player-board-individual');
+        self::assertSelectorNotExists('#player-board-teams');
 
         $this->client->request('GET', $this->wall());
         self::assertResponseIsSuccessful();
@@ -270,10 +270,10 @@ final class DeskTeamMatchTest extends WebTestCase
 
         // Le téléphone (récit 18).
         $this->watchesAsAPlayer();
-        $this->client->request('GET', '/e/'.$this->code.'/rankings');
+        $this->client->request('GET', '/e/'.$this->code.'/rankings?tab=teams');
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('#ranking-teams');
-        self::assertSelectorTextContains('#ranking-teams', 'Équipe Alice');
+        self::assertSelectorExists('#player-board-teams');
+        self::assertSelectorTextContains('#player-board-teams', 'Équipe Alice');
 
         // Et le mur, que la salle regarde (récit 19).
         $this->client->request('GET', $this->wall());
