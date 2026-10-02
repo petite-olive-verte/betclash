@@ -1279,6 +1279,18 @@ a.draft__player:active{border-color:var(--gold)}
 .essentials__dot--terrain{background:var(--ink-terrain)}
 .essentials__dot--jeton{background:var(--ink-jeton)}
 .essentials__note{font-size:var(--text-sm); color:var(--text-faint)}
+/* Une phrase d'entrée, puis des faits : l'essentiel se lit en diagonale (#239). */
+.essentials__lead{display:flex; align-items:baseline; gap:var(--sp-2); font-size:var(--text-sm); color:var(--text-muted); line-height:1.45}
+.essentials__lead .essentials__dot{flex:none; align-self:center}
+.essentials__facts{margin:0; padding:0 0 0 var(--sp-4); display:flex; flex-direction:column; gap:var(--sp-1); font-size:var(--text-sm); line-height:1.45}
+/* Le barème, une ligne par score : c'est un tableau à deux colonnes, les
+   points à l'encre du terrain. */
+.essentials__scale{margin:0; padding:var(--sp-2) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
+.essentials__scale-row{display:flex; justify-content:space-between; gap:var(--sp-3); padding:var(--sp-2) 0; font-size:var(--text-sm)}
+.essentials__scale-row + .essentials__scale-row{border-top:1px solid var(--line)}
+.essentials__scale dd{margin:0; font-weight:800; color:var(--ink-terrain)}
+.essentials__scale dd.essentials__scale-zero{color:var(--text-faint)}
+.essentials__scale-row--penalty dd{color:var(--error)}
 .essentials__odds{display:flex; gap:var(--sp-3)}
 .essentials__side{flex:1; display:flex; flex-direction:column; gap:var(--sp-1); padding:var(--sp-3) var(--sp-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md)}
 .essentials__side-name{font-size:var(--text-sm); font-weight:700}
