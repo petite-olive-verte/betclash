@@ -67,30 +67,34 @@ final class PlayerGamesTest extends WebTestCase
         self::assertSelectorTextContains('#games-catalogue', 'Mölkky');
         self::assertSelectorTextContains('.games__rules', 'score net');
         self::assertSelectorTextContains('.nav__tab--current', 'Jeux');
-        self::assertSelectorTextContains('.games__top', 'Proposer un jeu');
     }
 
-    #[TestDox('Proposer un jeu le met en attente du desk, et ferme le bouton')]
-    public function testProposingPutsTheGameOnHold(): void
+    #[TestDox("Le téléphone ne propose plus de jeu : ni bouton, ni formulaire, et l'onglet renvoie au desk")]
+    public function testThePhoneNoLongerOffersToProposeAGame(): void
     {
-        $this->proposes('Alice', 'Lancer de bottes');
+        $this->on('Alice');
+        $this->client->request('GET', '/e/'.$this->code.'/games');
 
-        self::assertSelectorTextContains('#games-mine', 'Ton jeu : Lancer de bottes');
-        self::assertSelectorTextContains('#games-mine', 'en attente du desk');
         self::assertSelectorNotExists('.games__propose');
-        self::assertSame(GameStatus::Proposed, $this->game('Lancer de bottes')->getStatus());
-        self::assertSelectorTextNotContains('#games-catalogue', 'Lancer de bottes');
+        self::assertSelectorNotExists('details.games__form');
+        self::assertSelectorTextContains('.card__note', 'Dis-le au desk');
     }
 
-    #[TestDox('Une seconde proposition est refusée : un joueur n\'amène qu\'un jeu')]
+    #[TestDox('Un envoi forgé du formulaire ne crée rien')]
+    public function testAForgedSubmissionCreatesNothing(): void
+    {
+        $this->on('Alice');
+        $this->client->request('POST', '/e/'.$this->code.'/games', $this->draft('Lancer de bottes'));
+
+        self::assertResponseRedirects('/e/'.$this->code.'/games');
+        self::assertNull(self::getContainer()->get(EntityManagerInterface::class)->getRepository(Game::class)->findOneBy(['name' => 'Lancer de bottes']));
+    }
+
+    #[TestDox('Une seconde proposition est refusée par le service : un joueur n\'amène qu\'un jeu')]
     public function testASecondProposalIsRefused(): void
     {
         $this->proposes('Alice', 'Lancer de bottes');
 
-        // L'écran ne la propose plus…
-        self::assertSelectorNotExists('details.games__form');
-
-        // …et le service la refuse à qui la forcerait.
         try {
             self::getContainer()->get(ProposeGame::class)($this->participant('Alice'), $this->draft('Ricochets de bouchon'));
             self::fail('Une seconde proposition est passée.');
@@ -99,19 +103,7 @@ final class PlayerGamesTest extends WebTestCase
         }
     }
 
-    #[TestDox('Un nom déjà au catalogue est refusé, et la saisie reste')]
-    public function testANameAlreadyTakenIsRefused(): void
-    {
-        $this->on('Alice');
-        $this->client->request('GET', '/e/'.$this->code.'/games');
-        $this->client->submitForm('Envoyer au desk', $this->draft('Mölkky'));
-
-        self::assertResponseStatusCodeSame(422);
-        self::assertSelectorTextContains('.games__form .slip__error', 'Mölkky');
-        self::assertSelectorExists('details.games__form[open]');
-    }
-
-    #[TestDox('Le desk retient la proposition : elle entre au catalogue, le joueur en devient le parrain et touche sa prime')]
+    #[TestDox('Le desk retient une proposition en attente : elle entre au catalogue, le joueur en devient le parrain et touche sa prime')]
     public function testTheDeskRetainsTheProposal(): void
     {
         $this->proposes('Alice', 'Lancer de bottes');
@@ -136,7 +128,7 @@ final class PlayerGamesTest extends WebTestCase
         self::assertSelectorTextContains('#games-catalogue', 'apporté par Alice');
     }
 
-    #[TestDox('Le desk refuse la proposition : le joueur peut en proposer une autre')]
+    #[TestDox('Le desk refuse une proposition en attente, et le téléphone le dit')]
     public function testTheDeskRejectsTheProposal(): void
     {
         $this->proposes('Alice', 'Lancer de bottes');
@@ -150,19 +142,15 @@ final class PlayerGamesTest extends WebTestCase
         $this->on('Alice');
         $this->client->request('GET', '/e/'.$this->code.'/games');
         self::assertSelectorTextContains('#games-mine', 'refusé');
-        self::assertSelectorExists('.games__propose');
-
-        $this->proposes('Alice', 'Ricochets de bouchon');
-        self::assertSelectorTextContains('#games-mine', 'Ricochets de bouchon');
     }
 
+    /**
+     * Une proposition en attente, posée par le service : le téléphone n'a
+     * plus de formulaire (#237), mais le chemin reste et le desk le tranche.
+     */
     private function proposes(string $nickname, string $name): void
     {
-        $this->on($nickname);
-        $this->client->request('GET', '/e/'.$this->code.'/games');
-        $this->client->submitForm('Envoyer au desk', $this->draft($name));
-        self::assertResponseRedirects('/e/'.$this->code.'/games');
-        $this->client->followRedirect();
+        self::getContainer()->get(ProposeGame::class)($this->participant($nickname), $this->draft($name));
     }
 
     /** @return array{name: string, material: string, rules: string, win: string, format: string, duration: string} */

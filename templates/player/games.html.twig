@@ -5,9 +5,9 @@
 {% block body %}
     {{ include('realtime/_subscription.html.twig') }}
 
-    {# Artboard « Joueur · Jeux » (#191) : le catalogue retenu, les cinq
-       contraintes qu'un jeu doit tenir, et « Proposer un jeu ». La
-       proposition attend le desk ; le joueur n'en a qu'une. #}
+    {# Artboard « Joueur · Jeux » (#191) : le catalogue retenu et les cinq
+       contraintes qu'un jeu doit tenir. « Proposer un jeu » est fermé pour le
+       moment (#237) : `canPropose` est faux, et c'est le desk qui ajoute. #}
     <main class="screen screen--tabbed">
         <header class="games__top">
             <h1 class="header__title">Jeux</h1>
@@ -91,6 +91,8 @@
             </details>
         {% elseif not playersBring %}
             <p class="card__note">L'organisateur a choisi la liste de cette partie : les joueurs ne proposent pas de jeu.</p>
+        {% elseif not mine %}
+            <p class="card__note">Tu as un jeu à apporter ? Dis-le au desk : c'est lui qui l'ajoute au catalogue.</p>
         {% endif %}
 
         {{ include('player/_nav.html.twig', {tab: 'games'}) }}
