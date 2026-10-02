@@ -63,32 +63,68 @@ final class PlayerEssentialsTest extends WebTestCase
         self::assertSelectorExists('dialog.essentials');
     }
 
-    #[TestDox("L'essentiel tient en trois cartes, la première seule visible")]
-    public function testTheEssentialsFitInThreeCardsTheFirstOneShown(): void
+    #[TestDox("L'essentiel tient en quatre cartes, la première seule visible : les points, le joker, les jetons, le programme")]
+    public function testTheEssentialsFitInFourCardsTheFirstOneShown(): void
     {
         $crawler = $this->joins('Alice');
 
         $cards = $crawler->filter('.essentials__card');
-        self::assertCount(3, $cards);
+        self::assertCount(4, $cards);
         self::assertNull($cards->eq(0)->attr('hidden'));
-        self::assertNotNull($cards->eq(1)->attr('hidden'));
-        self::assertNotNull($cards->eq(2)->attr('hidden'));
-        self::assertStringContainsString('Deux économies', $cards->eq(0)->text());
-        self::assertStringContainsString('Ce sont les mises', $cards->eq(1)->text());
+
+        foreach ([1, 2, 3] as $later) {
+            self::assertNotNull($cards->eq($later)->attr('hidden'));
+        }
+
+        self::assertSame(
+            ['Les points', 'Le joker', 'Les jetons'],
+            $cards->slice(0, 3)->each(static fn (\Symfony\Component\DomCrawler\Crawler $card): string => $card->filter('.essentials__title')->text()),
+        );
     }
 
-    #[TestDox('Les cartes portent les chiffres de la partie : cagnotte, plafond de mise, programme, titres')]
+    #[TestDox('La carte des points donne le barème de la partie, ligne par ligne, et la pénalité du match arrangé')]
+    public function testThePointsCardGivesTheScaleOfTheEventAndTheFixedMatchPenalty(): void
+    {
+        $crawler = $this->joins('Alice');
+        $duels = self::getContainer()->get(BetclashConfig::class)->defaultRules->duels;
+
+        $card = $crawler->filter('.essentials__card')->eq(0);
+        $rows = $card->filter('.essentials__scale-row')->each(static fn (\Symfony\Component\DomCrawler\Crawler $row): string => $row->text());
+
+        self::assertStringContainsString(\sprintf('%d manches', $duels->legsToWin), $card->text());
+        // Une ligne par score du barème, plus celle du match arrangé.
+        self::assertCount(\count($duels->points) + 1, $rows);
+        self::assertSame('Gagné 3 – 0 4 pts', $rows[0]);
+        self::assertSame('Perdu 2 – 3 1 pt', $rows[3]);
+        self::assertSame('Perdu 0 – 3 0 pt', $rows[5]);
+        self::assertSame('Match arrangé −3 pts', $rows[6]);
+    }
+
+    #[TestDox('La carte du joker dit quand il existe, et ce que le duel compte pour chacun')]
+    public function testTheJokerCardSaysWhenItExistsAndWhatTheDuelCountsForEach(): void
+    {
+        $card = $this->joins('Alice')->filter('.essentials__card')->eq(1)->text();
+
+        self::assertStringContainsString('nombre impair', $card);
+        self::assertStringContainsString('deux duels', $card);
+        self::assertStringContainsString('ni point, ni jeton', $card);
+        self::assertStringContainsString('comme un autre', $card);
+        self::assertStringContainsString('Bob (joker)', $card);
+    }
+
+    #[TestDox('Les cartes portent les chiffres de la partie : cagnotte, primes, plafond de mise, programme, titres')]
     public function testTheCardsCarryTheFiguresOfTheEvent(): void
     {
         $crawler = $this->joins('Alice');
         $rules = self::getContainer()->get(BetclashConfig::class)->defaultRules;
 
         $cards = $crawler->filter('.essentials__card');
-        self::assertStringContainsString(\sprintf('Tu en as %d.', $rules->betting->startingTokens), $cards->eq(0)->text());
-        self::assertStringContainsString(\sprintf('%d %% de ta cagnotte', (int) \round($rules->betting->maxStakeRatio * 100)), $cards->eq(1)->text());
-        self::assertCount(5, $cards->eq(2)->filter('.essentials__phase'));
-        self::assertCount(\count($rules->titles), $cards->eq(2)->filter('.essentials__title-chip'));
-        self::assertStringContainsString('Champion absolu', $cards->eq(2)->filter('.essentials__title-chip--top')->text());
+        self::assertStringContainsString(\sprintf('Tu en as %d.', $rules->betting->startingTokens), $cards->eq(2)->text());
+        self::assertStringContainsString(\sprintf('Un duel gagné : +%d jetons', $rules->betting->rewards->duelWon), $cards->eq(2)->text());
+        self::assertStringContainsString(\sprintf('%d %% de ta cagnotte', (int) \round($rules->betting->maxStakeRatio * 100)), $cards->eq(2)->text());
+        self::assertCount(5, $cards->eq(3)->filter('.essentials__phase'));
+        self::assertCount(\count($rules->titles), $cards->eq(3)->filter('.essentials__title-chip'));
+        self::assertStringContainsString('Champion absolu', $cards->eq(3)->filter('.essentials__title-chip--top')->text());
     }
 
     private function joins(string $nickname): \Symfony\Component\DomCrawler\Crawler

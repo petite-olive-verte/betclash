@@ -2,7 +2,7 @@ import { Controller } from '@hotwired/stimulus';
 
 /*
  * La première arrivée du joueur (#212) : l'info-bulle du bouton « ? », et
- * « l'essentiel » en trois cartes, dans une feuille en bas d'écran.
+ * « l'essentiel » en quelques cartes, dans une feuille en bas d'écran.
  *
  * L'info-bulle ne se mémorise pas ici : le serveur ne la rend qu'une fois
  * par téléphone. Ce contrôleur n'a qu'à l'ôter de l'écran.
