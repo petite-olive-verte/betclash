@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Service;
 
+use App\Module\Betting\Contract\BettorRankingReaderInterface;
 use App\Module\Betting\Contract\MarketLocatorInterface;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Entity\Event;
@@ -14,6 +15,7 @@ use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Contract\RoundGridReaderInterface;
 use App\Module\Games\Contract\BestGameReaderInterface;
+use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
@@ -49,6 +51,8 @@ final readonly class MasterScreen
         private ProjectedTeamMatchReaderInterface $projectedMatches,
         private CeremonyReaderInterface $ceremony,
         private BestGameReaderInterface $bestGame,
+        private BettorRankingReaderInterface $bettors,
+        private CreatorRankingReaderInterface $creators,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
     ) {
@@ -153,8 +157,9 @@ final readonly class MasterScreen
     }
 
     /**
-     * Le classement individuel, réduit à ce qui se lit du fond de la salle
-     * (artboard « Maître · Classement »).
+     * Les classements, réduits à ce qui se lit du fond de la salle (artboard
+     * « Maître · Classement »). Le mur en montre un à la fois et passe de l'un
+     * à l'autre (#235) ; un classement vide n'a pas de pilule.
      *
      * @return array<string, mixed>
      */
@@ -172,6 +177,10 @@ final readonly class MasterScreen
             'total' => \count($rows),
             'shown' => self::TOP,
             'teams' => \array_slice($teams, 0, self::TOP),
+            // Vides tant qu'aucun pari n'est réglé et qu'aucun scrutin n'est
+            // dépouillé : leurs lecteurs le disent d'eux-mêmes.
+            'bettors' => \array_slice($this->bettors->bettors($event), 0, self::TOP),
+            'creators' => \array_slice($this->creators->creators($event), 0, self::TOP),
         ];
     }
 

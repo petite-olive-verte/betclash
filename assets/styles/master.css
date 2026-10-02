@@ -439,10 +439,24 @@
 
 /* ---- Le classement projeté ---- */
 
+/* Une colonne centrée, comme l'artboard « Maître · Classement » (#235) : à
+   six mètres, une ligne qui court sur toute la largeur du mur sépare le nom
+   de ses points. */
+.master--ranking > *{width:100%; max-width:1480px}
+.master-ranking__title{font-size:56px}
+.master-pills{display:flex; flex-wrap:wrap; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.master-pill{
+  border-radius:var(--radius-pill); padding:9px 20px; font-size:15px; font-weight:700;
+  background:var(--surface-2); border:1px solid var(--line); color:var(--text-muted);
+}
+.master-pill--on{background:var(--gold); border-color:var(--gold); color:#181205}
 .master-ranking{width:100%; flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+/* `hidden` doit gagner sur le `display:flex` posé juste au-dessus : c'est par
+   lui que le mur n'affiche qu'un classement à la fois. */
+.master-ranking[hidden]{display:none}
 .master-rank{
   display:grid;
-  grid-template-columns:70px 64px 1fr auto;
+  grid-template-columns:70px 64px 1fr auto 110px;
   align-items:center;
   gap:var(--sp-5);
   padding:var(--sp-2) var(--sp-6);
@@ -455,6 +469,11 @@
    tout est doré, rien ne l'est (§4). Les trois premiers d'un classement
    provisoire ne sont pas encore des vainqueurs. */
 .master-rank--podium{border-color:var(--line-strong)}
+/* Le premier rang est cerclé d'or, comme sur l'artboard : c'est le seul or de
+   cette vue, et il ne dit que « en tête », pas « vainqueur ». */
+.master-ranking > .master-rank:first-child{border-color:var(--gold-line)}
+/* Une équipe n'a ni avatar ni tendance. */
+.master-rank--plain{grid-template-columns:70px 1fr auto}
 .master-rank__rank{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text-muted)}
 .master-rank:nth-child(1) .master-rank__rank{color:var(--rank-1)}
 .master-rank:nth-child(2) .master-rank__rank{color:var(--rank-2)}
@@ -471,6 +490,13 @@
 }
 .master-rank__name{font-size:var(--text-lg); font-weight:700}
 .master-rank__points{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text)}
+/* Les points à l'encre du terrain, les jetons à la leur : le classement
+   projeté suit le code couleur des deux économies. */
+.master--ranking .master-rank__points{color:var(--ink-terrain)}
+.master--ranking .master-rank__points--jeton{color:var(--ink-jeton)}
+/* Un net nul ou négatif n'est pas un gain : il perd l'encre des jetons. */
+.master--ranking .master-rank__points--flat{color:var(--text-muted)}
+.master-rank__trend{font-size:19px; font-weight:700; color:var(--text-muted); text-align:right}
 .master-rank__unit{font-family:var(--font-body); font-size:var(--text-base); color:var(--text-muted)}
 
 /* ---- Les équipes projetées (artboard « Maître · Draft ») ---- */
@@ -592,6 +618,8 @@
   margin:0;
 }
 .master-ceremony__podium{flex:0 1 auto; width:100%; max-width:1100px}
+/* Le podium d'un titre n'a pas de tendance : quatre colonnes, pas cinq. */
+.master-ceremony__standing{grid-template-columns:70px 64px 1fr auto}
 /* Le vainqueur porte l'or ; les deux autres marches gardent `--rank-*`, comme
    partout ailleurs. */
 .master-ceremony__standing:nth-child(1){border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}

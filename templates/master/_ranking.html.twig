@@ -1,44 +1,94 @@
-{# Artboard « Maître · Classement ». Le classement individuel, et — dès le
-   premier match d'équipe réglé — celui des équipes à côté : les créateurs
-   (#24) n'ont encore rien à montrer, et le mur n'a pas un bouton pour choisir
-   (doc/14-design-brief.md §5.2). C'est bien la salle qui lit ce classement le
-   dimanche, et le titre *Équipe championne* en sort (MVP-21).
+{# Artboard « Maître · Classement » (#235). Un classement à la fois, centré,
+   avec ses pilules : l'individuel, puis — dès qu'ils ont quelque chose à
+   montrer — les équipes, les parieurs et les créateurs. Le mur n'a pas un
+   bouton pour choisir (doc/14-design-brief.md §5.2) : `rotate` passe de l'un à
+   l'autre tout seul. Sans JavaScript, il reste sur l'individuel.
 
-   Pas de tendance « ↑2 » : l'instantané de classement ne garde aucun rang
-   précédent, et inventer une flèche serait mentir.
+   La tendance « ↑2 » se lit du rang précédent que l'instantané garde depuis
+   #189 ; seul le classement individuel en a un.
 
    Le mur ne reçoit pas de fragment de classement à lui : c'est la vue entière
    qui est repoussée sur `state` à chaque recalcul, ce qui la garde vivante
    sans dupliquer le gabarit du téléphone — une table à six colonnes dont le
    Buchholz ne se lit pas à six mètres. #}
-<main class="master master--dense">
+{% set boards = [{key: 'individual', label: 'Individuel', id: 'master-ranking'}] %}
+{% if teams is not empty %}{% set boards = boards|merge([{key: 'teams', label: 'Équipes', id: 'master-ranking-teams'}]) %}{% endif %}
+{% if bettors|default([]) is not empty %}{% set boards = boards|merge([{key: 'bettors', label: 'Parieurs', id: 'master-ranking-bettors'}]) %}{% endif %}
+{% if creators|default([]) is not empty %}{% set boards = boards|merge([{key: 'creators', label: 'Créateurs', id: 'master-ranking-creators'}]) %}{% endif %}
+<main class="master master--dense master--ranking" data-controller="rotate">
     <header class="master-grid__head">
-        <h1 class="master-grid__title">Classement</h1>
-        {% if total > shown %}
-            <p class="master-grid__meta">Les {{ shown }} premiers sur {{ total }}</p>
-        {% endif %}
+        <h1 class="master-grid__title master-ranking__title">Classement</h1>
+        <ul class="master-pills" aria-label="Les classements">
+            {% for board in boards %}
+                <li class="master-pill{{ loop.first ? ' master-pill--on' }}" data-rotate-target="pill"
+                    {%- if loop.first %} aria-current="true"{% endif %}>{{ board.label }}</li>
+            {% endfor %}
+        </ul>
     </header>
 
-    <ol class="master-ranking" id="master-ranking">
+    <ol class="master-ranking" id="master-ranking" data-rotate-target="panel">
         {% for row in rows %}
+            {% set movement = row.movement %}
             <li class="master-rank{{ row.rank <= 3 ? ' master-rank--podium' }}">
                 <span class="master-rank__rank tnum">{{ row.rank }}</span>
                 <span class="master-rank__avatar">{{ avatar_glyph(row.avatar) }}</span>
                 <span class="master-rank__name">{{ row.nickname }}</span>
                 <span class="master-rank__points tnum">{{ row.points }} <span class="master-rank__unit">pt{{ row.points > 1 ? 's' }}</span></span>
+                <span class="master-rank__trend tnum">
+                    {%- if movement > 0 -%}
+                        ↑{{ movement }}<span class="visually-hidden"> place{{ movement > 1 ? 's' }} gagnée{{ movement > 1 ? 's' }}</span>
+                    {%- elseif movement < 0 -%}
+                        ↓{{ -movement }}<span class="visually-hidden"> place{{ movement < -1 ? 's' }} perdue{{ movement < -1 ? 's' }}</span>
+                    {%- else -%}
+                        <span aria-hidden="true">—</span>
+                    {%- endif -%}
+                </span>
             </li>
         {% else %}
             <li class="master-empty">Aucun duel réglé : le classement s'ouvrira au premier verdict.</li>
         {% endfor %}
+        {# Dans la liste, pas sous elle : la phrase ne vaut que pour ce
+           classement, et elle part avec lui quand le mur passe au suivant. #}
+        {% if total > shown %}
+            <li class="master-grid__meta">Les {{ shown }} premiers sur {{ total }}</li>
+        {% endif %}
     </ol>
 
     {% if teams is not empty %}
-        <ol class="master-ranking" id="master-ranking-teams">
+        <ol class="master-ranking" id="master-ranking-teams" data-rotate-target="panel" hidden>
             {% for row in teams %}
-                <li class="master-rank{{ row.rank <= 3 ? ' master-rank--podium' }}">
+                <li class="master-rank master-rank--plain{{ row.rank <= 3 ? ' master-rank--podium' }}">
                     <span class="master-rank__rank tnum">{{ row.rank }}</span>
                     <span class="master-rank__name">{{ row.name }}</span>
                     <span class="master-rank__points tnum">{{ row.points }} <span class="master-rank__unit">pt{{ row.points > 1 ? 's' }}</span></span>
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+
+    {% if bettors|default([]) is not empty %}
+        <ol class="master-ranking" id="master-ranking-bettors" data-rotate-target="panel" hidden>
+            {% for row in bettors %}
+                <li class="master-rank{{ row.rank <= 3 ? ' master-rank--podium' }}">
+                    <span class="master-rank__rank tnum">{{ row.rank }}</span>
+                    <span class="master-rank__avatar">{{ avatar_glyph(row.avatar) }}</span>
+                    <span class="master-rank__name">{{ row.nickname }}</span>
+                    <span class="master-rank__points{{ row.net > 0 ? ' master-rank__points--jeton' : ' master-rank__points--flat' }} tnum">{{ row.net > 0 ? '+' : row.net < 0 ? '−' }}{{ row.net|abs }} <span class="master-rank__unit">jeton{{ row.net|abs > 1 ? 's' }}</span></span>
+                    <span class="master-rank__trend"></span>
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+
+    {% if creators|default([]) is not empty %}
+        <ol class="master-ranking" id="master-ranking-creators" data-rotate-target="panel" hidden>
+            {% for row in creators %}
+                <li class="master-rank{{ row.rank <= 3 ? ' master-rank--podium' }}">
+                    <span class="master-rank__rank tnum">{{ row.rank }}</span>
+                    <span class="master-rank__avatar">{{ avatar_glyph(row.avatar) }}</span>
+                    <span class="master-rank__name">{{ row.nickname }}</span>
+                    <span class="master-rank__points tnum">{{ row.points }} <span class="master-rank__unit">pt{{ row.points > 1 ? 's' }}</span></span>
+                    <span class="master-rank__trend"></span>
                 </li>
             {% endfor %}
         </ol>
