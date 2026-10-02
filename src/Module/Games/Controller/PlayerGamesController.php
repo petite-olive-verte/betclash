@@ -20,17 +20,24 @@ use App\Module\Games\Service\CatalogueWindow;
 use App\Module\Games\Service\ProposeGame;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
  * L'onglet Jeux du téléphone (#191, artboard « Joueur · Jeux ») : le catalogue
- * retenu, les cinq contraintes, et « Proposer un jeu ».
+ * retenu et les cinq contraintes.
  *
- * La proposition attend le desk, qui la retient ou la refuse. Tant qu'elle
- * attend ou qu'elle est retenue, le joueur n'en propose pas d'autre : un
- * joueur n'amène qu'un jeu (#161).
+ * **« Proposer un jeu » est fermé pour le moment** (#237, décision de
+ * l'organisateur du 2 octobre 2026) : c'est le desk qui ajoute les jeux, et
+ * qui dit à qui ils sont (#231). Tout le chemin de la proposition reste là —
+ * le formulaire, `ProposeGame`, la file du desk — derrière
+ * le paramètre `games.player_proposals`, pour le rouvrir d'un interrupteur.
+ *
+ * Ouverte, la proposition attend le desk, qui la retient ou la refuse. Tant
+ * qu'elle attend ou qu'elle est retenue, le joueur n'en propose pas d'autre :
+ * un joueur n'amène qu'un jeu (#161).
  */
 final class PlayerGamesController extends AbstractController
 {
@@ -46,6 +53,8 @@ final class PlayerGamesController extends AbstractController
         private readonly CatalogueWindow $window,
         private readonly ProposeGame $propose,
         private readonly Subscription $subscription,
+        #[Autowire(param: 'games.player_proposals')]
+        private readonly bool $proposalsOpen,
     ) {
     }
 
@@ -59,6 +68,12 @@ final class PlayerGamesController extends AbstractController
     public function propose(string $code, Request $request): Response
     {
         return $this->onEvent($code, function (Event $event, Participant $me) use ($request): Response {
+            // Fermé, un envoi forgé ne crée rien : il revient à l'onglet, qui
+            // dit que le desk ajoute les jeux.
+            if (!$this->proposalsOpen) {
+                return $this->redirectToRoute('player_games', ['code' => $event->getJoinCode()->value]);
+            }
+
             $draft = [];
 
             foreach (self::FIELDS as $field) {
@@ -107,7 +122,7 @@ final class PlayerGamesController extends AbstractController
             // Le bouton n'existe que si la proposition peut passer : la partie
             // laisse les joueurs proposer, une fenêtre est ouverte, et je n'ai
             // pas déjà un jeu.
-            'canPropose' => AddGame::playersBringGames($event) && [] !== $formats && !$holds,
+            'canPropose' => $this->proposalsOpen && AddGame::playersBringGames($event) && [] !== $formats && !$holds,
             'playersBring' => AddGame::playersBringGames($event),
             'draft' => $draft,
             'error' => $error,
