@@ -18,7 +18,7 @@
    La ligne d'état ne dit que ce que Core sait : la partie est-elle lancée, et
    quelle phase est active. Elle date du chargement de la page — le desk n'est
    pas abonné à `state` (ADR-020). #}
-{% set sunday = event.activePhase and event.activePhase.kind.value in ['draft', 'team_matches'] %}
+{% set sunday = event.activePhase and event.activePhase.kind.value == 'team_matches' %}
 {% set sections = [
     {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', icon: 'rounds'},
     {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', icon: 'duel'},

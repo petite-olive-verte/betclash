@@ -6,6 +6,7 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -192,7 +193,7 @@ final class DeskExitTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

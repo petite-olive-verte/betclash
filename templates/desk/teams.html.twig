@@ -84,15 +84,22 @@
                 <h2 class="card__eyebrow">La composition</h2>
                 <p class="desk-stat">{{ unassigned }} joueur{{ unassigned > 1 ? 's' }} encore sans équipe.</p>
 
+                {# Un capitaine ne change pas de camp : son équipe porte son nom.
+                   Sa ligne n'offre que la sienne, ou la sortie. #}
+                {% set captained = {} %}
+                {% for team in teams %}{% set captained = captained|merge({(team.captainId): team.id}) %}{% endfor %}
+
                 <div class="list">
                     {% for player in players %}
+                        {% set own = captained[player.id.toRfc4122]|default(null) %}
                         <form class="row" method="post" action="{{ path('desk_teams_assign', {code: event.joinCode}) }}">
                             <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                             <input type="hidden" name="participant" value="{{ player.id }}">
                             <span class="row__nickname">{{ avatar_glyph(player.avatar) }} {{ player.nickname }}</span>
+                            {% if own %}<span class="row__captain">cap.</span>{% endif %}
                             <select class="field__input" name="team">
                                 <option value="">— sans équipe —</option>
-                                {% for team in teams %}
+                                {% for team in teams|filter(team => not own or team.id == own) %}
                                     <option value="{{ team.id }}" {{ teamOf[player.id] == team.id ? 'selected' }}>{{ team.name }}</option>
                                 {% endfor %}
                             </select>

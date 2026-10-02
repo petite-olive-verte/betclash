@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -139,7 +140,7 @@ final class FallbackRefreshTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

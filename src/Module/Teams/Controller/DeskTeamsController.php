@@ -141,7 +141,11 @@ final class DeskTeamsController extends AbstractController
                 return $this->page($event, null, 'Cette équipe n\'existe pas.');
             }
 
-            $this->compose->assign($event, $participant, $team);
+            try {
+                $this->compose->assign($event, $participant, $team);
+            } catch (InvalidTeam $refusal) {
+                return $this->page($event, null, $refusal->getMessage());
+            }
 
             return $this->back($event);
         });

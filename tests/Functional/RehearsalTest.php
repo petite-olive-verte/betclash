@@ -14,6 +14,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -329,7 +330,7 @@ final class RehearsalTest extends WebTestCase
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
-        self::assertStringContainsString('Samedi soir — draft', $crawler->filter('.screen')->text());
+        self::assertStringContainsString('Équipes — draft et matchs', $crawler->filter('.screen')->text());
 
         // Les mises du tour avorté sont rendues, au jeton près.
         foreach (self::ROOM as $nickname) {
@@ -348,11 +349,10 @@ final class RehearsalTest extends WebTestCase
         // capitaines proposés depuis le classement, puis répartit le reste.
         $this->composesTheTeams();
 
-        // Dimanche matin : la phase s'ouvre, et rien ne se pose tout seul. Le
-        // commissaire choisit le jeu d'équipe du premier tour, relit
-        // l'aperçu et publie, comme le samedi (#148). Deux équipes, donc un
-        // match.
-        $this->changesPhase("Dimanche — matchs d'équipe");
+        // Dimanche matin : la phase est la même, celle des équipes, et rien
+        // ne se pose tout seul. Le commissaire choisit le jeu d'équipe du
+        // premier tour, relit l'aperçu et publie, comme le samedi (#148).
+        // Deux équipes, donc un match.
         $this->publishesTheFirstTeamRound();
         $crawler = $this->client->request('GET', $this->url('/desk/matches'));
 
@@ -1048,7 +1048,9 @@ final class RehearsalTest extends WebTestCase
                 continue;
             }
 
-            $teams = $crawler->filter('.list form select[name="team"] option')->reduce(
+            // Les équipes de sa propre ligne : celle d'un capitaine n'offre
+            // que la sienne.
+            $teams = $rows->eq($index)->filter('select[name="team"] option')->reduce(
                 static fn (Crawler $option): bool => '' !== (string) $option->attr('value'),
             );
 
@@ -1347,7 +1349,7 @@ final class RehearsalTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

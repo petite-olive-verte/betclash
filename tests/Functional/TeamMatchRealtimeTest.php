@@ -23,6 +23,7 @@ use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\CancelTeamMatch;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
@@ -277,7 +278,7 @@ final class TeamMatchRealtimeTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

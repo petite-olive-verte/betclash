@@ -17,6 +17,7 @@ use App\Module\Duels\Domain\DuelStatus;
 use App\Module\Duels\Entity\Duel;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -624,7 +625,7 @@ final class DeskScoringTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

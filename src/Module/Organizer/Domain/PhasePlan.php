@@ -42,7 +42,6 @@ final readonly class PhasePlan
     {
         return match ($kind) {
             PhaseKind::Duels => 'Duels',
-            PhaseKind::Draft => 'Draft des équipes',
             PhaseKind::TeamMatches => 'Matchs d\'équipe',
             PhaseKind::Vote => 'Vote du meilleur jeu',
             PhaseKind::Ceremony => 'Remise des prix',

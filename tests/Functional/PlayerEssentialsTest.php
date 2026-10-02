@@ -6,6 +6,7 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Shared\Config\BetclashConfig;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -122,7 +123,7 @@ final class PlayerEssentialsTest extends WebTestCase
         self::assertStringContainsString(\sprintf('Tu en as %d.', $rules->betting->startingTokens), $cards->eq(2)->text());
         self::assertStringContainsString(\sprintf('Un duel gagné : +%d jetons', $rules->betting->rewards->duelWon), $cards->eq(2)->text());
         self::assertStringContainsString(\sprintf('%d %% de ta cagnotte', (int) \round($rules->betting->maxStakeRatio * 100)), $cards->eq(2)->text());
-        self::assertCount(5, $cards->eq(3)->filter('.essentials__phase'));
+        self::assertCount(4, $cards->eq(3)->filter('.essentials__phase'));
         self::assertCount(\count($rules->titles), $cards->eq(3)->filter('.essentials__title-chip'));
         self::assertStringContainsString('Champion absolu', $cards->eq(3)->filter('.essentials__title-chip--top')->text());
     }
@@ -132,7 +133,7 @@ final class PlayerEssentialsTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $crawler = $this->client->followRedirect();

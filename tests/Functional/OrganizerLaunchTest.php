@@ -179,8 +179,6 @@ final class OrganizerLaunchTest extends WebTestCase
     {
         $draft = $this->aDraft();
         $this->client->request('GET', $this->step($draft, 'format'));
-        $this->client->submitForm('Retirer « Draft des équipes »');
-        $this->client->followRedirect();
         $this->client->submitForm('Retirer « Matchs d\'équipe »');
         $this->client->request('GET', $this->step($draft, 'jeux'));
         $this->client->submitForm('Ajouter ce jeu', [

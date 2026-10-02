@@ -19,6 +19,7 @@ use App\Module\Duels\Service\RecordLeg;
 use App\Module\Duels\Service\UndoLastLeg;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use App\Tests\Support\SteerableClock;
@@ -454,7 +455,7 @@ final class PlayerDuelTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => $role,
         ]);
         $this->client->followRedirect();

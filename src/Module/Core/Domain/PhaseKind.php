@@ -6,11 +6,13 @@ namespace App\Module\Core\Domain;
 
 /**
  * Ce que l'activation d'une phase déclenche (doc/03-flow-partie.md §2).
+ *
+ * Le draft n'a pas de phase à lui (ADR-047) : il ouvre celle des matchs
+ * d'équipe, et se ferme au premier tour d'équipes publié.
  */
 enum PhaseKind: string
 {
     case Duels = 'duels';
-    case Draft = 'draft';
     case TeamMatches = 'team_matches';
     case Vote = 'vote';
     case Ceremony = 'ceremony';
@@ -24,7 +26,7 @@ enum PhaseKind: string
     {
         return match ($this) {
             self::Duels => 'duel',
-            self::Draft, self::TeamMatches => 'team',
+            self::TeamMatches => 'team',
             self::Vote => 'vote',
             self::Ceremony => 'trophy',
             self::Free => 'game',

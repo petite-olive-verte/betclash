@@ -10,6 +10,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Service\ChangePhase;
+use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -51,7 +52,7 @@ final class VoteCallTest extends WebTestCase
             $this->client->request('GET', '/j/'.$this->code);
             $this->client->submitForm('Entrer dans la partie', [
                 'nickname' => $nickname,
-                'avatar' => 'renard',
+                'avatar' => Avatars::next(),
                 'role' => 'player',
             ]);
             $this->client->followRedirect();

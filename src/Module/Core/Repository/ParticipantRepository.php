@@ -28,6 +28,29 @@ final class ParticipantRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les avatars déjà portés dans la partie, joueurs et spectateurs, sauf
+     * celui de `$except` : on garde le sien en changeant de pseudo.
+     *
+     * @return list<string>
+     */
+    public function wornAvatars(Event $event, ?Participant $except = null): array
+    {
+        $query = $this->createQueryBuilder('p')
+            ->select('DISTINCT p.avatar')
+            ->andWhere('p.event = :event')
+            ->setParameter('event', $event);
+
+        if ($except instanceof Participant) {
+            $query->andWhere('p.id <> :except')->setParameter('except', $except->getId(), 'uuid');
+        }
+
+        /** @var list<string> $avatars */
+        $avatars = $query->getQuery()->getSingleColumnResult();
+
+        return $avatars;
+    }
+
+    /**
      * Qui est dans le lobby, dans l'ordre d'arrivée : le dernier entré ferme
      * la grille, là où son avatar vient d'apparaître.
      *

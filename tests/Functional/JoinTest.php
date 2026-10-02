@@ -124,10 +124,52 @@ final class JoinTest extends WebTestCase
         $this->joins('Bébé');
         $this->client->getCookieJar()->clear();
 
-        $this->joins('BEBE');
+        $this->joins('BEBE', 'panda');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.field__error', 'déjà dans la partie');
+        self::assertCount(1, self::getContainer()->get(EntityManagerInterface::class)->getRepository(Participant::class)->findAll());
+    }
+
+    #[TestDox('Un avatar déjà pris est grisé, et l\'entrée propose le premier libre')]
+    public function testATakenAvatarIsGreyedOutAndTheFirstFreeOneIsOffered(): void
+    {
+        $this->joins('Alice', 'renard');
+        $this->client->getCookieJar()->clear();
+
+        $crawler = $this->client->request('GET', '/j/'.$this->code);
+
+        self::assertNotNull($crawler->filter('#avatar-renard')->attr('disabled'));
+        self::assertSelectorExists('label[for="avatar-renard"].avatars__choice--taken');
+        self::assertNull($crawler->filter('#avatar-panda')->attr('disabled'));
+        self::assertNotNull($crawler->filter('#avatar-panda')->attr('checked'));
+        self::assertSelectorTextContains('.avatars__legend', 'déjà pris');
+    }
+
+    #[TestDox('Un avatar pris entre-temps est refusé : chacun le sien')]
+    public function testAnAvatarTakenInTheMeantimeIsRefused(): void
+    {
+        // Bob a la page sous les yeux, le renard encore libre…
+        $crawler = $this->client->request('GET', '/j/'.$this->code);
+        $form = $crawler->selectButton('Entrer dans la partie')->form(['nickname' => 'Bob', 'avatar' => 'renard', 'role' => 'player']);
+        $cookies = $this->client->getCookieJar()->all();
+
+        // … Alice le prend avant lui…
+        $this->client->getCookieJar()->clear();
+        $this->joins('Alice', 'renard');
+        $this->client->getCookieJar()->clear();
+
+        foreach ($cookies as $cookie) {
+            $this->client->getCookieJar()->set($cookie);
+        }
+
+        // … et l'envoi de Bob revient avec la grille à jour.
+        $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field--rejected .field__error', 'Cet avatar est déjà pris');
+        self::assertSame('Bob', $this->client->getCrawler()->filter('#nickname')->attr('value'));
+        self::assertNotNull($this->client->getCrawler()->filter('#avatar-panda')->attr('checked'));
         self::assertCount(1, self::getContainer()->get(EntityManagerInterface::class)->getRepository(Participant::class)->findAll());
     }
 
@@ -179,8 +221,8 @@ final class JoinTest extends WebTestCase
     #[TestDox("Une entrée réussie ne coûte pas d'essai")]
     public function testASuccessfulJoinCostsNoAttempt(): void
     {
-        foreach (['Bob', 'Alice', 'Charlie', 'Denise'] as $nickname) {
-            $this->joins($nickname);
+        foreach (['Bob' => 'renard', 'Alice' => 'panda', 'Charlie' => 'hibou', 'Denise' => 'poulpe'] as $nickname => $avatar) {
+            $this->joins($nickname, $avatar);
             self::assertResponseRedirects('/e/'.$this->code);
             $this->client->getCookieJar()->clear();
         }

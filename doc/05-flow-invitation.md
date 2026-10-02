@@ -44,6 +44,7 @@ sequenceDiagram
 Détails :
 - Le pseudo est validé : 2–24 caractères, unique dans l'évènement (insensible à la casse et aux accents), filtre de mots réservés (`maison`, `commissaire`…).
 - L'avatar est choisi parmi ~24 avatars prédéfinis (SVG inline, pas d'upload en v1).
+- **Chacun son avatar** : celui qu'un participant porte, joueur ou spectateur, est grisé pour les autres, à l'entrée comme dans les paramètres, et le serveur le refuse. Au-delà de 24 participants, tous sont pris : ils se partagent à nouveau, plutôt que de fermer la porte.
 - « Je joue / je regarde » fixe `participant.role`. Modifiable jusqu'au lancement.
 - La cagnotte de départ est créditée **à l'arrivée**, même en `open` : le joueur voit tout de suite « 100 jetons » — c'est la promesse visible du produit.
 

@@ -26,18 +26,20 @@
                             <span class="field__label">{{ kind_labels[phase.kind.value] }}</span>
                             <input class="field__input" name="phases[{{ i }}][label]" value="{{ phase.label }}" maxlength="{{ limits.label }}">
                         </label>
-                        <label class="field">
+                        {#- Vide, le calendrier s'ouvre sur le début de l'évènement, pas sur aujourd'hui. -#}
+                        <label class="field field--clearable">
                             <span class="field__label">Début <span class="organizer-faint">· facultatif</span></span>
                             <input class="field__input" type="datetime-local" name="phases[{{ i }}][starts_at]"
-                                   value="{{ phase.startsAt ? phase.startsAt|date('Y-m-d\\TH:i', event.timezone) }}">
+                                   value="{{ phase.startsAt ? phase.startsAt|date('Y-m-d\\TH:i', event.timezone) }}"
+                                   data-controller="datetime" data-datetime-clearable-value="true"
+                                   data-datetime-open-at-value="{{ event.startsAt|date('Y-m-d\\TH:i', event.timezone) }}">
                         </label>
                     </div>
                     {% if phase.kind.value == 'duels' %}
                         <p class="organizer-chips"><span class="organizer-chip">Un tour par jeu du catalogue</span><span class="organizer-chip">Appariement : points proches, sans revanche</span></p>
-                    {% elseif phase.kind.value == 'draft' %}
-                        <p class="organizer-chips"><span class="organizer-chip">À voix haute, le desk saisit les équipes</span></p>
                     {% elseif phase.kind.value == 'team_matches' %}
-                        <p class="organizer-chips"><span class="organizer-chip">Un tour par jeu d'équipe, l'adversaire tourne</span></p>
+                        {#- Le draft n'est pas une phase qu'on range ailleurs : il ouvre celle-ci (ADR-047). -#}
+                        <p class="organizer-chips"><span class="organizer-chip">Le draft d'abord : les capitaines choisissent leurs joueurs</span><span class="organizer-chip">Puis un tour par jeu d'équipe, l'adversaire tourne</span></p>
                     {% elseif phase.kind.value == 'vote' %}
                         <p class="organizer-chips"><span class="organizer-chip">Un vote du meilleur jeu, sur tout le catalogue</span></p>
                     {% else %}

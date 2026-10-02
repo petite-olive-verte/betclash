@@ -35,4 +35,18 @@ final class AvatarTest extends TestCase
         self::assertFalse(Avatar::exists('licorne-rose'));
         self::assertSame('🎲', Avatar::glyph('licorne-rose'));
     }
+
+    #[TestDox('Un avatar porté par un autre ne se prend plus, et le premier libre est proposé')]
+    public function testAWornAvatarIsUnavailableAndTheFirstFreeOneIsOffered(): void
+    {
+        self::assertSame(['renard', 'hibou'], Avatar::unavailable(['hibou', 'renard', 'renard']));
+        self::assertSame('panda', Avatar::firstFree(['hibou', 'renard']));
+    }
+
+    #[TestDox('Une partie plus nombreuse que le jeu d\'avatars les partage à nouveau')]
+    public function testAGameLargerThanTheSetSharesAvatarsAgain(): void
+    {
+        self::assertSame([], Avatar::unavailable(Avatar::keys()));
+        self::assertSame(Avatar::keys()[0], Avatar::firstFree(Avatar::keys()));
+    }
 }

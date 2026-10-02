@@ -21,6 +21,7 @@ use App\Module\Teams\Entity\TeamRound;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
 use App\Module\Teams\Service\UnplayedTeamGames;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -471,7 +472,7 @@ final class DeskTeamRoundTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

@@ -15,7 +15,7 @@ use App\Module\Organizer\Domain\Exception\InvalidSetup;
 final readonly class Programme
 {
     /** Ce qu'on peut ajouter : la cérémonie est déjà là, et le temps libre n'a pas d'écran. */
-    public const array ADDABLE = [PhaseKind::Duels, PhaseKind::Draft, PhaseKind::TeamMatches, PhaseKind::Vote];
+    public const array ADDABLE = [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote];
 
     /**
      * @param list<PhasePlan> $phases
@@ -37,8 +37,8 @@ final readonly class Programme
 
     /**
      * Le programme de l'Olympiade, calé sur les dates d'un évènement neuf :
-     * les duels à l'ouverture, le draft le premier soir, les matchs d'équipe
-     * le lendemain matin, puis le vote et la remise des prix avant la fin.
+     * les duels à l'ouverture, les équipes le lendemain matin — le draft,
+     * puis leurs matchs —, puis le vote et la remise des prix avant la fin.
      */
     public static function byDefault(\DateTimeImmutable $startsAt, \DateTimeImmutable $endsAt): self
     {
@@ -46,7 +46,6 @@ final readonly class Programme
 
         return new self([
             new PhasePlan(PhaseKind::Duels, PhasePlan::labelFor(PhaseKind::Duels), $startsAt),
-            new PhasePlan(PhaseKind::Draft, PhasePlan::labelFor(PhaseKind::Draft), $startsAt->setTime(19, 30)),
             new PhasePlan(PhaseKind::TeamMatches, PhasePlan::labelFor(PhaseKind::TeamMatches), $secondMorning < $endsAt ? $secondMorning : null),
             new PhasePlan(PhaseKind::Vote, PhasePlan::labelFor(PhaseKind::Vote), $endsAt->modify('-2 hours')),
             new PhasePlan(PhaseKind::Ceremony, PhasePlan::labelFor(PhaseKind::Ceremony), $endsAt->modify('-1 hour')),

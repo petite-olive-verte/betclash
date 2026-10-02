@@ -77,15 +77,36 @@ final class PlayerSettingsTest extends WebTestCase
     public function testATakenNicknameIsRefused(): void
     {
         $this->joins('Alice');
-        $this->joins('Bob');
+        $this->joins('Bob', 'crabe');
 
         $this->opensTheSettings('Bob');
-        $this->client->submitForm('Enregistrer', ['nickname' => 'alice', 'avatar' => 'renard']);
+        $this->client->submitForm('Enregistrer', ['nickname' => 'alice', 'avatar' => 'crabe']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('#settings-profile .slip__error', 'est déjà dans la partie');
         self::assertSelectorExists('details.settings__edit[open]');
         self::assertSame('Bob', $this->participant('Bob')->getNickname());
+    }
+
+    #[TestDox('L\'avatar d\'un autre est grisé, et le prendre est refusé')]
+    public function testAnotherPlayersAvatarIsGreyedOutAndRefused(): void
+    {
+        $this->joins('Alice');
+        $this->joins('Bob', 'crabe');
+
+        $this->opensTheSettings('Bob');
+        $crawler = $this->client->getCrawler();
+
+        self::assertNotNull($crawler->filter('#avatar-renard')->attr('disabled'));
+        self::assertNull($crawler->filter('#avatar-crabe')->attr('disabled'));
+
+        // Le bouton grisé n'arrête qu'un navigateur : le serveur refuse aussi.
+        $values = $crawler->selectButton('Enregistrer')->form()->getPhpValues();
+        $this->client->request('POST', '/e/'.$this->code.'/settings/profile', ['avatar' => 'renard'] + $values);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('#settings-profile .slip__error', 'Cet avatar est déjà pris');
+        self::assertSame('crabe', $this->participant('Bob')->getAvatar());
     }
 
     #[TestDox('Un pseudo vide est refusé')]
@@ -187,13 +208,13 @@ final class PlayerSettingsTest extends WebTestCase
         return $participant;
     }
 
-    private function joins(string $nickname): void
+    private function joins(string $nickname, string $avatar = 'renard'): void
     {
         $this->client->getCookieJar()->clear();
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => $avatar,
             'role' => 'player',
         ]);
         $this->client->followRedirect();

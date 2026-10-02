@@ -29,6 +29,7 @@ use App\Module\Titles\Domain\TitleStatus;
 use App\Module\Titles\Event\TitleComputed;
 use App\Module\Titles\Repository\TitleRepository;
 use App\Module\Titles\Service\ComputeTitles;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyBus;
 use App\Tests\Support\SpyHub;
@@ -86,7 +87,7 @@ final class CeremonyTitlesTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

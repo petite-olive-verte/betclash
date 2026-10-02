@@ -6,11 +6,13 @@ namespace App\Module\Core\Controller;
 
 use App\Module\Core\Domain\Avatar;
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\Exception\AvatarAlreadyTaken;
 use App\Module\Core\Domain\Exception\InvalidNickname;
 use App\Module\Core\Domain\Exception\NicknameAlreadyTaken;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\DeviceCookie;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\SessionCookie;
@@ -34,6 +36,7 @@ final class JoinController extends AbstractController
     public function __construct(
         private readonly EventFinder $events,
         private readonly JoinEvent $join,
+        private readonly ParticipantRepository $participants,
         #[Autowire(service: 'limiter.rejoindre_ip')]
         private readonly RateLimiterFactoryInterface $ipLimiter,
         #[Autowire(service: 'limiter.rejoindre_appareil')]
@@ -111,6 +114,10 @@ final class JoinController extends AbstractController
             $joined = ($this->join)($event, $nickname, $avatar, $role, $request->headers->get('User-Agent'));
         } catch (InvalidNickname $rejection) {
             return $this->form($event, $rawNickname, $avatar, $role, $rejection->getMessage());
+        } catch (AvatarAlreadyTaken $rejection) {
+            // Pris entre l'affichage et l'envoi : la grille revient à jour,
+            // sur le premier avatar libre.
+            return $this->form($event, $rawNickname, '', $role, avatarError: $rejection->getMessage());
         } catch (NicknameAlreadyTaken $rejection) {
             // Le pseudo est pris : c'est peut-être le sien, sur un autre
             // téléphone. La page propose le code de reprise (#192).
@@ -134,7 +141,10 @@ final class JoinController extends AbstractController
         ?ParticipantRole $role = null,
         ?string $error = null,
         bool $claim = false,
+        ?string $avatarError = null,
     ): Response {
+        $worn = $this->participants->wornAvatars($event);
+
         return $this->render('player/join.html.twig', [
             // « C'est toi ? » : le pseudo est pris, le code de reprise peut
             // rendre la place (#192).
@@ -142,10 +152,14 @@ final class JoinController extends AbstractController
             'event' => $event,
             'avatars' => Avatar::GLYPHS,
             'nickname' => $nickname,
-            'avatar' => '' === $avatar ? Avatar::keys()[0] : $avatar,
+            // Chacun le sien : ceux des autres sont grisés, et l'entrée propose
+            // le premier encore libre.
+            'taken' => Avatar::unavailable($worn),
+            'avatar' => '' === $avatar || \in_array($avatar, Avatar::unavailable($worn), true) ? Avatar::firstFree($worn) : $avatar,
+            'avatarError' => $avatarError,
             'role' => $role ?? ParticipantRole::Player,
             'error' => $error,
-        ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+        ], new Response(status: null === $error && null === $avatarError ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
     /**

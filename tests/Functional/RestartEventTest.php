@@ -66,7 +66,7 @@ final class RestartEventTest extends KernelTestCase
 
         $this->event = self::getContainer()->get(OlympiadeFixtures::class)->load();
         $this->joins('Alice');
-        $this->joins('Bob');
+        $this->joins('Bob', avatar: 'crabe');
     }
 
     #[TestDox('La partie relancée reprend le code de partie, et l\'ancienne en reçoit un autre')]
@@ -151,7 +151,7 @@ final class RestartEventTest extends KernelTestCase
     #[TestDox('Les joueurs repartent avec leur pseudo, leur avatar et leur camp')]
     public function testThePlayersComeBackWithTheirNicknameAvatarAndRole(): void
     {
-        $this->joins('Public', ParticipantRole::Spectator);
+        $this->joins('Public', ParticipantRole::Spectator, 'tortue');
 
         $restart = $this->restart();
         $roster = [];
@@ -162,8 +162,8 @@ final class RestartEventTest extends KernelTestCase
 
         self::assertSame([
             'Alice' => ['hibou', ParticipantRole::Player],
-            'Bob' => ['hibou', ParticipantRole::Player],
-            'Public' => ['hibou', ParticipantRole::Spectator],
+            'Bob' => ['crabe', ParticipantRole::Player],
+            'Public' => ['tortue', ParticipantRole::Spectator],
         ], $roster);
     }
 
@@ -369,9 +369,9 @@ final class RestartEventTest extends KernelTestCase
         return $counts;
     }
 
-    private function joins(string $nickname, ParticipantRole $role = ParticipantRole::Player): void
+    private function joins(string $nickname, ParticipantRole $role = ParticipantRole::Player, string $avatar = 'hibou'): void
     {
-        ($this->get(JoinEvent::class))($this->event, Nickname::fromString($nickname), 'hibou', $role);
+        ($this->get(JoinEvent::class))($this->event, Nickname::fromString($nickname), $avatar, $role);
     }
 
     private function participant(string $nickname): Participant

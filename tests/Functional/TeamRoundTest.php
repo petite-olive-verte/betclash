@@ -415,7 +415,7 @@ final class TeamRoundTest extends KernelTestCase
         $this->composes('Alice', 'Bob');
 
         $this->expectException(InvalidTeamRound::class);
-        $this->expectExceptionMessage('La phase « Dimanche — matchs d\'équipe » n\'est pas ouverte : ouvre-la depuis la direction avant de générer un tour d\'équipes.');
+        $this->expectExceptionMessage('La phase « Équipes — draft et matchs » n\'est pas ouverte : ouvre-la depuis la direction avant de générer un tour d\'équipes.');
 
         $this->generate();
     }
@@ -428,7 +428,7 @@ final class TeamRoundTest extends KernelTestCase
         self::getContainer()->get(ChangePhase::class)->next($this->event);
 
         $this->expectException(InvalidTeamRound::class);
-        $this->expectExceptionMessage('La phase « Dimanche — matchs d\'équipe » est close : on n\'y publie plus de tour.');
+        $this->expectExceptionMessage('La phase « Équipes — draft et matchs » est close : on n\'y publie plus de tour.');
 
         $this->generate();
     }
@@ -556,7 +556,7 @@ final class TeamRoundTest extends KernelTestCase
         self::getContainer()->get(ChangePhase::class)->next($this->event);
 
         $this->expectException(InvalidTeamRound::class);
-        $this->expectExceptionMessage('La phase « Dimanche — matchs d\'équipe » est close : on n\'y publie plus de tour.');
+        $this->expectExceptionMessage('La phase « Équipes — draft et matchs » est close : on n\'y publie plus de tour.');
 
         $this->publish($preview);
     }

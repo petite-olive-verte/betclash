@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Service;
 
+use App\Module\Core\Domain\Avatar;
+use App\Module\Core\Domain\Exception\AvatarAlreadyTaken;
 use App\Module\Core\Domain\Exception\NicknameAlreadyTaken;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
@@ -33,6 +35,7 @@ final readonly class JoinEvent
 
     /**
      * @throws NicknameAlreadyTaken si quelqu'un joue déjà sous ce pseudo
+     * @throws AvatarAlreadyTaken   si quelqu'un porte déjà cet avatar
      */
     public function __invoke(
         Event $event,
@@ -43,6 +46,12 @@ final readonly class JoinEvent
     ): JoinResult {
         if (null !== $this->participants->findOneByNickname($event, $nickname)) {
             throw new NicknameAlreadyTaken(\sprintf('« %s » est déjà dans la partie.', $nickname->value));
+        }
+
+        // Après le pseudo : un joueur qui revient sous le sien doit lire
+        // « C'est toi ? », pas qu'on lui a pris son avatar.
+        if (\in_array($avatar, Avatar::unavailable($this->participants->wornAvatars($event)), true)) {
+            throw new AvatarAlreadyTaken('Cet avatar est déjà pris. Choisis-en un autre.');
         }
 
         $token = SessionCookie::newToken();

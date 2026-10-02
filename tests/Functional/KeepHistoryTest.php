@@ -8,6 +8,7 @@ use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Core\Domain\EmailAddress;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\User;
+use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -50,7 +51,7 @@ final class KeepHistoryTest extends WebTestCase
         self::getContainer()->get('limiter.historique')->create('bob@example.org')->reset();
 
         $this->client->request('GET', '/j/'.$this->code);
-        $this->client->submitForm('Entrer dans la partie', ['nickname' => 'Bob', 'avatar' => 'renard', 'role' => 'player']);
+        $this->client->submitForm('Entrer dans la partie', ['nickname' => 'Bob', 'avatar' => Avatars::next(), 'role' => 'player']);
         $this->client->followRedirect();
     }
 
