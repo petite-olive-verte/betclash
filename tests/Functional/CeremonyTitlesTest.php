@@ -73,8 +73,8 @@ final class CeremonyTitlesTest extends WebTestCase
 
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
 
-        // Cinq joueurs, et non quatre : sous ce seuil, aucune équipe ne se
-        // forme et l'équipe championne n'aurait pas de candidat (#137).
+        // Cinq joueurs : il en faut au moins quatre pour que des équipes se
+        // forment et que l'équipe championne ait un candidat (#137, #233).
         foreach (['Alice', 'Bob', 'Chloé', 'David', 'Eva'] as $nickname) {
             $this->joins($nickname);
             $this->client->getCookieJar()->clear();

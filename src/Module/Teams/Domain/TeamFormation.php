@@ -27,11 +27,11 @@ namespace App\Module\Teams\Domain;
 final class TeamFormation
 {
     /**
-     * Sous cet effectif, la phase du dimanche ne se joue pas (décision de
-     * l'organisateur du 28 septembre 2026 : « avec 4 joueurs ou moins dans la
-     * partie, la phase ne se joue pas »).
+     * Sous cet effectif, la phase du dimanche ne se joue pas. Le seuil était
+     * de cinq (#137) ; l'organisateur l'a ramené à quatre le 1er octobre 2026
+     * (#233) : quatre joueurs font deux équipes de deux, et un match.
      */
-    public const int MINIMUM_PLAYERS = 5;
+    public const int MINIMUM_PLAYERS = 4;
 
     /** Une équipe de un joueur n'en est pas une. */
     public const int MINIMUM_SIZE = 2;

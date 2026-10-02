@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
  * L'organisateur règle la **taille** d'une équipe ; le nombre d'équipes s'en
  * déduit. Deux règles se croisent : la taille dit combien de joueurs chacune
  * vise, et le minimum de deux joueurs par équipe plafonne leur nombre. Sous
- * cinq joueurs, la phase du dimanche ne se joue pas du tout.
+ * quatre joueurs, la phase du dimanche ne se joue pas du tout.
  *
  * Aucune base : deux nombres entrent, un nombre sort.
  */
@@ -47,13 +47,23 @@ final class TeamFormationTest extends TestCase
         self::assertSame(2, TeamFormation::teamsFor(6, 12));
     }
 
-    #[TestDox('Sous cinq joueurs, aucune équipe ne se forme')]
-    public function testBelowFivePlayersNoTeamIsFormed(): void
+    #[TestDox('Sous quatre joueurs, aucune équipe ne se forme')]
+    public function testBelowFourPlayersNoTeamIsFormed(): void
     {
-        self::assertSame(0, TeamFormation::teamsFor(4, 2));
-        self::assertSame(0, TeamFormation::mostTeams(4));
-        self::assertSame(0, TeamFormation::largestSize(4));
+        self::assertSame(0, TeamFormation::teamsFor(3, 2));
+        self::assertSame(0, TeamFormation::mostTeams(3));
+        self::assertSame(0, TeamFormation::largestSize(3));
         self::assertSame(0, TeamFormation::teamsFor(0, 4));
+    }
+
+    #[TestDox('À quatre joueurs, le dimanche se joue : deux équipes de deux, quelle que soit la taille demandée')]
+    public function testWithFourPlayersSundayIsPlayedAsTwoTeamsOfTwo(): void
+    {
+        self::assertSame(2, TeamFormation::teamsFor(4, 2));
+        self::assertSame(2, TeamFormation::teamsFor(4, 4));
+        self::assertSame(2, TeamFormation::mostTeams(4));
+        self::assertSame(2, TeamFormation::largestSize(4));
+        self::assertSame([2], TeamFormation::sizeChoices(4));
     }
 
     #[TestDox('La plus grande taille proposable laisse deux équipes')]
@@ -81,7 +91,7 @@ final class TeamFormationTest extends TestCase
 
         // Sous le seuil, la taille ne veut plus rien dire : la section ne
         // propose aucune case, et c'est le minimum qui sort.
-        self::assertSame(2, TeamFormation::clampSize(4, 4));
+        self::assertSame(2, TeamFormation::clampSize(3, 4));
     }
 
     #[TestDox('Les tailles proposées vont du minimum à la plus grande qui tienne')]

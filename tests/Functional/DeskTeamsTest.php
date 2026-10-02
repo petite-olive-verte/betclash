@@ -210,14 +210,14 @@ final class DeskTeamsTest extends WebTestCase
         self::assertSame([], $this->allTeams());
     }
 
-    #[TestDox('Sous cinq joueurs, la section dit pourquoi les équipes ne se forment pas')]
-    public function testBelowFivePlayersTheSectionSaysWhyNoTeamIsFormed(): void
+    #[TestDox('Sous quatre joueurs, la section dit pourquoi les équipes ne se forment pas')]
+    public function testBelowFourPlayersTheSectionSaysWhyNoTeamIsFormed(): void
     {
-        // Trois forfaits, et il ne reste que quatre joueurs : « avec 4 joueurs
-        // ou moins, la phase ne se joue pas » (#137).
+        // Quatre forfaits, et il ne reste que trois joueurs : sous quatre, la
+        // phase ne se joue pas (#137, seuil ramené à quatre par #233).
         $withdraw = self::getContainer()->get(WithdrawParticipant::class);
 
-        foreach (['Eva', 'Malo', 'Olive'] as $nickname) {
+        foreach (['David', 'Eva', 'Malo', 'Olive'] as $nickname) {
             $withdraw($this->participant($nickname));
         }
 
@@ -225,11 +225,11 @@ final class DeskTeamsTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('select[name="captains[]"]'));
-        self::assertSelectorTextContains('.card__note', 'Il faut au moins 5 joueurs pour former des équipes, et il y en a 4');
+        self::assertSelectorTextContains('.card__note', 'Il faut au moins 4 joueurs pour former des équipes, et il y en a 3');
     }
 
-    #[TestDox('Sous cinq joueurs, un envoi forgé ne forme rien non plus')]
-    public function testBelowFivePlayersAForgedSubmissionFormsNothingEither(): void
+    #[TestDox('Sous quatre joueurs, un envoi forgé ne forme rien non plus')]
+    public function testBelowFourPlayersAForgedSubmissionFormsNothingEither(): void
     {
         $token = $this->token();
         $captains = \array_map(
@@ -239,7 +239,7 @@ final class DeskTeamsTest extends WebTestCase
 
         $withdraw = self::getContainer()->get(WithdrawParticipant::class);
 
-        foreach (['Eva', 'Malo', 'Olive'] as $nickname) {
+        foreach (['David', 'Eva', 'Malo', 'Olive'] as $nickname) {
             $withdraw($this->participant($nickname));
         }
 
@@ -249,7 +249,7 @@ final class DeskTeamsTest extends WebTestCase
         ]);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.field__error', 'Il faut au moins 5 joueurs dans la partie');
+        self::assertSelectorTextContains('.field__error', 'Il faut au moins 4 joueurs dans la partie');
         self::assertSame([], $this->allTeams());
     }
 
