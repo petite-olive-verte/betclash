@@ -1,0 +1,74 @@
+# Déploiement continu (#26) : chaque commit de `main` que la CI a validé part
+# en production avec FrankenDeploy, sur le VPS Infomaniak.
+#
+# L'image se construit ici, sur le runner x86_64 comme le VPS, puis passe par
+# SSH : le serveur (1 vCPU) n'a pas à compiler. FrankenDeploy démarre la
+# nouvelle version à côté de l'ancienne, lance `betclash:prod:check` et les
+# migrations, attend `/health` (base et hub Mercure), et ne bascule le trafic
+# qu'ensuite. Un échec laisse l'ancienne version en service.
+#
+# Les secrets de l'application vivent sur le serveur (`frankendeploy env`) ; le
+# dépôt ne porte que l'accès SSH :
+#   SSH_KEY      la clé privée de déploiement, sans phrase de passe
+#   KNOWN_HOSTS  `ssh-keyscan <ip>`, pour que le runner vérifie le serveur
+#   SSH_TARGET   `debian@<ip>`
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Jamais deux déploiements à la fois, et jamais d'annulation en plein vol :
+# un déploiement coupé au milieu laisserait un conteneur `-new` orphelin.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  # Figée : FrankenDeploy est en 0.x, une mineure peut changer ce qu'il fait
+  # sur le serveur. On monte de version exprès, pas par surprise.
+  FRANKENDEPLOY_VERSION: '0.17.0'
+
+jobs:
+  deploy:
+    name: Production
+    # Un `workflow_run` se déclenche aussi quand la CI échoue : on ne livre
+    # que ce qu'elle a validé.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: https://179-237-126-206.sslip.io
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Installer FrankenDeploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          archive="frankendeploy_${FRANKENDEPLOY_VERSION}_linux_amd64.tar.gz"
+          gh release download "v${FRANKENDEPLOY_VERSION}" -R yoanbernabeu/frankendeploy \
+            -p "$archive" -p checksums.txt
+          grep " ${archive}\$" checksums.txt | sha256sum -c -
+          tar -xzf "$archive" frankendeploy
+          sudo install frankendeploy /usr/local/bin/frankendeploy
+          frankendeploy --version
+
+      - name: Déployer
+        env:
+          FRANKENDEPLOY_SERVER: prod
+          FRANKENDEPLOY_SSH_KEY: ${{ secrets.SSH_KEY }}
+          FRANKENDEPLOY_KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
+        run: |
+          frankendeploy server add prod "${{ secrets.SSH_TARGET }}" --skip-test
+          frankendeploy doctor prod
+          frankendeploy deploy --yes

@@ -1,0 +1,143 @@
+#!/bin/sh
+set -e
+
+# FrankenDeploy - Docker Entrypoint
+# Handles startup tasks before FrankenPHP
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+log_info() {
+    echo "${GREEN}[FrankenDeploy]${NC} $1"
+}
+
+log_warn() {
+    echo "${YELLOW}[FrankenDeploy]${NC} $1"
+}
+
+log_error() {
+    echo "${RED}[FrankenDeploy]${NC} $1"
+}
+
+# Wait for database to be ready.
+# Host and port are extracted with POSIX parameter expansion only: this
+# handles URLs without an explicit port (fallback to the scheme default)
+# and credentials containing '@' or ':'.
+wait_for_database() {
+    if [ -z "$DATABASE_URL" ]; then
+        return 0
+    fi
+
+    case "$DATABASE_URL" in
+        postgresql://*|postgres://*|pgsql://*)
+            DB_DEFAULT_PORT=5432
+            ;;
+        mysql://*|mysql2://*|mariadb://*)
+            DB_DEFAULT_PORT=3306
+            ;;
+        *)
+            # sqlite and unknown schemes: nothing to wait for
+            return 0
+            ;;
+    esac
+
+    # scheme://user:pass@host:port/db?query -> host:port
+    DB_HOSTPORT="${DATABASE_URL#*://}"
+    DB_HOSTPORT="${DB_HOSTPORT%%/*}"
+    DB_HOSTPORT="${DB_HOSTPORT%%\?*}"
+    DB_HOSTPORT="${DB_HOSTPORT##*@}"
+
+    DB_HOST="${DB_HOSTPORT%%:*}"
+    case "$DB_HOSTPORT" in
+        *:*) DB_PORT="${DB_HOSTPORT##*:}" ;;
+        *)   DB_PORT="$DB_DEFAULT_PORT" ;;
+    esac
+    # Fall back to the scheme default if the port is not a number
+    case "$DB_PORT" in
+        ''|*[!0-9]*) DB_PORT="$DB_DEFAULT_PORT" ;;
+    esac
+
+    if [ -z "$DB_HOST" ]; then
+        log_warn "Could not parse host from DATABASE_URL, skipping database wait"
+        return 0
+    fi
+
+    if [ "$DB_HOST" != "localhost" ]; then
+        log_info "Waiting for database at $DB_HOST:$DB_PORT..."
+        ATTEMPTS=0
+        MAX_ATTEMPTS=30
+        until nc -z "$DB_HOST" "$DB_PORT" 2>/dev/null || [ $ATTEMPTS -eq $MAX_ATTEMPTS ]; do
+            ATTEMPTS=$((ATTEMPTS + 1))
+            sleep 1
+        done
+        if [ $ATTEMPTS -eq $MAX_ATTEMPTS ]; then
+            log_error "Database not available"
+            exit 1
+        fi
+        log_info "Database is ready!"
+    fi
+}
+
+# Restore pre-built assets from Docker image (for volume mounts in dev)
+restore_assets() {
+    if [ -d /app-assets ]; then
+        if [ ! -d /app/var/sass ] && [ -d /app-assets/sass ]; then
+            log_info "Restoring pre-built Sass assets..."
+            mkdir -p /app/var
+            cp -r /app-assets/sass /app/var/
+        fi
+        if [ ! -d /app/public/assets ] && [ -d /app-assets/assets ]; then
+            log_info "Restoring pre-built assets..."
+            mkdir -p /app/public
+            cp -r /app-assets/assets /app/public/
+        fi
+    fi
+}
+
+# Fix permissions for var directory
+fix_permissions() {
+    if [ -d /app/var ]; then
+        chmod -R 775 /app/var 2>/dev/null || true
+    fi
+}
+
+# BetClash : le hub Mercure lit ses clés côté Caddy, qui ne voit que
+# l'environnement du conteneur. FrankenDeploy pose les secrets dans
+# /app/.env.local, que seul Symfony lit : on en exporte les deux clés du hub
+# avant de lancer FrankenPHP. `betclash:prod:check` vérifie qu'elles valent
+# MERCURE_JWT_SECRET.
+load_mercure_keys() {
+    [ -f /app/.env.local ] || return 0
+    for key in MERCURE_PUBLISHER_JWT_KEY MERCURE_SUBSCRIBER_JWT_KEY; do
+        value=$(sed -n "s/^$key=//p" /app/.env.local | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/')
+        if [ -n "$value" ]; then
+            export "$key=$value"
+        else
+            log_warn "$key absente de .env.local : le hub Mercure refusera tous les jetons"
+        fi
+    done
+}
+
+# Main
+main() {
+    cd /app
+
+    if [ "$APP_ENV" = "dev" ]; then
+        log_info "Starting in DEVELOPMENT mode"
+        fix_permissions
+        restore_assets
+        wait_for_database
+    else
+        log_info "Starting in PRODUCTION mode"
+        load_mercure_keys
+        wait_for_database
+    fi
+
+    log_info "Starting FrankenPHP..."
+    exec "$@"
+}
+
+main "$@"
