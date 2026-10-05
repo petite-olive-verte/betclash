@@ -68,3 +68,7 @@ services:
     # des objets de retour, qui ne sont pas des services (MVP-19).
     App\Module\Core\Service\ChangePhase: ~
     App\Module\Core\Service\WithdrawParticipant: ~
+
+    # GitHub ne reçoit rien des tests (#249) : la fabrique de réponses du
+    # client HTTP retient les requêtes et rend ce qu'on lui dicte.
+    App\Tests\Support\GitHubStub: ~

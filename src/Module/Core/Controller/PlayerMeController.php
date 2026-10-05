@@ -13,6 +13,7 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Security\ParticipantIdentity;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\FileFeedback;
 use App\Module\Duels\Contract\PlayerHistoryReaderInterface;
 use App\Module\Duels\Contract\RankedPlayer;
 use App\Module\Duels\Contract\RankingReaderInterface;
@@ -52,6 +53,7 @@ final class PlayerMeController extends AbstractController
         private readonly PlayerBetsReaderInterface $bets,
         private readonly TeamReaderInterface $teams,
         private readonly CatalogueReaderInterface $catalogue,
+        private readonly FileFeedback $feedback,
     ) {
     }
 
@@ -95,6 +97,7 @@ final class PlayerMeController extends AbstractController
             'team' => $this->teamOf($event, $me),
             'game' => $this->catalogue->broughtBy($me)?->name,
             'account' => null !== $me->getAccount(),
+            'feedback' => $this->feedback->isEnabled(),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $identity->participantId),
         ]);
     }

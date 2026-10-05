@@ -117,6 +117,13 @@
             <a class="button button--quiet push" href="{{ path('player_settings', {code: event.joinCode}) }}#settings-history">Garder mon historique</a>
         {% endif %}
 
+        {# Artboard « Joueur · Entrée retours » (#249) : discret, en pied. #}
+        {% if feedback %}
+            <p class="feedback-foot">
+                <a class="feedback-entry feedback-entry--pill" href="{{ path('player_feedback', {code: event.joinCode}) }}">Un bug, une idée ? <span class="feedback-entry__action">Dis-le</span></a>
+            </p>
+        {% endif %}
+
         {{ include('player/_nav.html.twig', {tab: 'me'}) }}
     </main>
 {% endblock %}

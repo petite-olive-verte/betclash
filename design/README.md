@@ -70,6 +70,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | **#139** — clair le jour, sombre la nuit | Joueur · Paramètres, pour le seul contrôle « Thème ». **Le mur clair n'a pas d'artboard** : `Écran Maître.dc.html` ne dessine que le sombre, et la palette claire du registre « moment » a été proposée dans le code faute de maquette — à relire et à ré-exporter |
 | **#169** — connexion de l'organisateur | Orga · Connexion · Lien envoyé |
 | **#184** — lobby et « ton duel » repris | Joueur · Lobby · Ton duel annoncé · Ton duel en cours · Ton duel terminé |
+| **#249** — un bug, une idée | Joueur · Entrée retours · Retour, saisie · Retour, envoyé, plus la ligne « Un bug, une idée ? » ajoutée à Joueur · Paramètres. Pas de capture d'écran ni de « Suivre sur GitHub » : le dépôt est privé (décision d'Oli, #249) |
 | **#185** — « Je suis là » | Joueur · Ton duel annoncé (le bouton du bas) — Desk · Liste greffier |
 | **#162** — le marché repris | Joueur · Marché ouvert · Ticket déplié · Ticket erreur · Marché fermé · Marché réglé · Marché, mon duel |
 | **#186** — le moment « +26 » | Joueur · Moment +26 |
@@ -92,7 +93,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 | Fichier | Quoi |
 |---|---|
 | `Écran Maître.dc.html` | 12 artboards 1920×1080 — l'écran projeté |
-| `Écran Joueur.dc.html` | 24 artboards 390×844 — le téléphone |
+| `Écran Joueur.dc.html` | 27 artboards 390×844 — le téléphone |
 | `Desk.dc.html` | 8 artboards 390×844 (greffier, commissaire) + « Maître · Draft » en 1200×675 |
 | `Organisateur Web.dc.html` | 11 artboards 1280×800 : la connexion en clair, puis mes évènements, l'assistant en six étapes et le tableau de bord en sombre. Les emoji du canvas ne passent pas dans le Twig : l'appli dessine en Lucide (ADR-037) |
 | `E-mails.dc.html` | 3 artboards 680 px, l'e-mail lui-même en 600 px, thème clair. Le gabarit est `templates/email/_layout.html.twig` : tableaux et styles en ligne, pas les tokens, qu'un client de messagerie ne lit pas |
