@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: prod
-      url: https://179-237-126-206.sslip.io
+      url: https://betclash.olivier-petit.dev
     steps:
       - uses: actions/checkout@v4
         with:
