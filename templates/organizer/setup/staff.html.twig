@@ -33,4 +33,14 @@
         </div>
         <p class="organizer-faint">L'invité reçoit un lien de connexion. En le suivant, il rejoint l'équipe et voit la partie dans ses évènements. Le jour J, il ouvre le desk depuis son téléphone, sans mot de passe.</p>
     </section>
+    <section class="organizer-panel">
+        <div class="organizer-invite">
+            <label class="field">
+                <span class="field__label">Mot de passe commissaire</span>
+                <input class="field__input" type="text" name="staff_password" value="{{ event.staffPassword }}" autocomplete="off" spellcheck="false">
+            </label>
+            <button class="button organizer-inline" type="submit" name="action" value="staff:password">{{ icon('lock') }}Enregistrer le mot de passe</button>
+        </div>
+        <p class="organizer-faint">Pour un commissaire sans compte : il le tape sur « Prendre le desk », depuis son téléphone entré dans la partie. Le changer retire le desk aux téléphones entrés avec l'ancien ; ceux de l'équipe, entrés sans mot de passe, le gardent. Tu retires quelqu'un qui le connaît ? Change-le aussi.</p>
+    </section>
 {% endblock %}

@@ -549,6 +549,8 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ## ADR-042 — L'équipe d'organisation s'invite par e-mail, et prend le desk sans mot de passe
 
+> **Supplantée sur son item 5 par [ADR-049](#adr-049--le-mot-de-passe-commissaire-se-règle-dans-la-partie)** : une partie qui a son mot de passe commissaire ne s'ouvre plus avec celui de `.env`, qui ne sert plus qu'aux parties sans mot de passe. ADR-049 corrige aussi son item 3 : `/e/{code}/staff` garde son formulaire.
+
 **Contexte.** Le desk s'ouvrait avec un mot de passe unique posé dans `.env`, le même pour toutes les parties (doc/13-tickets.md §1). Un organisateur qui monte sa partie depuis le web ne peut ni le choisir, ni le connaître (#174).
 
 **Décision.**
@@ -649,6 +651,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 5. **La CI déploie** (`deploy.yml`), contrairement à ADR-021 §3 : quand `CI` réussit sur `main`, l'image se construit sur le runner et part par SSH avec une clé dédiée. Le mode worker de FrankenPHP reste coupé : rien n'a été éprouvé avec le noyau gardé en mémoire.
 
 **Conséquences.** ADR-021 est supplantée sur ses items 1 et 3 ; ses items 2 et 4 tiennent en esprit, mais `compose.prod.yaml` et `docker/prod/Dockerfile` ne servent plus. La sauvegarde toutes les 15 minutes n'existe plus : FrankenDeploy ne dumpe la base qu'avant chaque migration, sur le même disque. Le gel des déploiements de doc/09 §4 passe par `main` : rien n'y est mergé pendant l'évènement.
+
+## ADR-049 — Le mot de passe commissaire se règle dans la partie
+
+**Contexte.** « Prendre le desk » comparait à un seul mot de passe, `BETCLASH_STAFF_PASSWORD`, le même pour toutes les parties du serveur (ADR-042 §5). L'organisateur ne pouvait ni le choisir ni le changer, et une fuite ouvrait le desk de toutes les parties (#246).
+
+**Décision.**
+
+1. **Chaque partie a son mot de passe**, que l'organisateur règle et relit à l'étape « L'organisation » (`core_event.staff_password`). Il vit hors des règles, qui gèlent à la première entrée (ADR-039 §4, ADR-041 §5) : comme l'équipe, il se change même partie lancée (ADR-042 §6). La relance le garde.
+2. **En clair**, parce qu'un mot de passe de salle se dicte. Le hacher n'empêcherait aucune fuite, et empêcherait seulement de le relire. **Le propriétaire seul** le voit : l'assistant lui est réservé, et l'équipe invitée passe par le pont.
+3. **Celui de la partie, sinon celui du serveur.** Une partie qui a son mot de passe ne s'ouvre plus avec `BETCLASH_STAFF_PASSWORD` : ce point supplante ADR-042 §5. La variable reste pour les parties qui n'en ont pas (seed, playtest, parties sans propriétaire).
+4. **Le changer retire le desk** aux téléphones entrés par mot de passe (`core_session.staff_by_password`), et à eux seuls : ceux du pont restent. C'est ce qui reprend la main après une fuite.
+5. **8 caractères au moins, et deux limiteurs** : 5 essais par quart d'heure et par identité, comme avant, plus 20 échecs par quart d'heure et par adresse IP. Ce second limiteur ne se compte pas par partie : vingt échecs envoyés depuis des pseudos neufs fermeraient le formulaire à toute la salle, y compris à celle qui n'a pas d'e-mail pour passer par le pont.
+
+**Conséquences.** ADR-042 §3 disait que `/e/{code}/staff` renvoie au pont : la page garde son formulaire, et c'est lui que ce mot de passe ouvre. Un desk ouvert au mot de passe avant cette migration est réputé ouvert autrement, faute de pouvoir le savoir : changer le mot de passe ne le lui retire pas. Le mot de passe commissaire reste un mot de passe de salle : 80 échecs par heure et par adresse ne résistent pas à un mot du dictionnaire attaqué pendant des jours, ce qu'on accepte pour un week-end entre amis.
 
 ---
 

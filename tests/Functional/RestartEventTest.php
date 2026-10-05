@@ -18,6 +18,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Domain\ParticipantStatus;
 use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\StaffPassword;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
@@ -30,6 +31,7 @@ use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\AddGame;
 use App\Module\Games\Service\RetireGame;
+use App\Module\Organizer\Service\StaffTeam;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -120,6 +122,16 @@ final class RestartEventTest extends KernelTestCase
         self::assertSame(EventStatus::Open, $restart->getStatus());
         self::assertTrue($restart->projects(MasterView::Lobby));
         self::assertSame($this->event->getId()->toRfc4122(), $restart->getRestartedFrom()?->getId()->toRfc4122());
+    }
+
+    #[TestDox('La partie relancée garde le mot de passe commissaire de l\'organisateur')]
+    public function testTheRestartKeepsTheStaffPassword(): void
+    {
+        $this->get(StaffTeam::class)->changePassword($this->event, StaffPassword::fromString('tournoi-du-lac'));
+
+        $restart = $this->restart();
+
+        self::assertSame('tournoi-du-lac', $restart->getStaffPassword());
     }
 
     #[TestDox('Le programme est recopié phase par phase, toutes en attente')]

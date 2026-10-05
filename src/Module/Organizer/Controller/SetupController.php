@@ -6,7 +6,9 @@ namespace App\Module\Organizer\Controller;
 
 use App\Module\Core\Domain\EmailAddress;
 use App\Module\Core\Domain\Exception\InvalidEmailAddress;
+use App\Module\Core\Domain\Exception\InvalidStaffPassword;
 use App\Module\Core\Domain\PhaseKind;
+use App\Module\Core\Domain\StaffPassword;
 use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\User;
@@ -226,6 +228,14 @@ final class SetupController extends AbstractController
             $this->team->invite($event, $this->organizer(), $email, $role, $ip);
         } elseif (1 === \preg_match('/^staff:revoke:(.+)$/', $gesture, $match) && Uuid::isValid($match[1])) {
             $this->team->revoke($event, Uuid::fromString($match[1]));
+        } elseif ('staff:password' === $gesture) {
+            try {
+                $password = StaffPassword::fromString(\is_string($form['staff_password'] ?? null) ? $form['staff_password'] : '');
+            } catch (InvalidStaffPassword $refused) {
+                throw new InvalidSetup($refused->getMessage());
+            }
+
+            $this->team->changePassword($event, $password);
         }
 
         return $gesture;

@@ -54,3 +54,12 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # Le limiteur des mauvais mots de passe commissaire compte par adresse
+        # (#246), et toute la suite tape depuis 127.0.0.1 : les refus attendus
+        # d'un test fermeraient le formulaire aux suivants. Un tableau qui vit
+        # le temps d'un noyau, et que rien ne vide entre deux requêtes.
+        cache.mot_de_passe_staff_ip:
+            class: Symfony\Component\Cache\Adapter\ArrayAdapter
