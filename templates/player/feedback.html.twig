@@ -1,0 +1,47 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dis-nous — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Joueur · Retour, saisie » (#249) : la feuille « Dis-nous ».
+       Ni capture d'écran ni « Suivre sur GitHub » : le dépôt est privé
+       (décision d'Oli). La ligne « Ajouté tout seul » dit tout ce qui part. #}
+    <main class="screen feedback">
+        <form class="feedback__sheet" method="post" action="{{ path('player_feedback', {code: event.joinCode}|merge(from == 'settings' ? {depuis: 'settings'} : {})) }}">
+            <div class="feedback__grip" aria-hidden="true"></div>
+            <header class="feedback__top">
+                <h1 class="feedback__title">Dis-nous</h1>
+                <a class="feedback__close" href="{{ back }}">Fermer</a>
+            </header>
+
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('feedback') }}">
+
+            <fieldset class="feedback__kinds">
+                <legend class="visually-hidden">Ce que tu signales</legend>
+                {% for option in kinds %}
+                    <label class="feedback__kind">
+                        <input type="radio" name="kind" value="{{ option.value }}"{{ option == kind ? ' checked' }}>
+                        <span>{{ option.label }}</span>
+                    </label>
+                {% endfor %}
+            </fieldset>
+
+            <div class="field">
+                <label class="field__label" for="feedback-summary">En une phrase</label>
+                <input class="field__input" type="text" id="feedback-summary" name="summary" value="{{ summary }}" maxlength="{{ limits.summary }}" required>
+            </div>
+
+            <div class="field">
+                <label class="field__label" for="feedback-details">Ce qui s'est passé <span class="feedback__optional">— facultatif</span></label>
+                <textarea class="field__input feedback__details" id="feedback-details" name="details" rows="4" maxlength="{{ limits.details }}">{{ details }}</textarea>
+            </div>
+
+            <p class="feedback__context">Ajouté tout seul : la partie et sa phase, ton pseudo et ton rôle, ton téléphone, l'heure.</p>
+
+            {% if error %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
+
+            <button class="button feedback__send" type="submit" data-turbo-submits-with="Envoi…">Envoyer</button>
+            <p class="feedback__note">Ton message part sur le GitHub privé de BetClash, qui ne le montre à personne d'autre. N'y mets ni e-mail ni code de reprise.</p>
+        </form>
+    </main>
+{% endblock %}

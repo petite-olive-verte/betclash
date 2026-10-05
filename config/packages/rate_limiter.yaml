@@ -48,6 +48,17 @@ framework:
             policy: 'sliding_window'
             limit: 20
             interval: '15 minutes'
+        # « Un bug, une idée ? » (#249) : par participant, pas par adresse,
+        # puisque toute la salle partage le wifi ; et pour toute l'application,
+        # pour que GitHub ne reçoive jamais une rafale.
+        retour_joueur:
+            policy: 'sliding_window'
+            limit: 3
+            interval: '15 minutes'
+        retour_joueur_global:
+            policy: 'sliding_window'
+            limit: 10
+            interval: '1 minute'
 
     # Son propre pool : en test, `config/services.yaml` le remplace par un
     # tableau qui vit le temps d'un noyau.

@@ -666,6 +666,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** ADR-042 §3 disait que `/e/{code}/staff` renvoie au pont : la page garde son formulaire, et c'est lui que ce mot de passe ouvre. Un desk ouvert au mot de passe avant cette migration est réputé ouvert autrement, faute de pouvoir le savoir : changer le mot de passe ne le lui retire pas. Le mot de passe commissaire reste un mot de passe de salle : 80 échecs par heure et par adresse ne résistent pas à un mot du dictionnaire attaqué pendant des jours, ce qu'on accepte pour un week-end entre amis.
 
+## ADR-050 — Un retour de joueur devient un ticket du dépôt privé, déposé pendant la requête
+
+**Contexte.** Le canvas « Écran Joueur » gagne « Un bug, une idée ? » (#249) : une feuille « Dis-nous » qui crée un ticket GitHub. Le dépôt est privé, Messenger n'a que `sync://` et la production n'a qu'un vCPU sans mode worker (ADR-048). Le même dépôt est celui où Sandcastle lit ses issues.
+
+**Décision.**
+
+1. **Le ticket va dans ce dépôt**, au nom du jeton `BETCLASH_FEEDBACK_GITHUB_TOKEN` (fine-grained, Issues en écriture). **Pas de « Suivre sur GitHub »** (un joueur ne verrait rien), **pas de capture d'écran** : deux décisions d'Oli. Sans jeton, la fonction est éteinte, aucune entrée ne s'affiche, et `betclash:prod:check` avertit.
+2. **Le serveur choisit tout ce qui n'est pas le texte** : les labels (`bug` ou `enhancement`, plus `retour joueur`), le titre préfixé « [Retour] » et tronqué à 120 caractères. Le texte du joueur et le contexte (partie, phase, pseudo, rôle, user-agent tronqué, heure) partent dans des blocs de code : GitHub n'y rend rien, n'y notifie aucune mention et n'y crée aucune référence croisée.
+3. **Sandcastle ne lit jamais un retour** : sa requête exclut `-label:"retour joueur"`. Pour lui confier un retour, on ouvre une issue neuve, réécrite, qui ne recopie pas le texte du joueur.
+4. **L'appel part pendant la requête du joueur, borné** : une durée totale de 4 s, un seul appel en vol pour toute l'application (verrou de fichier non bloquant), 3 envois par quart d'heure et par participant, 10 par minute en tout. Une erreur de GitHub rend la feuille, texte intact. Un délai dépassé sans réponse dit « C'est noté » sans numéro et journalise le texte : le ticket est peut-être créé, on ne fait pas renvoyer.
+5. **Pas d'e-mail** à l'organisateur ni au commissaire : un envoi SMTP dans la même requête rallongeait l'attente sans borne, pour une promesse conditionnelle.
+
+**Conséquences.** GitHub ne notifie pas l'auteur de ses propres tickets : avec le jeton d'Oli, personne n'est prévenu, et il faut regarder les tickets `retour joueur`. Un compte GitHub dédié ou un e-mail asynchrone le régleraient (#249, « À trancher »). Un texte de joueur sort de l'application et ne s'efface qu'à la main (doc/10 §4).
+
 ---
 
 ## À trancher (décisions ouvertes)

@@ -53,6 +53,10 @@ final readonly class ProductionReadiness
         // de l'organisateur ne partent pas. Un avertissement, pas un refus.
         'MAILER_DSN',
         'MAILER_FROM',
+        // Sans jeton, « Un bug, une idée ? » est éteint (#249) : la partie
+        // joue sans. Un avertissement, pas un refus.
+        'BETCLASH_FEEDBACK_GITHUB_TOKEN',
+        'BETCLASH_FEEDBACK_GITHUB_REPOSITORY',
     ];
 
     /**
@@ -152,6 +156,12 @@ final readonly class ProductionReadiness
         if (\str_starts_with($effective['MAILER_DSN'] ?? 'null://', 'null://')) {
             $findings[] = ReadinessFinding::warning(
                 'MAILER_DSN ne mène nulle part : les organisateurs ne recevront pas leur lien de connexion (#169). La salle, elle, joue sans.',
+            );
+        }
+
+        if ('' === ($effective['BETCLASH_FEEDBACK_GITHUB_TOKEN'] ?? '')) {
+            $findings[] = ReadinessFinding::warning(
+                'BETCLASH_FEEDBACK_GITHUB_TOKEN est vide : « Un bug, une idée ? » est éteint, les joueurs ne peuvent rien signaler (#249).',
             );
         }
 

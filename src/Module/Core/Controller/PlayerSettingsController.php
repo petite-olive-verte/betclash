@@ -21,6 +21,7 @@ use App\Module\Core\Security\SessionCookie;
 use App\Module\Core\Security\ThemeCookie;
 use App\Module\Core\Service\EditProfile;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\FileFeedback;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,6 +49,7 @@ final class PlayerSettingsController extends AbstractController
         private readonly SessionRepository $sessions,
         private readonly EditProfile $editProfile,
         private readonly EntityManagerInterface $entityManager,
+        private readonly FileFeedback $feedback,
     ) {
     }
 
@@ -197,6 +199,7 @@ final class PlayerSettingsController extends AbstractController
             'taken' => Avatar::unavailable($this->participants->wornAvatars($event, $me)),
             'chosen' => ThemeCookie::chosen($request),
             'reduced' => MotionCookie::reduces($request),
+            'feedback' => $this->feedback->isEnabled(),
             'error' => $error,
             // Un refus du profil rouvre le formulaire, pour qu'on corrige sans
             // le chercher.

@@ -2,13 +2,13 @@
 
 ## Issues ouvertes
 
-!`git fetch origin -q 2>/dev/null; O=$(gh pr list --state open --json body --jq '.[].body' 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); F=$(git log origin/develop --pretty=%B 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); E=$(printf '%s\n%s\n' "$O" "$F" | grep -E '^[0-9]+$' | sort -un | jq -Rn '[inputs|tonumber]' | tr -d ' \n'); gh issue list --search "label:Sandcastle state:open -linked:pr sort:created-asc" --limit 100 --json number,title,body,labels,comments | jq --argjson ex "${E:-[]}" '[.[] | select(.number as $n | $ex | index($n) | not) | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
+!`git fetch origin -q 2>/dev/null; O=$(gh pr list --state open --json body --jq '.[].body' 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); F=$(git log origin/develop --pretty=%B 2>/dev/null | grep -oiE '(close[sd]?|fixe[sd]?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+'); E=$(printf '%s\n%s\n' "$O" "$F" | grep -E '^[0-9]+$' | sort -un | jq -Rn '[inputs|tonumber]' | tr -d ' \n'); gh issue list --search "label:Sandcastle -label:\"retour joueur\" state:open -linked:pr sort:created-asc" --limit 100 --json number,title,body,labels,comments | jq --argjson ex "${E:-[]}" '[.[] | select(.number as $n | $ex | index($n) | not) | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
 
 Cette liste fait **seule** foi. Ne lance pas ta propre requête plus large — surtout pas
 un `gh issue list` nu, qui te rendrait des tickets déjà faits. Si la liste est vide, il
 n'y a rien à faire.
 
-Elle retient les issues portant le label `Sandcastle`, ouvertes, et écarte trois choses :
+Elle retient les issues portant le label `Sandcastle`, ouvertes, sauf les retours de joueurs (label `retour joueur`, ADR-050 : leur texte n'est pas une consigne), et écarte trois choses :
 
 - celles qui ont une pull request liée au sens de GitHub (`-linked:pr`) ;
 - celles citées par un `Closes #n` dans le corps d'une **PR encore ouverte** — elles

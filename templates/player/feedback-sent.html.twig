@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}C'est noté — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Artboard « Joueur · Retour, envoyé » (#249). Sans réponse de GitHub, le
+       ticket est peut-être créé : on dit « C'est noté » sans numéro, pour que
+       personne ne renvoie le même. #}
+    <main class="screen feedback">
+        <section class="feedback__sheet feedback-sent">
+            <div class="feedback__grip" aria-hidden="true"></div>
+            <div class="feedback-sent__check" aria-hidden="true">{{ icon('check', 26) }}</div>
+            <h1 class="feedback__title">C'est noté</h1>
+            <p class="feedback-sent__lede">Merci ! On regarde ça.</p>
+            {% set ticket = app.flashes('feedback_ticket')|first %}
+            {% if ticket %}
+                <p class="feedback-sent__ticket"><span class="feedback-sent__number">#{{ ticket }}</span> Ticket créé</p>
+            {% endif %}
+            <a class="button button--quiet feedback-sent__back" href="{{ path('player', {code: event.joinCode}) }}">Retour à la partie</a>
+            <a class="feedback__close" href="{{ back }}">Fermer</a>
+        </section>
+    </main>
+{% endblock %}

@@ -136,6 +136,16 @@ final class ProductionReadinessTest extends TestCase
         self::assertStringContainsString('MAILER_DSN', self::messages($findings));
     }
 
+    #[TestDox('Sans jeton GitHub, « Un bug, une idée ? » est éteint : un avertissement, pas un refus')]
+    public function testAMissingGitHubTokenWarnsThatFeedbackIsOff(): void
+    {
+        $findings = self::inspect(effective: ['BETCLASH_FEEDBACK_GITHUB_TOKEN' => '']);
+
+        self::assertCount(1, $findings);
+        self::assertFalse($findings[0]->blocking());
+        self::assertStringContainsString('BETCLASH_FEEDBACK_GITHUB_TOKEN', self::messages($findings));
+    }
+
     /**
      * Une installation saine, dont chaque test ne dérange qu'une pièce.
      *
@@ -176,6 +186,8 @@ final class ProductionReadinessTest extends TestCase
         'MERCURE_JWT_SECRET' => '!ChangeThisMercureHubJWTSecretKey!',
         'MAILER_DSN' => 'null://null',
         'MAILER_FROM' => 'BetClash <connexion@betclash.app>',
+        'BETCLASH_FEEDBACK_GITHUB_TOKEN' => '',
+        'BETCLASH_FEEDBACK_GITHUB_REPOSITORY' => 'petite-olive-verte/betclash',
     ];
 
     /** @param list<ReadinessFinding> $findings */

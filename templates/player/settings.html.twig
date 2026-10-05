@@ -139,6 +139,14 @@
             {% endif %}
         </section>
 
+        {# La ligne que l'artboard « Joueur · Paramètres » gagne avec #249. #}
+        {% if feedback %}
+            <a class="feedback-entry feedback-entry--row" href="{{ path('player_feedback', {code: event.joinCode, depuis: 'settings'}) }}">
+                <span class="feedback-entry__what">Un bug, une idée ?</span>
+                <span class="feedback-entry__action">Nous le dire</span>
+            </a>
+        {% endif %}
+
         <div class="settings__foot">
             {% if refused == 'leave' %}<p class="slip__error" role="alert">{{ error }}</p>{% endif %}
             {# Quitter demande une confirmation : un `<details>` qui ne montre

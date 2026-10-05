@@ -45,8 +45,9 @@ Dans l'autre sens, la passerelle est explicite et unique : `Betting\EventListene
 ## 4. Données personnelles
 
 - Données collectées pour un participant anonyme : pseudo, avatar, user-agent tronqué, IP hashée dans l'audit. Pas d'email, pas de nom.
+- Un retour (« Un bug, une idée ? »), si le joueur en envoie un : son texte, son pseudo et son rôle, son user-agent tronqué, la partie et sa phase, l'heure, déposés en ticket sur le dépôt GitHub privé du projet (ADR-050). Ce texte sort de l'application et ne s'efface qu'à la main ; la feuille le dit avant l'envoi.
 - Compte optionnel : email + mot de passe (`password_hash` argon2id via `symfony/password-hasher`) ou lien magique (préféré : pas de mot de passe à gérer).
-- Suppression : un `User` peut demander l'effacement (`/me/delete`) → détachement de ses participants (le pseudo reste dans les classements de l'évènement, il fait partie du résultat sportif ; le lien vers la personne disparaît). Un participant anonyme n'est identifiable par personne — rien à effacer.
+- Suppression : un `User` peut demander l'effacement (`/me/delete`) → détachement de ses participants (le pseudo reste dans les classements de l'évènement, il fait partie du résultat sportif ; le lien vers la personne disparaît). Un participant anonyme n'est identifiable par personne — rien à effacer dans l'application.
 - Aucun tracker tiers. Pas de police externe si possible (fonts auto-hébergées).
 
 ## 5. Sécurité applicative standard

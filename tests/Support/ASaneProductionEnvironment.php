@@ -33,6 +33,8 @@ trait ASaneProductionEnvironment
             'MERCURE_SUBSCRIBER_JWT_KEY' => 'une-vraie-cle-mercure',
             'MAILER_DSN' => 'smtp://relais.exemple.fr:587',
             'MAILER_FROM' => 'BetClash <connexion@betclash.app>',
+            'BETCLASH_FEEDBACK_GITHUB_TOKEN' => 'github_pat_un-vrai-jeton',
+            'BETCLASH_FEEDBACK_GITHUB_REPOSITORY' => 'petite-olive-verte/betclash',
         ];
     }
 }

@@ -1312,3 +1312,66 @@ a.draft__player:active{border-color:var(--gold)}
 .essentials__titles{display:flex; flex-wrap:wrap; gap:6px}
 .essentials__title-chip{display:inline-flex; align-items:center; gap:var(--sp-1); padding:6px var(--sp-3); border-radius:var(--radius-pill); background:var(--surface-2); border:1px solid transparent; font-size:var(--text-xs); white-space:nowrap}
 .essentials__title-chip--top{background:var(--gold-wash); border-color:var(--gold-line); font-weight:700}
+
+/* ---------------------------------------------------------------------------
+   « Un bug, une idée ? » (#249) — artboards « Joueur · Entrée retours »,
+   « Retour, saisie », « Retour, envoyé ». Le voile reprend celui de la feuille
+   « Essentiels » : aucun token ne le porte encore (signalé sur #249).
+   ------------------------------------------------------------------------- */
+.feedback-foot{margin:var(--sp-4) 0 0; display:flex; justify-content:center}
+.feedback-entry{color:var(--text-muted); text-decoration:none; font-size:var(--text-xs); font-weight:600}
+.feedback-entry__action{color:var(--info); font-weight:700}
+.feedback-entry--pill{
+  display:inline-flex; align-items:center; gap:var(--sp-2); min-height:44px; padding:0 var(--sp-4);
+  border:1px solid var(--line); border-radius:var(--radius-pill);
+}
+.feedback-entry--row{
+  display:flex; align-items:center; justify-content:space-between; min-height:48px; padding:0 var(--sp-4);
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-md);
+}
+.feedback-entry--row .feedback-entry__what{color:var(--text); font-size:var(--text-sm)}
+
+.feedback{justify-content:flex-end; padding:0; background:rgba(5,6,10,.72)}
+.feedback__sheet{
+  display:flex; flex-direction:column; gap:var(--sp-4);
+  background:var(--bg); border-top:1px solid var(--line);
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0; padding:var(--sp-5) var(--sp-5) var(--sp-6);
+}
+.feedback__grip{width:40px; height:4px; border-radius:2px; background:var(--line-strong); align-self:center}
+.feedback__top{display:flex; justify-content:space-between; align-items:baseline}
+.feedback__title{margin:0; font-family:var(--font-display); font-size:var(--text-lg); text-transform:uppercase}
+.feedback__close{color:var(--text-muted); font-size:var(--text-xs); font-weight:600; text-decoration:none}
+.feedback__kinds{
+  display:flex; gap:var(--sp-1); margin:0; padding:3px; border:1px solid var(--line);
+  background:var(--surface-2); border-radius:var(--radius-pill);
+}
+.feedback__kind{flex:1; display:flex}
+.feedback__kind input{position:absolute; opacity:0; pointer-events:none}
+.feedback__kind span{
+  flex:1; min-height:40px; display:flex; align-items:center; justify-content:center;
+  border-radius:var(--radius-pill); font-size:var(--text-sm); font-weight:600; color:var(--text-muted); cursor:pointer;
+}
+.feedback__kind input:checked + span{background:var(--gold); color:#181205; font-weight:700}
+.feedback__kind input:focus-visible + span{box-shadow:var(--focus-ring)}
+.feedback__optional{color:var(--text-faint); font-weight:400}
+.feedback__details{min-height:96px; resize:vertical; line-height:1.45}
+.feedback__context{
+  margin:0; padding:var(--sp-3) var(--sp-3); font-size:var(--text-xs); color:var(--text-faint);
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-sm);
+}
+.feedback__send{min-height:52px; font-weight:800}
+.feedback__note{margin:0; text-align:center; font-size:var(--text-micro); color:var(--text-faint)}
+
+.feedback-sent{align-items:center; text-align:center; padding-bottom:var(--sp-7)}
+.feedback-sent__check{
+  width:56px; height:56px; margin-top:var(--sp-2); border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--jeton-wash); color:var(--ink-jeton);
+}
+.feedback-sent__lede{margin:0; max-width:300px; font-size:var(--text-sm); line-height:1.5; color:var(--text-muted)}
+.feedback-sent__ticket{
+  width:100%; box-sizing:border-box; margin:0; display:flex; align-items:center; gap:var(--sp-3); padding:var(--sp-3);
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-sm); text-align:left; font-weight:700;
+}
+.feedback-sent__number{font-family:var(--font-mono); color:var(--text-muted); font-variant-numeric:tabular-nums}
+.feedback-sent__back{width:100%}

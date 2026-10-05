@@ -1,0 +1,18 @@
+# Le client HTTP de « Un bug, une idée ? » (#249, ADR-050) : l'API GitHub, et
+# rien d'autre. La durée **totale** d'un appel est plafonnée : un envoi bloque
+# un thread PHP de la salle, et Messenger n'a pas de worker pour l'en décharger.
+framework:
+    http_client:
+        scoped_clients:
+            github.client:
+                base_uri: 'https://api.github.com'
+                headers:
+                    Accept: 'application/vnd.github+json'
+                    X-GitHub-Api-Version: '2022-11-28'
+                    User-Agent: 'BetClash'
+                max_duration: 4
+
+when@test:
+    framework:
+        http_client:
+            mock_response_factory: App\Tests\Support\GitHubStub
