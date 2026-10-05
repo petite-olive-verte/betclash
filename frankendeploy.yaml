@@ -22,7 +22,7 @@ assets:
 mailer:
     enabled: true
 deploy:
-    domain: 179-237-126-206.sslip.io
+    domain: betclash.olivier-petit.dev
     healthcheck_path: /health
     keep_releases: 5
     shared_files:

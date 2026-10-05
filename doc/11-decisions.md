@@ -642,7 +642,7 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Décision.**
 
-1. **Un VPS Lite Infomaniak** (Debian 13, x86_64, 1 vCPU, 2 Go et 2 Go de swap), **sans domaine** : l'origine publique est `https://179-237-126-206.sslip.io`, un nom DNS qui encode l'IP et sur lequel Let's Encrypt délivre un vrai certificat.
+1. **Un VPS Lite Infomaniak** (Debian 13, x86_64, 1 vCPU, 2 Go et 2 Go de swap), servi sur **`https://betclash.olivier-petit.dev`** : un enregistrement `A` chez Cloudflare, en *DNS only*. Le proxy Cloudflare reste coupé : Caddy obtient lui-même son certificat Let's Encrypt, et rien ne met en tampon le flux SSE de Mercure. Le premier déploiement est parti sans domaine, sur `179-237-126-206.sslip.io`, un nom qui encode l'IP.
 2. **[FrankenDeploy](https://github.com/yoanbernabeu/frankendeploy)** remplace `compose.prod.yaml` : un Caddy frontal tient TLS, l'application tourne derrière lui sur `:8080`, la base est un conteneur Postgres 16 géré, chaque déploiement démarre la nouvelle version à côté de l'ancienne et ne bascule qu'après `betclash:prod:check`, les migrations et un `/health` vert. Les secrets vivent dans `.env.local` sur le serveur (`frankendeploy env`), jamais dans le dépôt.
 3. **Le hub Mercure reste dans FrankenPHP** (ADR-009) : le `Dockerfile` généré reçoit `docker/prod/Caddyfile`, et l'entrypoint exporte les deux clés du hub depuis `.env.local`, puisque Caddy ne voit que l'environnement du conteneur. `SERVER_NAME` vaut `:8080`, une seule adresse, donc un seul hub.
 4. **FrankenPHP est figé en 1.12.7**, la dernière version que la CI a vue construire, et FrankenDeploy en 0.17.0 : on monte de version exprès, pas un matin de build.
