@@ -21,7 +21,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
  * Le mot de passe commissaire se règle dans la partie (#246) : l'organisateur
- * le choisit à l'étape « L'organisation », et « Prendre le desk » le compare à
+ * le choisit à l'étape « L'organisation », et « Entrer comme commissaire » le compare à
  * celui de la partie avant celui du serveur.
  */
 final class StaffPasswordTest extends WebTestCase
@@ -111,7 +111,7 @@ final class StaffPasswordTest extends WebTestCase
     {
         $this->joins('Camille');
         $this->client->request('GET', '/evenements/'.$this->code().'/desk');
-        $this->client->submitForm('Prendre le desk');
+        $this->client->submitForm('Ouvrir l\'espace commissaire sur ce téléphone');
         self::assertTrue($this->phoneSession()->isStaff());
 
         $this->setsThePassword('nouveau-mot-de-passe');
@@ -222,7 +222,7 @@ final class StaffPasswordTest extends WebTestCase
     private function typesThePassword(string $password): void
     {
         $this->client->request('GET', '/e/'.$this->code().'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => $password]);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => $password]);
     }
 
     private function joins(string $nickname, string $avatar = 'hibou'): void

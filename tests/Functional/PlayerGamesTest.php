@@ -54,7 +54,7 @@ final class PlayerGamesTest extends WebTestCase
         $this->joins('Alice');
         $this->joins('Olive');
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => 'change-moi']);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => 'change-moi']);
         $this->phones['Olive'] = $this->client->getCookieJar()->all();
     }
 
@@ -70,7 +70,7 @@ final class PlayerGamesTest extends WebTestCase
         self::assertSelectorTextContains('.nav__tab--current', 'Jeux');
     }
 
-    #[TestDox("Le téléphone ne propose plus de jeu : ni bouton, ni formulaire, et l'onglet renvoie au desk")]
+    #[TestDox("Le téléphone ne propose plus de jeu : ni bouton, ni formulaire, et l'onglet renvoie au commissaire")]
     public function testThePhoneNoLongerOffersToProposeAGame(): void
     {
         $this->on('Alice');
@@ -78,7 +78,7 @@ final class PlayerGamesTest extends WebTestCase
 
         self::assertSelectorNotExists('.games__propose');
         self::assertSelectorNotExists('details.games__form');
-        self::assertSelectorTextContains('.card__note', 'Dis-le au desk');
+        self::assertSelectorTextContains('.card__note', 'Dis-le au commissaire');
     }
 
     #[TestDox('Un envoi forgé du formulaire ne crée rien')]

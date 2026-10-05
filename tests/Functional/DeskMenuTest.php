@@ -42,7 +42,7 @@ final class DeskMenuTest extends WebTestCase
 
     private const string PASSWORD = 'change-moi';
 
-    private const string MENU = 'nav[aria-label="Les sections du desk"]';
+    private const string MENU = 'nav[aria-label="Les sections de l\'espace commissaire"]';
 
     private const array LABELS = [
         'Les tours',
@@ -337,7 +337,7 @@ final class DeskMenuTest extends WebTestCase
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => self::PASSWORD]);
         $this->client->followRedirect();
     }
 

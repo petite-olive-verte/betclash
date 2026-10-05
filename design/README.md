@@ -94,7 +94,7 @@ La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans le
 |---|---|
 | `Écran Maître.dc.html` | 12 artboards 1920×1080 — l'écran projeté |
 | `Écran Joueur.dc.html` | 27 artboards 390×844 — le téléphone |
-| `Desk.dc.html` | 8 artboards 390×844 (greffier, commissaire) + « Maître · Draft » en 1200×675 |
+| `Desk.dc.html` | 8 artboards 390×844 (greffier, commissaire) + « Maître · Draft » en 1200×675. L'écran s'appelle « l'espace commissaire » depuis #247 : le mot « Desk » des artboards n'est plus un libellé à reprendre, ici comme dans `Organisateur Web.dc.html` (« le pilotage passe sur le Desk commissaire ») et les liens « Desk » des autres canvas. La table de #247 fait foi pour ces libellés |
 | `Organisateur Web.dc.html` | 11 artboards 1280×800 : la connexion en clair, puis mes évènements, l'assistant en six étapes et le tableau de bord en sombre. Les emoji du canvas ne passent pas dans le Twig : l'appli dessine en Lucide (ADR-037) |
 | `E-mails.dc.html` | 3 artboards 680 px, l'e-mail lui-même en 600 px, thème clair. Le gabarit est `templates/email/_layout.html.twig` : tableaux et styles en ligne, pas les tokens, qu'un client de messagerie ne lit pas |
 | `BetClash Logo.dc.html` | les pistes de logo, d'un autre projet Claude Design ([*BetClash Logo*](https://claude.ai/design/p/46b6d1e3-4b3d-45e9-9f3f-305cbf07d980)). La retenue est la **1d** : `templates/_logo.html.twig` pour le mot, `public/favicon.svg` pour l'icône (B et C d'Anton vectorisés) |

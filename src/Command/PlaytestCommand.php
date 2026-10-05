@@ -148,12 +148,12 @@ final class PlaytestCommand extends Command
             ['Arbitre' => $values['ARBITRE_URL']],
             ['Écran maître' => $values['MASTER_URL']],
             ['Staff' => $values['STAFF_URL']],
-            ['Desk' => $values['DESK_URL']],
+            ['Espace commissaire' => $values['DESK_URL']],
             ['Direction' => $values['DIRECTION_URL']],
         );
         $io->writeln([
             ' Le lien Arbitre vaut dix minutes et ne sert qu\'une fois : ouvre-le en premier.',
-            ' Le desk se gagne ensuite sur la page Staff, avec le mot de passe de BETCLASH_STAFF_PASSWORD.',
+            ' L\'espace commissaire s\'ouvre ensuite sur la page Staff, avec le mot de passe de BETCLASH_STAFF_PASSWORD.',
             '',
         ]);
     }

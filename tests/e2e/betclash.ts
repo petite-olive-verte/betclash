@@ -74,7 +74,7 @@ export async function dismissTheRecoveryCode(page: Page): Promise<void> {
  * « Passer à la phase suivante » à sa place et ne touchent à rien — passer à
  * la phase suivante fermerait le samedi.
  *
- * Il faut tenir le desk pour y arriver : à appeler après « Prendre le desk ».
+ * Il faut tenir le desk pour y arriver : à appeler après « Entrer comme commissaire ».
  * Le navigateur en revient sur la liste des tours, là où le cas reprend.
  *
  * Deux appuis depuis #147 : le lancement passe par l'écran qui dit ce qu'il

@@ -1,6 +1,6 @@
 {% extends 'organizer/setup/_layout.html.twig' %}
 
-{% block lede %}Qui tient le desk avec toi : saisir les scores, trancher les litiges. Un organisateur peut aussi jouer.{% endblock %}
+{% block lede %}Qui tient l'espace commissaire avec toi : saisir les scores, trancher les litiges. Un organisateur peut aussi jouer.{% endblock %}
 
 {% block step %}
     <section class="organizer-panel organizer-team">
@@ -31,7 +31,7 @@
             </label>
             <button class="button organizer-inline" type="submit" name="action" value="staff:invite">{{ icon('mail') }}Inviter</button>
         </div>
-        <p class="organizer-faint">L'invité reçoit un lien de connexion. En le suivant, il rejoint l'équipe et voit la partie dans ses évènements. Le jour J, il ouvre le desk depuis son téléphone, sans mot de passe.</p>
+        <p class="organizer-faint">L'invité reçoit un lien de connexion. En le suivant, il rejoint l'équipe et voit la partie dans ses évènements. Le jour J, il ouvre l'espace commissaire depuis son téléphone, sans mot de passe.</p>
     </section>
     <section class="organizer-panel">
         <div class="organizer-invite">
@@ -41,6 +41,6 @@
             </label>
             <button class="button organizer-inline" type="submit" name="action" value="staff:password">{{ icon('lock') }}Enregistrer le mot de passe</button>
         </div>
-        <p class="organizer-faint">Pour un commissaire sans compte : il le tape sur « Prendre le desk », depuis son téléphone entré dans la partie. Le changer retire le desk aux téléphones entrés avec l'ancien ; ceux de l'équipe, entrés sans mot de passe, le gardent. Tu retires quelqu'un qui le connaît ? Change-le aussi.</p>
+        <p class="organizer-faint">Pour un commissaire sans compte : depuis son téléphone entré dans la partie, il ouvre la page du mot de passe et appuie sur « Entrer comme commissaire ». Changer le mot de passe ferme l'espace commissaire aux téléphones entrés avec l'ancien ; ceux de l'équipe, entrés sans mot de passe, y restent. Tu retires quelqu'un qui le connaît ? Change-le aussi.</p>
     </section>
 {% endblock %}

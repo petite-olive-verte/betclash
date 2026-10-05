@@ -40,10 +40,10 @@ test("Le commissaire pose la grille au mur, et le mur la montre", async ({
 
   const commissaire = nickname('Victor')
   await join(commissaire)
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
-  await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
+  await page.getByRole('link', { name: "Ouvrir l'espace commissaire" }).click()
 
   // La partie est peut-être déjà lancée par un cas précédent : le geste est
   // idempotent, et sans lui il n'y aurait pas de tour à générer (#96).

@@ -18,19 +18,19 @@ test("Sans session, le desk renvoie à l'entrée", async ({ page, joinCode }) =>
 
 test('Le bon mot de passe promeut la session, le mauvais non', async ({ page, join, joinCode, nickname }) => {
   await join(nickname('Denise'))
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
 
   await expect(page).toHaveURL(`/e/${joinCode}/staff`)
 
   await page.fill('#password', 'au hasard')
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
   await expect(page.locator('.field__error')).toContainText('bon mot de passe')
 
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
 
   await expect(page).toHaveURL(`/e/${joinCode}`)
   await expect(page.locator('.identity__role')).toHaveText('Staff')
   // Promu, on ne se voit plus proposer le desk.
-  await expect(page.getByRole('link', { name: 'Je tiens le desk' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Je suis commissaire' })).toHaveCount(0)
 })

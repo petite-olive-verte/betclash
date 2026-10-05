@@ -373,7 +373,7 @@ final class DeskDirectionTest extends WebTestCase
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => self::PASSWORD]);
         $this->client->followRedirect();
     }
 

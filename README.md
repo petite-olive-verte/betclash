@@ -142,7 +142,7 @@ cinq téléphones sur le réseau de la salle. Comptez une heure.
 | # | Qui | Écran | Le geste | Ce qu'on regarde |
 |---|---|---|---|---|
 | 1 | les 5 | téléphone | scanner le QR du mur, pseudo + avatar, entrer | le mur ajoute chaque arrivant **sans qu'on recharge** |
-| 2 | commissaire | son téléphone | page Staff, mot de passe, « Prendre le desk » | il garde sa partie : le bouton de retour vers le jeu est là |
+| 2 | commissaire | son téléphone | page Staff, mot de passe, « Entrer comme commissaire » | il garde sa partie : le bouton de retour vers le jeu est là |
 | 3 | commissaire | desk · Les jeux | ajouter un jeu apporté par un joueur | le parrain voit +10 sur son solde |
 | 4 | commissaire | desk · Direction | « Lancer la partie » | les cinq téléphones basculent sur le samedi |
 | 5 | commissaire | desk · Les tours | générer le tour 1, lire l'aperçu, publier | le mur passe à la grille tout seul ; « tour 1 sur 5 » |

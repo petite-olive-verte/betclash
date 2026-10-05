@@ -121,7 +121,7 @@ final class DeskExitTest extends WebTestCase
     public function testARefusedPasswordStillLetsYouLeave(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $crawler = $this->client->submitForm('Prendre le desk', ['password' => 'pas-le-bon']);
+        $crawler = $this->client->submitForm('Entrer comme commissaire', ['password' => 'pas-le-bon']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertLeadsBackToTheGame($crawler, 'le mot de passe refusé');
@@ -135,7 +135,7 @@ final class DeskExitTest extends WebTestCase
         // Cinq essais passent, le sixième est refusé par le limiteur.
         for ($attempt = 1; $attempt <= 6; ++$attempt) {
             $this->client->request('GET', '/e/'.$this->code.'/staff');
-            $crawler = $this->client->submitForm('Prendre le desk', ['password' => 'pas-le-bon']);
+            $crawler = $this->client->submitForm('Entrer comme commissaire', ['password' => 'pas-le-bon']);
         }
 
         self::assertResponseStatusCodeSame(Response::HTTP_TOO_MANY_REQUESTS);
@@ -184,7 +184,7 @@ final class DeskExitTest extends WebTestCase
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => self::PASSWORD]);
         $this->client->followRedirect();
     }
 

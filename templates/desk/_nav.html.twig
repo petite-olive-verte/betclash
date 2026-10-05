@@ -44,7 +44,7 @@
    dans le desk, on sait ce qui vient. Elle mène à la section qui fait le geste,
    et le guide entier vit en tête de Direction. #}
 {% set next = desk_guide(event).next %}
-<nav class="desk-bar" aria-label="Les sections du desk">
+<nav class="desk-bar" aria-label="Les sections de l'espace commissaire">
     {% if next %}
         <a class="desk-next" href="{{ next.route ? path(next.route, {code: event.joinCode}) : path('desk_direction', {code: event.joinCode}) ~ '#guide' }}">
             <span class="desk-next__lead">{{ icon('guide', 16) }} À faire</span>

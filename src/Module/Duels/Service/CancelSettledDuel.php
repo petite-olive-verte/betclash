@@ -37,7 +37,7 @@ final readonly class CancelSettledDuel
     public function __invoke(Duel $duel, string $reason, bool $replay = false): void
     {
         if (!\in_array($duel->getStatus(), [DuelStatus::Settled, DuelStatus::Cancelled], true)) {
-            throw new InvalidDuel(\sprintf('Ce duel est « %s » : son annulation ne reprend aucun gain, et passe par le desk.', $duel->getStatus()->value));
+            throw new InvalidDuel(\sprintf('Ce duel est « %s » : son annulation ne reprend aucun gain, et passe par l\'espace commissaire.', $duel->getStatus()->value));
         }
 
         // Le vainqueur se lit **avant** la transition : il reste posé sur le

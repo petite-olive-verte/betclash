@@ -98,9 +98,9 @@
         </div>
 
         {% if staff %}
-            <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Ouvrir le desk</a>
+            <a class="button button--quiet push" href="{{ path('desk', {code: event.joinCode}) }}">Ouvrir l'espace commissaire</a>
         {% else %}
-            <a class="button button--quiet push" href="{{ path('staff', {code: event.joinCode}) }}">Je tiens le desk</a>
+            <a class="button button--quiet push" href="{{ path('staff', {code: event.joinCode}) }}">Je suis commissaire</a>
         {% endif %}
 
         {{ include('player/_nav.html.twig', {tab: 'duel'}) }}

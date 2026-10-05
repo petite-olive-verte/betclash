@@ -70,7 +70,7 @@ final class DuelCancelCommand extends Command
     {
         $this
             ->addArgument('code', InputArgument::REQUIRED, 'Le code de la partie')
-            ->addArgument('duel', InputArgument::REQUIRED, 'L\'identifiant du duel, celui de l\'URL du desk')
+            ->addArgument('duel', InputArgument::REQUIRED, 'L\'identifiant du duel, celui de l\'URL de l\'espace commissaire')
             ->addOption('motif', null, InputOption::VALUE_REQUIRED, 'Pourquoi — obligatoire, et public')
             ->addOption('rejouer', null, InputOption::VALUE_NONE, 'Annoncer à la salle qu\'il sera rejoué')
         ;
