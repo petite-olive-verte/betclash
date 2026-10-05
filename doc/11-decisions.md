@@ -173,6 +173,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 ## ADR-021 — La mise en production tient dans le dépôt : un fichier d'environnement pour Compose, une sauvegarde qui est un service, et aucun déploiement par la CI
 
+> **Supplantée sur ses items 1 et 3 par [ADR-048](#adr-048--la-production-est-un-vps-infomaniak-déployé-par-frankendeploy-à-chaque-commit-validé-de-main)** : la production est un VPS Infomaniak déployé par FrankenDeploy, et la CI déploie chaque commit validé de `main`.
+
 **Contexte.** [`doc/09-ci-cd.md`](09-ci-cd.md) §3 décrit un `deploy.yml` qui pousse une image sur un registre, la déploie et sait revenir en arrière ; §4 confie le `pg_dump` de 15 minutes à « cron sur la machine ». [`doc/13-tickets.md`](13-tickets.md) a coupé le premier (« un `Dockerfile`, un VPS, `docker compose up -d` à la main »), et le second suppose un geste que personne ne peut relire : une crontab ne se voit pas dans le dépôt, et rien ne dit si elle tourne encore. Par-dessus, l'hébergeur retenu est une VM Oracle Cloud Always Free (Ampere A1, **arm64**), dont l'issue #26 nomme les deux risques : capacité refusée à la création, et suspension de compte.
 
 **Décision.** Quatre arbitrages.
@@ -634,6 +636,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** ADR-045 dit « pendant la phase `draft` » : lire « tant que le draft est ouvert ». Passer des duels aux équipes ne demande plus qu'un changement de phase, et la saisie du desk bascule sur les matchs dès le draft, comme ADR-036 le posait déjà.
 
+## ADR-048 — La production est un VPS Infomaniak, déployé par FrankenDeploy à chaque commit validé de `main`
+
+**Contexte.** ADR-021 visait une VM Oracle Always Free et un `docker compose up -d` à la main. Le 5 octobre, six jours avant l'Olympiade, aucune VM Oracle n'existait, aucun nom de domaine n'était acheté, et le premier build de `docker/prod` a cassé sur une image flottante : FrankenPHP 1.13.0, publié la veille, embarque un Mercure qui refuse `publisher_jwt` hors mode de compatibilité et un second hub anonyme.
+
+**Décision.**
+
+1. **Un VPS Lite Infomaniak** (Debian 13, x86_64, 1 vCPU, 2 Go et 2 Go de swap), **sans domaine** : l'origine publique est `https://179-237-126-206.sslip.io`, un nom DNS qui encode l'IP et sur lequel Let's Encrypt délivre un vrai certificat.
+2. **[FrankenDeploy](https://github.com/yoanbernabeu/frankendeploy)** remplace `compose.prod.yaml` : un Caddy frontal tient TLS, l'application tourne derrière lui sur `:8080`, la base est un conteneur Postgres 16 géré, chaque déploiement démarre la nouvelle version à côté de l'ancienne et ne bascule qu'après `betclash:prod:check`, les migrations et un `/health` vert. Les secrets vivent dans `.env.local` sur le serveur (`frankendeploy env`), jamais dans le dépôt.
+3. **Le hub Mercure reste dans FrankenPHP** (ADR-009) : le `Dockerfile` généré reçoit `docker/prod/Caddyfile`, et l'entrypoint exporte les deux clés du hub depuis `.env.local`, puisque Caddy ne voit que l'environnement du conteneur. `SERVER_NAME` vaut `:8080`, une seule adresse, donc un seul hub.
+4. **FrankenPHP est figé en 1.12.7**, la dernière version que la CI a vue construire, et FrankenDeploy en 0.17.0 : on monte de version exprès, pas un matin de build.
+5. **La CI déploie** (`deploy.yml`), contrairement à ADR-021 §3 : quand `CI` réussit sur `main`, l'image se construit sur le runner et part par SSH avec une clé dédiée. Le mode worker de FrankenPHP reste coupé : rien n'a été éprouvé avec le noyau gardé en mémoire.
+
+**Conséquences.** ADR-021 est supplantée sur ses items 1 et 3 ; ses items 2 et 4 tiennent en esprit, mais `compose.prod.yaml` et `docker/prod/Dockerfile` ne servent plus. La sauvegarde toutes les 15 minutes n'existe plus : FrankenDeploy ne dumpe la base qu'avant chaque migration, sur le même disque. Le gel des déploiements de doc/09 §4 passe par `main` : rien n'y est mergé pendant l'évènement.
+
 ---
 
 ## À trancher (décisions ouvertes)
@@ -641,5 +657,4 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 | Sujet | Options | Échéance |
 |---|---|---|
 | `Buchholz` vs `Sonneborn-Berger` pour le départage | Buchholz (recommandé, plus simple à expliquer) | Étape 3 |
-| Hébergeur | VPS + compose (recommandé) / Fly.io / Clever Cloud | Étape 0 |
 | Sentry ou équivalent auto-hébergé | Sentry SaaS (gratuit à ce volume) | Étape 6 |

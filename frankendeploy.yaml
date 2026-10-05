@@ -1,0 +1,36 @@
+name: betclash
+frankenphp_version: "1.12.7"
+frankenphp:
+    worker: false
+php:
+    version: "8.3"
+    extensions:
+        - ctype
+        - iconv
+        - intl
+        - opcache
+        - zip
+        - pdo_pgsql
+        - pcntl
+database:
+    driver: pgsql
+    version: "16"
+    managed: true
+assets:
+    build_tool: assetmapper
+    output_dir: public/assets
+mailer:
+    enabled: true
+deploy:
+    domain: 179-237-126-206.sslip.io
+    healthcheck_path: /health
+    keep_releases: 5
+    shared_files:
+        - .env.local
+    shared_dirs:
+        - var/log
+        - var/sessions
+    hooks:
+        pre_deploy:
+            - php bin/console betclash:prod:check
+            - php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
