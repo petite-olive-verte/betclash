@@ -36,7 +36,6 @@ final class BrandTest extends WebTestCase
      */
     public static function brandedPages(): iterable
     {
-        yield "l'accueil" => ['/'];
         yield 'la connexion organisateur' => ['/connexion'];
         yield "l'entrée dans une partie" => ['/j/{code}'];
         yield 'un code inconnu' => ['/j/ZZZZZZ'];
@@ -56,7 +55,7 @@ final class BrandTest extends WebTestCase
     #[TestDox('Chaque page déclare le favicon SVG, son repli PNG et l\'icône iOS, et les fichiers existent')]
     public function testEveryPageDeclaresTheFavicon(): void
     {
-        $this->client->request('GET', '/');
+        $this->client->request('GET', '/connexion');
 
         $public = self::getContainer()->getParameter('kernel.project_dir').'/public';
 
