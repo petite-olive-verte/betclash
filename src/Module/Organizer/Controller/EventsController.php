@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Controller;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\Exception\InvalidDiscard;
 use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
@@ -14,6 +15,7 @@ use App\Module\Core\Service\ChangePhase;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Organizer\Domain\Moment;
 use App\Module\Organizer\Domain\SetupStep;
+use App\Module\Organizer\Service\DiscardEvent;
 use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\EventSetup;
 use App\Module\Organizer\Service\MyEvents;
@@ -46,6 +48,7 @@ final class EventsController extends AbstractController
         private readonly CatalogueReaderInterface $catalogue,
         private readonly ChangePhase $phases,
         private readonly ClockInterface $clock,
+        private readonly DiscardEvent $discard,
         #[Autowire('%env(BETCLASH_MASTER_TOKEN)%')]
         private readonly string $masterToken,
     ) {
@@ -128,6 +131,51 @@ final class EventsController extends AbstractController
         }
 
         return $this->redirectToRoute('organizer_event', ['code' => $event->getJoinCode()->value]);
+    }
+
+    /**
+     * Supprimer une partie qu'on n'a pas lancée (#253, ADR-051), en deux temps
+     * comme la relance (#147) : l'écran dit ce que ça fait, et l'on retape le
+     * code de partie. Le propriétaire seul : l'équipe gère la partie, elle ne
+     * la fait pas disparaître.
+     */
+    #[Route('/evenements/{code}/supprimer', name: 'organizer_discard', requirements: ['code' => self::CODE], methods: ['GET', 'POST'])]
+    public function discard(string $code, Request $request): Response
+    {
+        $event = $this->access->owned($code, $this->organizer());
+
+        try {
+            $event->refuseDiscardUnlessUnlaunched();
+        } catch (InvalidDiscard $refused) {
+            return $this->discardScreen($event, $refused->getMessage(), $refused);
+        }
+
+        if (!$request->isMethod('POST')) {
+            return $this->discardScreen($event);
+        }
+
+        $payload = $request->getPayload();
+
+        if (!$this->isCsrfTokenValid('organizer_discard', $payload->getString('_csrf_token'))) {
+            return $this->discardScreen($event, 'Le formulaire a expiré. Recommence.');
+        }
+
+        if (\strtoupper(\trim($payload->getString('confirmation'))) !== $event->getJoinCode()->value) {
+            return $this->discardScreen($event, \sprintf('Ce n\'est pas le code de la partie. Retape %s pour la supprimer.', $event->getJoinCode()->value));
+        }
+
+        ($this->discard)($event, $this->organizer());
+
+        return $this->redirectToRoute('organizer_events');
+    }
+
+    private function discardScreen(Event $event, ?string $error = null, ?InvalidDiscard $refusal = null): Response
+    {
+        return $this->render('organizer/discard.html.twig', [
+            'event' => $event,
+            'error' => $error,
+            'refused' => null !== $refusal,
+        ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }
 
     /**

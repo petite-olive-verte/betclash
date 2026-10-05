@@ -69,6 +69,26 @@ final class SessionRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les sessions encore ouvertes des téléphones de cette partie : celles que
+     * la suppression de la partie ferme (#253).
+     *
+     * @return list<Session>
+     */
+    public function activeIn(Event $event): array
+    {
+        /** @var list<Session> $sessions */
+        $sessions = $this->createQueryBuilder('s')
+            ->join('s.participant', 'p')
+            ->andWhere('p.event = :event')
+            ->andWhere('s.revokedAt IS NULL')
+            ->setParameter('event', $event)
+            ->getQuery()
+            ->getResult();
+
+        return $sessions;
+    }
+
+    /**
      * Les téléphones de cette partie qui tiennent le desk par le mot de passe
      * commissaire (#246), et non par le pont.
      *

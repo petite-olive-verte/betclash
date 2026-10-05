@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Entity;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Core\Domain\Exception\InvalidDiscard;
 use App\Module\Core\Domain\Exception\InvalidPhase;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
@@ -523,6 +524,35 @@ class Event
         $this->status = EventStatus::Archived;
         $this->joinCode = $code->value;
         $this->slug = $slug;
+    }
+
+    /**
+     * L'organisateur supprime une partie qu'il n'a pas lancée (#253,
+     * ADR-051) : elle passe en archive, invisible de « Mes évènements » et des
+     * téléphones, sans rien effacer. Elle garde son code : en prendre un neuf
+     * libérerait l'ancien, et un vieux QR mènerait chez quelqu'un d'autre.
+     *
+     * @throws InvalidDiscard si la partie a été lancée ou n'est plus en circulation
+     */
+    public function discard(): void
+    {
+        $this->refuseDiscardUnlessUnlaunched();
+
+        $this->status = EventStatus::Archived;
+    }
+
+    /**
+     * La garde de `discard()`, que l'écran pose avant toute écriture, comme
+     * `refuseRestartUnlessLive()` pour la relance. Une partie lancée, même
+     * terminée, ne se supprime pas : c'est l'Olympiade qu'on protège.
+     *
+     * @throws InvalidDiscard si la partie a été lancée ou n'est plus en circulation
+     */
+    public function refuseDiscardUnlessUnlaunched(): void
+    {
+        if (!\in_array($this->status, [EventStatus::Draft, EventStatus::Open], true)) {
+            throw new InvalidDiscard(EventStatus::Archived === $this->status ? 'Cette partie est déjà supprimée.' : 'Une partie lancée ne se supprime pas.');
+        }
     }
 
     /**

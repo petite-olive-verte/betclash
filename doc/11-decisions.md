@@ -680,6 +680,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** GitHub ne notifie pas l'auteur de ses propres tickets : avec le jeton d'Oli, personne n'est prévenu, et il faut regarder les tickets `retour joueur`. Un compte GitHub dédié ou un e-mail asynchrone le régleraient (#249, « À trancher »). Un texte de joueur sort de l'application et ne s'efface qu'à la main (doc/10 §4).
 
+## ADR-051 — Supprimer une partie la retire de la circulation, sans rien effacer
+
+**Contexte.** Oli veut pouvoir supprimer une partie d'essai (#253) : deux « Le Pilat à vélo » encombrent « Mes évènements » en production. Or la cagnotte de départ s'écrit au livre de comptes dès qu'un joueur entre, et le trigger du livre refuse tout `DELETE` (doc/02 §7). Une suppression physique obligerait à contourner ce trigger, et le contournement vaudrait pour n'importe quelle session SQL, donc pour une partie vivante.
+
+**Décision.**
+
+1. **« Supprimer » archive la partie** (`Event::discard()`) : statut `archived`, que « Mes évènements » cache déjà et que `EventFinder::joinable()` refuse déjà (« code inconnu »). Rien n'est effacé : livre de comptes, pénalités et historique restent.
+2. **La partie garde son code.** En prendre un neuf libérerait l'ancien, et un vieux QR mènerait dans la partie d'un autre.
+3. **Seules les parties en brouillon ou ouvertes** se suppriment. Une partie lancée, même terminée, est refusée avant toute écriture : l'Olympiade ne disparaît pas sur une fausse manœuvre.
+4. **Les sessions des téléphones de la partie sont révoquées**, comme doc/03 §1 le veut pour `archived`.
+5. **Le propriétaire seul**, derrière un écran qui engage (ADR-034) où l'on retape le code de partie, comme pour la relance. Le journal dit qui a supprimé quelle partie.
+
+**Conséquences.** doc/03 §1 ne faisait entrer en `archived` que depuis `finished`. Deux transitions s'ajoutent, `draft → archived` et `open → archived`, réservées à ce geste. Annuler une suppression n'a pas d'écran : la ligne reste en base. Les parties sans propriétaire (`playtest`, `seed`) restent hors de ce geste.
+
 ---
 
 ## À trancher (décisions ouvertes)
