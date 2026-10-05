@@ -1,8 +1,10 @@
 # Déploiement continu (#26) : chaque commit de `main` que la CI a validé part
 # en production avec FrankenDeploy, sur le VPS Infomaniak.
 #
-# L'image se construit ici, sur le runner x86_64 comme le VPS, puis passe par
-# SSH : le serveur (1 vCPU) n'a pas à compiler. FrankenDeploy démarre la
+# L'image se construit sur le VPS (`--remote-build`) : seules les sources
+# passent par SSH. Construite sur le runner, l'image (≈ 400 Mo compressés)
+# montait à 0,2 Mo/s jusqu'en Suisse, une demi-heure par déploiement ; sur le
+# VPS, avec son cache, le build prend quelques minutes. FrankenDeploy démarre la
 # nouvelle version à côté de l'ancienne, lance `betclash:prod:check` et les
 # migrations, attend `/health` (base et hub Mercure), et ne bascule le trafic
 # qu'ensuite. Un échec laisse l'ancienne version en service.
@@ -71,4 +73,4 @@ jobs:
         run: |
           frankendeploy server add prod "${{ secrets.SSH_TARGET }}" --skip-test
           frankendeploy doctor prod
-          frankendeploy deploy --yes
+          frankendeploy deploy --yes --remote-build
