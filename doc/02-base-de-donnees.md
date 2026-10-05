@@ -88,6 +88,7 @@ Pas de mot de passe ni de nom : on se connecte par lien magique, et le nom qu'on
 | master_theme | enum `light · dark`, nullable | Le mode d'affichage que le commissaire force sur le mur. `NULL` = il suit l'heure de la partie, ce qui est le défaut. Porté par la partie pour la même raison que `master_view` : le vidéoprojecteur rallumé retrouve son réglage (#139) |
 | master_focus_duel_id | uuid, **sans FK** | Le duel auquel le mur est accroché, s'il l'est : l'épingle du commissaire, ou le verdict que le greffier vient de confirmer (ADR-030). Sans contrainte : `duel_duel` est d'un autre module (§1.3) |
 | master_focus_match_id | uuid, **sans FK** | Le match d'équipe auquel le mur est accroché : le verdict tenu du dimanche, jusqu'à « Match suivant » (ADR-030). Sans contrainte, pour la même raison |
+| staff_password | varchar(255) nullable | Le mot de passe commissaire de la partie, choisi par son organisateur (ADR-049). En clair : il se relit pour se dicter. `NULL` = la partie s'ouvre avec `BETCLASH_STAFF_PASSWORD`. Hors de `rules`, il ne gèle pas ; la relance le recopie |
 | created_at, updated_at | | |
 
 ### `core_module_config`
@@ -173,6 +174,9 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | participant_id | uuid FK | |
 | token_hash | char(64) | SHA-256 du jeton stocké en cookie ; jamais le jeton en clair |
 | user_agent_hint | varchar(120) | aide à la reconnexion (voir [05-flow-invitation.md](05-flow-invitation.md) §5) |
+| staff | boolean | le téléphone tient le desk |
+| staff_member_id | uuid nullable, **sans FK** | l'invitation qui a ouvert le desk par le pont (ADR-042 §4) ; la retirer rend la session à la salle |
+| staff_by_password | boolean, défaut `false` | le desk a été ouvert par le mot de passe commissaire ; le changer rend la session à la salle (ADR-049) |
 | created_at, last_used_at, revoked_at | timestamptz | |
 
 ### `core_event_staff` — l'équipe d'organisation

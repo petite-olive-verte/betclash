@@ -16,6 +16,16 @@ framework:
             policy: 'sliding_window'
             limit: 5
             interval: '15 minutes'
+        # Et par adresse, en ne comptant que les échecs (#246) : une identité
+        # neuve ne coûte qu'un pseudo, et le mot de passe est choisi par un
+        # organisateur. Par adresse plutôt que par partie : vingt échecs
+        # envoyés exprès ne ferment le formulaire qu'à leur réseau, pas à la
+        # salle entière.
+        mot_de_passe_staff_ip:
+            policy: 'sliding_window'
+            limit: 20
+            interval: '15 minutes'
+            cache_pool: 'cache.mot_de_passe_staff_ip'
         # Le code de reprise à 4 chiffres (#192, ADR-044), compté par pseudo :
         # dix mille codes, cinq essais par quart d'heure.
         code_de_reprise:
@@ -38,3 +48,10 @@ framework:
             policy: 'sliding_window'
             limit: 20
             interval: '15 minutes'
+
+    # Son propre pool : en test, `config/services.yaml` le remplace par un
+    # tableau qui vit le temps d'un noyau.
+    cache:
+        pools:
+            cache.mot_de_passe_staff_ip:
+                adapter: cache.adapter.filesystem

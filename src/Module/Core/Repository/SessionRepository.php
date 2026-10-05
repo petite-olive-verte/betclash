@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Repository;
 
+use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Session;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
@@ -61,6 +62,26 @@ final class SessionRepository extends ServiceEntityRepository
         $sessions = $this->createQueryBuilder('s')
             ->andWhere('s.staffMemberId = :member')
             ->setParameter('member', $staffMemberId, UuidType::NAME)
+            ->getQuery()
+            ->getResult();
+
+        return $sessions;
+    }
+
+    /**
+     * Les téléphones de cette partie qui tiennent le desk par le mot de passe
+     * commissaire (#246), et non par le pont.
+     *
+     * @return list<Session>
+     */
+    public function promotedByPasswordIn(Event $event): array
+    {
+        /** @var list<Session> $sessions */
+        $sessions = $this->createQueryBuilder('s')
+            ->join('s.participant', 'p')
+            ->andWhere('p.event = :event')
+            ->andWhere('s.staffByPassword = true')
+            ->setParameter('event', $event)
             ->getQuery()
             ->getResult();
 

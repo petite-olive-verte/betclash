@@ -19,10 +19,11 @@ use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Le MVP n'a ni compte ni délégation en base : le greffier et le commissaire
- * se reconnaissent à un mot de passe posé dans `.env` (doc/13-tickets.md §1).
- * Le téléphone qui le donne voit sa session promue staff, et c'est ce que le
- * `EventVoter` lit ensuite.
+ * « Prendre le desk » par le mot de passe commissaire : celui de la partie,
+ * choisi par son organisateur (#246), ou à défaut celui du serveur,
+ * `BETCLASH_STAFF_PASSWORD`. Le téléphone qui le donne voit sa session promue
+ * staff, et c'est ce que le `EventVoter` lit ensuite. L'équipe invitée, elle,
+ * passe par le pont (ADR-042).
  */
 final class StaffController extends AbstractController
 {
@@ -34,6 +35,8 @@ final class StaffController extends AbstractController
         private readonly string $password,
         #[Autowire(service: 'limiter.mot_de_passe_staff')]
         private readonly RateLimiterFactoryInterface $limiter,
+        #[Autowire(service: 'limiter.mot_de_passe_staff_ip')]
+        private readonly RateLimiterFactoryInterface $addressLimiter,
     ) {
     }
 
@@ -57,8 +60,10 @@ final class StaffController extends AbstractController
         $identity = $this->getUser();
         \assert($identity instanceof ParticipantIdentity);
         $limiter = $this->limiter->create($identity->getUserIdentifier());
+        // Seuls les échecs le consomment : le lire ne coûte rien (#246).
+        $addressLimiter = $this->addressLimiter->create($request->getClientIp() ?? '');
 
-        if (!$limiter->consume()->isAccepted()) {
+        if (!$limiter->consume()->isAccepted() || 0 === $addressLimiter->consume(0)->getRemainingTokens()) {
             return $this->render(
                 'player/too-many-passwords.html.twig',
                 ['code' => $event->getJoinCode()],
@@ -72,7 +77,12 @@ final class StaffController extends AbstractController
             return $this->form($event, 'Le formulaire a expiré. Recommence.');
         }
 
-        if ('' === $this->password || !\hash_equals($this->password, $payload->getString('password'))) {
+        // Celui de la partie s'il existe, sinon celui du serveur (#246).
+        $password = $event->getStaffPassword() ?? $this->password;
+
+        if ('' === $password || !\hash_equals($password, $payload->getString('password'))) {
+            $addressLimiter->consume();
+
             return $this->form($event, 'Ce n\'est pas le bon mot de passe.');
         }
 
@@ -84,7 +94,7 @@ final class StaffController extends AbstractController
             return $this->redirectToRoute('join', ['code' => $event->getJoinCode()->value]);
         }
 
-        $session->promoteToStaff();
+        $session->promoteToStaffByPassword();
         $this->entityManager->flush();
 
         return $this->redirectToRoute('player', ['code' => $event->getJoinCode()->value]);

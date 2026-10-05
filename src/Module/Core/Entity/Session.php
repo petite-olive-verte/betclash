@@ -34,9 +34,9 @@ class Session
     private ?string $userAgentHint;
 
     /**
-     * Le MVP n'a pas de délégation en base : le commissaire prouve son rôle
-     * avec le mot de passe de `.env`, et c'est sa session qui devient staff
-     * (doc/13-tickets.md §1).
+     * Le téléphone qui tient le desk : entré par le mot de passe commissaire
+     * de la partie (ADR-049) ou par le pont de l'équipe (ADR-042), c'est sa
+     * session qui devient staff.
      */
     #[ORM\Column]
     private bool $staff = false;
@@ -48,6 +48,15 @@ class Session
      */
     #[ORM\Column(name: 'staff_member_id', type: UuidType::NAME, nullable: true)]
     private ?Uuid $staffMemberId = null;
+
+    /**
+     * Le desk a été ouvert sur ce téléphone par le mot de passe commissaire
+     * (#246). Changer le mot de passe de la partie le lui retire : c'est ce
+     * qui permet de reprendre la main après une fuite, sans toucher aux
+     * téléphones entrés par le pont.
+     */
+    #[ORM\Column(name: 'staff_by_password', options: ['default' => false])]
+    private bool $staffByPassword = false;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -128,13 +137,23 @@ class Session
     {
         $this->staff = true;
         $this->staffMemberId = $staffMemberId;
+        $this->staffByPassword = false;
     }
 
-    /** L'invitation qui avait ouvert le desk est retirée : le téléphone redevient un téléphone de la salle. */
+    /** Le téléphone a donné le mot de passe commissaire : il tient le desk jusqu'à ce que ce mot de passe change. */
+    public function promoteToStaffByPassword(): void
+    {
+        $this->staff = true;
+        $this->staffMemberId = null;
+        $this->staffByPassword = true;
+    }
+
+    /** Le téléphone redevient un téléphone de la salle : son invitation est retirée, ou le mot de passe qui lui avait ouvert le desk a changé. */
     public function demote(): void
     {
         $this->staff = false;
         $this->staffMemberId = null;
+        $this->staffByPassword = false;
     }
 
     public function isRevoked(): bool

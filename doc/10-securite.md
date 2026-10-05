@@ -18,6 +18,7 @@ Le modèle de menace de BetClash n'est pas l'attaquant anonyme sur Internet (le 
 | Commissaire qui parie et arbitre | Pas d'interdiction (il joue), mais transparence : boosts, annulations, corrections, pénalités sont publiées sur l'écran maître | Admin |
 | Voter pour son propre jeu | Refusé par `CastVote` ; test | Games |
 | Bruteforce du code de partie | Alphabet 32 symboles × 6, rate limiting IP + cookie, message uniforme | [05](05-flow-invitation.md) §2 |
+| Deviner le mot de passe commissaire | Un par partie, choisi par son organisateur (8 caractères au moins), lu par lui seul ; 5 essais / 15 min par identité, et 20 échecs / 15 min par adresse IP ; le changer retire le desk aux téléphones entrés avec | [11](11-decisions.md) ADR-049 |
 | Spam d'entrées dans le lobby (40 faux pseudos) | `max_participants`, verrouillage du lobby, kick par le commissaire (le participant `kicked` garde ses données mais sa session est révoquée) | Core |
 | Lecture des topics Mercure d'un autre évènement | JWT d'abonnement limité à `/event/{id}/*` ; topics privés pour `participant/*` et `desk` | [07](07-temps-reel.md) §4 |
 | Solde négatif / double dépense | Ledger append-only, `SELECT FOR UPDATE` par participant, vérification du solde dans la transaction, trigger de garde | [02](02-base-de-donnees.md) §6 |

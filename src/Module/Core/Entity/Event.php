@@ -11,6 +11,7 @@ use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Domain\PhaseStatus;
+use App\Module\Core\Domain\StaffPassword;
 use App\Module\Core\Domain\Theme;
 use App\Module\Core\Repository\EventRepository;
 use App\Shared\Config\EventRules;
@@ -120,6 +121,15 @@ class Event
      */
     #[ORM\Column(name: 'master_focus_match_id', type: UuidType::NAME, nullable: true)]
     private ?Uuid $masterFocusMatchId = null;
+
+    /**
+     * Le mot de passe commissaire de cette partie (#246), choisi par son
+     * organisateur. En clair, pour qu'il le relise et le dicte le jour J :
+     * un mot de passe de salle se transmet à voix haute. Nul, la partie
+     * s'ouvre avec celui du serveur, `BETCLASH_STAFF_PASSWORD`.
+     */
+    #[ORM\Column(name: 'staff_password', length: 255, nullable: true)]
+    private ?string $staffPassword = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -534,16 +544,27 @@ class Event
         }
     }
 
-    /** Cette partie est la relance de celle-là, et elle en garde l'organisateur. */
+    /** Cette partie est la relance de celle-là, et elle en garde l'organisateur et son mot de passe commissaire. */
     public function restarts(self $previous): void
     {
         $this->owner = $previous->owner;
+        $this->staffPassword = $previous->staffPassword;
         $this->restartedFrom = $previous;
     }
 
     public function getOwner(): ?User
     {
         return $this->owner;
+    }
+
+    public function getStaffPassword(): ?string
+    {
+        return $this->staffPassword;
+    }
+
+    public function changeStaffPassword(StaffPassword $password): void
+    {
+        $this->staffPassword = $password->value;
     }
 
     public function isOwnedBy(User $user): bool

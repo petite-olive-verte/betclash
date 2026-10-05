@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Service;
 
 use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\StaffPassword;
 use App\Module\Core\Domain\StaffRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\StaffMember;
@@ -18,7 +19,9 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * L'équipe d'organisation d'une partie, à l'étape 5 de l'assistant (#174) :
- * on invite par e-mail, on change un rôle, on retire une invitation.
+ * on invite par e-mail, on change un rôle, on retire une invitation, et on
+ * règle le mot de passe commissaire de ceux qui viennent sans compte
+ * (ADR-049).
  */
 final readonly class StaffTeam
 {
@@ -86,6 +89,27 @@ final readonly class StaffTeam
         $member->revoke($this->clock->now());
 
         foreach ($this->sessions->promotedBy($member->getId()) as $session) {
+            $session->demote();
+        }
+
+        $this->entityManager->flush();
+    }
+
+    /**
+     * Le mot de passe commissaire de la partie (ADR-049) : celui que « Prendre
+     * le desk » attend. Le changer retire le desk aux téléphones entrés avec.
+     */
+    public function changePassword(Event $event, StaffPassword $password): void
+    {
+        if ($password->value === $event->getStaffPassword()) {
+            return;
+        }
+
+        $event->changeStaffPassword($password);
+
+        // L'ancien mot de passe a pu fuiter : ceux qui sont entrés avec le
+        // rendent. Le pont ne passe pas par lui, ses téléphones restent.
+        foreach ($this->sessions->promotedByPasswordIn($event) as $session) {
             $session->demote();
         }
 
