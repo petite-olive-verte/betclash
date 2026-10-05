@@ -63,6 +63,7 @@ final readonly class MyEvents
                 \sprintf('Étape %d / %d', $event->getSetupStep(), \count(SetupStep::cases())),
                 'Reprendre',
                 SetupStep::reachedIn($event->getSetupStep())->slug(),
+                discardable: true,
             );
         }
 
@@ -73,7 +74,11 @@ final readonly class MyEvents
             default => ['Lobby ouvert', EventCard::TONE_OPEN, $players.' · lobby ouvert', 'Gérer'],
         };
 
-        return new EventCard($event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action, role: $role);
+        return new EventCard(
+            $event->getJoinCode()->value, $event->getName(), $state, $tone, $dates, $meta, $action,
+            role: $role,
+            discardable: null === $role && \in_array($event->getStatus(), [EventStatus::Draft, EventStatus::Open], true),
+        );
     }
 
     /**

@@ -1,0 +1,27 @@
+{% extends 'organizer/_app.html.twig' %}
+
+{% block title %}Supprimer la partie · {{ event.name }} · BetClash{% endblock %}
+
+{% block main %}
+    {#- Supprimer une partie (#253, ADR-051), en geste qui engage (ADR-034) :
+        ce que ça fait, le code à retaper comme pour la relance, un lien pour
+        renoncer. Une partie lancée ne se supprime pas : l'écran le dit, sans
+        formulaire. -#}
+    <main class="organizer-page organizer-empty">
+        <span class="organizer-empty__icon">{{ icon('remove', 40) }}</span>
+        <h1 class="organizer-empty__title">Supprimer « {{ event.name }} »</h1>
+        {% if error %}<p class="organizer-error" role="alert">{{ icon('warning') }}{{ error }}</p>{% endif %}
+        {% if not refused %}
+            <p class="organizer-empty__lede">La partie disparaît de tes évènements. Son code {{ event.joinCode.value }} ne mène plus nulle part, et les téléphones qui y étaient en sortent. Les jetons et l'historique restent en base, mais plus personne ne les voit.</p>
+            <form method="post" class="organizer-stack">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('organizer_discard') }}">
+                <label class="field">
+                    <span class="field__label">Retape le code de la partie : {{ event.joinCode.value }}</span>
+                    <input class="field__input" type="text" name="confirmation" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                </label>
+                <button class="button organizer-empty__action organizer-empty__action--danger" type="submit">{{ icon('remove') }}Supprimer la partie</button>
+            </form>
+        {% endif %}
+        <a class="organizer-back" href="{{ path('organizer_events') }}">Renoncer</a>
+    </main>
+{% endblock %}

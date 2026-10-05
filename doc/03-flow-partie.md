@@ -12,6 +12,8 @@ stateDiagram-v2
     running --> running : phase suivante
     running --> finished : clore<br/>(cérémonie terminée)
     finished --> archived : archiver (J+30 auto)
+    draft --> archived : supprimer (ADR-051)
+    open --> archived : supprimer (ADR-051)
     open --> draft : fermer le lobby
 ```
 
@@ -21,7 +23,7 @@ stateDiagram-v2
 | `open` | Rejoindre par code, proposer des jeux, voir le programme | Tout ce qui touche aux points/jetons — sauf la cagnotte initiale, créditée à l'arrivée |
 | `running` | Tout, selon la phase active | Modifier la config des modules actifs (verrouillée, sauf `join_code`, `lobby_locked`) |
 | `finished` | Consulter, rattacher son compte | Toute écriture métier |
-| `archived` | Lecture seule, sessions révoquées | — |
+| `archived` | Lecture seule, sessions révoquées. On y entre aussi par « Supprimer » depuis `draft` ou `open` (ADR-051) | — |
 
 Passer `open → running` exige : ≥ 2 participants et ≥ 1 phase. Le catalogue n'y est **pas** vérifié : il borne les **jeux**, et donc les tours, un jeu n'en donnant qu'un (ADR-025). C'est la section « Les jeux » du desk qui annonce, avant le lancement, ce que le catalogue promet au vu de l'effectif. Le refus arrive le jour J, à la génération d'un tour, avec un message lisible. Le catalogue est figé au lancement (ADR-017), donc le nombre de jeux de duel ne bouge plus après. Seule exception : un jeu au format « équipe » s'ajoute encore le dimanche, tant que la phase des matchs d'équipe est active et qu'aucun tour d'équipes n'est publié (ADR-029).
 
