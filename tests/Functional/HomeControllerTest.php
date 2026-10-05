@@ -8,27 +8,30 @@ use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Le socle posé par MVP-01 doit rester debout : la page d'accueil répond, et
- * elle sert bien l'importmap (donc Turbo et Stimulus) attendue par AssetMapper.
+ * L'accueil n'a pas d'écran à lui : les joueurs entrent par le lien ou le QR de
+ * leur partie (`/j/{code}`), et qui tape l'adresse nue est un organisateur. Il
+ * part donc droit à la connexion, qui l'envoie à ses évènements s'il est déjà
+ * connecté.
  */
 final class HomeControllerTest extends WebTestCase
 {
-    #[TestDox("La page d'accueil répond et sert l'importmap")]
-    public function testHomePageRespondsAndServesTheImportmap(): void
+    #[TestDox("L'accueil renvoie à la connexion de l'organisateur")]
+    public function testTheHomeRedirectsToTheOrganizerLogin(): void
     {
         $client = self::createClient();
+        $client->request('GET', '/');
+
+        self::assertResponseRedirects('/connexion');
+    }
+
+    #[TestDox("La page où l'accueil mène répond et sert l'importmap")]
+    public function testTheLandingPageRespondsAndServesTheImportmap(): void
+    {
+        $client = self::createClient();
+        $client->followRedirects();
         $client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('script[type="importmap"]');
-    }
-
-    #[TestDox("L'accueil mène l'organisateur à la connexion")]
-    public function testTheHomeLeadsTheOrganizerToTheLogin(): void
-    {
-        $client = self::createClient();
-        $client->request('GET', '/');
-
-        self::assertSelectorExists('a[href="/connexion"]');
     }
 }
