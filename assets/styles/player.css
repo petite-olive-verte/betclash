@@ -88,6 +88,9 @@
 .avatars__radio:checked + .avatars__choice{border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}
 .avatars__radio:focus-visible + .avatars__choice{box-shadow:var(--focus-ring)}
 .avatars__choice:active{transform:scale(.97)}
+.avatars__choice--taken{opacity:.28; filter:grayscale(1); cursor:not-allowed; border-style:dashed}
+.avatars__choice--taken:active{transform:none}
+.avatars__legend{font-weight:400; color:var(--text-faint)}
 
 .segment{display:flex; gap:var(--sp-2)}
 .segment__radio{position:absolute; opacity:0; pointer-events:none}
@@ -145,6 +148,10 @@
   font-weight:600;
   min-height:44px;
 }
+/* Au survol, un bouton garde une encre lisible. Sans ces règles, un bouton
+   qui est un lien prenait l'or de `a:hover` : or sur or, illisible. */
+.button:hover{color:#181205}
+.button--quiet:hover{color:var(--text); border-color:var(--line-strong)}
 
 .card{
   background:var(--surface);

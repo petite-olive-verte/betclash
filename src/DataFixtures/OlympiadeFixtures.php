@@ -126,14 +126,15 @@ final readonly class OlympiadeFixtures
 
         return [
             new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels', $saturday),
-            new Phase($event, 2, PhaseKind::Draft, 'Samedi soir — draft', $saturday->setTime(19, 30)),
-            new Phase($event, 3, PhaseKind::TeamMatches, "Dimanche — matchs d'équipe", $sunday->setTime(10, 0)),
+            // Le draft ouvre la phase des équipes le samedi soir, leurs matchs
+            // la remplissent le dimanche (ADR-047).
+            new Phase($event, 2, PhaseKind::TeamMatches, 'Équipes — draft et matchs', $saturday->setTime(19, 30)),
             // Un seul scrutin, sur tout le catalogue : chaque joueur n'amène
             // qu'un jeu, 1v1 ou équipe, et on élit le meilleur de tous juste
             // avant la remise des prix (décision de l'organisateur du
             // 30 septembre 2026).
-            new Phase($event, 4, PhaseKind::Vote, 'Dimanche soir — vote du meilleur jeu', $sunday->setTime(17, 0), ['scope' => VoteScope::AllGames->value]),
-            new Phase($event, 5, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
+            new Phase($event, 3, PhaseKind::Vote, 'Dimanche soir — vote du meilleur jeu', $sunday->setTime(17, 0), ['scope' => VoteScope::AllGames->value]),
+            new Phase($event, 4, PhaseKind::Ceremony, 'Dimanche soir — remise des prix', $sunday->setTime(18, 0)),
         ];
     }
 }

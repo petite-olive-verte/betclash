@@ -65,7 +65,6 @@ final readonly class DeskGuide
 
         return match ($phase?->getKind()) {
             PhaseKind::Duels => $this->saturday($event, $phase),
-            PhaseKind::Draft => $this->draft($event, $phase),
             PhaseKind::TeamMatches => $this->sunday($event, $phase),
             PhaseKind::Vote => $this->vote($event, $phase),
             PhaseKind::Ceremony => $this->ceremony($event, $phase),
@@ -146,25 +145,11 @@ final readonly class DeskGuide
         ]);
     }
 
-    private function draft(Event $event, Phase $phase): Guide
-    {
-        $formed = [] !== $this->teams->teams($event);
-        $unassigned = \count($this->teams->unassigned($event));
-
-        return new Guide($phase->getLabel(), [
-            new GuideStep('settings', 'Choisir la taille des équipes', 'Le nombre d\'équipes s\'en déduit des joueurs présents.', 'desk_teams', $formed),
-            new GuideStep('team', 'Former les équipes', 'Les capitaines sont proposés depuis le classement des duels.', 'desk_teams', $formed),
-            new GuideStep(
-                'team',
-                'Répartir les joueurs',
-                $formed ? \sprintf('%d joueur%s encore sans équipe.', $unassigned, $unassigned > 1 ? 's' : '') : 'Une fois les équipes formées.',
-                'desk_teams',
-                $formed && 0 === $unassigned,
-            ),
-            $this->nextPhase($event, 'Quand chaque joueur a son équipe : le dimanche commence.'),
-        ]);
-    }
-
+    /**
+     * La phase des équipes : le draft d'abord, qui en fait partie (ADR-047),
+     * puis les tours. Le premier tour publié ferme le draft, et ses étapes
+     * quittent le guide.
+     */
     private function sunday(Event $event, Phase $phase): Guide
     {
         $published = $this->teamRounds->hasPublishedRound($event);
@@ -172,6 +157,18 @@ final readonly class DeskGuide
         $steps = [];
 
         if (!$published) {
+            $formed = [] !== $this->teams->teams($event);
+            $unassigned = \count($this->teams->unassigned($event));
+
+            $steps[] = new GuideStep('settings', 'Choisir la taille des équipes', 'Le nombre d\'équipes s\'en déduit des joueurs présents.', 'desk_teams', $formed);
+            $steps[] = new GuideStep('team', 'Former les équipes', 'Les capitaines sont proposés depuis le classement des duels.', 'desk_teams', $formed);
+            $steps[] = new GuideStep(
+                'team',
+                'Répartir les joueurs',
+                $formed ? \sprintf('%d joueur%s encore sans équipe.', $unassigned, $unassigned > 1 ? 's' : '') : 'Une fois les équipes formées.',
+                'desk_teams',
+                $formed && 0 === $unassigned,
+            );
             $steps[] = new GuideStep('add', 'Ajouter un jeu d\'équipe', 'Encore possible jusqu\'au premier tour d\'équipes publié.', 'desk_games', null);
         }
 

@@ -23,6 +23,7 @@ use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Service\GenerateTeamRound;
 use App\Module\Teams\Service\PublishTeamRound;
+use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -738,7 +739,7 @@ final class DeskGamesTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => $role,
         ]);
         $this->client->followRedirect();

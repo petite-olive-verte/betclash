@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Controller;
 
 use App\Module\Core\Domain\Avatar;
+use App\Module\Core\Domain\Exception\AvatarAlreadyTaken;
 use App\Module\Core\Domain\Exception\InvalidNickname;
 use App\Module\Core\Domain\Exception\NicknameAlreadyTaken;
 use App\Module\Core\Domain\Theme;
@@ -68,7 +69,7 @@ final class PlayerSettingsController extends AbstractController
 
             try {
                 ($this->editProfile)($me, $payload->getString('nickname'), $payload->getString('avatar'));
-            } catch (InvalidNickname|NicknameAlreadyTaken $rejection) {
+            } catch (InvalidNickname|NicknameAlreadyTaken|AvatarAlreadyTaken $rejection) {
                 return $this->page($event, $me, $request, $rejection->getMessage(), 'profile');
             }
 
@@ -192,6 +193,8 @@ final class PlayerSettingsController extends AbstractController
             'me' => $me,
             'staff' => $identity->staff,
             'avatars' => Avatar::GLYPHS,
+            // Chacun le sien : ceux des autres sont grisés.
+            'taken' => Avatar::unavailable($this->participants->wornAvatars($event, $me)),
             'chosen' => ThemeCookie::chosen($request),
             'reduced' => MotionCookie::reduces($request),
             'error' => $error,

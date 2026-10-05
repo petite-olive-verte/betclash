@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
+use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -130,7 +131,7 @@ final class RecoveryCodeTest extends WebTestCase
     {
         $this->client->getCookieJar()->clear();
         $this->client->request('GET', '/j/'.$this->code);
-        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => 'renard', 'role' => 'player']);
+        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => Avatars::next(), 'role' => 'player']);
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();

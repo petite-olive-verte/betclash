@@ -82,7 +82,7 @@ final class PlaytestCommandTest extends KernelTestCase
         $playtest = $this->playtest();
         self::assertStringStartsWith('playtest-', $playtest->getSlug());
         self::assertSame(EventStatus::Open, $playtest->getStatus());
-        self::assertCount(5, $playtest->getPhases());
+        self::assertCount(4, $playtest->getPhases());
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->games($playtest));
 
         // L'Olympiade garde son code, son catalogue et ses participants.

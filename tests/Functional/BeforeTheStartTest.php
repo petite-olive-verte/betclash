@@ -33,6 +33,7 @@ use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyBus;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -244,7 +245,7 @@ final class BeforeTheStartTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

@@ -621,6 +621,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** Le compte d'un joueur est un `User` comme celui d'un organisateur : il peut se connecter à `/evenements`, où il ne trouve aucune partie à lui. La page « mes parties » d'un joueur n'existe pas encore ; on garde aujourd'hui, on montrera plus tard.
 
+## ADR-047 — Le draft fait partie de la phase des équipes
+
+**Contexte.** Le draft était une phase à part (`draft`), que l'assistant laissait monter, descendre et retirer comme les autres. Rien n'empêchait de le ranger après les matchs d'équipe, ou de garder les matchs sans lui. Un draft qui vient après les matchs n'a pas de sens : il constitue les équipes qui les jouent.
+
+**Décision.**
+
+1. **Le type de phase `draft` disparaît.** Le programme compte une phase d'équipes, `team_matches`, et le draft en est le début.
+2. **Le draft est ouvert dès que la phase d'équipes est active, et le premier tour d'équipes publié le ferme** (`CaptainDraft::isOpen`). Les capitaines choisissent depuis leur téléphone dans cet intervalle (ADR-045), et le commissaire garde la main sur les équipes après, comme avant (ADR-015).
+3. **Le guide du desk enchaîne** dans la même phase : taille, équipes, joueurs, puis les tours.
+4. **Les parties existantes sont migrées** : la phase `draft` est retirée quand une phase d'équipes la suit ou la précède, et lui passe la main si elle était active ; seule de son espèce, elle devient la phase d'équipes.
+
+**Conséquences.** ADR-045 dit « pendant la phase `draft` » : lire « tant que le draft est ouvert ». Passer des duels aux équipes ne demande plus qu'un changement de phase, et la saisie du desk bascule sur les matchs dès le draft, comme ADR-036 le posait déjà.
+
 ---
 
 ## À trancher (décisions ouvertes)

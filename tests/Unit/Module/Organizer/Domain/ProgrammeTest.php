@@ -23,11 +23,19 @@ final class ProgrammeTest extends TestCase
         $programme = Programme::byDefault(new \DateTimeImmutable('2026-12-19 10:00'), new \DateTimeImmutable('2026-12-20 19:00'));
 
         self::assertSame(
-            [PhaseKind::Duels, PhaseKind::Draft, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
+            [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
             $programme->kinds(),
         );
         self::assertEquals(new \DateTimeImmutable('2026-12-19 10:00'), $programme->phases[0]->startsAt);
-        self::assertEquals(new \DateTimeImmutable('2026-12-20 18:00'), $programme->phases[4]->startsAt);
+        self::assertEquals(new \DateTimeImmutable('2026-12-20 18:00'), $programme->phases[3]->startsAt);
+    }
+
+    #[TestDox('Le draft ne s\'ajoute pas au programme : il fait partie de la phase des équipes')]
+    public function testTheDraftIsNotAPhaseOfItsOwn(): void
+    {
+        $this->expectException(InvalidSetup::class);
+
+        $this->short()->apply('add', 'draft');
     }
 
     #[TestDox('Une phase ajoutée se glisse avant la cérémonie')]
@@ -51,14 +59,14 @@ final class ProgrammeTest extends TestCase
     #[TestDox('Une phase glissée prend le rang demandé, sans jamais passer la cérémonie')]
     public function testADraggedPhaseTakesTheRequestedRankWithoutEverPassingTheCeremony(): void
     {
-        $programme = $this->short()->add(PhaseKind::Draft)->add(PhaseKind::Vote);
+        $programme = $this->short()->add(PhaseKind::TeamMatches)->add(PhaseKind::Vote);
 
         self::assertSame(
-            [PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Draft, PhaseKind::Ceremony],
+            [PhaseKind::Vote, PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Ceremony],
             $programme->apply('move:2:0', '')->kinds(),
         );
         self::assertSame(
-            [PhaseKind::Draft, PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Ceremony],
+            [PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Duels, PhaseKind::Ceremony],
             $programme->apply('move:0:9', '')->kinds(),
         );
     }

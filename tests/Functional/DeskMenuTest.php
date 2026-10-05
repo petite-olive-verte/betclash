@@ -14,6 +14,7 @@ use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\ChangePhase;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -345,7 +346,7 @@ final class DeskMenuTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

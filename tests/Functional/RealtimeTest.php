@@ -7,6 +7,7 @@ namespace App\Tests\Functional;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Core\Entity\Participant;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -127,7 +128,7 @@ final class RealtimeTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

@@ -22,6 +22,7 @@ use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 use App\Module\Titles\Service\ComputeTitles;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -355,7 +356,7 @@ final class DeskRankingTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => $role,
         ]);
         $this->client->followRedirect();

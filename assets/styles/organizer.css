@@ -341,3 +341,49 @@ a.organizer-step__link:hover{background:var(--surface-2)}
   .organizer-stats{grid-template-columns:1fr}
   .organizer-recap__line{grid-template-columns:1fr; gap:var(--sp-1)}
 }
+
+/* Les champs de date de l'assistant : flatpickr, aux couleurs du design
+   system. Le calendrier est posé sous <body>, hors de `.organizer-setup`, et
+   sa feuille arrive après celle-ci : `body` devant chaque règle la fait gagner. */
+.field--clearable{position:relative}
+.field--clearable .field__input{padding-right:var(--sp-8)}
+.field__clear{
+  position:absolute; right:var(--sp-2); bottom:var(--sp-2); width:32px; height:32px;
+  border:0; border-radius:var(--radius-sm); background:none; color:var(--text-muted);
+  font-size:var(--text-lg); line-height:1; cursor:pointer;
+}
+.field__clear:hover, .field__clear:focus-visible{background:var(--surface-2); color:var(--text); outline:none}
+
+body .flatpickr-calendar{
+  font-family:var(--font-body); background:var(--surface); color:var(--text);
+  border:1px solid var(--line-strong); border-radius:var(--radius-md); box-shadow:var(--shadow-float);
+}
+body .flatpickr-calendar.arrowTop::before, body .flatpickr-calendar.arrowTop::after,
+body .flatpickr-calendar.arrowBottom::before, body .flatpickr-calendar.arrowBottom::after{display:none}
+body .flatpickr-months .flatpickr-month, body .flatpickr-current-month .flatpickr-monthDropdown-months,
+body .flatpickr-current-month input.cur-year{color:var(--text); fill:var(--text)}
+body .flatpickr-current-month{font-size:var(--text-base); font-weight:700}
+body .flatpickr-current-month .flatpickr-monthDropdown-months{font-weight:700}
+body .flatpickr-current-month .flatpickr-monthDropdown-months option{background:var(--surface); color:var(--text)}
+body .flatpickr-months .flatpickr-prev-month, body .flatpickr-months .flatpickr-next-month{color:var(--text-muted); fill:var(--text-muted)}
+body .flatpickr-months .flatpickr-prev-month:hover svg, body .flatpickr-months .flatpickr-next-month:hover svg{fill:var(--gold)}
+body span.flatpickr-weekday{color:var(--text-muted); font-weight:600}
+body .flatpickr-day{color:var(--text); border-radius:var(--radius-sm)}
+body .flatpickr-day:hover, body .flatpickr-day:focus{background:var(--surface-2); border-color:var(--surface-2)}
+body .flatpickr-day.today{border-color:var(--gold-line)}
+body .flatpickr-day.selected, body .flatpickr-day.selected:hover, body .flatpickr-day.selected:focus{background:var(--gold); border-color:var(--gold); color:#181205; font-weight:700}
+body .flatpickr-day.prevMonthDay, body .flatpickr-day.nextMonthDay{color:var(--text-faint)}
+body .flatpickr-day.flatpickr-disabled, body .flatpickr-day.flatpickr-disabled:hover{color:var(--text-faint); opacity:.5}
+body .flatpickr-calendar.hasTime .flatpickr-time{border-top:1px solid var(--line)}
+body .flatpickr-time input, body .flatpickr-time .flatpickr-time-separator{color:var(--text); font-variant-numeric:tabular-nums}
+body .flatpickr-time input:hover, body .flatpickr-time input:focus{background:var(--surface-2)}
+body .flatpickr-time .numInputWrapper span.arrowUp::after{border-bottom-color:var(--text-muted)}
+body .flatpickr-time .numInputWrapper span.arrowDown::after{border-top-color:var(--text-muted)}
+
+/* Les listes de l'assistant : même chevron partout, à la couleur du texte. */
+.organizer-setup select.field__input{
+  appearance:none; padding-right:var(--sp-8); cursor:pointer;
+  background-image:linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:calc(100% - 21px) 50%, calc(100% - 16px) 50%;
+  background-size:5px 5px; background-repeat:no-repeat;
+}

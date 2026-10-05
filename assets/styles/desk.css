@@ -21,6 +21,7 @@
 .row--duel{align-items:flex-start; min-height:56px}
 .row__what{min-width:0}
 .row__role--under{margin-left:0}
+.row__captain{font-size:var(--text-micro); font-weight:700; color:var(--gold); text-transform:uppercase; letter-spacing:.04em}
 
 /* ---- Saisie du greffier (artboards « Desk · Liste greffier », « Desk ·
        Saisie duel », « Desk · Confirmation », « Desk · Conflit ») ----
@@ -291,6 +292,8 @@ a.tap{flex:1; text-decoration:none}
    « Desk · Litiges »). La variante discrète garde le fond de la surface. */
 .button--danger{background:var(--error); color:#fff}
 .button--danger-quiet{color:var(--error); border-color:var(--error)}
+.button--danger:hover{color:#fff}
+.button--danger-quiet:hover{color:var(--error); border-color:var(--error)}
 
 /* ---- Direction (artboard « Desk · Direction ») ---- */
 

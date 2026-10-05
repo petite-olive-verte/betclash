@@ -16,9 +16,8 @@ namespace App\Module\Core\Domain;
  * vidéoprojecteur qui redémarre repartirait sur le lobby au milieu du tour 3.
  *
  * `draft` porte les équipes du dimanche. C'est le nom que doc/07-temps-reel.md
- * §6 fixe pour cette vue, celui de l'artboard « Maître · Draft » et celui de
- * la phase (`PhaseKind::Draft`) — même si le draft en direct est coupé, le
- * moment du programme garde son nom (MVP-20).
+ * §6 fixe pour cette vue et celui de l'artboard « Maître · Draft ». Le draft
+ * n'a pas de phase à lui : il ouvre celle des matchs d'équipe (ADR-047).
  *
  * `match` est le match d'équipe du dimanche, la vue phare de l'après-midi
  * (MVP-22). doc/07-temps-reel.md §6 ne l'énumère pas ; le plan MVP la demande,

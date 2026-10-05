@@ -48,15 +48,12 @@
             <p class="claim__other">Pas toi ? <strong>Choisis un autre pseudo</strong><br>ou demande au commissaire.</p>
         {% endif %}
 
-        <div class="field">
-            <span class="field__label">Ton avatar</span>
-            <div class="avatars">
-                {% for key, glyph in avatars %}
-                    <input class="avatars__radio" type="radio" name="avatar" id="avatar-{{ key }}"
-                           value="{{ key }}"{{ key == avatar ? ' checked' : '' }}>
-                    <label class="avatars__choice" for="avatar-{{ key }}" title="{{ key }}">{{ glyph }}</label>
-                {% endfor %}
-            </div>
+        {# Chacun son avatar : ceux qu'un autre porte déjà sont grisés, et le
+           serveur refuse celui qu'on viendrait de prendre entre-temps. #}
+        <div class="field{{ avatarError|default(null) ? ' field--rejected' }}">
+            <span class="field__label">Ton avatar{% if taken %} <span class="avatars__legend">· les grisés sont déjà pris</span>{% endif %}</span>
+            {{ include('player/_avatars.html.twig', {chosen: avatar}) }}
+            {% if avatarError|default(null) %}<p class="field__error" role="alert">{{ avatarError }}</p>{% endif %}
         </div>
 
         <div class="segment">

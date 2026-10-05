@@ -84,19 +84,19 @@ final class SeedCommandTest extends KernelTestCase
         self::assertSame(['duel_champion', 'team_champion', 'best_bettor', 'best_creator', 'absolute_champion'], $config->defaultRules->titles);
     }
 
-    #[TestDox("Le programme suit les cinq phases de l'édition, un seul vote juste avant la remise des prix")]
-    public function testTheScheduleFollowsTheFivePhasesOfTheEdition(): void
+    #[TestDox("Le programme suit les quatre phases de l'édition, un seul vote juste avant la remise des prix")]
+    public function testTheScheduleFollowsTheFourPhasesOfTheEdition(): void
     {
         $this->runCommand('betclash:seed');
 
         $phases = $this->entityManager->getRepository(Phase::class)->findBy([], ['position' => 'ASC']);
 
-        self::assertCount(5, $phases);
+        self::assertCount(4, $phases);
         self::assertSame(
-            [PhaseKind::Duels, PhaseKind::Draft, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
+            [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
             \array_map(static fn (Phase $phase): PhaseKind => $phase->getKind(), $phases),
         );
-        self::assertSame(['scope' => 'all_games'], $phases[3]->getSettings());
+        self::assertSame(['scope' => 'all_games'], $phases[2]->getSettings());
     }
 
     #[TestDox('Le catalogue compte huit jeux 1v1 et six jeux d\'équipe, tous retenus')]
@@ -134,7 +134,7 @@ final class SeedCommandTest extends KernelTestCase
         $tester->assertCommandIsSuccessful();
         self::assertStringContainsString('déjà en base', $tester->getDisplay());
         self::assertCount(1, $this->events()->findAll());
-        self::assertCount(5, $this->entityManager->getRepository(Phase::class)->findAll());
+        self::assertCount(4, $this->entityManager->getRepository(Phase::class)->findAll());
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->entityManager->getRepository(Game::class)->findAll());
 
         $replayed = $this->events()->findOneBySlug('olympiade-2026');

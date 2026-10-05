@@ -164,7 +164,7 @@ final class ChangePhaseTest extends KernelTestCase
         $this->next();
 
         self::assertSame(PhaseStatus::Closed, $this->phaseAt(0)->getStatus());
-        self::assertSame(PhaseKind::Draft, $this->event->getActivePhase()?->getKind());
+        self::assertSame(PhaseKind::TeamMatches, $this->event->getActivePhase()?->getKind());
     }
 
     #[TestDox('Fermer la phase annule les duels qu\'on ne jouera plus et rembourse les mises')]

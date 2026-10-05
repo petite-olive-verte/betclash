@@ -16,6 +16,7 @@ use App\Module\Duels\Entity\RankingSnapshot;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -310,6 +311,32 @@ final class DeskTeamsTest extends WebTestCase
         // L'équipe garde son nom : la salle a appris « l'équipe d'Alice » la
         // veille, et changer de capitaine est un geste que le MVP n'a pas.
         self::assertSame('Équipe Alice', $this->allTeams()[0]->getName());
+    }
+
+    #[TestDox('Un capitaine ne passe pas dans une autre équipe : sa ligne ne la propose pas, et le serveur la refuse')]
+    public function testACaptainDoesNotMoveToAnotherTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé');
+
+        $crawler = $this->client->request('GET', $this->teams());
+        $row = $crawler->filter('form.row')->reduce(static fn ($form): bool => \str_ends_with($form->filter('.row__nickname')->text(), 'Alice'));
+
+        self::assertSame('cap.', $row->filter('.row__captain')->text());
+        self::assertSame(['— sans équipe —', 'Équipe Alice'], $row->filter('option')->each(static fn ($option): string => $option->text()));
+
+        // Un envoi forgé n'y arrive pas non plus.
+        $values = $row->selectButton('Affecter Alice')->form()->getPhpValues();
+        $this->client->request('POST', $this->teams().'/assign', ['team' => $this->team('Équipe Bob')->getId()->toRfc4122()] + $values);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('.field__error', 'un capitaine ne passe pas dans une autre équipe');
+        self::assertSame('Équipe Alice', $this->teamOf('Alice'));
+
+        // Sorti, il revient dans la sienne, pas ailleurs.
+        $this->assigns('Alice', null);
+        $this->assigns('Alice', 'Équipe Alice');
+
+        self::assertSame('Équipe Alice', $this->teamOf('Alice'));
     }
 
     #[TestDox('Un formulaire sans jeton valide ne forme aucune équipe')]
@@ -719,7 +746,7 @@ final class DeskTeamsTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => $role,
         ]);
         $this->client->followRedirect();

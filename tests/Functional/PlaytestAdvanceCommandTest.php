@@ -6,11 +6,13 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\Avatar;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Core\Service\JoinEvent;
 use App\Module\Duels\Domain\DuelStatus;
@@ -204,9 +206,15 @@ final class PlaytestAdvanceCommandTest extends KernelTestCase
         self::getContainer()->get(JoinEvent::class)(
             $this->event(),
             Nickname::fromString($nickname),
-            'hibou',
+            $this->freeAvatar(),
             ParticipantRole::Spectator,
         );
+    }
+
+    /** Chacun son avatar : l'arbitre de la partie de test porte déjà le sien. */
+    private function freeAvatar(): string
+    {
+        return Avatar::firstFree(self::getContainer()->get(ParticipantRepository::class)->wornAvatars($this->event()));
     }
 
     private function player(string $nickname): void
@@ -214,7 +222,7 @@ final class PlaytestAdvanceCommandTest extends KernelTestCase
         self::getContainer()->get(JoinEvent::class)(
             $this->event(),
             Nickname::fromString($nickname),
-            'renard',
+            $this->freeAvatar(),
             ParticipantRole::Player,
         );
     }

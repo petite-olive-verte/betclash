@@ -144,7 +144,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | id | uuid PK | |
 | event_id | uuid FK | |
 | position | smallint | ordre |
-| kind | enum `duels · draft · team_matches · vote · ceremony · free` | ce que la phase déclenche |
+| kind | enum `duels · team_matches · vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |

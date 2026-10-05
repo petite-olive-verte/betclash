@@ -32,10 +32,9 @@ Une phase est une tranche du programme avec un `kind` qui dit ce qu'elle déclen
 | # | Phase | `kind` | Ce que l'activation déclenche |
 |---|---|---|---|
 | 1 | Samedi — duels | `duels` | Le module Duels ouvre le samedi : le desk choisit un jeu par tour, et la rotation des adversaires avance d'un jeu au suivant |
-| 2 | Samedi soir — draft | `draft` | Teams désigne les capitaines depuis le classement, ouvre le draft |
-| 3 | Dimanche — matchs d'équipe | `team_matches` | Rien ne se pose : le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
-| 4 | Dimanche soir — vote du meilleur jeu | `vote` | Games ouvre **le** scrutin, sur tout le catalogue (`all_games`) ; le mur passe sur la vue `vote` (ADR-035) |
-| 5 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
+| 2 | Équipes — draft et matchs | `team_matches` | Le draft s'ouvre avec la phase et se ferme au premier tour d'équipes publié (ADR-047). Ensuite le desk choisit un jeu d'équipe par tour, et la rotation des adversaires avance d'un jeu au suivant (ADR-029) |
+| 3 | Dimanche soir — vote du meilleur jeu | `vote` | Games ouvre **le** scrutin, sur tout le catalogue (`all_games`) ; le mur passe sur la vue `vote` (ADR-035) |
+| 4 | Dimanche soir — remise des prix | `ceremony` | Titles calcule tous les titres |
 
 Les phases sont **strictement séquentielles** : `EventPhaseChanged(previous, next)` ferme la précédente (ses marchés encore ouverts sont **annulés/remboursés**, ses duels non joués passent `cancelled`) et active la suivante. Le commissaire confirme explicitement : l'écran lui liste ce qui sera perdu.
 

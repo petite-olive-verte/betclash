@@ -14,6 +14,7 @@ use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Service\CaptainDraft;
 use App\Module\Teams\Service\ComposeTeams;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -70,8 +71,8 @@ final class CaptainDraftTest extends WebTestCase
             $this->joins($nickname);
         }
 
-        // Le samedi se ferme, le draft s'ouvre ; Alice et Bob sont nommés
-        // capitaines, Alice au premier rang.
+        // Le samedi se ferme, la phase des équipes s'ouvre et le draft avec
+        // elle ; Alice et Bob sont nommés capitaines, Alice au premier rang.
         self::startTheGame($this->event());
         self::getContainer()->get(ChangePhase::class)->next($this->event());
         self::getContainer()->get(ComposeTeams::class)->create($this->event(), [$this->participant('Alice'), $this->participant('Bob')]);
@@ -200,7 +201,7 @@ final class CaptainDraftTest extends WebTestCase
     {
         $this->client->getCookieJar()->clear();
         $this->client->request('GET', '/j/'.$this->code);
-        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => 'renard', 'role' => 'player']);
+        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => Avatars::next(), 'role' => 'player']);
         $this->client->followRedirect();
 
         $this->phones[$nickname] = $this->client->getCookieJar()->all();

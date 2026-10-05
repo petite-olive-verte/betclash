@@ -23,11 +23,13 @@
             <div class="organizer-pair">
                 <label class="field">
                     <span class="field__label">Début</span>
-                    <input class="field__input" type="datetime-local" name="starts_at" value="{{ values.starts_at }}" required>
+                    <input class="field__input" type="datetime-local" name="starts_at" value="{{ values.starts_at }}" required
+                           data-controller="datetime" data-datetime-until-value="[name=ends_at]">
                 </label>
                 <label class="field">
                     <span class="field__label">Fin</span>
-                    <input class="field__input" type="datetime-local" name="ends_at" value="{{ values.ends_at }}" required>
+                    <input class="field__input" type="datetime-local" name="ends_at" value="{{ values.ends_at }}" required
+                           data-controller="datetime" data-datetime-min-value="{{ values.starts_at }}" data-datetime-open-at-value="{{ values.starts_at }}">
                 </label>
             </div>
             <label class="field">

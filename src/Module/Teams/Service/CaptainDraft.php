@@ -16,13 +16,15 @@ use App\Module\Teams\Domain\SnakeDraft;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Repository\TeamRoundRepository;
 
 /**
  * Le draft des capitaines sur les téléphones (#193, artboard « Joueur · Draft
  * capitaine »).
  *
- * Le commissaire nomme les capitaines sur le desk, comme avant. Pendant la
- * phase de draft, chaque capitaine choisit à son tour, dans l'ordre du
+ * Le commissaire nomme les capitaines sur le desk, comme avant. Le draft
+ * ouvre la phase des matchs d'équipe (ADR-047) : tant qu'aucun tour d'équipes
+ * n'y est publié, chaque capitaine choisit à son tour, dans l'ordre du
  * serpent (`SnakeDraft`), parmi les joueurs libres rangés par classement. Le
  * commissaire garde la main : son affectation manuelle (`ComposeTeams`) reste,
  * et un joueur qu'il place compte comme un choix.
@@ -35,12 +37,23 @@ final readonly class CaptainDraft implements DraftReaderInterface
         private ParticipantRepository $participants,
         private RankingReaderInterface $rankings,
         private ComposeTeams $compose,
+        private TeamRoundRepository $rounds,
     ) {
+    }
+
+    /**
+     * Le draft se tient en tête de la phase des matchs d'équipe : il est
+     * ouvert dès qu'elle est active, et le premier tour publié le ferme.
+     */
+    public function isOpen(Event $event): bool
+    {
+        return PhaseKind::TeamMatches === $event->getActivePhase()?->getKind()
+            && 0 === $this->rounds->lastNumber($event);
     }
 
     public function turn(Event $event): ?DraftTurn
     {
-        if (PhaseKind::Draft !== $event->getActivePhase()?->getKind()) {
+        if (!$this->isOpen($event)) {
             return null;
         }
 

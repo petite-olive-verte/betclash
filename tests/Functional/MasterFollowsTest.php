@@ -27,6 +27,7 @@ use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\ComposeTeams;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
@@ -508,7 +509,7 @@ final class MasterFollowsTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();

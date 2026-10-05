@@ -46,8 +46,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
  *
  * **Aucune garde de phase.** `PublishRound` protège un tour d'une phase close
  * parce qu'un tour porte un `phase_id` ; une équipe porte `event_id` et pas de
- * `phase_id`, donc la saisir hors de la phase `draft` ne la rattache à rien de
- * faux. Et le commissaire doit pouvoir corriger le dimanche matin, quand
+ * `phase_id`, donc la saisir hors de la phase des matchs d'équipe ne la
+ * rattache à rien de faux. Et le commissaire doit pouvoir corriger le dimanche matin, quand
  * quelqu'un ne s'est pas réveillé.
  */
 final readonly class ComposeTeams
@@ -166,9 +166,21 @@ final readonly class ComposeTeams
      * salle est « en fait, Malo est chez Zoé », pas « retire-le d'abord ».
      * L'ancienne appartenance est donc défaite, ce que la contrainte
      * `uniq_team_member_participant` exige de toute façon.
+     *
+     * Un capitaine, lui, ne change pas de camp : son équipe porte son nom, et
+     * « l'équipe d'Alice » sans Alice, qui jouerait en face, n'a pas de sens.
+     * Il peut en sortir, et y revenir.
+     *
+     * @throws InvalidTeam si un capitaine est envoyé dans l'équipe d'un autre
      */
     public function assign(Event $event, Participant $participant, ?Team $team): void
     {
+        foreach ($this->teams->ofEvent($event) as $own) {
+            if ($own->getCaptainId() === $participant->getId()->toRfc4122() && null !== $team && $own !== $team) {
+                throw new InvalidTeam(\sprintf('%s est capitaine de %s : un capitaine ne passe pas dans une autre équipe.', $participant->getNickname(), $own->getName()));
+            }
+        }
+
         $current = $this->members->of($event, $participant);
 
         if ($current?->getTeam() === $team) {

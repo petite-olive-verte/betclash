@@ -111,14 +111,17 @@ final class OrganizerSetupTest extends WebTestCase
         $draft = $this->aDraft();
         $this->client->request('GET', $this->step($draft, 'format'));
 
-        $this->client->submitForm('Retirer « Draft des équipes »');
+        self::assertSelectorNotExists('select[name="add"] option[value="draft"]');
+        self::assertSelectorTextContains('.organizer-phase:nth-child(2) .organizer-chips', 'Le draft d\'abord');
+
+        $this->client->submitForm('Retirer « Matchs d\'équipe »');
         $this->client->followRedirect();
-        $this->client->submitForm('Ajouter', ['add' => PhaseKind::Duels->value]);
+        $this->client->submitForm('Ajouter', ['add' => PhaseKind::TeamMatches->value]);
         $this->client->followRedirect();
-        $this->client->submitForm('Monter « Duels » (4)');
+        $this->client->submitForm('Monter « Matchs d\'équipe » (3)');
 
         self::assertSame(
-            [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Duels, PhaseKind::Vote, PhaseKind::Ceremony],
+            [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::Ceremony],
             $this->kinds($this->reloaded($draft)),
         );
         self::assertSelectorNotExists('button:contains("Retirer « Remise des prix »")');

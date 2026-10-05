@@ -50,6 +50,32 @@ final class Avatar
     }
 
     /**
+     * Les avatars qu'on ne peut plus prendre : ceux que d'autres portent déjà.
+     * Chacun a le sien tant qu'il en reste ; une partie plus nombreuse que le
+     * jeu d'avatars les partage à nouveau, plutôt que de fermer sa porte.
+     *
+     * @param list<string> $worn les avatars des autres participants
+     *
+     * @return list<string>
+     */
+    public static function unavailable(array $worn): array
+    {
+        $taken = \array_values(\array_intersect(self::keys(), $worn));
+
+        return \count($taken) === \count(self::GLYPHS) ? [] : $taken;
+    }
+
+    /**
+     * Le premier avatar encore libre, celui que l'entrée propose d'office.
+     *
+     * @param list<string> $worn
+     */
+    public static function firstFree(array $worn): string
+    {
+        return \array_values(\array_diff(self::keys(), self::unavailable($worn)))[0];
+    }
+
+    /**
      * @return list<string>
      */
     public static function keys(): array

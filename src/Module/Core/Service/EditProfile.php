@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Service;
 
 use App\Module\Core\Domain\Avatar;
+use App\Module\Core\Domain\Exception\AvatarAlreadyTaken;
 use App\Module\Core\Domain\Exception\InvalidNickname;
 use App\Module\Core\Domain\Exception\NicknameAlreadyTaken;
 use App\Module\Core\Domain\Nickname;
@@ -15,7 +16,8 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Changer de pseudo et d'avatar depuis ses paramètres (#188), aux règles de
- * l'entrée : un pseudo valide, libre dans la partie, et un avatar du jeu.
+ * l'entrée : un pseudo valide, libre dans la partie, et un avatar du jeu que
+ * personne d'autre ne porte.
  */
 final readonly class EditProfile
 {
@@ -28,6 +30,7 @@ final readonly class EditProfile
     /**
      * @throws InvalidNickname      si le pseudo ne passe pas les règles de l'entrée
      * @throws NicknameAlreadyTaken si un autre joue déjà sous ce pseudo
+     * @throws AvatarAlreadyTaken   si un autre porte déjà cet avatar
      */
     public function __invoke(Participant $participant, string $rawNickname, string $avatar): void
     {
@@ -41,6 +44,10 @@ final readonly class EditProfile
 
         if ($holder instanceof Participant && !$holder->getId()->equals($participant->getId())) {
             throw new NicknameAlreadyTaken(\sprintf('« %s » est déjà dans la partie.', $nickname->value));
+        }
+
+        if (\in_array($avatar, Avatar::unavailable($this->participants->wornAvatars($participant->getEvent(), $participant)), true)) {
+            throw new AvatarAlreadyTaken('Cet avatar est déjà pris. Choisis-en un autre.');
         }
 
         $participant->editProfile($nickname, $avatar);

@@ -17,6 +17,7 @@ use App\Module\Betting\Service\SettleMarket;
 use App\Module\Betting\Service\VoidMarket;
 use App\Module\Core\Entity\Participant;
 use App\Shared\Realtime\Topic;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -158,6 +159,6 @@ final class SettlementMomentTest extends WebTestCase
         $client->getCookieJar()->clear();
         self::getContainer()->get('limiter.rejoindre_ip')->create('127.0.0.1')->reset();
         $client->request('GET', '/j/'.$code);
-        $client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => 'renard', 'role' => 'player']);
+        $client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => Avatars::next(), 'role' => 'player']);
     }
 }

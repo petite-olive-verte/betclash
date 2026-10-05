@@ -90,11 +90,14 @@ final class ResumeController extends AbstractController
     /** La page d'entrée, rouverte sur « C'est toi ? » avec ce qui ne va pas. */
     private function refused(Event $event, string $nickname, string $error): Response
     {
+        $worn = $this->participants->wornAvatars($event);
+
         return $this->render('player/join.html.twig', [
             'event' => $event,
             'avatars' => Avatar::GLYPHS,
+            'taken' => Avatar::unavailable($worn),
             'nickname' => $nickname,
-            'avatar' => Avatar::keys()[0],
+            'avatar' => Avatar::firstFree($worn),
             'role' => ParticipantRole::Player,
             'error' => null,
             'claim' => true,

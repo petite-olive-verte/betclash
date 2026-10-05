@@ -17,6 +17,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Repository\DuelRepository;
 use App\Module\Duels\Repository\RoundRepository;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Tests\Support\Avatars;
 use App\Tests\Support\ChoosesTheGameOfTheRound;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
@@ -127,7 +128,7 @@ final class DeskRoundTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.tab--on', 'Duel équipes');
         self::assertSelectorNotExists('button:contains("Générer le tour")');
-        self::assertSelectorTextContains('.card__note', 'La phase « Dimanche — matchs d\'équipe » n\'est pas ouverte');
+        self::assertSelectorTextContains('.card__note', 'La phase « Équipes — draft et matchs » n\'est pas ouverte');
     }
 
     #[TestDox('Un tour publié porte son état avec son glyphe, et la file vide le dit')]
@@ -595,7 +596,7 @@ final class DeskRoundTest extends WebTestCase
         $this->client->request('GET', '/j/'.$this->code);
         $this->client->submitForm('Entrer dans la partie', [
             'nickname' => $nickname,
-            'avatar' => 'renard',
+            'avatar' => Avatars::next(),
             'role' => 'player',
         ]);
         $this->client->followRedirect();
