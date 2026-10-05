@@ -26,10 +26,10 @@ test('Le commissaire relance la partie, et son desk lui reste', async ({
   const commissaire = nickname('Hortense')
 
   await join(commissaire)
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
-  await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
+  await page.getByRole('link', { name: "Ouvrir l'espace commissaire" }).click()
 
   await startTheGame(page, joinCode)
   await page.goto(`/e/${joinCode}/desk/direction`)

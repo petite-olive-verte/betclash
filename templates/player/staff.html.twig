@@ -1,26 +1,26 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Desk — mot de passe{% endblock %}
+{% block title %}Espace commissaire — mot de passe{% endblock %}
 
 {% block body %}
     <main class="screen">
         <header class="header">
             {{ include('_logo.html.twig', {size: 'sm', class: 'header__logo'}) }}
-            <h1 class="header__title">Le desk</h1>
+            <h1 class="header__title">L'espace commissaire</h1>
             <p class="header__meta">Réservé au commissaire.</p>
         </header>
 
         <form method="post" class="card">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('staff') }}">
-            <label class="field__label" for="password">Mot de passe du desk</label>
+            <label class="field__label" for="password">Mot de passe commissaire</label>
             <input class="field__input" type="password" id="password" name="password" autocomplete="off" required>
             {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
-            <button class="button" type="submit">Prendre le desk</button>
+            <button class="button" type="submit">Entrer comme commissaire</button>
         </form>
 
         {# Un membre de l'équipe d'organisation a un compte : il prend le desk
            sans mot de passe, par le pont du côté organisateur (#174). #}
-        <p class="card__hint">Tu fais partie de l'équipe d'organisation ? <a href="{{ path('organizer_desk', {code: code.value}) }}">Prends le desk avec ton compte</a>.</p>
+        <p class="card__hint">Tu fais partie de l'équipe d'organisation ? <a href="{{ path('organizer_desk', {code: code.value}) }}">Entre avec ton compte</a>.</p>
 
         {# La porte du desk laisse repartir : un joueur qui appuie par curiosité
            ne reste pas enfermé sur un mot de passe qu'il n'a pas (#125). #}

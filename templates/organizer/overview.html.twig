@@ -56,9 +56,9 @@
                 {% endif %}
 
                 <section class="organizer-panel">
-                    <h2 class="organizer-label">{{ icon('phone') }}Le desk</h2>
-                    <p class="organizer-muted">{{ event.running ? 'La partie est lancée : le pilotage passe sur le Desk commissaire.' : 'Une fois lancée, le pilotage passe sur le Desk commissaire.' }} Depuis un téléphone entré dans la partie, ce bouton en fait le desk, sans mot de passe.</p>
-                    <a class="button button--quiet" href="{{ path('organizer_desk', {code: event.joinCode.value}) }}">Prendre le desk sur cet appareil</a>
+                    <h2 class="organizer-label">{{ icon('phone') }}L'espace commissaire</h2>
+                    <p class="organizer-muted">{{ event.running ? "La partie est lancée : le pilotage passe sur l'espace commissaire." : "Une fois lancée, le pilotage passe sur l'espace commissaire." }} Depuis un téléphone entré dans la partie, ce bouton y ouvre l'espace commissaire, sans mot de passe.</p>
+                    <a class="button button--quiet" href="{{ path('organizer_desk', {code: event.joinCode.value}) }}">Ouvrir l'espace commissaire sur ce téléphone</a>
                 </section>
             </div>
         </div>

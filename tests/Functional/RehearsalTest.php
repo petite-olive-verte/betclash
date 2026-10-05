@@ -1382,7 +1382,7 @@ final class RehearsalTest extends WebTestCase
     {
         $this->on(self::DESK);
         $this->client->request('GET', $this->url('/staff'));
-        $this->client->submitForm('Prendre le desk', ['password' => self::PASSWORD]);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => self::PASSWORD]);
         $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();

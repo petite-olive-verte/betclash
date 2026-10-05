@@ -238,7 +238,7 @@ final class JoinTest extends WebTestCase
         $this->client->request('GET', '/e/'.$this->code.'/staff');
         self::assertResponseIsSuccessful();
 
-        $this->client->submitForm('Prendre le desk', ['password' => 'change-moi']);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => 'change-moi']);
 
         self::assertResponseRedirects('/e/'.$this->code);
         self::assertTrue(self::getContainer()->get(EntityManagerInterface::class)->getRepository(Session::class)->findAll()[0]->isStaff());
@@ -253,10 +253,29 @@ final class JoinTest extends WebTestCase
         $this->joins('Bob');
 
         $this->client->request('GET', '/e/'.$this->code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => 'au hasard']);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => 'au hasard']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertFalse(self::getContainer()->get(EntityManagerInterface::class)->getRepository(Session::class)->findAll()[0]->isStaff());
+    }
+
+    #[TestDox("L'écran du joueur et la page du mot de passe parlent de l'espace commissaire, jamais du « desk » (#247)")]
+    public function testThePlayerScreensSayCommissionerNeverDesk(): void
+    {
+        $this->joins('Bob');
+
+        $this->client->request('GET', '/e/'.$this->code);
+        self::assertCount(1, $this->client->getCrawler()->selectLink('Je suis commissaire'));
+        self::assertDoesNotMatchRegularExpression('/\\bdesk\\b/i', $this->client->getCrawler()->filter('main')->text());
+
+        $this->client->clickLink('Je suis commissaire');
+        self::assertSelectorTextSame('h1', 'L\'espace commissaire');
+        self::assertDoesNotMatchRegularExpression('/\\bdesk\\b/i', $this->client->getCrawler()->filter('main')->text());
+
+        $this->client->submitForm('Entrer comme commissaire', ['password' => 'change-moi']);
+        $this->client->followRedirect();
+        self::assertCount(1, $this->client->getCrawler()->selectLink('Ouvrir l\'espace commissaire'));
+        self::assertDoesNotMatchRegularExpression('/\\bdesk\\b/i', $this->client->getCrawler()->filter('main')->text());
     }
 
     #[TestDox("Le desk n'est pas accessible sans session")]

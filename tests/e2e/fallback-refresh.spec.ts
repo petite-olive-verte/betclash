@@ -39,10 +39,10 @@ test('Le mur silencieux se recharge tout seul, et le dit à la salle', async ({
   resetRateLimits()
 
   await join(nickname('Xavier'))
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
-  await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
+  await page.getByRole('link', { name: "Ouvrir l'espace commissaire" }).click()
 
   // Sans partie lancée, le filet n'est pas émis. Le geste est idempotent : un
   // cas précédent a pu la lancer.
@@ -112,10 +112,10 @@ test("Le filet ne recharge pas sous les doigts de qui saisit une mise", async ({
   // Sans tour publié, il n'y a pas de marché ouvert, donc pas de mise à
   // protéger.
   await join(nickname('Zoé'))
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
-  await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
+  await page.getByRole('link', { name: "Ouvrir l'espace commissaire" }).click()
   await startTheGame(page, joinCode)
 
   const generate = page.getByRole('button', { name: /Générer le tour \d+/ })

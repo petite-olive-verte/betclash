@@ -33,12 +33,12 @@ test('Le commissaire génère un tour, le relit, puis le publie', async ({
   resetRateLimits()
 
   await join(nickname('Prosper'))
-  await page.getByRole('link', { name: 'Je tiens le desk' }).click()
+  await page.getByRole('link', { name: 'Je suis commissaire' }).click()
   await page.fill('#password', PASSWORD)
-  await page.getByRole('button', { name: 'Prendre le desk' }).click()
+  await page.getByRole('button', { name: 'Entrer comme commissaire' }).click()
 
   // Promu, le lien du lobby mène désormais au desk.
-  await page.getByRole('link', { name: 'Ouvrir le desk' }).click()
+  await page.getByRole('link', { name: "Ouvrir l'espace commissaire" }).click()
   await expect(page).toHaveURL(`/e/${joinCode}/desk`)
 
   // Sans partie lancée, le desk ne génère rien (#96). Ce qu'il affiche alors se

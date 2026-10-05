@@ -183,7 +183,7 @@ final class OrganizerStaffTest extends WebTestCase
         $this->client->submitForm('Entrer dans la partie', ['nickname' => 'Alice', 'avatar' => 'hibou', 'role' => 'player']);
 
         $this->client->request('GET', '/e/'.$code.'/staff');
-        $this->client->submitForm('Prendre le desk', ['password' => 'change-moi']);
+        $this->client->submitForm('Entrer comme commissaire', ['password' => 'change-moi']);
 
         self::assertResponseRedirects('/e/'.$code);
         self::assertTrue($this->phoneSession()->isStaff());
@@ -230,7 +230,7 @@ final class OrganizerStaffTest extends WebTestCase
     private function takesTheDesk(): void
     {
         $this->client->request('GET', '/evenements/'.$this->code().'/desk');
-        $this->client->submitForm('Prendre le desk');
+        $this->client->submitForm('Ouvrir l\'espace commissaire sur ce téléphone');
     }
 
     private function invites(string $address): void

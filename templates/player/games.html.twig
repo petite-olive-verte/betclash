@@ -17,7 +17,7 @@
         </header>
 
         {% if mine %}
-            {% set states = {proposed: 'en attente du desk', approved: 'retenu', rejected: 'refusé', retired: 'retiré'} %}
+            {% set states = {proposed: 'en attente du commissaire', approved: 'retenu', rejected: 'refusé', retired: 'retiré'} %}
             <p class="pinned" id="games-mine">
                 <span class="pinned__who">Ton jeu : {{ mine.name }}</span>
                 <span class="pinned__value games__state games__state--{{ mine.status.value }}">{{ states[mine.status.value] }}</span>
@@ -85,14 +85,14 @@
                             <label class="segment__choice" for="game-format-{{ format.value }}">{{ icon(format.icon, 16) }} {{ format.label }}</label>
                         {% endfor %}
                     </div>
-                    <button class="button" type="submit">Envoyer au desk</button>
-                    <p class="card__note">Le desk le retient ou le refuse. Retenu, tu en deviens le parrain : tu apportes le matériel et tu arbitres la règle.</p>
+                    <button class="button" type="submit">Envoyer au commissaire</button>
+                    <p class="card__note">Le commissaire le retient ou le refuse. Retenu, tu en deviens le parrain : tu apportes le matériel et tu arbitres la règle.</p>
                 </form>
             </details>
         {% elseif not playersBring %}
             <p class="card__note">L'organisateur a choisi la liste de cette partie : les joueurs ne proposent pas de jeu.</p>
         {% elseif not mine %}
-            <p class="card__note">Tu as un jeu à apporter ? Dis-le au desk : c'est lui qui l'ajoute au catalogue.</p>
+            <p class="card__note">Tu as un jeu à apporter ? Dis-le au commissaire : c'est lui qui l'ajoute au catalogue.</p>
         {% endif %}
 
         {{ include('player/_nav.html.twig', {tab: 'games'}) }}

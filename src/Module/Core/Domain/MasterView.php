@@ -68,7 +68,7 @@ enum MasterView: string
             self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
             self::Vote => 'Les jeux en lice, puis le jeu élu.',
-            self::Ceremony => 'Les titres, révélés un par un depuis le desk.',
+            self::Ceremony => 'Les titres, révélés un par un depuis l\'espace commissaire.',
         };
     }
 }
