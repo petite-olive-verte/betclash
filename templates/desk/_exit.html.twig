@@ -9,10 +9,10 @@
    desk, qui porte la même sortie, n'a pas d'évènement en portée.
 
    Pas de chevron : ce n'est pas un fil d'Ariane mais un changement d'écran
-   (doc/04-flow-utilisateurs.md §5). Le libellé se prend sur le bouton qu'il
-   inverse, « Ouvrir le desk ».
+   (doc/04-flow-utilisateurs.md §5).
 
    Un lien, pas un bouton : la sortie n'écrit rien et ne change aucun rôle
-   (#124). Sur les sections, c'est le menu qui l'inclut, sous sa grille ; la
-   porte du desk, qui n'a pas de menu, l'inclut seule. #}
+   (#124). Elle ne sert plus qu'à la porte de l'espace commissaire, qui n'a
+   ni en-tête de section ni barre : les sections ont leur « Ma partie » en
+   tête (`_back.html.twig`, #257). #}
 <a class="desk-link desk-link--exit" href="{{ path('player', {code: code}) }}">Revenir à la partie</a>

@@ -6,31 +6,38 @@
    défilement complet, à chaque fois.
 
    Quatre onglets, les gestes de toute la journée, puis « Plus ». La saisie
-   suit la phase : les duels le samedi, les matchs d'équipe le dimanche — le
-   greffier n'a qu'un onglet à connaître. « Plus » ouvre en feuille les dix
-   sections, l'état de la partie et la sortie ; c'est un `<details>`, il
-   s'ouvre sans JavaScript. Une section qui n'a pas d'onglet allume « Plus ».
+   suit le jour : les duels le samedi, les matchs d'équipe le dimanche — le
+   greffier n'a qu'un onglet à connaître. « Plus » ouvre en feuille les
+   sections du jour ; c'est un `<details>`, il s'ouvre sans JavaScript. Une
+   section qui n'a pas d'onglet allume « Plus ».
 
    Seules les sections l'incluent. Les écrans qu'on atteint dans une section
    pour y faire un geste — saisie, confirmation, conflit, aperçu — n'ont rien
    en pied, comme l'a posé #125 : rien ne passe devant les boutons de manche.
 
-   La ligne d'état ne dit que ce que Core sait : la partie est-elle lancée, et
-   quelle phase est active. Elle date du chargement de la page — le desk n'est
-   pas abonné à `state` (ADR-020). #}
-{% set sunday = event.activePhase and event.activePhase.kind.value == 'team_matches' %}
+   La feuille suit le jour du commissaire (#257, `Event::deskDay()`) : avant
+   le lancement, l'écran, la direction et les jeux ; le samedi, sans les
+   équipes ni les matchs ; le dimanche, sans les duels ni les litiges ; la
+   cérémonie à partir du vote. Une section masquée garde son adresse, et reste dans la feuille
+   quand on s'y trouve — on voit où l'on est. La feuille a perdu la ligne
+   d'état, que Direction montre en tête, et la sortie, montée dans l'en-tête
+   des sections. Elle date du chargement de la page — le desk n'est pas
+   abonné à `state` (ADR-020). #}
+{% set launched = event.deskDay.launched %}
+{% set sunday = event.deskDay.sunday %}
+{% set ceremony = event.hasReachedTheVote %}
 {% set sections = [
-    {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', icon: 'rounds'},
-    {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', icon: 'duel'},
-    {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', icon: 'dispute'},
-    {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', icon: 'team'},
-    {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', icon: 'match'},
-    {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', icon: 'award'},
-    {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', icon: 'screen'},
-    {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', icon: 'direction'},
-    {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', icon: 'game'},
-    {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', icon: 'trophy'},
-] %}
+    {route: 'desk', key: 'rounds', label: 'Les tours', hint: 'Générer, publier', icon: 'rounds', shown: launched},
+    {route: 'desk_scoring', key: 'duels', label: 'Les duels', hint: 'Saisir les manches', icon: 'duel', shown: launched and not sunday},
+    {route: 'desk_disputes', key: 'disputes', label: 'Litiges', hint: 'Arrêter un duel', icon: 'dispute', shown: launched and not sunday},
+    {route: 'desk_teams', key: 'teams', label: 'Les équipes', hint: 'Noter le draft', icon: 'team', shown: sunday},
+    {route: 'desk_matches', key: 'matches', label: 'Les matchs', hint: 'Saisir les manches', icon: 'match', shown: sunday},
+    {route: 'desk_ceremony', key: 'ceremony', label: 'Cérémonie', hint: 'Remettre les titres', icon: 'award', shown: ceremony},
+    {route: 'desk_screen', key: 'screen', label: 'L\'écran', hint: 'Choisir la vue du mur', icon: 'screen', shown: true},
+    {route: 'desk_direction', key: 'direction', label: 'Direction', hint: 'Phases et forfaits', icon: 'direction', shown: true},
+    {route: 'desk_games', key: 'games', label: 'Les jeux', hint: 'Faire le catalogue', icon: 'game', shown: true},
+    {route: 'desk_rankings', key: 'rankings', label: 'Classements', hint: 'Lire les classements', icon: 'trophy', shown: launched},
+]|filter(tile => tile.shown or tile.key == section) %}
 {% set tabs = [
     {route: 'desk', key: 'rounds', label: 'Tours', icon: 'rounds'},
     sunday
@@ -69,16 +76,6 @@
         </summary>
 
         <div class="desk-menu__sheet">
-            <p class="desk-menu__state">
-                {%- if not event.running -%}
-                    La partie n'est pas lancée
-                {%- elseif event.activePhase -%}
-                    {{ event.activePhase.label }}
-                {%- else -%}
-                    Aucune phase active
-                {%- endif -%}
-            </p>
-
             <div class="desk-nav">
                 {% for tile in sections %}
                     <a class="desk-nav__tile{{ tile.key == section ? ' desk-nav__tile--current' }}"
@@ -90,8 +87,6 @@
                     </a>
                 {% endfor %}
             </div>
-
-            {{ include('desk/_exit.html.twig', {code: event.joinCode}) }}
         </div>
     </details>
 </nav>

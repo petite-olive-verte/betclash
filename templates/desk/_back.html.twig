@@ -1,0 +1,9 @@
+{# Le retour à la partie, en haut à droite de l'en-tête de chaque section
+   (#257). Celui qui tient l'espace commissaire est un participant comme les
+   autres — il joue, il mise, il vote (doc/04-flow-utilisateurs.md §2) : il le
+   prend entre chaque saisie, il ne pouvait pas rester au fond de « Plus ».
+
+   Un lien, pas un bouton : il n'écrit rien et ne change aucun rôle (#124).
+   La porte de l'espace commissaire, qui n'a ni en-tête de section ni barre,
+   garde sa propre sortie, `_exit.html.twig`. #}
+<a class="desk-head__exit" href="{{ path('player', {code: event.joinCode}) }}">{{ icon('phone', 16) }} Ma partie</a>

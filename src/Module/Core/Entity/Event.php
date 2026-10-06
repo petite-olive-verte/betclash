@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Core\Entity;
 
+use App\Module\Core\Domain\DeskDay;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidDiscard;
 use App\Module\Core\Domain\Exception\InvalidPhase;
@@ -676,6 +677,45 @@ class Event
         }
 
         return null;
+    }
+
+    /**
+     * Le jour de l'espace commissaire (#257), lu sur les phases atteintes.
+     * Une partie lancée reste au samedi tant que la phase des équipes n'a pas
+     * commencé, et au dimanche ensuite, vote et cérémonie compris.
+     *
+     * @phpstan-impure il se relit sur les phases, que `Phase::activate()` et
+     *                 `Phase::close()` changent sans passer par la partie
+     */
+    public function deskDay(): DeskDay
+    {
+        if (\in_array($this->status, [EventStatus::Draft, EventStatus::Open], true)) {
+            return DeskDay::BeforeLaunch;
+        }
+
+        return $this->hasReached(PhaseKind::TeamMatches) ? DeskDay::Sunday : DeskDay::Saturday;
+    }
+
+    /**
+     * Le vote, ou à défaut la cérémonie, a-t-il commencé ? La remise des prix
+     * se prépare.
+     *
+     * @phpstan-impure pour la même raison que `deskDay()`
+     */
+    public function hasReachedTheVote(): bool
+    {
+        return $this->hasReached(PhaseKind::Vote) || $this->hasReached(PhaseKind::Ceremony);
+    }
+
+    private function hasReached(PhaseKind $kind): bool
+    {
+        foreach ($this->phases as $phase) {
+            if ($kind === $phase->getKind() && PhaseStatus::Pending !== $phase->getStatus()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

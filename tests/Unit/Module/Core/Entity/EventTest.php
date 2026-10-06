@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Module\Core\Entity;
 
+use App\Module\Core\Domain\DeskDay;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
@@ -109,6 +110,55 @@ final class EventTest extends TestCase
         self::assertSame([], $first->lineage());
         self::assertSame([$first], $second->lineage());
         self::assertSame([$second, $first], $third->lineage());
+    }
+
+    #[TestDox('Le jour du commissaire : avant le lancement, puis samedi, puis dimanche dès que la phase des équipes est atteinte, et le reste jusqu\'au bout')]
+    public function testTheCommissionerDayFollowsTheReachedPhases(): void
+    {
+        $event = $this->draftEvent();
+        $duels = new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels');
+        $teams = new Phase($event, 2, PhaseKind::TeamMatches, 'Dimanche — matchs');
+        $vote = new Phase($event, 3, PhaseKind::Vote, 'Dimanche soir — vote');
+
+        self::assertSame(DeskDay::BeforeLaunch, $event->deskDay());
+
+        $event->open();
+        $this->joins($event, 2);
+
+        self::assertSame(DeskDay::BeforeLaunch, $event->deskDay());
+
+        $event->start();
+
+        self::assertSame(DeskDay::Saturday, $event->deskDay());
+        self::assertFalse($event->hasReachedTheVote());
+
+        $duels->close();
+        $teams->activate();
+
+        self::assertSame(DeskDay::Sunday, $event->deskDay());
+
+        // Pendant le vote, la phase des équipes est close : c'est toujours
+        // dimanche.
+        $teams->close();
+        $vote->activate();
+
+        self::assertSame(DeskDay::Sunday, $event->deskDay());
+        self::assertTrue($event->hasReachedTheVote());
+    }
+
+    #[TestDox('Un programme sans phase des équipes reste au samedi, et atteint quand même le vote')]
+    public function testAProgramWithoutTeamsStaysOnSaturday(): void
+    {
+        $event = $this->openedEvent();
+        $duels = new Phase($event, 1, PhaseKind::Duels, 'Samedi — duels');
+        $ceremony = new Phase($event, 2, PhaseKind::Ceremony, 'Remise des prix');
+        $this->joins($event, 2);
+        $event->start();
+        $duels->close();
+        $ceremony->activate();
+
+        self::assertSame(DeskDay::Saturday, $event->deskDay());
+        self::assertTrue($event->hasReachedTheVote());
     }
 
     private function openedEvent(): Event
