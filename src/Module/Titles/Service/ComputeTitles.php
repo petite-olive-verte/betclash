@@ -17,6 +17,7 @@ use App\Module\Teams\Contract\TeamPlayer;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Titles\Contract\RankedSum;
 use App\Module\Titles\Contract\RankSumReaderInterface;
+use App\Module\Titles\Domain\ScoreLabel;
 use App\Module\Titles\Domain\TitleKey;
 use App\Module\Titles\Domain\TitleStanding;
 use App\Module\Titles\Entity\Title;
@@ -90,8 +91,14 @@ final readonly class ComputeTitles
                 // Le top 5, figé ici et non tronqué à l'affichage
                 // (doc/03-flow-partie.md §8) : le mur montre un podium, et
                 // conserver vingt-quatre lignes par titre gonflerait le jsonb
-                // de ce que personne ne lira jamais.
-                $standings = \array_slice($this->standings($event, $titleKey), 0, self::PODIUM);
+                // de ce que personne ne lira jamais. Sauf le champion absolu
+                // (#256) : son tableau montre toute la salle, colonne par
+                // colonne.
+                $standings = $this->standings($event, $titleKey);
+
+                if (TitleKey::AbsoluteChampion !== $titleKey) {
+                    $standings = \array_slice($standings, 0, self::PODIUM);
+                }
 
                 $title->record(
                     $standings,
@@ -132,7 +139,7 @@ final readonly class ComputeTitles
             static fn ($row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->nickname,
-                \sprintf('%d point%s', $row->points, 1 === \abs($row->points) ? '' : 's'),
+                ScoreLabel::points($row->points),
                 $row->participantId,
                 null,
                 $row->avatar,
@@ -150,7 +157,7 @@ final readonly class ComputeTitles
             fn (RankedTeam $row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->name,
-                \sprintf('%d point%s', $row->points, 1 === \abs($row->points) ? '' : 's'),
+                ScoreLabel::points($row->points),
                 null,
                 $row->teamId,
                 null,
@@ -195,7 +202,7 @@ final readonly class ComputeTitles
             static fn ($row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->nickname,
-                \sprintf('%+d jeton%s', $row->net, 1 === \abs($row->net) ? '' : 's'),
+                ScoreLabel::tokens($row->net),
                 $row->participantId,
                 null,
                 $row->avatar,
@@ -213,7 +220,7 @@ final readonly class ComputeTitles
             fn (RankedCreator $row): TitleStanding => new TitleStanding(
                 $row->rank,
                 $row->nickname,
-                \sprintf('%d point%s de vote', $row->points, 1 === \abs($row->points) ? '' : 's'),
+                ScoreLabel::votes($row->points),
                 $row->participantId,
                 null,
                 $row->avatar,
@@ -255,9 +262,33 @@ final readonly class ComputeTitles
                 $row->participantId,
                 null,
                 $row->avatar,
+                breakdown: [
+                    self::cell('duels', $row->duels, ScoreLabel::points($row->duelPoints, short: true)),
+                    self::cell('team', $row->team, null === $row->teamPoints ? null : ScoreLabel::points($row->teamPoints, short: true)),
+                    self::cell('bettors', $row->bettors, null === $row->bettorNet ? null : ScoreLabel::tokens($row->bettorNet)),
+                    self::cell('creators', $row->creators, null === $row->creatorPoints ? null : ScoreLabel::votes($row->creatorPoints, short: true)),
+                ],
+                total: $row->total,
             ),
             $this->rankSum->ranking($event),
         );
+    }
+
+    /**
+     * Une case du tableau du champion absolu (#256) : la place qui entre dans
+     * la somme, et le score qui l'explique, mis en mots ici pour être figé tel
+     * que la salle le lira.
+     *
+     * @return array{trophy: string, rank: int, score: string|null, absent: bool}
+     */
+    private static function cell(string $trophy, int $rank, ?string $score): array
+    {
+        return [
+            'trophy' => $trophy,
+            'rank' => $rank,
+            'score' => $score,
+            'absent' => null === $score,
+        ];
     }
 
     /**

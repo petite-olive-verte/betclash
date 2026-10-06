@@ -14,6 +14,7 @@ use App\Module\Core\Entity\Phase;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\ChangePhase;
+use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\RecordLeg;
@@ -25,6 +26,7 @@ use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\ComposeTeams;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
+use App\Module\Titles\Domain\ScoreLabel;
 use App\Module\Titles\Domain\TitleStatus;
 use App\Module\Titles\Event\TitleComputed;
 use App\Module\Titles\Repository\TitleRepository;
@@ -154,6 +156,47 @@ final class CeremonyTitlesTest extends WebTestCase
             '/^somme \d+ · duels \d+ · équipe \d+ · paris \d+ · créateurs \d+$/u',
             $winner->detail,
         );
+    }
+
+    #[TestDox('Le champion absolu fige tous les joueurs, chacun avec sa place et son score dans chaque trophée, et son total')]
+    public function testTheAbsoluteChampionFreezesEveryPlayerWithPlaceAndScoreInEachTrophyAndTotal(): void
+    {
+        // Six joueurs : un de plus que le podium des autres titres.
+        $this->joins('Fanny');
+        $this->client->getCookieJar()->clear();
+        $this->sponsors('Bob', 'Ricochets de bouchon');
+        $this->opensTheCeremony(withATeamMatch: true, voting: ['Alice' => 'Ricochets de bouchon']);
+
+        $standings = $this->rowNamed('absolute_champion')->getStandings();
+        $points = [];
+
+        foreach (self::getContainer()->get(RankingReaderInterface::class)->individual($this->event()) as $player) {
+            $points[$player->nickname] = $player->points;
+        }
+
+        self::assertCount(6, $standings);
+
+        $columns = [];
+
+        foreach ($standings as $standing) {
+            self::assertSame(['duels', 'team', 'bettors', 'creators'], \array_column($standing->breakdown, 'trophy'));
+            self::assertSame(\array_sum(\array_column($standing->breakdown, 'rank')), $standing->total);
+            self::assertSame(ScoreLabel::points($points[$standing->name], short: true), $standing->breakdown[0]['score']);
+            $columns[$standing->name] = $standing->breakdown;
+        }
+
+        // Alice est capitaine : son équipe a joué. Bob a apporté le jeu élu.
+        self::assertFalse($columns['Alice'][1]['absent']);
+        self::assertMatchesRegularExpression('/^\d+ pts?$/', (string) $columns['Alice'][1]['score']);
+        self::assertFalse($columns['Bob'][3]['absent']);
+        self::assertMatchesRegularExpression('/^\d+ pts? de vote$/', (string) $columns['Bob'][3]['score']);
+
+        // Chloé n'est dans aucune équipe et n'a rien apporté : elle prend la
+        // place attribuée, et sa case le dit.
+        self::assertTrue($columns['Chloé'][1]['absent']);
+        self::assertNull($columns['Chloé'][1]['score']);
+        self::assertTrue($columns['Chloé'][3]['absent']);
+        self::assertNull($columns['Chloé'][3]['score']);
     }
 
     #[TestDox('Recalculer les titres réécrit les mêmes lignes au lieu d\'en ajouter')]
@@ -378,16 +421,17 @@ final class CeremonyTitlesTest extends WebTestCase
         self::getContainer()->get(ComposeTeams::class)->create($event, $captains);
     }
 
-    #[TestDox('Le classement figé ne garde que le podium')]
-    public function testTheFrozenStandingKeepsOnlyThePodium(): void
+    #[TestDox('Le classement figé ne garde que le podium, sauf celui du champion absolu')]
+    public function testTheFrozenStandingKeepsOnlyThePodiumExceptTheAbsoluteChampion(): void
     {
+        $this->joins('Fanny');
+        $this->client->getCookieJar()->clear();
         $this->opensTheCeremony();
 
         $titles = self::getContainer()->get(CeremonyReaderInterface::class)->titles($this->event());
 
-        foreach ($titles as $title) {
-            self::assertLessThanOrEqual(5, \count($title->standings));
-        }
+        self::assertCount(5, $this->titleNamed($titles, 'duel_champion')->standings);
+        self::assertCount(6, $this->titleNamed($titles, 'absolute_champion')->standings);
     }
 
     /**

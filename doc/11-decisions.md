@@ -694,6 +694,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** doc/03 §1 ne faisait entrer en `archived` que depuis `finished`. Deux transitions s'ajoutent, `draft → archived` et `open → archived`, réservées à ce geste. Annuler une suppression n'a pas d'écran : la ligne reste en base. Les parties sans propriétaire (`playtest`, `seed`) restent hors de ce geste.
 
+## ADR-053 — Le tableau du champion absolu montre toute la salle
+
+**Contexte.** Oli l'a demandé le 5 octobre 2026 (#256) : le Champion absolu se révèle en tableau, une ligne par trophée et le total en pied, pour que la salle comprenne d'où vient le titre. Le ticket proposait trois à cinq colonnes ; Oli a choisi d'y mettre tous les joueurs classés. doc/14 §3 veut que le mur se lise du fond de la salle en deux secondes.
+
+**Décision.**
+
+1. **Une colonne par joueur classé**, dans l'ordre du total, le vainqueur cerclé d'or. Seul ce titre fige toute la salle ; les autres gardent leur top 5.
+2. **La place prime sur le score.** La taille suit le nombre de colonnes. La place ne descend pas sous 22 px, le score sous 14 px : au-delà d'une quinzaine de joueurs, les scores ne se lisent que des premiers rangs. C'est l'écart à doc/14 §3, accepté parce que la place, qui fait le total, reste lisible.
+3. **Les scores sont mis en mots au calcul** (`ScoreLabel`) et figés avec le titre, jamais relus des classements vivants. Le calcul du champion ne change pas (`RankSum`).
+4. **La ligne de départage ne paraît que si les duels ont tranché** : deux totaux égaux à des rangs différents. Une égalité que les duels ne tranchent pas couronne les deux, sans cette ligne.
+
+**Conséquences.** Une ligne figée avant #256 n'a pas de cases : elle garde le podium. Si une salle de vingt joueurs trouve les scores trop petits, il faudra limiter les colonnes ou abréger les libellés.
+
 ---
 
 ## À trancher (décisions ouvertes)
