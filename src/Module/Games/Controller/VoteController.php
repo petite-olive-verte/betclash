@@ -143,7 +143,8 @@ final class VoteController extends AbstractController
             // existe, le bulletin déjà déposé sinon.
             'chosen' => [] !== $chosen ? $chosen : $this->ballot($phase, $me),
             'error' => $error,
-            // Sans scrutin ouvert, le dernier dépouillé : le jeu élu.
+            // Sans scrutin ouvert, le dernier dépouillé. La page n'en dit que
+            // le nombre de votants : le jeu élu attend son titre (#255).
             'result' => $phase instanceof Phase ? null : $this->bestGame->ballot($event),
             'topics' => $this->subscription->forPlayer($request, $event->getId(), $me->getId()),
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));

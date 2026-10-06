@@ -160,6 +160,8 @@ Format court : contexte → décision → conséquences. Une décision se **remp
 
 > **Complétée par [ADR-030](#adr-030--le-verdict-confirmé-tient-le-mur-et-le-greffier-le-relâche)** : un **cinquième** fait pose la vue du mur, la confirmation d'un score, et il pose aussi une accroche que le greffier relâche. Aucun des quatre items de cette entrée n'est supplanté : qui la lit doit seulement compter cinq faits, pas quatre.
 
+> **Supplantée sur une conséquence par [ADR-052](#adr-052--la-remise-des-prix-prend-le-mur-et-le-jeu-élu-attend-son-titre)** : la cérémonie ne reste plus à cliquer, l'ouverture de sa phase la met au mur.
+
 **Contexte.** À la partie de test du 26 septembre 2026, un duel se jouait et le vidéoprojecteur montrait encore le lobby (#97). Depuis MVP-18, la vue du mur ne bouge que si le commissaire la pose depuis l'onglet « Écran » de son desk, et personne n'y a pensé : la salle n'a rien vu du match. Le jour de l'Olympiade, le commissaire a les phases, les tours, la saisie et les litiges sur les bras ; le mur ne peut pas dépendre de ce qu'il pense à cliquer. `doc/07-temps-reel.md` §6 prévoyait bien un suivi automatique, mais sous la forme d'un **mode** qu'on active et qui alterne les vues toutes les N secondes.
 
 **Décision.** Quatre arbitrages.
@@ -432,6 +434,8 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ## ADR-035 — Un jeu par joueur, un seul vote, et il ne rapporte pas de jetons
 
+> **Supplantée sur la fin de l'item 3 par [ADR-052](#adr-052--la-remise-des-prix-prend-le-mur-et-le-jeu-élu-attend-son-titre)** : à la clôture, le mur et le téléphone ne nomment plus le jeu élu, qui attend le titre Meilleur créateur.
+
 **Contexte.** L'organisateur l'a tranché le 30 septembre 2026. Chaque joueur n'amène **qu'un** jeu, 1v1 ou équipe. Le programme votait deux fois, le samedi soir sur les jeux 1v1 et le dimanche sur les jeux d'équipe : avec un jeu par tête, deux scrutins ne départageaient plus rien. Et le jeu élu payait 50 jetons à son parrain, alors que le vote doit seulement faire le classement des créateurs. Enfin, le jeu élu ne s'affichait nulle part : seul Betting écoutait l'élection.
 
 **Décision.** Quatre arbitrages.
@@ -693,6 +697,19 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 5. **Le propriétaire seul**, derrière un écran qui engage (ADR-034) où l'on retape le code de partie, comme pour la relance. Le journal dit qui a supprimé quelle partie.
 
 **Conséquences.** doc/03 §1 ne faisait entrer en `archived` que depuis `finished`. Deux transitions s'ajoutent, `draft → archived` et `open → archived`, réservées à ce geste. Annuler une suppression n'a pas d'écran : la ligne reste en base. Les parties sans propriétaire (`playtest`, `seed`) restent hors de ce geste.
+
+## ADR-052 — La remise des prix prend le mur, et le jeu élu attend son titre
+
+**Contexte.** Oli l'a demandé le 5 octobre 2026 (#255). À l'ouverture de la remise des prix, le mur restait sur le vote : ADR-020 rangeait la cérémonie parmi les moments à cliquer, et le README en faisait « le seul geste que rien ne déclenche ». Et ADR-035 (item 3) montrait le jeu élu dès la fermeture du scrutin, au mur et sur le téléphone : la salle connaissait le Meilleur créateur avant son titre.
+
+**Décision.**
+
+1. **L'ouverture de la phase `ceremony` projette `MasterView::Ceremony`**, par `OnMomentOpened`, comme celle du vote projette `vote`. Un mur déjà sur la cérémonie n'est pas reprojeté. Le commissaire peut toujours changer de vue, et l'étape du guide le lui rappelle. Cela supplante la conséquence d'ADR-020 qui laissait la cérémonie à cliquer.
+2. **Le jeu élu n'est nommé qu'au titre Meilleur créateur.** Scrutin fermé, la vue `vote` et la page de vote du téléphone disent que le vote est clos et combien ont voté, rien d'autre. Cela supplante la fin de l'item 3 d'ADR-035.
+3. **Le classement des créateurs se tait jusqu'à ce titre**, au mur et sur le téléphone. Avec un jeu par joueur, son premier est le parrain du jeu élu. `CeremonyReaderInterface::withholdsTheBestCreator()` dit si ce titre est encore un secret : au programme et pas révélé, ou cérémonie pas encore calculée.
+4. **Le commissaire, lui, le lit** dans son onglet Cérémonie, pour préparer la remise. L'onglet Classements du commissaire ne change pas.
+
+**Conséquences.** `BestGameBoard` calcule toujours le jeu élu : ce sont les gabarits du mur et du téléphone qui le taisent. Le calcul des titres lit le classement des créateurs sans filtre.
 
 ---
 

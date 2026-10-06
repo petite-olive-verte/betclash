@@ -36,6 +36,19 @@
                 {% endif %}
             </section>
 
+            {#- Pour le commissaire seul (#255) : le mur et les téléphones le
+                taisent jusqu'au titre Meilleur créateur. -#}
+            {% if elected %}
+                <section class="board-section" id="desk-best-game">
+                    <h2 class="card__eyebrow">{{ icon('medal', 16) }} Meilleur jeu du week-end</h2>
+                    <p class="card__title">{{ elected.name }}</p>
+                    <p class="card__hint tnum">
+                        {{ elected.sponsor ? 'Apporté par ' ~ elected.sponsor : 'Un jeu de l\'organisateur' }}
+                        · {{ elected.points }} point{{ elected.points > 1 ? 's' }} de vote
+                    </p>
+                </section>
+            {% endif %}
+
             <section class="board-section">
                 <h2 class="card__eyebrow">Le programme</h2>
                 <ol class="list">

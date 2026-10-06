@@ -7,6 +7,7 @@ namespace App\Module\Titles\Service;
 use App\Module\Core\Entity\Event;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 use App\Module\Titles\Contract\DecoratedTitle;
+use App\Module\Titles\Domain\TitleKey;
 use App\Module\Titles\Entity\Title;
 use App\Module\Titles\Repository\TitleRepository;
 
@@ -60,6 +61,19 @@ final readonly class CeremonyBoard implements CeremonyReaderInterface
     public function left(Event $event): int
     {
         return \count(\array_filter($this->titles($event), static fn (DecoratedTitle $title): bool => !$title->revealed));
+    }
+
+    public function withholdsTheBestCreator(Event $event): bool
+    {
+        $titles = $this->titles($event);
+
+        foreach ($titles as $title) {
+            if (TitleKey::BestCreator->value === $title->key) {
+                return !$title->revealed;
+            }
+        }
+
+        return [] === $titles;
     }
 
     /**

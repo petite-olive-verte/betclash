@@ -160,12 +160,13 @@ final readonly class OnMomentOpened
     }
 
     /**
-     * Le vote du meilleur jeu s'ouvre : la salle veut voir les jeux en lice,
-     * et le mur y reste pour montrer le jeu élu à la fermeture du scrutin.
+     * Le vote du meilleur jeu s'ouvre : la salle veut voir les jeux en lice.
+     * La remise des prix s'ouvre : elle veut la cérémonie, et le commissaire
+     * n'a plus qu'à révéler les titres (#255).
      *
-     * Le vote seul : les autres phases ont leur propre fait, plus précis — un
-     * tour publié, des équipes formées. Le vote n'en a pas d'autre que son
-     * ouverture.
+     * Ces deux phases seules : les autres ont leur propre fait, plus précis —
+     * un tour publié, des équipes formées. Le vote et la cérémonie n'en ont
+     * pas d'autre que leur ouverture.
      */
     #[AsMessageHandler]
     public function onEventPhaseChanged(EventPhaseChanged $changed): void
@@ -176,8 +177,14 @@ final readonly class OnMomentOpened
 
         $phase = $this->entityManager->find(Phase::class, $changed->nextPhaseId);
 
-        if ($phase instanceof Phase && PhaseKind::Vote === $phase->getKind()) {
-            $this->project($changed->eventId, MasterView::Vote);
+        $view = match ($phase instanceof Phase ? $phase->getKind() : null) {
+            PhaseKind::Vote => MasterView::Vote,
+            PhaseKind::Ceremony => MasterView::Ceremony,
+            default => null,
+        };
+
+        if ($view instanceof MasterView) {
+            $this->project($changed->eventId, $view);
         }
     }
 
