@@ -870,5 +870,3 @@
 .master-vote__name{font-size:var(--text-lg); font-weight:700}
 .master-vote__sponsor{font-size:var(--text-sm); color:var(--text-faint)}
 .master-vote__count{margin:0; font-size:var(--text-xl); font-weight:700; color:var(--text)}
-.master-vote__winner{margin:0; font-size:var(--display-sm); font-family:var(--font-body); color:var(--text)}
-.master-vote__winner strong{color:var(--gold-strong)}

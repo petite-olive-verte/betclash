@@ -14,6 +14,7 @@ use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\RankedTeam;
 use App\Module\Teams\Contract\TeamReaderInterface;
+use App\Module\Titles\Contract\CeremonyReaderInterface;
 use App\Shared\Realtime\Subscription;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,6 +43,7 @@ final class PlayerRankingController extends AbstractController
         private readonly BettorRankingReaderInterface $bettors,
         private readonly CreatorRankingReaderInterface $creators,
         private readonly TeamReaderInterface $teams,
+        private readonly CeremonyReaderInterface $ceremony,
     ) {
     }
 
@@ -68,8 +70,10 @@ final class PlayerRankingController extends AbstractController
         // réglé, et la section ne s'affiche alors pas : une pastille morte est
         // un mensonge (MVP-21).
         $teams = $this->teams->ranking($event);
-        // Games rend une liste vide tant qu'aucun scrutin n'est dépouillé.
-        $creators = $this->creators->creators($event);
+        // Games rend une liste vide tant qu'aucun scrutin n'est dépouillé. Et
+        // le dépouillé se tait jusqu'au titre Meilleur créateur : son premier
+        // est le parrain du jeu élu, que seule la cérémonie révèle (#255).
+        $creators = $this->ceremony->withholdsTheBestCreator($event) ? [] : $this->creators->creators($event);
 
         // Un classement à la fois (#189), dans l'ordre de l'artboard. Équipes
         // et créateurs n'ont leur pastille qu'une fois qu'ils existent.

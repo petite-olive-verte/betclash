@@ -429,21 +429,24 @@ final class RehearsalTest extends WebTestCase
 
         // Le dépouillement tombe à la clôture. Le vote ne rapporte plus de
         // jetons (`rewards.best_game` à 0) : ses points vont au classement des
-        // créateurs, et le mur, resté sur le vote, montre le jeu élu.
+        // créateurs. Le mur passe sur la cérémonie, et le jeu élu reste un
+        // secret jusqu'au titre Meilleur créateur (#255).
         self::assertSame($sponsored, $this->balanceOf(self::SPONSOR), 'Le vote a versé des jetons.');
+        self::assertSame(MasterView::Ceremony, $this->event()->getMasterView(), 'Le mur ne montre pas la cérémonie.');
+
+        $this->on(self::ROOM[1]);
+        $crawler = $this->client->request('GET', $this->url('/vote'));
+
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString(self::GIFT, $crawler->filter('#vote-result')->text());
+
+        $this->revealsEveryTitle();
 
         $this->on(self::ROOM[1]);
         $crawler = $this->client->request('GET', $this->url('/rankings?tab=creator'));
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString(self::SPONSOR, $crawler->filter('#player-board-creator')->text());
-
-        $crawler = $this->client->request('GET', $this->url('/vote'));
-
-        self::assertResponseIsSuccessful();
-        self::assertStringContainsString(self::GIFT, $crawler->filter('#vote-result')->text());
-
-        $this->revealsEveryTitle();
     }
 
     /**
@@ -769,18 +772,8 @@ final class RehearsalTest extends WebTestCase
     {
         $this->onTheDesk();
 
-        // Le mur ne bascule pas seul sur la cérémonie : ADR-020
-        // (doc/11-decisions.md) range ce moment parmi les quatre qui restent à
-        // cliquer, et MVP-24 le fait piloter titre par titre. Le commissaire le
-        // projette donc lui-même, depuis l'onglet « Écran » — et la check-list
-        // du README lui rappelle ce geste, le seul de la soirée qu'aucun fait
-        // de domaine ne déclenche.
-        $this->client->request('GET', $this->url('/desk/screen'));
-        $this->client->submitForm(MasterView::Ceremony->label());
-        $this->client->followRedirect();
-
-        self::assertResponseIsSuccessful();
-
+        // Le mur est déjà sur la cérémonie : l'ouverture de la remise des prix
+        // l'y a mis (ADR-052). Il ne reste au commissaire qu'à révéler.
         $crawler = $this->client->request('GET', $this->url('/desk/ceremony'));
 
         self::assertResponseIsSuccessful();

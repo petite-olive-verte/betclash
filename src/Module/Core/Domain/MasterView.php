@@ -24,8 +24,8 @@ namespace App\Module\Core\Domain;
  * et le MVP gagne.
  *
  * `vote` est le scrutin du meilleur jeu, le dimanche soir : les jeux en lice
- * pendant qu'on vote, le jeu élu une fois le vote fermé — il reste au mur
- * jusqu'à ce que la remise des prix le remplace.
+ * pendant qu'on vote, combien ont voté une fois le vote fermé. Le jeu élu,
+ * lui, attend son titre à la remise des prix (#255).
  *
  * `ceremony` ferme la marche (MVP-24) : c'est la dernière chose que le
  * vidéoprojecteur montre, et doc/07-temps-reel.md §6 l'énumère bien parmi les
@@ -67,7 +67,7 @@ enum MasterView: string
             self::Ranking => 'Les dix premiers au classement individuel.',
             self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
-            self::Vote => 'Les jeux en lice, puis le jeu élu.',
+            self::Vote => 'Les jeux en lice, puis combien ont voté.',
             self::Ceremony => 'Les titres, révélés un par un depuis l\'espace commissaire.',
         };
     }

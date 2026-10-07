@@ -113,10 +113,10 @@ final readonly class OnRoomMoved
     }
 
     /**
-     * Le programme avance : la fermeture du vote fait apparaître le jeu élu
-     * sur la vue qui montrait les jeux en lice. Le jeu élu se recompte à la
-     * lecture, depuis des bulletins déjà écrits : l'ordre des handlers sur ce
-     * fait n'y change rien.
+     * Le programme avance : la fermeture du vote change la vue qui montrait
+     * les jeux en lice, et la cérémonie qui s'ouvre se calcule. Tout se relit
+     * depuis des lignes déjà écrites : l'ordre des handlers sur ce fait n'y
+     * change rien.
      */
     #[AsMessageHandler]
     public function onEventPhaseChanged(EventPhaseChanged $changed): void

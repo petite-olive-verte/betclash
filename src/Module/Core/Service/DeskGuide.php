@@ -187,7 +187,7 @@ final readonly class DeskGuide
         return new Guide($phase->getLabel(), [
             new GuideStep('vote', 'Montrer le vote au mur', 'Les jeux en lice et le compteur de bulletins, jamais qui mène.', 'desk_screen', MasterView::Vote === $event->getMasterView()),
             new GuideStep('phone', 'Faire voter la salle', \sprintf('%d bulletin%s déposé%s. Chacun classe trois jeux, pas le sien.', $voters, $voters > 1 ? 's' : '', $voters > 1 ? 's' : ''), null, null),
-            $this->nextPhase($event, 'Fermer le vote dépouille les bulletins et montre le jeu élu au mur.'),
+            $this->nextPhase($event, 'Fermer le vote dépouille les bulletins. Le jeu élu reste secret jusqu\'à son titre.'),
         ]);
     }
 
@@ -197,7 +197,7 @@ final readonly class DeskGuide
         $left = $this->ceremony->left($event);
 
         return new Guide($phase->getLabel(), [
-            new GuideStep('screen', 'Mettre la cérémonie au mur', 'Le jeu élu y reste tant que tu ne changes pas de vue.', 'desk_screen', MasterView::Ceremony === $event->getMasterView()),
+            new GuideStep('screen', 'Mettre la cérémonie au mur', 'Le mur y passe seul à l\'ouverture. À refaire si tu as changé de vue.', 'desk_screen', MasterView::Ceremony === $event->getMasterView()),
             new GuideStep(
                 'award',
                 'Révéler les titres, un par un',

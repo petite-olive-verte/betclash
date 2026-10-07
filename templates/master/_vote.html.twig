@@ -4,8 +4,8 @@
 
    Deux états. Scrutin ouvert : les jeux en lice et combien ont voté — jamais
    qui mène, la salle verrait le résultat avant d'aller voter (ADR-016).
-   Scrutin fermé : le jeu élu, en grand, et qui l'a apporté ; il reste au mur
-   jusqu'à ce que la remise des prix le remplace. #}
+   Scrutin fermé : combien ont voté, et rien du résultat. Le jeu élu se
+   découvre avec le titre Meilleur créateur, à la remise des prix (#255). #}
 {#- Le registre « moment » est sombre dans les deux modes : c'est un champ
     violet plein écran, et les maquettes ne le dessinent que comme ça. Le
     `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
@@ -42,28 +42,18 @@
                 {% endfor %}
             </ul>
         {% endif %}
-    {% elseif ballot.elected %}
+    {% else %}
+        {#- Le jeu élu n'est pas nommé ici (#255) : c'est le titre Meilleur
+            créateur qui le révèle, à la remise des prix. Un vote sans
+            bulletin a le même écran : le titre dira « Non décerné ». -#}
         <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">{{ icon('medal', 20) }} Meilleur jeu du week-end</p>
-            <h1 class="master-ceremony__title">{{ ballot.elected.name }}</h1>
+            <p class="master-ceremony__eyebrow">{{ icon('vote', 20) }} {{ ballot.label }}</p>
+            <h1 class="master-ceremony__title">Le vote est clos</h1>
         </header>
 
-        <p class="master-vote__winner">
-            {% if ballot.elected.sponsor %}
-                {% if ballot.elected.sponsorAvatar %}<span aria-hidden="true">{{ avatar_glyph(ballot.elected.sponsorAvatar) }}</span>{% endif %}
-                Apporté par <strong>{{ ballot.elected.sponsor }}</strong>
-            {% else %}
-                Un jeu de l'organisateur
-            {% endif %}
-        </p>
+        <p class="master-vote__call">Le résultat à la remise des prix.</p>
         <p class="master-vote__count tnum">
-            {{ icon(ballot.elected.icon, 16) }} {{ ballot.elected.format }} · {{ ballot.elected.points }} point{{ ballot.elected.points > 1 ? 's' }} de vote · {{ ballot.voters }} votant{{ ballot.voters > 1 ? 's' }}
+            {{ ballot.voters }} votant{{ ballot.voters > 1 ? 's' }}
         </p>
-    {% else %}
-        <header class="master-ceremony__head">
-            <p class="master-ceremony__eyebrow">{{ icon('medal', 20) }} Meilleur jeu du week-end</p>
-            <h1 class="master-ceremony__title">Non décerné</h1>
-        </header>
-        <p class="master-empty">Personne n'a voté.</p>
     {% endif %}
 </main>

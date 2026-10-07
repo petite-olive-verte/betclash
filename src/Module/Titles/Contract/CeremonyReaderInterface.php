@@ -45,4 +45,14 @@ interface CeremonyReaderInterface
 
     /** Combien de titres restent à découvrir, pour le desk. */
     public function left(Event $event): int;
+
+    /**
+     * Le titre Meilleur créateur est-il encore un secret ? Vrai tant qu'il
+     * attend sa révélation, et tant que la cérémonie n'est pas calculée — il
+     * peut encore venir. Une cérémonie calculée sans lui n'a rien à taire.
+     *
+     * Le classement des créateurs s'en sert (#255) : avec un jeu par joueur,
+     * son premier est le parrain du jeu élu, que seul ce titre doit révéler.
+     */
+    public function withholdsTheBestCreator(Event $event): bool;
 }
