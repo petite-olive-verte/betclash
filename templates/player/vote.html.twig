@@ -21,19 +21,14 @@
             <p class="field__error" role="alert">{{ error }}</p>
         {% endif %}
 
-        {% if phase is null and result and result.elected %}
+        {#- Le jeu élu n'est pas nommé (#255) : le titre Meilleur créateur le
+            révèle au mur, à la remise des prix. -#}
+        {% if phase is null and result %}
             <div class="card" id="vote-result">
-                <p class="card__eyebrow">{{ icon('medal', 16) }} Meilleur jeu du week-end</p>
-                <p class="card__title">{{ result.elected.name }}</p>
-                <p class="card__text">
-                    {{ result.elected.sponsor ? 'Apporté par ' ~ result.elected.sponsor : 'Un jeu de l\'organisateur' }}
-                    · {{ result.elected.points }} point{{ result.elected.points > 1 ? 's' }} de vote
+                <p class="card__title">Le vote est clos.</p>
+                <p class="card__text tnum">
+                    {{ result.voters }} votant{{ result.voters > 1 ? 's' }}. Le résultat à la remise des prix.
                 </p>
-            </div>
-        {% elseif phase is null and result %}
-            <div class="card" id="vote-result">
-                <p class="card__title">Le vote est fermé.</p>
-                <p class="card__text">Personne n'a voté : le meilleur jeu n'est pas décerné.</p>
             </div>
         {% elseif phase is null %}
             <div class="card">

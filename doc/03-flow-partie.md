@@ -175,7 +175,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
 
 - Un seul scrutin, le dimanche soir juste avant la remise des prix, sur tout le catalogue — 1v1 et équipe ensemble : chaque joueur n'amène qu'un jeu (ADR-035). La portée reste lue dans `phase.settings.scope`, pour les parties d'avant. Chaque participant classe 3 jeux ; on ne peut pas voter pour un jeu qu'on a proposé.
 - **Au moins 3 jeux au catalogue** : chacun en classe trois. La partie ne se lance pas en dessous, et le vote ne s'ouvre pas si des jeux d'équipe retirés le dimanche l'ont fait tomber sous ce seuil (#179, ADR-040). Quand le vote s'ouvre, le téléphone signale l'onglet Vote — une pastille « Nouveau » et une bulle — jusqu'à ce que le joueur ait ouvert la page de vote.
-- Les votes sont modifiables tant que la phase est active. Le mur montre les jeux en lice et combien ont voté, jamais qui mène. À la clôture, `Games\Service\TallyVotes` calcule 3·2·1 et émet `BestGameElected(gameId, sponsorId, phaseId)` ; le mur, resté sur la vue `vote`, montre le jeu élu et son parrain. **Aucun jeton** : `rewards.best_game` vaut 0, les points vont au classement des créateurs, et c'est tout.
+- Les votes sont modifiables tant que la phase est active. Le mur montre les jeux en lice et combien ont voté, jamais qui mène. À la clôture, `Games\Service\TallyVotes` calcule 3·2·1 et émet `BestGameElected(gameId, sponsorId, phaseId)`. Le jeu élu reste secret jusqu'à la révélation du titre Meilleur créateur : le mur et le téléphone disent seulement que le vote est clos et combien ont voté, et le classement des créateurs se tait (ADR-052). Le commissaire le lit dans son onglet Cérémonie. **Aucun jeton** : `rewards.best_game` vaut 0, les points vont au classement des créateurs, et c'est tout.
 - Égalité : départagée par le nombre de premières places, puis de secondes ; si toujours égal, le commissaire tranche (audité).
 
 ## 8. Titres et cérémonie
@@ -189,7 +189,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
    - `best_bettor` : **net des paris** (voir [02-base-de-donnees.md](02-base-de-donnees.md) §10) — pas la cagnotte totale.
    - `best_creator` : points 3·2·1 du scrutin du dimanche soir (cumulés sur tous les scrutins dépouillés, pour les parties d'avant qui en avaient deux).
    - `absolute_champion` : `rank_sum` — somme des rangs dans les quatre classements précédents, plus petite somme gagne ; départage par le meilleur rang individuel. Un participant absent d'un classement (pas d'équipe, aucun pari) prend le rang `dernier + 1`.
-3. Fige `standings` (top 5) et passe `computed`.
+3. Fige `standings` (top 5, sauf le Champion absolu, figé pour tous les joueurs avec la place et le score de chaque trophée, #256) et passe `computed`.
 
 La cérémonie est pilotée depuis le tableau de bord : « révéler le titre suivant » → `TitleRevealed` → l'écran maître joue la révélation (3e, 2e, 1er), les téléphones reçoivent le résultat après l'écran (délai de 3 s côté client pour que la salle regarde l'écran).
 

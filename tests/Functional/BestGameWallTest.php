@@ -12,13 +12,17 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Module\Core\Event\MasterScreenChanged;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Service\ChangePhase;
+use App\Module\Core\Service\ProjectScreen;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\CastVote;
 use App\Tests\Support\Avatars;
+use App\Tests\Support\RevealsTheTitles;
+use App\Tests\Support\SpyBus;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -37,9 +41,12 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 final class BestGameWallTest extends WebTestCase
 {
+    use RevealsTheTitles;
     use StartsTheGame;
 
     private const string TOKEN = 'jeton-de-l-ecran-maitre';
+
+    private const string PASSWORD = 'change-moi';
 
     private const string GIFT = 'Ricochets de bouchon';
 
@@ -100,8 +107,8 @@ final class BestGameWallTest extends WebTestCase
         self::assertStringNotContainsString('Meilleur jeu du week-end', $wall);
     }
 
-    #[TestDox('La clôture laisse au mur le jeu élu et son parrain, et le téléphone le retrouve sur sa page de vote')]
-    public function testTheClosingLeavesTheElectedGameOnTheWallAndOnThePhone(): void
+    #[TestDox('Le scrutin clos ne nomme le jeu élu ni au mur ni sur le téléphone : il attend son titre')]
+    public function testTheClosedBallotKeepsTheElectedGameSecret(): void
     {
         $this->reachesTheVote();
         $this->votes('Alice', [self::GIFT]);
@@ -109,28 +116,111 @@ final class BestGameWallTest extends WebTestCase
 
         $this->next();
 
+        // Le commissaire remet le vote au mur, une fois la remise des prix
+        // ouverte : rien ne doit y paraître de plus.
+        self::getContainer()->get(ProjectScreen::class)($this->event(), MasterView::Vote);
+
         $wall = $this->wall()->filter('main')->text();
 
-        self::assertStringContainsString('Meilleur jeu du week-end', $wall);
-        self::assertStringContainsString(self::GIFT, $wall);
-        self::assertStringContainsString('Apporté par Chloé', $wall);
-        self::assertStringContainsString('6 points de vote', $wall);
+        self::assertStringContainsString('Le vote est clos', $wall);
+        self::assertStringContainsString('remise des prix', $wall);
+        self::assertStringContainsString('2 votants', $wall);
+        self::assertStringNotContainsString(self::GIFT, $wall);
+        self::assertStringNotContainsString('Chloé', $wall);
 
         // Le téléphone de Chloé, la dernière entrée : sa session est restée
         // dans le bocal.
         $this->client->request('GET', '/e/'.$this->code.'/vote');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('#vote-result', self::GIFT);
+        self::assertSelectorTextContains('#vote-result', 'remise des prix');
+        self::assertSelectorTextNotContains('#vote-result', self::GIFT);
     }
 
-    #[TestDox('Un vote auquel personne n\'a pris part ne décerne rien')]
-    public function testABallotNobodyCastAwardsNothing(): void
+    #[TestDox('Le classement des créateurs, qui nomme le parrain du jeu élu, attend la révélation du titre Meilleur créateur')]
+    public function testTheCreatorRankingWaitsForTheBestCreatorTitle(): void
+    {
+        $this->reachesTheVote();
+        $this->votes('Alice', [self::GIFT]);
+        $this->next();
+
+        // Le classement au mur, que le commissaire peut projeter entre deux
+        // titres.
+        self::getContainer()->get(ProjectScreen::class)($this->event(), MasterView::Ranking);
+
+        // Le téléphone de Chloé, la dernière entrée : c'est son jeu qui gagne.
+        self::assertNotContains('Créateurs', $this->rankingTabs());
+        self::assertCount(0, $this->wall()->filter('#master-ranking-creators'));
+
+        self::revealUpTo($this->event(), 'best_bettor');
+
+        self::assertNotContains('Créateurs', $this->rankingTabs(), 'Le titre Meilleur créateur n\'est pas encore révélé.');
+        self::assertCount(0, $this->wall()->filter('#master-ranking-creators'));
+
+        self::revealUpTo($this->event(), 'best_creator');
+
+        self::assertContains('Créateurs', $this->rankingTabs());
+        self::assertStringContainsString('Chloé', $this->wall()->filter('#master-ranking-creators')->text());
+    }
+
+    #[TestDox('Un scrutin sans bulletin a le même écran clos : il ne dit pas « non décerné » avant le titre')]
+    public function testABallotNobodyCastClosesLikeAnyOther(): void
     {
         $this->reachesTheVote();
         $this->next();
 
-        self::assertStringContainsString('Non décerné', $this->wall()->filter('main')->text());
+        self::getContainer()->get(ProjectScreen::class)($this->event(), MasterView::Vote);
+
+        $wall = $this->wall()->filter('main')->text();
+
+        self::assertStringContainsString('Le vote est clos', $wall);
+        self::assertStringContainsString('0 votant', $wall);
+        self::assertStringNotContainsString('Non décerné', $wall);
+    }
+
+    #[TestDox('La remise des prix s\'ouvre : le mur passe sur la cérémonie et annonce le premier titre')]
+    public function testTheCeremonyTakesTheWallWhenItOpens(): void
+    {
+        $this->reachesTheVote();
+        $this->next();
+
+        self::assertSame(MasterView::Ceremony, $this->event()->getMasterView());
+
+        $wall = $this->wall()->filter('main')->text();
+
+        self::assertStringContainsString('Remise des prix', $wall);
+        self::assertStringContainsString('Champion des duels', $wall);
+    }
+
+    #[TestDox('Le mur déjà sur la cérémonie n\'est pas reprojeté : l\'ouverture ne le pousse qu\'une fois')]
+    public function testTheCeremonyAlreadyOnTheWallIsNotProjectedAgain(): void
+    {
+        $this->reachesTheVote();
+        self::getContainer()->get(ProjectScreen::class)($this->event(), MasterView::Ceremony);
+        SpyBus::forget();
+
+        $this->next();
+
+        self::assertSame(MasterView::Ceremony, $this->event()->getMasterView());
+        // Le rafraîchissement d'`OnRoomMoved`, et lui seul.
+        self::assertCount(1, SpyBus::of(MasterScreenChanged::class));
+    }
+
+    #[TestDox('Le commissaire, lui, lit le jeu élu dans son onglet Cérémonie, pour préparer la remise')]
+    public function testTheCommissionerReadsTheElectedGameOnTheCeremonyTab(): void
+    {
+        $this->reachesTheVote();
+        $this->votes('Alice', [self::GIFT]);
+        $this->votes('Bob', [self::GIFT, 'Mölkky']);
+        $this->next();
+
+        $this->takesTheDesk();
+        $this->client->request('GET', '/e/'.$this->code.'/desk/ceremony');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('#desk-best-game', self::GIFT);
+        self::assertSelectorTextContains('#desk-best-game', 'Apporté par Chloé');
+        self::assertSelectorTextContains('#desk-best-game', '6 points de vote');
     }
 
     private function reachesTheVote(): void
@@ -189,6 +279,24 @@ final class BestGameWallTest extends WebTestCase
         $game->approve();
         $entityManager->persist($game);
         $entityManager->flush();
+    }
+
+    /** @return list<string> les onglets de classement du téléphone en main */
+    private function rankingTabs(): array
+    {
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/rankings');
+
+        self::assertResponseIsSuccessful();
+
+        return $crawler->filter('.pills__pill')->each(static fn (Crawler $pill): string => \trim($pill->text()));
+    }
+
+    /** Le téléphone en main, celui de Chloé, prend l'espace commissaire. */
+    private function takesTheDesk(): void
+    {
+        $this->client->request('GET', '/e/'.$this->code.'/staff');
+        $this->client->submitForm('Entrer comme commissaire', ['password' => self::PASSWORD]);
+        $this->client->followRedirect();
     }
 
     private function wall(): Crawler

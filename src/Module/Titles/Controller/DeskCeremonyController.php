@@ -7,6 +7,7 @@ namespace App\Module\Titles\Controller;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Security\EventVoter;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 use App\Module\Titles\Service\RevealNextTitle;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -33,6 +34,7 @@ final class DeskCeremonyController extends AbstractController
         private readonly EventFinder $events,
         private readonly CeremonyReaderInterface $ceremony,
         private readonly RevealNextTitle $reveal,
+        private readonly BestGameReaderInterface $bestGame,
     ) {
     }
 
@@ -96,6 +98,10 @@ final class DeskCeremonyController extends AbstractController
             'titles' => $this->ceremony->titles($event),
             'left' => $this->ceremony->left($event),
             'next' => $this->ceremony->next($event),
+            // Le jeu élu, que ni le mur ni les téléphones ne nomment avant le
+            // titre Meilleur créateur (#255) : le commissaire, lui, prépare
+            // la remise. Un scrutin encore ouvert ne dit rien de plus.
+            'elected' => $this->bestGame->ballot($event)?->elected,
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

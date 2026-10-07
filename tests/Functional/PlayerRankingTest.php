@@ -32,6 +32,7 @@ use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\CastVote;
 use App\Shared\Realtime\Topic;
 use App\Tests\Support\Avatars;
+use App\Tests\Support\RevealsTheTitles;
 use App\Tests\Support\SpyHub;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,6 +54,7 @@ use Symfony\Component\Uid\Uuid;
  */
 final class PlayerRankingTest extends WebTestCase
 {
+    use RevealsTheTitles;
     use StartsTheGame;
 
     private KernelBrowser $client;
@@ -268,6 +270,7 @@ final class PlayerRankingTest extends WebTestCase
         $this->joins('Bob');
         $this->sponsors('Bob', 'Ricochets de bouchon');
         $this->votesFor('Alice', 'Ricochets de bouchon');
+        $this->revealsTheBestCreator();
 
         $this->opens('Alice', 'creator');
 
@@ -284,10 +287,20 @@ final class PlayerRankingTest extends WebTestCase
         $this->sponsors('Bob', 'Ricochets de bouchon');
         $this->sponsors('Alice', 'Course en sac');
         $this->votesFor('Alice', 'Ricochets de bouchon');
+        $this->revealsTheBestCreator();
 
         $this->opens('Bob', 'creator');
 
         self::assertSelectorTextNotContains('#player-board-creator', 'Alice');
+    }
+
+    /**
+     * Le classement des créateurs nomme le parrain du jeu élu : il attend que
+     * la cérémonie révèle le titre Meilleur créateur (#255).
+     */
+    private function revealsTheBestCreator(): void
+    {
+        self::revealUpTo($this->freshEvent(), 'best_creator');
     }
 
     /** Un jeu proposé par un participant, et validé : son parrain existe. */

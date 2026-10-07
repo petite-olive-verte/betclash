@@ -25,14 +25,17 @@
         {% endif %}
     {% else %}
         {% set winner = current.winner %}
-        {# Deux titres ont leur écran (#227) : l'équipe entière monte sur la
-           marche, et le créateur est montré avec son jeu. Une ligne figée
-           avant #227 n'a ni membres ni jeu, et garde la liste. #}
+        {# Trois titres ont leur écran : l'équipe entière monte sur la marche,
+           le créateur est montré avec son jeu (#227), et le champion absolu
+           avec le tableau qui fait sa somme (#256). Une ligne figée avant eux
+           n'a ni membres, ni jeu, ni cases, et garde la liste. #}
         {% set screen = null %}
         {% if winner and current.key == 'team_champion' and winner.members is not empty %}
             {% set screen = 'team' %}
         {% elseif winner and current.key == 'best_creator' and winner.game %}
             {% set screen = 'creator' %}
+        {% elseif winner and current.key == 'absolute_champion' and winner.breakdown is not empty %}
+            {% set screen = 'absolute' %}
         {% elseif winner %}
             {% set screen = 'podium' %}
         {% endif %}
@@ -90,6 +93,59 @@
                     <p class="master-creator__title">{{ winner.game }}</p>
                     <p class="master-creator__votes tnum">{{ winner.detail }}</p>
                 </div>
+            </section>
+        {% elseif screen == 'absolute' %}
+            {# Le champion absolu en tableau (#256) : une ligne par trophée, une
+               colonne par joueur dans l'ordre du total, la place en grand et le
+               score qui l'explique en petit. La salle refait la somme d'un coup
+               d'œil. Toute la salle y est : le texte se resserre avec le nombre
+               de colonnes, par `--columns`. #}
+            {% set trophies = {duels: 'Duels', team: 'Équipes', bettors: 'Parieurs', creators: 'Créateurs'} %}
+            <section class="master-ceremony__card master-absolute" data-title="{{ current.key }}" style="--columns:{{ current.standings|length }}">
+                <table class="master-absolute__table">
+                    <thead>
+                        <tr>
+                            <td></td>
+                            {% for row in current.standings %}
+                                <th scope="col" class="master-absolute__player{{ row.rank == 1 ? ' master-absolute__player--winner' }}">
+                                    {% if row.avatar %}<span class="master-absolute__avatar" aria-hidden="true">{{ avatar_glyph(row.avatar) }}</span>{% endif %}
+                                    <span class="master-absolute__player-name">{{ row.name }}</span>
+                                </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cell in winner.breakdown %}
+                            {% set i = loop.index0 %}
+                            <tr class="master-absolute__row">
+                                <th scope="row" class="master-absolute__trophy">{{ trophies[cell.trophy] }}</th>
+                                {% for row in current.standings %}
+                                    {% set place = row.breakdown[i] %}
+                                    <td class="master-absolute__cell{{ row.rank == 1 ? ' master-absolute__cell--winner' }}{{ place.absent ? ' master-absolute__cell--absent' }}">
+                                        <span class="master-absolute__place tnum">{{ place.rank }}{{ place.rank == 1 ? 're' : 'e' }}</span>
+                                        <span class="master-absolute__score tnum">{{ place.absent ? 'absent' : place.score }}</span>
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="master-absolute__total">
+                            <th scope="row" class="master-absolute__total-label">
+                                Total
+                                <span class="master-absolute__legend">Le plus petit total gagne</span>
+                            </th>
+                            {% for row in current.standings %}
+                                <td class="master-absolute__total-value tnum{{ row.rank == 1 ? ' master-absolute__cell--winner' }}">{{ row.total }}</td>
+                            {% endfor %}
+                        </tr>
+                    </tfoot>
+                </table>
+                {# Deux totaux égaux que le classement des duels a rangés
+                   (doc/03-flow-partie.md §8) : la salle doit le lire. #}
+                {% if current.tiebrokenByDuels %}
+                    <p class="master-absolute__tiebreak">À total égal, le classement des duels départage.</p>
+                {% endif %}
             </section>
         {% elseif screen == 'podium' %}
             <ol class="master-ranking master-ceremony__podium">

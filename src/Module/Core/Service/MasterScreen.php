@@ -178,9 +178,13 @@ final readonly class MasterScreen
             'shown' => self::TOP,
             'teams' => \array_slice($teams, 0, self::TOP),
             // Vides tant qu'aucun pari n'est réglé et qu'aucun scrutin n'est
-            // dépouillé : leurs lecteurs le disent d'eux-mêmes.
+            // dépouillé : leurs lecteurs le disent d'eux-mêmes. Les créateurs
+            // se taisent en plus jusqu'au titre Meilleur créateur : leur
+            // premier est le parrain du jeu élu (#255).
             'bettors' => \array_slice($this->bettors->bettors($event), 0, self::TOP),
-            'creators' => \array_slice($this->creators->creators($event), 0, self::TOP),
+            'creators' => $this->ceremony->withholdsTheBestCreator($event)
+                ? []
+                : \array_slice($this->creators->creators($event), 0, self::TOP),
         ];
     }
 

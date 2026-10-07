@@ -745,6 +745,50 @@
 }
 .master-ceremony__runners{font-size:20px; color:var(--text-muted); margin:0}
 
+/* Le champion absolu en tableau (#256) : une ligne par trophée, une colonne
+   par joueur. Toute la salle y tient, à la demande de l'organisateur, alors la
+   taille suit `--columns`, posé par le gabarit. Les places, ce qui compte, ne
+   descendent pas sous 22 px ; les scores, qui les expliquent, sous 14 px :
+   au-delà d'une quinzaine de colonnes ils se lisent des premiers rangs
+   seulement (ADR-053). Seule la colonne du vainqueur est dorée. */
+.master-absolute{
+  width:100%; max-width:1760px; padding:var(--sp-5) var(--sp-6);
+  --place:clamp(22px, calc(180px / var(--columns)), 40px);
+  --score:clamp(14px, calc(80px / var(--columns)), 20px);
+  --name:clamp(15px, calc(120px / var(--columns)), 28px);
+}
+.master-absolute__table{width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0}
+.master-absolute__table thead td{width:clamp(170px, 12vw, 240px)}
+.master-absolute__table th, .master-absolute__table td{padding:var(--sp-2) var(--sp-1); text-align:center; vertical-align:middle}
+.master-absolute__table tbody > tr > *{padding-block:calc(var(--place) / 5)}
+.master-absolute__player{font-weight:700}
+.master-absolute__avatar{display:block; font-size:calc(var(--name) * 1.2); line-height:1.1}
+.master-absolute__player-name{display:block; font-size:var(--name); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text)}
+.master-absolute__table .master-absolute__trophy, .master-absolute__table .master-absolute__total-label{
+  text-align:left; font-family:var(--font-display); font-weight:400;
+  font-size:clamp(16px, 1.3vw, 26px); letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted);
+}
+.master-absolute__row > *{border-top:1px solid var(--moment-rule)}
+.master-absolute__place{display:block; font-family:var(--font-display); font-size:var(--place); line-height:1; color:var(--moment-ink)}
+.master-absolute__score{display:block; margin-top:2px; font-size:var(--score); line-height:1.15; color:var(--text-muted)}
+.master-absolute__cell--absent .master-absolute__place{color:var(--text-faint)}
+.master-absolute__cell--absent .master-absolute__score{font-style:italic; color:var(--text-faint)}
+.master-absolute__total > *{border-top:2px solid var(--moment-ring-strong)}
+.master-absolute__total-label{color:var(--text)}
+.master-absolute__legend{display:block; font-family:var(--font-body); font-size:clamp(15px, .9vw, 17px); letter-spacing:0; text-transform:none; color:var(--text-faint)}
+.master-absolute__total-value{font-family:var(--font-display); font-size:calc(var(--place) * 1.15); line-height:1; color:var(--moment-ink)}
+.master-absolute__total-value.master-absolute__cell--winner{color:var(--moment-gold)}
+/* La colonne du vainqueur : un anneau d'or du nom jusqu'au total. */
+.master-absolute__player--winner, .master-absolute__cell--winner{
+  background:var(--gold-wash);
+  border-left:2px solid var(--gold); border-right:2px solid var(--gold);
+}
+.master-absolute__player--winner{border-top:2px solid var(--gold); border-radius:var(--radius-md) var(--radius-md) 0 0}
+.master-absolute__player--winner .master-absolute__player-name{color:var(--moment-gold)}
+.master-absolute__total .master-absolute__cell--winner{border-bottom:2px solid var(--gold); border-radius:0 0 var(--radius-md) var(--radius-md); box-shadow:var(--shadow-gold-glow)}
+.master-absolute__tiebreak{margin:var(--sp-3) 0 0; font-size:clamp(14px, 1.1vw, 20px); color:var(--text-muted)}
+
+
 /* Le palmarès de la soirée, en retrait sous le titre en cours : la salle
    compte les titres, et un titre décerné ne doit pas disparaître de l'écran
    au suivant. */
@@ -826,5 +870,3 @@
 .master-vote__name{font-size:var(--text-lg); font-weight:700}
 .master-vote__sponsor{font-size:var(--text-sm); color:var(--text-faint)}
 .master-vote__count{margin:0; font-size:var(--text-xl); font-weight:700; color:var(--text)}
-.master-vote__winner{margin:0; font-size:var(--display-sm); font-family:var(--font-body); color:var(--text)}
-.master-vote__winner strong{color:var(--gold-strong)}

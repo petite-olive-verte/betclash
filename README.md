@@ -161,7 +161,7 @@ cinq téléphones sur le réseau de la salle. Comptez une heure.
 | 18 | les non-joueurs | téléphone | miser sur le match qui passe | les membres des deux camps ne sont pas invités |
 | 19 | greffier | desk · Matchs | saisir les manches | même écran que les duels ; chaque vainqueur touche sa prime |
 | 20 | les 5 | téléphone | second scrutin, puis clôture | le parrain du jeu élu du dimanche est payé |
-| 21 | commissaire | desk · Écran | projeter « La cérémonie » | **le seul geste que rien ne déclenche** : sans lui, le mur reste sur le match |
+| 21 | commissaire | desk · Direction | ouvrir la remise des prix | le mur passe seul sur la cérémonie ; le jeu élu n'est nommé nulle part, sauf dans l'onglet Cérémonie du commissaire |
 | 22 | commissaire | desk · Cérémonie | « Révéler le titre suivant », cinq fois | un titre par appui, en grand sur le mur, et le palmarès dessous |
 | 23 | un joueur | téléphone | vider ses cookies, redemander un lien au desk | il retrouve son duel, ses mises et ses jetons |
 

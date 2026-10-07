@@ -60,8 +60,9 @@ final readonly class BestGameBoard implements BestGameReaderInterface
     }
 
     /**
-     * Le scrutin ouvert s'il y en a un ; sinon le dernier dépouillé, dont le
-     * vainqueur reste à l'écran jusqu'à la remise des prix.
+     * Le scrutin ouvert s'il y en a un ; sinon le dernier dépouillé. Son
+     * vainqueur n'est lu que par le commissaire : le mur et le téléphone le
+     * taisent jusqu'au titre Meilleur créateur (#255).
      */
     private function phaseToShow(Event $event): ?Phase
     {

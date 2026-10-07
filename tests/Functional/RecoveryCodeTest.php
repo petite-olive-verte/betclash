@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
-use App\Tests\Support\Avatars;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -126,12 +125,20 @@ final class RecoveryCodeTest extends WebTestCase
         $this->client->submitForm('Reprendre ma place', ['recovery' => $code]);
     }
 
-    /** Entre, et rend le code montré à l'entrée. */
+    /**
+     * Entre, et rend le code montré à l'entrée.
+     *
+     * L'avatar est fixé, et ce n'est pas `panda`, celui du téléphone qui
+     * réclame la place : un avatar se prend une fois par partie, et le
+     * compteur partagé d'`Avatars` finissait par tomber sur `panda` selon
+     * l'ordre de la suite. La réclamation butait alors sur l'avatar avant
+     * d'atteindre « C'est toi ? ».
+     */
     private function joins(string $nickname): string
     {
         $this->client->getCookieJar()->clear();
         $this->client->request('GET', '/j/'.$this->code);
-        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => Avatars::next(), 'role' => 'player']);
+        $this->client->submitForm('Entrer dans la partie', ['nickname' => $nickname, 'avatar' => 'renard', 'role' => 'player']);
         $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
