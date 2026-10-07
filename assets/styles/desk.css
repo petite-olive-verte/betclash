@@ -126,8 +126,8 @@ a.tap{flex:1; text-decoration:none}
 
    Fixée en bas, sous le pouce, comme celle du téléphone joueur : quatre
    onglets et « Plus ». « Plus » est un `<details>` dont la feuille s'ouvre
-   au-dessus de la barre, avec les dix sections en grille, l'état de la
-   partie et la sortie. La page garde sous elle la hauteur de la barre. */
+   au-dessus de la barre, avec les sections du moment en grille (#257). La
+   page garde sous elle la hauteur de la barre. */
 
 .screen:has(> .desk-bar){padding-bottom:calc(64px + var(--sp-6) + env(safe-area-inset-bottom, 0px))}
 
@@ -185,15 +185,6 @@ a.tap{flex:1; text-decoration:none}
   border-radius:var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow:var(--shadow-float);
 }
-.desk-menu__state{
-  margin:0;
-  font-size:var(--text-micro);
-  font-weight:700;
-  letter-spacing:var(--tracking-wide);
-  text-transform:uppercase;
-  color:var(--text-muted);
-}
-
 .desk-nav{
   display:grid;
   grid-template-columns:repeat(3, minmax(0, 1fr));
@@ -233,22 +224,32 @@ a.tap{flex:1; text-decoration:none}
   text-underline-offset:3px;
 }
 .desk-link--exit{align-self:center; color:var(--text-muted)}
-/* Sous la grille, un filet la sépare de la sortie. La porte du desk, qui
-   porte la même sortie sans menu, n'en a pas. */
-.desk-menu .desk-link--exit{
-  align-self:stretch;
-  justify-content:center;
-  padding-top:var(--sp-2);
-  border-top:1px solid var(--line);
-}
 
 /* ---- L'en-tête d'une section (#163) ----
-   Le titre à gauche, l'état à droite, sur une ligne quand ils y tiennent —
-   l'artboard « Desk · Liste greffier ». Ni surtitre ni phrase d'accroche :
-   le premier geste doit être visible sans défiler. */
-.desk-head{flex-direction:row; flex-wrap:wrap; align-items:baseline; justify-content:space-between; column-gap:var(--sp-3); row-gap:var(--sp-1)}
+   Le titre à gauche, le retour à la partie à droite (#257), la ligne d'état
+   dessous. Ni surtitre ni phrase d'accroche : le premier geste doit être
+   visible sans défiler. */
+.desk-head{display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; column-gap:var(--sp-3); row-gap:var(--sp-1)}
 .desk-head .header__title{font-size:var(--text-xl)}
-.desk-head .header__meta{margin:0; font-size:var(--text-xs)}
+.desk-head .header__meta{grid-column:1 / -1; margin:0; font-size:var(--text-xs)}
+.desk-head__exit{
+  grid-column:2;
+  grid-row:1;
+  min-height:48px;
+  display:inline-flex;
+  align-items:center;
+  gap:var(--sp-1);
+  padding:0 var(--sp-3);
+  border:1px solid var(--line);
+  border-radius:var(--radius-pill);
+  background:var(--surface);
+  color:var(--text);
+  font-size:var(--text-xs);
+  font-weight:700;
+  text-decoration:none;
+  white-space:nowrap;
+}
+.desk-head__exit:hover{border-color:var(--line-strong)}
 
 /* Lu par un lecteur d'écran, invisible à l'œil : la fin d'un libellé que la
    pastille abrège (« Forfait » pour « Forfait de Alice »). */

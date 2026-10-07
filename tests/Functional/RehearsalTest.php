@@ -183,14 +183,14 @@ final class RehearsalTest extends WebTestCase
         }
 
         // Le commissaire sort du desk par la porte, et non par l'URL : c'est le
-        // lien que #125 a posé, et il doit rester cliquable — il a son duel à
-        // jouer entre deux saisies (récit 26).
+        // lien que #125 a posé, monté dans l'en-tête par #257, et il doit
+        // rester cliquable — il a son duel à jouer entre deux saisies (récit 26).
         $this->onTheDesk();
         $crawler = $this->client->request('GET', $this->url('/desk'));
 
         self::assertResponseIsSuccessful();
 
-        $this->client->click($crawler->selectLink('Revenir à la partie')->link());
+        $this->client->click($crawler->selectLink('Ma partie')->link());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('#ton-duel');

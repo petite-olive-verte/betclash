@@ -451,6 +451,8 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 ## ADR-036 — Le desk se tient d'une main : une barre en bas, et le premier geste sans défiler
 
+> **Amendée sur ses points 1 et 2 par [ADR-054](#adr-054--lespace-commissaire-ramène-à-la-partie-depuis-son-en-tête-et--plus--ne-montre-que-les-sections-du-moment)** : « Plus » ne montre que les sections du jour, la sortie monte dans l'en-tête, et la ligne d'état de l'en-tête passe sous le titre.
+
 **Contexte.** Retour de l'organisateur le 30 septembre 2026 : l'interface du desk « n'est pas folle ». Sur une partie lancée, à 390 px, le constat était net. Le menu (#124) vivait en pied de chaque section — dix tuiles qu'on n'atteignait qu'en défilant jusqu'en bas. Chaque page s'ouvrait sur un surtitre, un titre et une phrase d'accroche. Les gestes s'empilaient en boutons pleine largeur, et les Litiges montraient un formulaire entier par duel, avec une case à cocher sans style et un bouton **or** pour arrêter un duel.
 
 **Décision.** Quatre arbitrages (#163).
@@ -723,6 +725,22 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 4. **La ligne de départage ne paraît que si les duels ont tranché** : deux totaux égaux à des rangs différents. Une égalité que les duels ne tranchent pas couronne les deux, sans cette ligne.
 
 **Conséquences.** Une ligne figée avant #256 n'a pas de cases : elle garde le podium. Si une salle de vingt joueurs trouve les scores trop petits, il faudra limiter les colonnes ou abréger les libellés.
+
+---
+
+## ADR-054 — L'espace commissaire ramène à la partie depuis son en-tête, et « Plus » ne montre que les sections du moment
+
+**Contexte.** Le commissaire joue aussi (#257). Pour revenir à sa partie, il ouvrait « Plus », passait la ligne d'état et dix tuiles, puis touchait « Revenir à la partie » en bas de la feuille. Ce geste revient entre deux saisies. La feuille montrait aussi le dimanche des sections qui ne servent que le samedi, et l'inverse.
+
+**Décision.** Elle amende les points 1 et 2 d'ADR-036.
+
+1. **« Ma partie » en haut à droite de l'en-tête** de chaque section, un lien vers l'écran joueur. La barre du bas garde ses cinq cases. La porte du commissaire (`/staff`), qui n'a pas d'en-tête de section, garde « Revenir à la partie ». L'en-tête passe en grille : le titre et « Ma partie » sur la première ligne, la ligne d'état dessous, et non plus à côté du titre comme le voulait le point 2 d'ADR-036.
+2. **La feuille de « Plus » suit le moment.** Avant le lancement : l'écran, la direction, les jeux. Le samedi : sans les équipes ni les matchs. Le dimanche : sans les duels ni les litiges. La cérémonie s'ajoute à partir du vote.
+3. **Le jour se lit sur les phases atteintes** (`Event::deskDay()`, `DeskDay`), pas sur la seule phase active. Pendant le vote, la phase des équipes est close et c'est toujours dimanche. L'onglet Saisie suit le même calcul : il mène aux matchs à partir de la phase des équipes, vote et cérémonie compris.
+4. **Une section masquée garde son adresse**, et reste dans la feuille quand on s'y trouve, pour qu'on voie où l'on est.
+5. **La feuille perd la ligne d'état et la sortie.** Direction montre la phase en tête, et la sortie est montée dans l'en-tête.
+
+**Conséquences.** Les tests du menu nomment les sections de chaque moment. Une partie dont le programme n'a pas de phase des équipes reste au samedi jusqu'au bout ; la cérémonie s'ajoute à la feuille à partir du vote.
 
 ---
 

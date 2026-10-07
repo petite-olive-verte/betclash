@@ -19,10 +19,11 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * La sortie du desk (#125) : personne ne reste enfermé sur un écran de staff.
  *
- * La garantie que cette suite tient, exactement : les neuf sections du desk et
- * sa porte — le mot de passe, ses trois réponses comprises — portent un retour
- * vers l'écran joueur ; ce retour ne fait pas perdre le desk ; et l'écran de
- * saisie d'un duel n'en porte pas, il remonte à la liste qui le porte.
+ * La garantie que cette suite tient, exactement : les dix sections du desk
+ * portent « Ma partie » dans leur en-tête (#257), sa porte — le mot de passe,
+ * ses trois réponses comprises — porte « Revenir à la partie » ; ce retour ne
+ * fait pas perdre le desk ; et l'écran de saisie d'un duel n'en porte pas, il
+ * remonte à la liste qui le porte.
  *
  * Les sections sont énumérées en dur : la suite tient la liste qu'elle nomme,
  * pas les sections qu'on ajoutera après elle.
@@ -33,7 +34,7 @@ final class DeskExitTest extends WebTestCase
 
     private const string PASSWORD = 'change-moi';
 
-    /** Les sections que les pieds de page du desk se citent entre elles. */
+    /** Les sections de l'espace commissaire, chacune avec son en-tête. */
     private const array SECTIONS = [
         '/desk',
         '/desk/direction',
@@ -44,6 +45,7 @@ final class DeskExitTest extends WebTestCase
         '/desk/teams',
         '/desk/disputes',
         '/desk/ceremony',
+        '/desk/rankings',
     ];
 
     private KernelBrowser $client;
@@ -80,8 +82,8 @@ final class DeskExitTest extends WebTestCase
         $this->joins('Olive');
     }
 
-    #[TestDox('Chaque section du desk ramène à la partie')]
-    public function testEverySectionOfTheDeskLeadsBackToTheGame(): void
+    #[TestDox('Chaque section du desk ramène à la partie depuis son en-tête, en un appui')]
+    public function testEverySectionOfTheDeskLeadsBackToTheGameFromItsHeader(): void
     {
         $this->takesTheDesk();
 
@@ -89,7 +91,15 @@ final class DeskExitTest extends WebTestCase
             $crawler = $this->client->request('GET', '/e/'.$this->code.$section);
 
             self::assertResponseIsSuccessful($section);
-            $this->assertLeadsBackToTheGame($crawler, $section);
+
+            // L'en-tête, pas la feuille de « Plus » : le retour se voit sans
+            // rien ouvrir, et il n'y en a qu'un.
+            self::assertSame(
+                ['Ma partie'],
+                $crawler->filter('a[href="/e/'.$this->code.'"]')->each(static fn (Crawler $link): string => \trim($link->text(''))),
+                $section.' ne ramène pas à la partie, ou plus d\'une fois',
+            );
+            self::assertCount(1, $crawler->filter('.desk-head a[href="/e/'.$this->code.'"]'), $section);
         }
     }
 
@@ -99,7 +109,7 @@ final class DeskExitTest extends WebTestCase
         $this->takesTheDesk();
 
         $section = $this->client->request('GET', '/e/'.$this->code.'/desk');
-        $this->client->click($section->filter('a[href="/e/'.$this->code.'"]')->link());
+        $this->client->click($section->filter('.desk-head a[href="/e/'.$this->code.'"]')->link());
 
         // Changer d'écran n'est pas changer de rôle : le téléphone est toujours
         // staff, et le desk se reprend d'un appui.

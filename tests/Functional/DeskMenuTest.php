@@ -27,8 +27,10 @@ use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Le menu du desk (#124) : les dix sections, au même endroit et dans le même
+ * Le menu du desk (#124) : les sections, au même endroit et dans le même
  * ordre, sur chacune d'elles. La dixième, Classements, est venue avec #138.
+ * Depuis #257, « Plus » ne montre que celles du moment : avant le lancement,
+ * le samedi, le dimanche, puis la cérémonie qui s'ajoute au vote.
  *
  * Les libellés sont écrits en dur, dans l'ordre de la grille — le samedi, le
  * dimanche, ce qui sert toute la partie, puis ce qu'on y lit. Une section
@@ -43,19 +45,6 @@ final class DeskMenuTest extends WebTestCase
     private const string PASSWORD = 'change-moi';
 
     private const string MENU = 'nav[aria-label="Les sections de l\'espace commissaire"]';
-
-    private const array LABELS = [
-        'Les tours',
-        'Les duels',
-        'Litiges',
-        'Les équipes',
-        'Les matchs',
-        'Cérémonie',
-        "L'écran",
-        'Direction',
-        'Les jeux',
-        'Classements',
-    ];
 
     private KernelBrowser $client;
 
@@ -105,16 +94,93 @@ final class DeskMenuTest extends WebTestCase
         yield 'Classements' => ['/desk/rankings', 'Classements'];
     }
 
-    #[DataProvider('sections')]
-    #[TestDox('$label montre les dix sections, dans l\'ordre')]
-    public function testEverySectionShowsTheTenSectionsInOrder(string $path, string $label): void
+    #[TestDox('Avant le lancement, « Plus » ne montre que l\'écran, la direction et les jeux')]
+    public function testBeforeTheLaunchTheMenuShowsTheScreenTheDirectionAndTheGames(): void
     {
         $this->takesTheDesk();
 
-        $crawler = $this->client->request('GET', '/e/'.$this->code.$path);
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
 
         self::assertResponseIsSuccessful();
-        self::assertSame(self::LABELS, $this->labels($crawler));
+        self::assertSame(["L'écran", 'Direction', 'Les jeux'], $this->labels($crawler));
+    }
+
+    #[TestDox('Le samedi, « Plus » laisse les équipes et les matchs de côté')]
+    public function testOnSaturdayTheMenuLeavesTheTeamsAndTheMatchesAside(): void
+    {
+        self::startTheGameOf($this->code);
+        $this->takesTheDesk();
+
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['Les tours', 'Les duels', 'Litiges', "L'écran", 'Direction', 'Les jeux', 'Classements'],
+            $this->labels($crawler),
+        );
+    }
+
+    #[TestDox('Le dimanche, « Plus » laisse les duels et les litiges de côté')]
+    public function testOnSundayTheMenuLeavesTheDuelsAndTheDisputesAside(): void
+    {
+        $this->reaches(PhaseKind::TeamMatches);
+        $this->takesTheDesk();
+
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['Les tours', 'Les équipes', 'Les matchs', "L'écran", 'Direction', 'Les jeux', 'Classements'],
+            $this->labels($crawler),
+        );
+    }
+
+    #[TestDox('Au vote, la cérémonie s\'ajoute au dimanche, et la saisie reste celle des matchs')]
+    public function testAtTheVoteTheCeremonyJoinsSundayAndTheScoringTabStaysOnTheMatches(): void
+    {
+        $this->reaches(PhaseKind::Vote);
+        $this->takesTheDesk();
+
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/direction');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['Les tours', 'Les équipes', 'Les matchs', 'Cérémonie', "L'écran", 'Direction', 'Les jeux', 'Classements'],
+            $this->labels($crawler),
+        );
+        self::assertSame(
+            '/e/'.$this->code.'/desk/matches',
+            $crawler->filter('.desk-bar > a.desk-bar__tab')->eq(1)->attr('href'),
+        );
+    }
+
+    #[TestDox('Une section que le moment masque reste dans « Plus » quand on s\'y trouve')]
+    public function testASectionTheMomentHidesStaysInTheMenuWhileYouAreOnIt(): void
+    {
+        self::startTheGameOf($this->code);
+        $this->takesTheDesk();
+
+        $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/teams');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(
+            ['Les tours', 'Les duels', 'Litiges', 'Les équipes', "L'écran", 'Direction', 'Les jeux', 'Classements'],
+            $this->labels($crawler),
+        );
+        self::assertSelectorExists('.desk-menu > summary.desk-bar__tab--current');
+        self::assertSelectorTextContains('.desk-nav__tile[aria-current="page"]', 'Les équipes');
+    }
+
+    #[TestDox('Le dimanche, « Les tours » des équipes ramène aussi à la partie depuis son en-tête')]
+    public function testOnSundayTheTeamRoundsLeadBackToTheGameFromTheirHeader(): void
+    {
+        $this->reaches(PhaseKind::TeamMatches);
+        $this->takesTheDesk();
+
+        $this->client->request('GET', '/e/'.$this->code.'/desk');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.desk-head a[href="/e/'.$this->code.'"]');
     }
 
     #[DataProvider('sections')]
@@ -145,42 +211,6 @@ final class DeskMenuTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame($label, \trim($crawler->filter('h1')->text('')));
         self::assertStringStartsWith($label.' — ', \trim($crawler->filter('title')->text('')));
-    }
-
-    #[TestDox("Avant le lancement, le menu dit que la partie n'est pas lancée")]
-    public function testTheMenuSaysTheGameHasNotStarted(): void
-    {
-        $this->takesTheDesk();
-
-        $this->client->request('GET', '/e/'.$this->code.'/desk/teams');
-
-        self::assertSame("La partie n'est pas lancée", $this->state());
-    }
-
-    #[TestDox('Une fois la partie lancée, le menu nomme la phase active')]
-    public function testTheMenuNamesTheActivePhase(): void
-    {
-        self::startTheGameOf($this->code);
-        $this->takesTheDesk();
-
-        $this->client->request('GET', '/e/'.$this->code.'/desk/teams');
-
-        self::assertSame('Samedi — duels', $this->state());
-    }
-
-    #[TestDox('Partie lancée sans phase active, le menu le dit')]
-    public function testTheMenuSaysWhenNoPhaseIsActive(): void
-    {
-        self::startTheGameOf($this->code);
-
-        $this->event()->getActivePhase()?->close();
-        self::getContainer()->get(EntityManagerInterface::class)->flush();
-
-        $this->takesTheDesk();
-
-        $this->client->request('GET', '/e/'.$this->code.'/desk/teams');
-
-        self::assertSame('Aucune phase active', $this->state());
     }
 
     #[TestDox("Les écrans de geste d'un duel n'ont pas de menu")]
@@ -259,14 +289,6 @@ final class DeskMenuTest extends WebTestCase
         self::assertCount(0, $crawler->filter(self::MENU), $where.' porte le menu');
     }
 
-    /** La ligne d'état, en tête du menu. */
-    private function state(): string
-    {
-        self::assertResponseIsSuccessful();
-
-        return \trim($this->client->getCrawler()->filter('.desk-menu__state')->text(''));
-    }
-
     /** @return list<string> */
     private function labels(Crawler $crawler): array
     {
@@ -304,17 +326,23 @@ final class DeskMenuTest extends WebTestCase
     /** Le programme jusqu'au dimanche matin : c'est l'activation qui génère. */
     private function reachesTheTeamMatchesPhase(): void
     {
+        $this->reaches(PhaseKind::TeamMatches);
+
+        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
+        // la publication d'un tour d'équipes (#148).
+        self::publishTeamRounds($this->event());
+    }
+
+    /** Le programme déroulé jusqu'à cette phase, comme Direction le ferait. */
+    private function reaches(PhaseKind $kind): void
+    {
         $event = $this->event();
         $phases = self::getContainer()->get(ChangePhase::class);
         $phases->start($event);
 
-        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+        while ($kind !== $event->getActivePhase()?->getKind()) {
             $phases->next($event);
         }
-
-        // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
-        // la publication d'un tour d'équipes (#148).
-        self::publishTeamRounds($event);
     }
 
     private function event(): Event
