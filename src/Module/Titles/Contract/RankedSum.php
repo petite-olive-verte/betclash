@@ -12,6 +12,11 @@ namespace App\Module\Titles\Contract;
  * joueurs : `bettors` n'est donc pas forcément le rang que montre le tableau
  * des paris, où les spectateurs prennent aussi leur place. `team` est le rang
  * de l'équipe du joueur, jamais re-rangé.
+ *
+ * Les quatre scores disent d'où vient chaque rang (#256) : les points de duel,
+ * les points de l'équipe, le net en jetons, les points de vote. `null` quand
+ * le joueur manque à ce classement — son rang est alors la place attribuée,
+ * le dernier rang plus un, et il n'a pas de score à montrer.
  */
 final readonly class RankedSum
 {
@@ -25,6 +30,10 @@ final readonly class RankedSum
         public int $team,
         public int $bettors,
         public int $creators,
+        public int $duelPoints,
+        public ?int $teamPoints,
+        public ?int $bettorNet,
+        public ?int $creatorPoints,
     ) {
     }
 }

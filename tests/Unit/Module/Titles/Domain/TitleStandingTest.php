@@ -30,6 +30,27 @@ final class TitleStandingTest extends TestCase
         self::assertEquals($row, TitleStanding::fromArray($row->toArray()));
     }
 
+    #[TestDox('Une ligne du champion absolu revient de la base avec ses quatre cases et son total')]
+    public function testAnAbsoluteChampionRowComesBackWithItsFourCellsAndItsTotal(): void
+    {
+        $row = new TitleStanding(
+            1,
+            'Alice',
+            'somme 7 · duels 2 · équipe 1 · paris 3 · créateurs 1',
+            'alice',
+            avatar: 'renard',
+            breakdown: [
+                ['trophy' => 'duels', 'rank' => 2, 'score' => '14 pts', 'absent' => false],
+                ['trophy' => 'team', 'rank' => 1, 'score' => '9 pts', 'absent' => false],
+                ['trophy' => 'bettors', 'rank' => 3, 'score' => '+120 jetons', 'absent' => false],
+                ['trophy' => 'creators', 'rank' => 1, 'score' => null, 'absent' => true],
+            ],
+            total: 7,
+        );
+
+        self::assertEquals($row, TitleStanding::fromArray($row->toArray()));
+    }
+
     #[TestDox('Une ligne figée avant les écrans de victoire se relit sans membres, ni bilan, ni jeu')]
     public function testARowFrozenBeforeTheVictoryScreensReadsWithoutMembersRecordOrGame(): void
     {
@@ -45,5 +66,7 @@ final class TitleStandingTest extends TestCase
         self::assertSame([], $row->members);
         self::assertNull($row->record);
         self::assertNull($row->game);
+        self::assertSame([], $row->breakdown);
+        self::assertNull($row->total);
     }
 }

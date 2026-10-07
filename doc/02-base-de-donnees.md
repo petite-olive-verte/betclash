@@ -467,7 +467,7 @@ UNIQUE (phase_id, voter_id, rank) et UNIQUE (phase_id, voter_id, game_id). Inter
 | position | smallint | ordre de révélation |
 | status | enum `pending · computed · revealed` | |
 | winner_participant_id, winner_team_id | uuid nullable | |
-| standings | jsonb | top N figé au calcul, pour la cérémonie |
+| standings | jsonb | top 5 figé au calcul, pour la cérémonie. Le Champion absolu garde tous les joueurs, chacun avec `breakdown` (place, score et `absent` par trophée) et `total` (#256) |
 | computed_at, revealed_at | | |
 
 ## 9. Module Admin
