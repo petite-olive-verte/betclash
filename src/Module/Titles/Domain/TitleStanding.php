@@ -22,7 +22,14 @@ namespace App\Module\Titles\Domain;
  * sont figés avec le reste, et vides pour les autres titres comme pour les
  * lignes calculées avant #227.
  *
+ * Le champion absolu a son tableau (#256) : `breakdown` porte une case par
+ * trophée — la place qui entre dans la somme, le score qui l'explique, et
+ * `absent` quand le joueur manque à ce classement et reçoit la place
+ * attribuée —, `total` la somme des places. Figés eux aussi : le tableau dit
+ * d'où vient le titre à l'instant où il a été décerné.
+ *
  * @phpstan-type StandingMember array{name: string, avatar: string, captain: bool}
+ * @phpstan-type StandingCell array{trophy: string, rank: int, score: string|null, absent: bool}
  * @phpstan-type StandingRow array{
  *     rank: int,
  *     name: string,
@@ -33,14 +40,18 @@ namespace App\Module\Titles\Domain;
  *     members?: list<StandingMember>,
  *     record?: string|null,
  *     game?: string|null,
+ *     breakdown?: list<StandingCell>,
+ *     total?: int|null,
  * }
  */
 final readonly class TitleStanding
 {
     /**
-     * @param list<StandingMember> $members les joueurs d'une équipe, capitaine en tête
-     * @param string|null          $record  ce qu'une équipe a gagné, en toutes lettres
-     * @param string|null          $game    le jeu qu'un créateur a apporté
+     * @param list<StandingMember> $members   les joueurs d'une équipe, capitaine en tête
+     * @param string|null          $record    ce qu'une équipe a gagné, en toutes lettres
+     * @param string|null          $game      le jeu qu'un créateur a apporté
+     * @param list<StandingCell>   $breakdown les quatre cases du champion absolu, dans l'ordre des trophées
+     * @param int|null             $total     la somme des places du champion absolu
      */
     public function __construct(
         public int $rank,
@@ -52,6 +63,8 @@ final readonly class TitleStanding
         public array $members = [],
         public ?string $record = null,
         public ?string $game = null,
+        public array $breakdown = [],
+        public ?int $total = null,
     ) {
     }
 
@@ -70,6 +83,8 @@ final readonly class TitleStanding
             'members' => $this->members,
             'record' => $this->record,
             'game' => $this->game,
+            'breakdown' => $this->breakdown,
+            'total' => $this->total,
         ];
     }
 
@@ -88,6 +103,8 @@ final readonly class TitleStanding
             $row['members'] ?? [],
             $row['record'] ?? null,
             $row['game'] ?? null,
+            $row['breakdown'] ?? [],
+            $row['total'] ?? null,
         );
     }
 }

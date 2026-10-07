@@ -147,7 +147,9 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Jeu élu** | `TalliedGame`, `BestGameElected` | Le meilleur jeu d'un scrutin. Une urne vide n'élit personne. Le mur le montre à la clôture ; son parrain ne touche rien (`rewards.best_game` à 0, ADR-035). |
 | **Classement des créateurs** | `CreatorRanking`, `CreatorRow`, `RankedCreator` | Points 3·2·1 cumulés par parrain sur les scrutins **dépouillés** (doc/03-flow-partie.md §8). N'y figure que qui a reçu une voix. |
 | **Titre** | `Title` | Distinction calculée automatiquement : Champion des duels, Équipe championne, Meilleur parieur, Meilleur créateur, Champion absolu. |
-| **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. |
+| **Champion absolu** | `rule.method = rank_sum` | Le meilleur cumul des rangs dans les quatre autres classements. Il se révèle en tableau (#256) : une ligne par trophée, une colonne par joueur, la place et le score dans chaque case, le total en pied. |
+| **Trophée** (tableau du Champion absolu) | `StandingCell::trophy` : `duels`, `team`, `bettors`, `creators` | L'un des quatre classements qui font le total, quand il est une ligne du tableau du Champion absolu : Duels, Équipes, Parieurs, Créateurs. Le mot ne désigne que cette ligne ; ailleurs on dit « classement ». |
+| **Place attribuée** | `TitleStanding::$breakdown`, `absent` | La place d'un joueur qui manque à un classement, sans équipe, sans pari ou sans voix : le dernier rang attribué, plus un. Le tableau du Champion absolu la montre avec « absent » au lieu d'un score. |
 | **Classement total** | `RankSumReaderInterface`, `RankedSum` | Le classement du Champion absolu, lu à tout moment : la somme des rangs aux duels, à l'équipe, aux paris et aux créateurs, comptés parmi les seuls joueurs. La cérémonie le fige, et la section Classements du desk le lit vivant (ADR-032). |
 | **Cérémonie / Remise des prix** | phase `ceremony` | Révélation des titres un par un sur l'écran maître. |
 | **Évènement de domaine** | `DomainEvent` | Fait immuable émis par un module et écouté par d'autres (`DuelSettled`). Seul canal entre modules. |

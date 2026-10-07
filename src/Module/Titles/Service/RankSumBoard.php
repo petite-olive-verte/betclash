@@ -48,12 +48,19 @@ final readonly class RankSumBoard implements RankSumReaderInterface
         }
 
         $teamRanks = [];
+        $teamPoints = [];
 
         foreach ($this->teams->ranking($event) as $team) {
             foreach ($this->teams->membersOf($event, $team->teamId) as $member) {
                 $teamRanks[$member->participantId] = $team->rank;
+                $teamPoints[$member->participantId] = $team->points;
             }
         }
+
+        $bettors = $this->bettors->bettors($event);
+        $creators = $this->creators->creators($event);
+        $bettorNet = \array_column($bettors, 'net', 'participantId');
+        $creatorPoints = \array_column($creators, 'points', 'participantId');
 
         return \array_map(
             static fn (RankSumRow $row): RankedSum => new RankedSum(
@@ -66,13 +73,17 @@ final readonly class RankSumBoard implements RankSumReaderInterface
                 $row->ranks[1],
                 $row->ranks[2],
                 $row->ranks[3],
+                $players[$row->participantId]->points,
+                $teamPoints[$row->participantId] ?? null,
+                $bettorNet[$row->participantId] ?? null,
+                $creatorPoints[$row->participantId] ?? null,
             ),
             RankSum::of(
                 $population,
                 $this->ranksOf($individual),
                 $teamRanks,
-                $this->ranksOf($this->bettors->bettors($event)),
-                $this->ranksOf($this->creators->creators($event)),
+                $this->ranksOf($bettors),
+                $this->ranksOf($creators),
             ),
         );
     }

@@ -37,4 +37,29 @@ final readonly class DecoratedTitle
     {
         return $this->standings[0] ?? null;
     }
+
+    /**
+     * Le classement des duels a-t-il rangé deux totaux égaux (#256) ? C'est
+     * le départage du champion absolu (doc/03-flow-partie.md §8) : deux
+     * lignes au même total et à des rangs différents. Au même total et au même
+     * rang, les duels n'ont rien tranché, et le tableau ne doit pas le dire.
+     */
+    public function isTiebrokenByDuels(): bool
+    {
+        $ranksByTotal = [];
+
+        foreach ($this->standings as $standing) {
+            if (null !== $standing->total) {
+                $ranksByTotal[$standing->total][$standing->rank] = true;
+            }
+        }
+
+        foreach ($ranksByTotal as $ranks) {
+            if (\count($ranks) > 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

@@ -189,7 +189,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
    - `best_bettor` : **net des paris** (voir [02-base-de-donnees.md](02-base-de-donnees.md) §10) — pas la cagnotte totale.
    - `best_creator` : points 3·2·1 du scrutin du dimanche soir (cumulés sur tous les scrutins dépouillés, pour les parties d'avant qui en avaient deux).
    - `absolute_champion` : `rank_sum` — somme des rangs dans les quatre classements précédents, plus petite somme gagne ; départage par le meilleur rang individuel. Un participant absent d'un classement (pas d'équipe, aucun pari) prend le rang `dernier + 1`.
-3. Fige `standings` (top 5) et passe `computed`.
+3. Fige `standings` (top 5, sauf le Champion absolu, figé pour tous les joueurs avec la place et le score de chaque trophée, #256) et passe `computed`.
 
 La cérémonie est pilotée depuis le tableau de bord : « révéler le titre suivant » → `TitleRevealed` → l'écran maître joue la révélation (3e, 2e, 1er), les téléphones reçoivent le résultat après l'écran (délai de 3 s côté client pour que la salle regarde l'écran).
 
