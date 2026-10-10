@@ -85,6 +85,14 @@ class Participant
     #[ORM\JoinColumn(name: 'user_id', nullable: true, onDelete: 'SET NULL')]
     private ?User $account = null;
 
+    /**
+     * Quand ce spectateur a demandé à jouer (#264), tant que le greffier n'a
+     * pas répondu. Le retardataire d'une partie lancée entre dans le public :
+     * c'est le desk qui le fait entrer dans l'appariement.
+     */
+    #[ORM\Column(name: 'play_requested_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $playRequestedAt = null;
+
     public function __construct(
         Event $event,
         Nickname $nickname,
@@ -150,6 +158,55 @@ class Participant
     public function setRole(ParticipantRole $role): void
     {
         $this->role = $role;
+    }
+
+    /**
+     * Un spectateur demande à jouer (#264). Sans effet pour qui joue déjà, a
+     * déjà demandé, ou a quitté la partie : le bouton ne s'offre pas à eux,
+     * et un double appui ne repousse pas sa place dans la file.
+     */
+    public function askToPlay(): void
+    {
+        if ($this->canBeAdmitted() && null === $this->playRequestedAt) {
+            $this->playRequestedAt = new \DateTimeImmutable();
+        }
+    }
+
+    public function wantsToPlay(): bool
+    {
+        return null !== $this->playRequestedAt;
+    }
+
+    public function getPlayRequestedAt(): ?\DateTimeImmutable
+    {
+        return $this->playRequestedAt;
+    }
+
+    /**
+     * Le greffier peut-il faire jouer ce participant ? Un spectateur encore
+     * dans la partie, qu'il l'ait demandé ou non : un joueur joue déjà, et un
+     * forfait ne revient pas par ce chemin.
+     */
+    public function canBeAdmitted(): bool
+    {
+        return ParticipantRole::Spectator === $this->role && ParticipantStatus::Active === $this->status;
+    }
+
+    /**
+     * Le greffier valide : le spectateur devient joueur, et entre dans
+     * l'appariement du prochain tour généré. Un tour déjà publié ne change
+     * pas — c'est `GenerateRound` qui lit les joueurs, pas la publication.
+     */
+    public function admitToPlay(): void
+    {
+        $this->role = ParticipantRole::Player;
+        $this->playRequestedAt = null;
+    }
+
+    /** Le greffier ne valide pas : il reste dans le public. */
+    public function declineToPlay(): void
+    {
+        $this->playRequestedAt = null;
     }
 
     public function getStatus(): ParticipantStatus
@@ -245,5 +302,6 @@ class Participant
     public function withdraw(): void
     {
         $this->status = ParticipantStatus::Withdrawn;
+        $this->playRequestedAt = null;
     }
 }

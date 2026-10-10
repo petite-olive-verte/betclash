@@ -742,6 +742,21 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** Les tests du menu nomment les sections de chaque moment. Une partie dont le programme n'a pas de phase des équipes reste au samedi jusqu'au bout ; la cérémonie s'ajoute à la feuille à partir du vote.
 
+## ADR-055 — Le retardataire demande à jouer, et le greffier valide son entrée
+
+**Contexte.** Le 10 octobre 2026, Oli demande que des joueurs puissent rejoindre une partie en cours (#264). `JoinController` forçait le rôle « Public » dès le lancement, sans le dire : le retardataire choisissait « Je joue » et regardait. Personne au desk ne pouvait le faire jouer, alors que doc/05 §4 et doc/08 §6 prévoyaient la promotion.
+
+**Décision.**
+
+1. **La règle vit dans `JoinEvent`, plus dans le contrôleur.** Partie lancée, « Je joue » crée un spectateur qui porte une demande (`play_requested_at`). « Je regarde » reste un choix. Avant le lancement, rien ne change.
+2. **Le greffier valide, au desk.** La barre de chaque section passe la demande devant le guide (« Zoé veut jouer ») et mène à la Direction, qui liste les demandes avec « Faire jouer » et « Refuser ». Les deux passent par l'écran qui dit ce qu'il engage (ADR-034), comme le forfait. Les deux rôles donnant le desk entier (ADR-042), commissaire et greffier peuvent répondre.
+3. **Faire jouer ne change que le rôle.** Le nouveau joueur entre au cercle du prochain tour généré ; un tour publié ne bouge pas. Il part de zéro point et garde ses jetons. Le commissaire peut aussi faire jouer un spectateur qui n'a rien demandé.
+4. **Le téléphone apprend la réponse par son canal privé** (`PlayRequestAnswered` → `PlayRequestPublisher`). Le fragment ne porte aucun formulaire : il se rend dans la requête du desk.
+5. **Un aperçu composé avant la validation ne se publie pas.** `PublishRound` refusait déjà un aperçu dont un joueur est parti ; il refuse aussi celui qui oublie un joueur arrivé depuis (« Zoé a rejoint la partie depuis l'aperçu. Régénère le tour. »). Sans ce refus, le retardataire sauterait le tour sans que le desk le voie.
+6. **Un aperçu refusé quitte la session.** Il ne se publiera plus, et le garder ne laissait au desk que « Reprendre l'aperçu », refusé à nouveau : le greffier était coincé. Le piège existait déjà pour un forfait ; la traversée de #264 l'a trouvé. La liste des tours repropose « Générer ».
+
+**Conséquences.** Une colonne nullable, une migration, aucun topic nouveau. Le dimanche, si les équipes sont formées, le nouveau joueur n'en a pas : l'écran de validation le dit, et « Les équipes » le place, ou le draft s'il est encore ouvert. Une relance garde la demande en attente. Le joueur admis n'apparaît au classement qu'au verdict suivant, qui le recalcule. Le réglage `allow_late_join` de doc/02 reste sans code, comme avant.
+
 ---
 
 ## À trancher (décisions ouvertes)

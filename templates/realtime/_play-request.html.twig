@@ -1,0 +1,17 @@
+{# La réponse du greffier, sur le canal privé du demandeur (#264). Aucun
+   formulaire : ce fragment se rend dans la requête du desk. #}
+<turbo-stream action="replace" target="play-request">
+    <template>
+        <div id="play-request">
+            <section class="card play-request{{ admitted ? ' play-request--admitted' }}">
+                {% if admitted %}
+                    <h2 class="card__eyebrow">{{ icon('check', 14) }} Tu joues</h2>
+                    <p class="card__text">Le greffier a validé ton entrée. Ton premier duel arrive au prochain tour.</p>
+                {% else %}
+                    <h2 class="card__eyebrow">{{ icon('watch', 14) }} Tu restes dans le public</h2>
+                    <p class="card__text">Le greffier n'a pas validé ta demande. Tu peux toujours parier, et lui en parler.</p>
+                {% endif %}
+            </section>
+        </div>
+    </template>
+</turbo-stream>

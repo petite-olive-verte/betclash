@@ -129,6 +129,12 @@ final class DeskRoundController extends DeskController
             try {
                 ($this->publishRound)($event, $preview);
             } catch (InvalidRound $refusal) {
+                // Un aperçu refusé ne se publiera plus : un joueur est parti ou
+                // arrivé depuis (#264), le jeu est pris, le tour existe déjà.
+                // Le garder ne laisserait que « Reprendre l'aperçu », refusé à
+                // nouveau ; on le jette, et la liste repropose « Générer ».
+                $request->getSession()->remove($this->slot($event));
+
                 return $this->page($request, $event, $refusal->getMessage());
             }
 

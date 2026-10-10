@@ -516,6 +516,8 @@ a.seg__choice--on:hover{color:#181205}
   text-decoration:none;
 }
 .desk-next:hover{color:var(--text); border-color:var(--gold)}
+/* Un retardataire qui attend le greffier (#264) passe devant le guide. */
+.desk-next--request{border-color:var(--gold)}
 .desk-next__lead{display:inline-flex; align-items:center; gap:var(--sp-1); flex:none; font-weight:800; color:var(--gold); text-transform:uppercase; letter-spacing:var(--tracking-wide); font-size:var(--text-micro)}
 .desk-next__label{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700}
 .screen:has(> .desk-bar .desk-next){padding-bottom:calc(108px + var(--sp-6) + env(safe-area-inset-bottom, 0px))}

@@ -98,6 +98,36 @@ final class ParticipantRepository extends ServiceEntityRepository
     }
 
     /**
+     * Les spectateurs qui attendent que le greffier les fasse jouer (#264),
+     * le premier arrivé d'abord. Aucune, dans une partie qui n'accueille plus :
+     * le desk ne propose pas ce que le geste refuserait.
+     *
+     * @return list<Participant>
+     */
+    public function playRequests(Event $event): array
+    {
+        if (!$event->welcomesPlayers()) {
+            return [];
+        }
+
+        /** @var list<Participant> $requests */
+        $requests = $this->createQueryBuilder('p')
+            ->andWhere('p.event = :event')
+            ->andWhere('p.status = :active')
+            ->andWhere('p.role = :spectator')
+            ->andWhere('p.playRequestedAt IS NOT NULL')
+            ->setParameter('event', $event)
+            ->setParameter('active', ParticipantStatus::Active)
+            ->setParameter('spectator', ParticipantRole::Spectator)
+            ->orderBy('p.playRequestedAt', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $requests;
+    }
+
+    /**
      * Tout le monde, forfaits compris, dans l'ordre d'arrivée : c'est la liste
      * du desk (MVP-19).
      *

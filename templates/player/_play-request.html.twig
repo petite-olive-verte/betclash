@@ -1,0 +1,18 @@
+{# La demande pour jouer (#264) : le retardataire attend le greffier, ou le
+   spectateur peut demander à entrer dans l'appariement. L'emplacement est
+   posé même vide : la réponse du greffier le remplace par le canal privé
+   (`realtime/_play-request.html.twig`). #}
+<div id="play-request">
+    {% if wantsToPlay %}
+        <section class="card play-request">
+            <h2 class="card__eyebrow">{{ icon('pending', 14) }} Demande envoyée</h2>
+            <p class="card__text">Le greffier doit valider ton entrée. Dès que c'est fait, tu joues les prochains duels.</p>
+            <p class="card__text">En attendant, tu paries comme le public.</p>
+        </section>
+    {% elseif mayAskToPlay %}
+        <form class="play-request play-request--ask" method="post" action="{{ path('player_play_request', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('play-request') }}">
+            <button class="button button--quiet" type="submit">{{ icon('duel', 16) }} Je veux jouer</button>
+        </form>
+    {% endif %}
+</div>
