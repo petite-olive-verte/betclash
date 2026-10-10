@@ -165,6 +165,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | joined_at | timestamptz | |
 | last_seen_at | timestamptz | présence dans le lobby |
 | recovery_nonce | varchar(32) nullable | jeton du lien de reprise en cours, effacé dès qu'il a servi (ADR-014) |
+| play_requested_at | timestamptz nullable | **demande pour jouer** d'un spectateur, tant que le greffier n'a pas répondu (#264, ADR-055) ; vide quand il le fait jouer ou refuse, et au forfait |
 
 ### `core_session` — session anonyme (le « façon Kahoot »)
 

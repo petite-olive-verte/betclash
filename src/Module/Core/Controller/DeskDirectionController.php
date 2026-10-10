@@ -8,6 +8,7 @@ use App\Module\Betting\Contract\MarketLocatorInterface;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidJoinCode;
 use App\Module\Core\Domain\Exception\InvalidPhase;
+use App\Module\Core\Domain\Exception\InvalidPlayRequest;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Entity\Event;
@@ -16,11 +17,13 @@ use App\Module\Core\Entity\Phase;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Core\Service\PlayRequest;
 use App\Module\Core\Service\RecoveryLink;
 use App\Module\Core\Service\RestartEvent;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Contract\PendingDuelsReaderInterface;
 use App\Module\Teams\Contract\PendingTeamMatchesReaderInterface;
+use App\Module\Teams\Contract\TeamReaderInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,10 +32,11 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * L'onglet « Direction » du desk (MVP-19, artboard « Desk · Direction ») : où
- * en est le programme, et les trois gestes qui touchent aux personnes.
+ * en est le programme, et les gestes qui touchent aux personnes.
  *
  * Lancer la partie et passer de phase en phase ; déclarer un forfait ; donner
- * un nouveau lien à qui a perdu sa session. L'écran dit **avant** ce que le
+ * un nouveau lien à qui a perdu sa session ; faire jouer un retardataire, ou
+ * refuser sa demande (#264). L'écran dit **avant** ce que le
  * passage de phase fera tomber — les duels qu'on ne jouera plus — parce que
  * c'est irréversible et que le commissaire confirme en connaissance de cause
  * (doc/03-flow-partie.md §2).
@@ -73,6 +77,11 @@ final class DeskDirectionController extends AbstractController
 
     private const string LINK = 'link';
 
+    /** Faire jouer un spectateur, ou refuser sa demande (#264). */
+    private const string ADMIT = 'admit';
+
+    private const string DECLINE = 'decline';
+
     /** Celui-là n'a pas de valeur fixe : son marqueur est la partie affichée. */
     private const string RESTART = 'restart';
 
@@ -92,6 +101,8 @@ final class DeskDirectionController extends AbstractController
         private readonly WithdrawParticipant $withdraw,
         private readonly RecoveryLink $links,
         private readonly RestartEvent $restart,
+        private readonly PlayRequest $playRequest,
+        private readonly TeamReaderInterface $teams,
     ) {
     }
 
@@ -111,7 +122,7 @@ final class DeskDirectionController extends AbstractController
      * Il se recalcule à chaque rendu, donc il ne périme pas : un rechargement
      * relit la base, et le geste la relit encore de son côté.
      */
-    #[Route('/e/{code}/desk/direction/engage/{gesture}', name: 'desk_direction_engage', requirements: ['code' => self::CODE, 'gesture' => 'start|next|restart|forfeit|link'], methods: ['GET'])]
+    #[Route('/e/{code}/desk/direction/engage/{gesture}', name: 'desk_direction_engage', requirements: ['code' => self::CODE, 'gesture' => 'start|next|restart|forfeit|link|admit|decline'], methods: ['GET'])]
     public function engage(string $code, string $gesture, Request $request): Response
     {
         return $this->onDesk($this->events, $code, function (Event $event) use ($gesture, $request): Response {
@@ -124,10 +135,18 @@ final class DeskDirectionController extends AbstractController
 
             $participant = null;
 
-            if (\in_array($gesture, [self::FORFEIT, self::LINK], true)) {
+            if (\in_array($gesture, [self::FORFEIT, self::LINK, self::ADMIT, self::DECLINE], true)) {
                 $participant = $this->participantOf($event, $request->query->getString('participant'));
 
                 if (!$participant instanceof Participant) {
+                    return $this->back($event);
+                }
+
+                // Même règle que le lancement : un lien vieilli — un joueur déjà
+                // validé, une demande déjà refusée — rend la Direction plutôt
+                // qu'un écran qui proposerait ce que le geste refusera.
+                if ((self::ADMIT === $gesture && !$participant->canBeAdmitted())
+                    || (self::DECLINE === $gesture && !$participant->wantsToPlay())) {
                     return $this->back($event);
                 }
             }
@@ -276,6 +295,56 @@ final class DeskDirectionController extends AbstractController
     }
 
     /**
+     * « Faire jouer » : le spectateur entre dans l'appariement du prochain
+     * tour (#264). Le greffier le fait, qu'il y ait eu demande ou non.
+     */
+    #[Route('/e/{code}/desk/direction/admit', name: 'desk_direction_admit', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function admit(string $code, Request $request): Response
+    {
+        return $this->answer($code, $request, self::ADMIT);
+    }
+
+    /** « Refuser » : la demande tombe, le spectateur reste dans le public (#264). */
+    #[Route('/e/{code}/desk/direction/decline', name: 'desk_direction_decline', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function decline(string $code, Request $request): Response
+    {
+        return $this->answer($code, $request, self::DECLINE);
+    }
+
+    private function answer(string $code, Request $request, string $gesture): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($request, $gesture): Response {
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, 'Le formulaire a expiré. Recommence.');
+            }
+
+            $participant = $this->participantOf($event, $request->getPayload()->getString('participant'));
+
+            if (!$participant instanceof Participant) {
+                return $this->page($event, 'Ce joueur n\'est pas dans cette partie.');
+            }
+
+            if ('' === $request->getPayload()->getString('engage')) {
+                return $this->toEngagement($event, $gesture, $participant);
+            }
+
+            try {
+                if (self::ADMIT === $gesture) {
+                    $this->playRequest->admit($participant);
+                } else {
+                    $this->playRequest->decline($participant);
+                }
+            } catch (InvalidPlayRequest $refusal) {
+                // Deux desks ont répondu à la même demande, ou l'écran a
+                // vieilli : le message dit l'état réel.
+                return $this->page($event, $refusal->getMessage());
+            }
+
+            return $this->back($event);
+        });
+    }
+
+    /**
      * L'écran de validation d'un geste, recalculé à chaque rendu.
      *
      * Ce qu'il annonce peut donc vieillir de quelques secondes — c'est déjà la
@@ -326,6 +395,23 @@ final class DeskDirectionController extends AbstractController
                 'desk_direction_link',
                 ['engage' => self::LINK, 'participant' => $participant?->getId()->toRfc4122() ?? ''],
             ],
+            self::ADMIT => [
+                'Faire jouer '.$nickname,
+                $this->admissionEngagement($event, $nickname),
+                'Confirmer son entrée',
+                'desk_direction_admit',
+                ['engage' => self::ADMIT, 'participant' => $participant?->getId()->toRfc4122() ?? ''],
+            ],
+            self::DECLINE => [
+                'Refuser la demande de '.$nickname,
+                [
+                    $nickname.' reste dans le public : ses mises et ses votes continuent.',
+                    'Son téléphone lui dit que la demande n\'est pas validée.',
+                ],
+                'Confirmer le refus',
+                'desk_direction_decline',
+                ['engage' => self::DECLINE, 'participant' => $participant?->getId()->toRfc4122() ?? ''],
+            ],
             self::RESTART => [
                 'Relancer la partie',
                 [
@@ -339,7 +425,7 @@ final class DeskDirectionController extends AbstractController
                 'desk_direction_restart',
                 ['engage' => $event->getId()->toRfc4122()],
             ],
-            // La route n'accepte que les cinq gestes ci-dessus : arriver ici
+            // La route n'accepte que les sept gestes ci-dessus : arriver ici
             // est une faute de programmation, pas une situation de salle.
             default => throw new \LogicException(\sprintf('Geste inconnu : « %s ».', $gesture)),
         };
@@ -358,6 +444,27 @@ final class DeskDirectionController extends AbstractController
             'danger' => \in_array($gesture, [self::FORFEIT, self::RESTART], true),
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    /**
+     * Ce que l'entrée d'un retardataire engage (#264). Le dimanche, des
+     * équipes déjà formées ne le prennent pas d'elles-mêmes : l'écran le dit,
+     * et le chemin de sortie est l'onglet qui les compose.
+     *
+     * @return list<string>
+     */
+    private function admissionEngagement(Event $event, string $nickname): array
+    {
+        $engages = [
+            $nickname.' entre dans l\'appariement : ses duels commencent au prochain tour généré. Un tour déjà publié ne change pas.',
+            $nickname.' part de zéro point au classement, et garde ses jetons. Comme tout joueur, plus de mise sur ses propres duels.',
+        ];
+
+        if ([] !== $this->teams->teams($event)) {
+            $engages[] = 'Les équipes sont déjà formées : donne une équipe à '.$nickname.' depuis Les équipes.';
+        }
+
+        return $engages;
     }
 
     /**
@@ -452,6 +559,10 @@ final class DeskDirectionController extends AbstractController
             'losses' => $losses,
             'refunded' => $refunded,
             'participants' => $this->participants->roster($event),
+            'requests' => $this->participants->playRequests($event),
+            // Faire jouer un spectateur n'a de sens que tant que la partie
+            // accueille : ni avant qu'elle ouvre, ni après sa fin (#264).
+            'admitting' => $event->welcomesPlayers(),
             'lineage' => $event->lineage(),
             'recovery' => $recovery,
             'recoveryUrl' => $url,

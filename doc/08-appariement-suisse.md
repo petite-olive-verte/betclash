@@ -113,7 +113,7 @@ Le duel joker n'est pas à part : c'est un duel de la liste, à deux camps, avec
 - **Le duel joker.** Un duel à deux camps, avec sa position, le jeu du tour et sa marque `joker_side`, qui suit le cycle de tout duel. Les manches s'y saisissent, il a un vainqueur, un marché avec l'amorce de la maison, et le **mur le projette** comme un autre. Celui qui tient le joker n'en tire ni point, ni jeton, ni victoire, ni manche, et le joueur seul n'entre pas à son Buchholz ; le joueur d'en face en tire tout, Buchholz compris. Le tour ne se clôt qu'une fois ce duel réglé ou annulé — il ne compte plus comme joué d'avance.
 - **Départage du classement** : points → Buchholz (somme des points des adversaires rencontrés) → différence de manches → confrontation directe. Inchangé : le classement individuel n'est pas le sujet de #133.
 - **Forfaits** : un participant `withdrawn` n'est plus apparié, et ses duels en suspens sont `cancelled` (remboursement) — celui qu'il tenait en joker compris. On ne refabrique aucun joker : l'adversaire se retrouve simplement sans duel ce tour-ci, et le tour suivant se recompose sans lui.
-- **Retardataires** promus joueurs : ils entrent au cercle du tour suivant, qui change alors de taille.
+- **Retardataires** promus joueurs par le greffier (#264, ADR-055) : ils entrent au cercle du prochain tour **généré**, qui change alors de taille. Un aperçu composé avant la validation ne les contient pas : sa publication est refusée, et le desk propose de régénérer.
 
 ## 7. Tests
 

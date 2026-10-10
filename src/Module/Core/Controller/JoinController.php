@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Module\Core\Controller;
 
 use App\Module\Core\Domain\Avatar;
-use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\AvatarAlreadyTaken;
 use App\Module\Core\Domain\Exception\InvalidNickname;
 use App\Module\Core\Domain\Exception\NicknameAlreadyTaken;
@@ -93,13 +92,9 @@ final class JoinController extends AbstractController
         $payload = $request->getPayload();
         $rawNickname = $payload->getString('nickname');
         $avatar = $payload->getString('avatar');
+        // Partie lancée, « Je joue » entre dans le public avec une demande que
+        // le greffier valide : c'est `JoinEvent` qui en décide (#264).
         $role = ParticipantRole::tryFrom($payload->getString('role')) ?? ParticipantRole::Player;
-
-        // Une partie déjà lancée n'apparie plus personne : le retardataire
-        // entre comme spectateur (doc/05-flow-invitation.md §4).
-        if (EventStatus::Running === $event->getStatus()) {
-            $role = ParticipantRole::Spectator;
-        }
 
         if (!$this->isCsrfTokenValid('join', $payload->getString('_csrf_token'))) {
             return $this->form($event, $rawNickname, $avatar, $role, 'Le formulaire a expiré. Recommence.');

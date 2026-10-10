@@ -51,8 +51,20 @@
    dans le desk, on sait ce qui vient. Elle mène à la section qui fait le geste,
    et le guide entier vit en tête de Direction. #}
 {% set next = desk_guide(event).next %}
+{# Un retardataire qui veut jouer passe devant le guide (#264) : il attend
+   quelqu'un, le guide non. La ligne mène à la Direction, où l'on répond. #}
+{% set requests = play_requests(event) %}
 <nav class="desk-bar" aria-label="Les sections de l'espace commissaire">
-    {% if next %}
+    {% if requests is not empty %}
+        <a class="desk-next desk-next--request" href="{{ path('desk_direction', {code: event.joinCode}) }}#demandes">
+            <span class="desk-next__lead">{{ icon('join', 16) }} Demande</span>
+            <span class="desk-next__label">
+                {{- requests|first.nickname }} veut jouer
+                {%- if requests|length > 1 %} · +{{ requests|length - 1 }}{% endif -%}
+            </span>
+            {{ icon('more', 16) }}
+        </a>
+    {% elseif next %}
         <a class="desk-next" href="{{ next.route ? path(next.route, {code: event.joinCode}) : path('desk_direction', {code: event.joinCode}) ~ '#guide' }}">
             <span class="desk-next__lead">{{ icon('guide', 16) }} À faire</span>
             <span class="desk-next__label">{{ next.label }}</span>

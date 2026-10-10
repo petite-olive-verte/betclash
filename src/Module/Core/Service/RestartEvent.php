@@ -140,6 +140,13 @@ final readonly class RestartEvent
             $participant->getAvatar(),
             $participant->getRole(),
         );
+
+        // Une demande pour jouer encore sans réponse repart avec lui : le
+        // greffier la trouvera dans la partie neuve (#264).
+        if ($participant->wantsToPlay()) {
+            $counterpart->askToPlay();
+        }
+
         $entityManager->persist($counterpart);
 
         foreach ($this->sessions->activeOf($participant) as $session) {

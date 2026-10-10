@@ -52,7 +52,7 @@ Détails :
 
 - **Écran maître** : grille des avatars + pseudos, compteur « 23 participants », le code en très grand, le QR. Chaque arrivée : entrée animée + son discret (configurable). Un participant inactif depuis > 2 min (`last_seen_at`) est grisé.
 - **Écran joueur** : « Tu es dans la partie », son avatar, sa cagnotte, la liste des autres, le programme, le compte à rebours jusqu'au lancement. Un bouton « changer de pseudo/avatar » tant que `open`.
-- **Verrouillage** : l'organisateur peut verrouiller le lobby (`settings.lobby_locked`) — les nouveaux codes sont refusés, les sessions existantes continuent. Après `running`, `allow_late_join` (défaut `true`) permet à un retardataire d'entrer comme **spectateur** uniquement (il n'est pas dans l'appariement) ; le commissaire peut le promouvoir joueur avant le tour suivant.
+- **Verrouillage** : l'organisateur peut verrouiller le lobby (`settings.lobby_locked`) — les nouveaux codes sont refusés, les sessions existantes continuent. Après `running`, un retardataire qui choisit « Je joue » entre dans le **public avec une demande pour jouer** (`play_requested_at`) : la page d'entrée le prévient avant l'appui. La barre du desk signale la demande, la Direction la liste ; le greffier la valide (« Faire jouer ») ou la refuse, chacun par son écran de validation. Validé, le spectateur devient joueur et entre au cercle du **prochain tour généré** ; un tour déjà publié ne change pas. Un spectateur peut aussi demander depuis son téléphone (« Je veux jouer »), et le commissaire faire jouer un spectateur qui n'a rien demandé (#264, ADR-055).
 
 Présence : le client envoie un `heartbeat` toutes les 60 s (`fetch` léger) qui met à jour `last_seen_at`. Pas de topic Mercure pour ça — c'est du bruit.
 

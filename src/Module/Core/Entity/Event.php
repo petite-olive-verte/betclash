@@ -238,6 +238,17 @@ class Event
     }
 
     /**
+     * La partie accueille-t-elle encore des joueurs (#264) ? Ouverte, ou
+     * lancée : avant, il n'y a pas de salle ; après, plus de tour à jouer.
+     * C'est la question que pose le spectateur qui demande à jouer, et le
+     * desk qui le fait jouer.
+     */
+    public function welcomesPlayers(): bool
+    {
+        return \in_array($this->status, [EventStatus::Open, EventStatus::Running], true);
+    }
+
+    /**
      * La partie est-elle terminée ? Oui dès que sa cérémonie s'est ouverte
      * (#170) : rien ne rend une partie `finished` aujourd'hui (voir
      * `stepAside()`), et il n'y a plus rien à piloter une fois les titres
