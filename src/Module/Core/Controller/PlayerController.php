@@ -130,6 +130,10 @@ final class PlayerController extends AbstractController
             'role' => $this->isGranted(EventVoter::STAFF, $event)
                 ? 'Staff'
                 : $me->getRole()->label(),
+            // Le spectateur qui attend le greffier, ou qui peut lui demander
+            // de jouer (#264).
+            'wantsToPlay' => $me->wantsToPlay(),
+            'mayAskToPlay' => $me->canBeAdmitted() && $event->welcomesPlayers(),
             // Le compte à rebours ne vaut qu'avant le lancement : ensuite,
             // c'est le programme qui dit où on en est.
             'launchIn' => $event->isRunning() ? null : Countdown::label($this->clock->now(), $event->getStartsAt()),

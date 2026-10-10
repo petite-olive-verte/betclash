@@ -76,6 +76,7 @@ final readonly class PublishRound
         $phase = $this->duelsPhase($event);
         $legsToWin = $event->getRules()->duels->legsToWin;
         $players = $this->playersById($event);
+        $this->refuseAnyoneLeftOut($players, $preview);
         $gameId = $preview->game->id;
 
         $round = $this->entityManager->wrapInTransaction(
@@ -196,6 +197,33 @@ final readonly class PublishRound
         }
 
         return $players;
+    }
+
+    /**
+     * L'inverse : un joueur entré depuis l'aperçu — un retardataire que le
+     * greffier vient de faire jouer (#264) — arrête la publication. Sans ce
+     * refus, il sauterait ce tour sans que personne au desk ne le voie, alors
+     * que l'écran de validation lui promettait le prochain.
+     *
+     * @param array<string, Participant> $players
+     */
+    private function refuseAnyoneLeftOut(array $players, RoundPreview $preview): void
+    {
+        $paired = [];
+
+        foreach ($preview->pairing->duels as $duel) {
+            $paired[$duel->a] = true;
+
+            if (null !== $duel->b) {
+                $paired[$duel->b] = true;
+            }
+        }
+
+        foreach ($players as $id => $player) {
+            if (!isset($paired[$id])) {
+                throw new InvalidRound(\sprintf('%s a rejoint la partie depuis l\'aperçu. Régénère le tour.', $player->getNickname()));
+            }
+        }
     }
 
     /**

@@ -166,6 +166,12 @@
 .card__title{font-size:var(--text-md); font-weight:700; margin:0}
 .card__text{font-size:var(--text-sm); color:var(--text-muted); line-height:var(--lh-normal); margin:0}
 
+/* La demande pour jouer (#264) : le retardataire attend le greffier. */
+.play-request{border-color:var(--gold-line)}
+.play-request--admitted{border-color:var(--success)}
+.play-request--ask{display:flex; flex-direction:column}
+.join-late{font-size:var(--text-sm); color:var(--text-muted); line-height:var(--lh-normal); margin:0}
+
 .identity{display:flex; align-items:center; gap:var(--sp-4)}
 .identity__avatar{
   width:56px;

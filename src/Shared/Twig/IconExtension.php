@@ -52,6 +52,7 @@ final class IconExtension extends AbstractExtension
         'phone' => 'smartphone',
         'watch' => 'eye',
         'guide' => 'list-checks',
+        'join' => 'user-plus',
         // Les pages de l'organisateur (#169).
         'mail' => 'mail',
         'logout' => 'log-out',

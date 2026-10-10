@@ -95,6 +95,33 @@
             </section>
         {% endif %}
 
+        {# Les retardataires qui veulent jouer (#264), le premier arrivé
+           d'abord. La barre de chaque section y mène. Deux gestes, chacun par
+           l'écran qui dit ce qu'il engage. #}
+        {% if requests is not empty %}
+            <section class="board-section play-requests" id="demandes">
+                <h2 class="card__eyebrow">{{ icon('join', 14) }} Demandent à jouer</h2>
+                {% for participant in requests %}
+                    <div class="row roster__row">
+                        <span class="roster__who">
+                            <span class="roster__avatar" aria-hidden="true">{{ avatar_glyph(participant.avatar) }}</span>
+                            <span class="roster__name">
+                                <span class="row__nickname">{{ participant.nickname }}</span>
+                                <span class="row__role">depuis {{ participant.playRequestedAt|format_datetime(pattern: 'HH:mm', locale: 'fr', timezone: event.timezone) }}</span>
+                            </span>
+                        </span>
+
+                        <span class="roster__actions">
+                            <a class="pill pill--on"
+                               href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'admit', participant: participant.id}) }}">Faire jouer<span class="visually-hidden"> {{ participant.nickname }}</span></a>
+                            <a class="pill"
+                               href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'decline', participant: participant.id}) }}">Refuser<span class="visually-hidden"> {{ participant.nickname }}</span></a>
+                        </span>
+                    </div>
+                {% endfor %}
+            </section>
+        {% endif %}
+
         {% if recovery and recoveryUrl %}
             <section class="board-section recovery">
                 <h2 class="card__eyebrow">Nouveau lien — {{ recovery.nickname }}</h2>
@@ -117,13 +144,21 @@
                         <span class="roster__avatar" aria-hidden="true">{{ avatar_glyph(participant.avatar) }}</span>
                         <span class="roster__name">
                             <span class="row__nickname">{{ participant.nickname }}</span>
-                            <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
+                            <span class="row__role">{{ participant.role.value == 'player' ? 'Joueur' : 'Public' }}{{ participant.wantsToPlay ? ' · demande à jouer' }}{{ participant.status.value == 'withdrawn' ? ' · forfait' : '' }}</span>
                         </span>
                     </span>
 
                     <span class="roster__actions">
                         <a class="pill"
                            href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'link', participant: participant.id}) }}">Nouveau lien<span class="visually-hidden"> pour {{ participant.nickname }}</span></a>
+
+                        {# Un spectateur encore là peut entrer dans
+                           l'appariement (#264) ; sa demande, s'il en a une, se
+                           traite plus haut. #}
+                        {% if admitting and participant.canBeAdmitted and not participant.wantsToPlay %}
+                            <a class="pill"
+                               href="{{ path('desk_direction_engage', {code: event.joinCode, gesture: 'admit', participant: participant.id}) }}">Faire jouer<span class="visually-hidden"> {{ participant.nickname }}</span></a>
+                        {% endif %}
 
                         {# Un spectateur n'est pas apparié, un forfait l'a déjà
                            quitté : le bouton ne se propose qu'à qui il change
