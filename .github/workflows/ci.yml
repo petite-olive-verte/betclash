@@ -4,14 +4,17 @@
 # Playwright) est coupé jusqu'après l'Olympiade, et le déploiement est le sujet
 # de MVP-25.
 #
-# Les cinq jobs sont indépendants et tournent en parallèle : aucun n'a besoin
-# du résultat d'un autre, et une PR d'agent doit être jugée vite.
+# Deux jobs au lieu de cinq, pour le quota de minutes GitHub Actions (dépôt
+# privé) : chaque job se facture à la minute entamée et refait checkout, PHP et
+# `composer install`. `static` regroupe ce qui ne touche pas la base, `database`
+# ce qui a besoin de Postgres. Une PR brouillon ne joue pas la CI.
 name: CI
 
 on:
   push:
     branches: [main, develop]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -24,9 +27,11 @@ env:
   PHP_VERSION: '8.3'
 
 jobs:
-  cs:
-    name: Style (php-cs-fixer)
+  static:
+    name: Style, analyse statique, tests unitaires
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -39,50 +44,30 @@ jobs:
       - uses: ramsey/composer-install@v3
         with:
           composer-options: --prefer-dist
-      - run: vendor/bin/php-cs-fixer fix --dry-run --diff
-
-  stan:
-    name: Analyse statique (phpstan)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-          extensions: pdo_pgsql
-          coverage: none
-      - uses: ramsey/composer-install@v3
-        with:
-          composer-options: --prefer-dist
+      - name: Style (php-cs-fixer)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
       - name: Cache PHPStan
         uses: actions/cache@v4
         with:
           path: .phpstan-cache
-          key: phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}
-          restore-keys: phpstan-
+          key: phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-${{ github.sha }}
+          restore-keys: phpstan-${{ hashFiles('composer.lock', 'phpstan.dist.neon') }}-
       # L'extension Symfony lit le conteneur compilé de l'env dev (doc/09 §5).
-      - run: php bin/console cache:warmup --env=dev
-      - run: vendor/bin/phpstan analyse --memory-limit=-1 --no-progress
-
-  unit:
-    name: Tests unitaires (domaine pur)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-          extensions: pdo_pgsql
-          coverage: none
-      - uses: ramsey/composer-install@v3
-        with:
-          composer-options: --prefer-dist
+      - name: Analyse statique (phpstan)
+        if: ${{ !cancelled() }}
+        run: |
+          php bin/console cache:warmup --env=dev
+          vendor/bin/phpstan analyse --memory-limit=-1 --no-progress
       # Pas de service Postgres : la suite `unit` ne touche ni au noyau ni à la base.
-      - run: vendor/bin/phpunit --testsuite unit
+      - name: Tests unitaires (domaine pur)
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpunit --testsuite unit
 
-  functional:
-    name: Tests fonctionnels (Postgres)
+  database:
+    name: Tests fonctionnels et migrations (Postgres)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -91,7 +76,8 @@ jobs:
           POSTGRES_PASSWORD: betclash
           # `.env.test` vise la base `betclash`, et `doctrine.yaml` lui ajoute le
           # suffixe `_test` en environnement de test : la base réellement
-          # ouverte est donc `betclash_test`. C'est elle que le service expose.
+          # ouverte est donc `betclash_test`. C'est elle que le service crée ;
+          # la base `betclash` des migrations est créée à côté, plus bas.
           POSTGRES_DB: betclash_test
         ports: ['5432:5432']
         options: >-
@@ -111,41 +97,19 @@ jobs:
           composer-options: --prefer-dist
       # Les cas de test posent eux-mêmes le schéma (SchemaTool) : la CI n'a que
       # la base vide à fournir.
-      - run: vendor/bin/phpunit --testsuite functional
-
-  migrations:
-    name: Migrations (le schéma que la prod aura)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: betclash
-          POSTGRES_PASSWORD: betclash
-          # Base vide, et sans suffixe : hors de l'environnement de test,
-          # `doctrine.yaml` n'en ajoute pas. C'est celle que `.env` vise.
-          POSTGRES_DB: betclash
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd="pg_isready -U betclash -d betclash"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ env.PHP_VERSION }}
-          extensions: pdo_pgsql
-          coverage: none
-      - uses: ramsey/composer-install@v3
-        with:
-          composer-options: --prefer-dist
+      - name: Tests fonctionnels
+        run: vendor/bin/phpunit --testsuite functional
       # Rien d'autre n'exerce jamais les migrations : la suite fonctionnelle
       # pose son schéma au `SchemaTool`, et la production, elle, est bâtie par
-      # ces fichiers-là. Sans ce job, le schéma déployé peut diverger de celui
-      # que le code attend sans que rien ne rougisse — c'est arrivé à MVP-24
-      # (#28). Ce n'est pas le job de bout en bout que doc/09 §1.1 écarte, c'est
-      # un job de base de données.
-      - run: php bin/console doctrine:migrations:migrate --no-interaction
-      - run: php bin/console doctrine:schema:validate
+      # ces fichiers-là. Sans ce contrôle, le schéma déployé peut diverger de
+      # celui que le code attend sans que rien ne rougisse — c'est arrivé à
+      # MVP-24 (#28). Sur une base `betclash` vide, distincte de celle des tests :
+      # hors de l'environnement de test, `doctrine.yaml` n'ajoute pas de suffixe.
+      - name: Migrations (le schéma que la prod aura)
+        if: ${{ !cancelled() }}
+        env:
+          PGPASSWORD: betclash
+        run: |
+          psql -h 127.0.0.1 -U betclash -d betclash_test -v ON_ERROR_STOP=1 -c 'CREATE DATABASE betclash'
+          php bin/console doctrine:migrations:migrate --no-interaction
+          php bin/console doctrine:schema:validate
