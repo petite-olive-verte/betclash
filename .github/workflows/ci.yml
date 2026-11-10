@@ -67,7 +67,8 @@ jobs:
     name: Tests fonctionnels et migrations (Postgres)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # La suite fonctionnelle prend ~13 min à elle seule (run du 10/10/2026).
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16-alpine
