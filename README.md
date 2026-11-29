@@ -1,51 +1,50 @@
 # BetClash
 
-**BetClash transforme n'importe quelle rencontre entre amis en un vrai tournoi : des duels,
-des équipes, des cotes en direct — et une monnaie qui ne s'achète pas, elle se gagne sur le
-terrain.**
+**BetClash turns any get-together between friends into a real tournament: duels, teams,
+live odds, and a currency you can't buy. You earn it on the field.**
 
-Plateforme web multi-évènements (Symfony 7 · Symfony UX · Mercure · PostgreSQL). Premier cas
-d'usage : l'[Olympiade de l'adresse](https://petite-olive-verte.github.io/betclash-event-olympiade-de-ladresse/),
-édition 2, 10 & 11 octobre 2026.
+Multi-event web platform (Symfony 7 · Symfony UX · Mercure · PostgreSQL). First use case:
+the [Olympiade de l'adresse](https://petite-olive-verte.github.io/betclash-event-olympiade-de-ladresse/),
+2nd edition, October 10 & 11, 2026.
 
 ## Documentation
 
-Toute la documentation technique vit dans [`doc/`](doc/README.md) :
+All the technical documentation lives in [`doc/`](doc/README.md):
 
-| Document | Contenu |
+| Document | Contents |
 |---|---|
-| [Architecture](doc/01-architecture.md) | Monolithe modulaire, modules, couches, évènements de domaine |
-| [Base de données](doc/02-base-de-donnees.md) | Schéma complet, ledger append-only, invariants |
-| [Flow d'une partie](doc/03-flow-partie.md) | Cycle de vie d'un évènement, machines à états, tours, draft, titres |
-| [Flow des utilisateurs](doc/04-flow-utilisateurs.md) | Rôles, sessions anonymes, comptes, écrans |
-| [Flow d'invitation](doc/05-flow-invitation.md) | Code de partie, QR, lobby, reconnexion |
-| [Paris & cotes](doc/06-paris-et-cotes.md) | Pari mutuel, calcul des cotes, règlement, remboursement |
-| [Temps réel](doc/07-temps-reel.md) | Topics Mercure, autorisation, stratégie de diffusion |
-| [Rotation des adversaires](doc/08-appariement-suisse.md) | Un tour par jeu : qui affronte qui, et le joker |
-| [CI/CD](doc/09-ci-cd.md) | Pipeline GitHub Actions, environnements, déploiement |
-| [Sécurité & intégrité](doc/10-securite.md) | Anti-triche, autorisations, audit |
-| [Décisions](doc/11-decisions.md) | Journal des décisions d'architecture (ADR) |
-| [Glossaire](doc/12-glossaire.md) | Vocabulaire partagé |
-| [Plan MVP](doc/13-tickets.md) | **Ce qu'on construit maintenant** : l'Olympiade en 5–6 jours, ce qui est coupé et pourquoi |
-| [Brief de design](doc/14-design-brief.md) | Document autonome à donner à Claude Design |
-| [Maquettes](doc/15-maquettes.md) | Où vivent les canvas Claude Design, et les règles du design system |
+| [Architecture](doc/01-architecture.md) | Modular monolith, modules, layers, domain events |
+| [Database](doc/02-base-de-donnees.md) | Full schema, append-only ledger, invariants |
+| [Game flow](doc/03-flow-partie.md) | Event lifecycle, state machines, rounds, draft, titles |
+| [User flow](doc/04-flow-utilisateurs.md) | Roles, anonymous sessions, accounts, screens |
+| [Invitation flow](doc/05-flow-invitation.md) | Game code, QR, lobby, reconnection |
+| [Bets & odds](doc/06-paris-et-cotes.md) | Pari-mutuel betting, odds calculation, settlement, refunds |
+| [Real time](doc/07-temps-reel.md) | Mercure topics, authorization, broadcast strategy |
+| [Opponent rotation](doc/08-appariement-suisse.md) | One round per game: who plays whom, and the joker |
+| [CI/CD](doc/09-ci-cd.md) | GitHub Actions pipeline, environments, deployment |
+| [Security & integrity](doc/10-securite.md) | Anti-cheat, authorization, audit |
+| [Decisions](doc/11-decisions.md) | Architecture decision log (ADR) |
+| [Glossary](doc/12-glossaire.md) | Shared vocabulary |
+| [MVP plan](doc/13-tickets.md) | **What we're building now**: the Olympiade in 5–6 days, what's cut and why |
+| [Design brief](doc/14-design-brief.md) | Standalone document to hand to Claude Design |
+| [Mockups](doc/15-maquettes.md) | Where the Claude Design canvases live, and the design system rules |
 
-## Lancer l'application
+## Running the app
 
 ```bash
 make dev
 ```
 
-Une seule commande sur une machine neuve : elle démarre la pile Docker (FrankenPHP,
-PostgreSQL 16, hub Mercure), installe les dépendances, applique les migrations, crée la
-base de test et pose les données de l'édition — puis affiche les URL et le code de partie.
+One command on a fresh machine. It starts the Docker stack (FrankenPHP, PostgreSQL 16,
+Mercure hub), installs the dependencies, runs the migrations, creates the test database and
+loads the edition's data, then prints the URLs and the game code.
 
-`make` seul liste toutes les cibles, groupées : la pile (`up`, `down`, `logs`, `shell`),
-la base (`migrate`, `seed`, `db-reset`) et la qualité (voir plus bas).
+`make` on its own lists every target, grouped: the stack (`up`, `down`, `logs`, `shell`),
+the database (`migrate`, `seed`, `db-reset`) and quality (see below).
 
-Le Makefile n'est qu'une **façade** : chaque cible appelle le `composer`, le `bin/console`
-ou le `docker compose` correspondant, et ces commandes restent parfaitement valables à la
-main. `make dev` équivaut à :
+The Makefile is only a **facade**. Each target calls the matching `composer`, `bin/console`
+or `docker compose` command, and those commands still work fine by hand. `make dev` is the
+same as:
 
 ```bash
 docker compose up -d --wait                       # FrankenPHP, PostgreSQL 16, hub Mercure
@@ -55,26 +54,26 @@ bin/console doctrine:database:create --env=test --if-not-exists
 bin/console betclash:seed                         # l'évènement, son programme, ses 8 jeux
 ```
 
-`betclash:seed` lit `config/betclash.yaml` — les paramètres de l'édition — et affiche le
-code de partie à mettre sur l'écran maître. Elle est rejouable : si l'évènement est déjà
-là, elle n'y touche pas.
+`betclash:seed` reads `config/betclash.yaml`, the edition's settings, and prints the game
+code to put on the main screen. It is safe to rerun: if the event is already there, it
+leaves it alone.
 
-- l'application : <http://localhost:8000>
-- le hub Mercure : <http://localhost:3000/.well-known/mercure>
-- PostgreSQL : `postgresql://betclash:betclash@127.0.0.1:5432/betclash`
+- the app: <http://localhost:8000>
+- the Mercure hub: <http://localhost:3000/.well-known/mercure>
+- PostgreSQL: `postgresql://betclash:betclash@127.0.0.1:5432/betclash`
 
-Les valeurs par défaut de `.env` visent cette pile. Pour développer hors Docker, surchargez
-`DATABASE_URL` et `MERCURE_URL` dans un `.env.local`.
+The defaults in `.env` target this stack. To develop outside Docker, override
+`DATABASE_URL` and `MERCURE_URL` in a `.env.local`.
 
-**Où tournent les commandes PHP.** Le Makefile le décide seul : sur la machine si son `php`
-est en 8.3 ou plus, dans le conteneur `app` sinon. `make` l'affiche en bas de son aide.
-Pour forcer : `make check RUNNER=host` ou `RUNNER=docker`, et `PHP=<chemin>` pour désigner
-un binaire précis.
+**Where PHP commands run.** The Makefile decides on its own: on the host if its `php` is
+8.3 or later, otherwise in the `app` container. `make` shows which at the bottom of its
+help. To force it, use `make check RUNNER=host` or `RUNNER=docker`, and `PHP=<chemin>` to
+point at a specific binary.
 
-Le front passe par **AssetMapper** : pas de build, pas de `npm` côté application. Turbo et
-Stimulus sont servis depuis `assets/`.
+The front end goes through **AssetMapper**: no build, no `npm` on the app side. Turbo and
+Stimulus are served from `assets/`.
 
-## Tester une partie à plusieurs
+## Testing a game with several players
 
 ```bash
 make playtest                       # 5 fenêtres joueurs + la fenêtre du commissaire : 6 joueurs
@@ -82,108 +81,107 @@ make playtest joueurs=3 stade=tour1 # 3 fenêtres, partie lancée et tour 1 publ
 make playtest-clean                 # supprime les profils Chrome de var/playtest/
 ```
 
-La cible monte une **partie de test jetable, à côté de l'Olympiade** — même programme,
-même catalogue, son propre code — inscrit un « Arbitre » qui joue lui aussi, puis ouvre les
-fenêtres Chrome : une par joueur, au format téléphone, plus celle du commissaire avec
-l'onglet de reprise d'Arbitre et l'onglet écran maître. Chaque fenêtre a **son propre
-profil Chrome** : trois onglets d'un même Chrome partagent le cookie de session, et on y
-verrait trois fois le même joueur.
+The target sets up a **throwaway test game next to the Olympiade**, with the same schedule,
+the same catalog and its own code. It registers an "Arbitre" who plays too, then opens the
+Chrome windows: one per player, at phone size, plus the commissioner's window with
+Arbitre's recovery tab and the main screen tab. Each window has **its own Chrome
+profile**. Three tabs in the same Chrome share the session cookie, and you would see the
+same player three times.
 
-Deux gestes restent à la main, parce que ce sont eux qu'on veut tester : **inscrire les
-joueurs** dans chaque fenêtre, et **prendre le desk** en donnant `BETCLASH_STAFF_PASSWORD`
-sur la page Staff. Avec `stade=lancee` ou `stade=tour1`, le script attend que les joueurs
-soient entrés (« 4/6 joueurs… ») avant de lancer la partie. Arbitre compte dans
-l'effectif dès la création ; un spectateur n'y compte pas, et le message le rappelle.
+Two steps stay manual, because they are the ones we want to test: **registering the
+players** in each window, and **taking the desk** by entering `BETCLASH_STAFF_PASSWORD` on
+the Staff page. With `stade=lancee` or `stade=tour1`, the script waits for the players to
+join ("4/6 joueurs…") before starting the game. Arbitre counts toward the headcount from
+the start. A spectator doesn't, and the message says so.
 
-Le lien de reprise d'Arbitre vaut **dix minutes et un seul usage** : c'est l'onglet à
-confirmer en premier. Passé ce délai, relancez `make playtest` — une partie de test est
-jetable, et la précédente reste en base sans gêner.
+Arbitre's recovery link is good for **ten minutes and a single use**, so confirm that tab
+first. After that, rerun `make playtest`. A test game is disposable, and the previous one
+stays in the database without getting in the way.
 
-Sous le capot, deux commandes et un script : `betclash:playtest` crée la partie et imprime
-les URL, `betclash:playtest:avance` attend l'effectif puis lance, et `bin/playtest` ouvre
-les fenêtres. Le script tourne **sur le Mac**, jamais dans le conteneur : il reçoit la
-console à appeler par `PLAYTEST_CONSOLE`, que `make` remplit avec le runner détecté.
-`PLAYTEST_DRY_RUN=1 bin/playtest` imprime les commandes `open` au lieu de les lancer, sans
-rien écrire sur le disque, et `PLAYTEST_CHROME` dit où trouver Chrome — sans lui, le script
-l'annonce, imprime les URL et la commande d'avancée à lancer à la main.
+Under the hood there are two commands and a script. `betclash:playtest` creates the game
+and prints the URLs, `betclash:playtest:avance` waits for the headcount and then starts the
+game, and `bin/playtest` opens the windows. The script runs **on the Mac**, never in the
+container. It gets the console to call through `PLAYTEST_CONSOLE`, which `make` fills in
+with the detected runner. `PLAYTEST_DRY_RUN=1 bin/playtest` prints the `open` commands
+instead of running them, without writing anything to disk, and `PLAYTEST_CHROME` says where
+to find Chrome. Without it, the script says so and prints the URLs and the advance command
+to run by hand.
 
-### Depuis l'inscription de l'organisateur
+### Starting from the organizer's sign-up
 
 ```bash
 make playtest-organisateur            # la fenêtre de l'organisateur, puis 5 fenêtres joueurs
 make playtest-organisateur joueurs=3
 ```
 
-`make playtest` monte la partie à ta place. Celle-ci ne crée rien : elle ouvre une fenêtre
-Chrome vierge sur `/connexion`, avec la boîte Mailpit (<http://localhost:8026>) où tombe le
-lien, et attend. À toi de demander le lien, de le suivre, de créer l'évènement et de
-dérouler l'assistant jusqu'à « Ouvrir le lobby » — le terminal dit à quelle étape en est le
-brouillon. Le lobby ouvert, le mur s'ajoute à la fenêtre de l'organisateur et les fenêtres
-des joueurs s'ouvrent sur le code de la partie.
+`make playtest` sets up the game for you. This one creates nothing. It opens a blank Chrome
+window on `/connexion`, along with the Mailpit inbox (<http://localhost:8026>) where the
+link lands, and waits. It's up to you to request the link, follow it, create the event and
+go through the wizard up to "Ouvrir le lobby". The terminal shows which step the draft is
+at. Once the lobby is open, the wall is added to the organizer's window and the player
+windows open on the game code.
 
-Sous le capot, `betclash:playtest:attend` guette une partie née après son lancement, avec
-un organisateur, et `bin/playtest-organisateur` ouvre les fenêtres. L'attente dure une
-demi-heure, réglable par `PLAYTEST_ATTENTE` (en secondes) ; `PLAYTEST_DRY_RUN` et
-`PLAYTEST_CHROME` valent comme pour `bin/playtest`.
+Under the hood, `betclash:playtest:attend` watches for a game created after it started,
+with an organizer, and `bin/playtest-organisateur` opens the windows. The wait lasts half
+an hour and can be changed with `PLAYTEST_ATTENTE` (in seconds). `PLAYTEST_DRY_RUN` and
+`PLAYTEST_CHROME` work the same as for `bin/playtest`.
 
-### La répétition générale, à cinq vrais téléphones
+### The dress rehearsal, with five real phones
 
-`tests/Functional/RehearsalTest.php` rejoue le week-end entier à chaque `make test` :
-entrée, tours, mises, saisie, clôture du samedi, votes, équipes, match, cérémonie. Il dit
-qu'aucun geste ne manque entre deux phases. Ce qu'il ne peut pas dire, c'est si ça **se
-joue** : le lobby qui se remplit sous les yeux, la cote qui bouge sur le téléphone d'à
-côté, l'écran qui se fige quand le hub se tait. Ça demande cinq téléphones, un
-vidéoprojecteur et un vrai hub Mercure — c'est cette check-list, et elle se tient à la
-main.
+`tests/Functional/RehearsalTest.php` replays the whole weekend on every `make test`:
+joining, rounds, bets, score entry, closing Saturday, votes, teams, match, ceremony. It
+shows that no step is missing between two phases. What it can't tell you is whether the
+game **actually plays**: the lobby filling up before your eyes, the odds moving on the phone
+next to yours, the screen freezing when the hub goes quiet. That takes five phones, a
+projector and a real Mercure hub. That's what this checklist is for, and it's done by hand.
 
-Avant de commencer : `make playtest`, le mur ouvert sur le vidéoprojecteur, les
-cinq téléphones sur le réseau de la salle. Comptez une heure.
+Before you start: `make playtest`, the wall open on the projector, the five phones on the
+venue's network. Allow an hour.
 
-| # | Qui | Écran | Le geste | Ce qu'on regarde |
+| # | Who | Screen | Action | What to check |
 |---|---|---|---|---|
-| 1 | les 5 | téléphone | scanner le QR du mur, pseudo + avatar, entrer | le mur ajoute chaque arrivant **sans qu'on recharge** |
-| 2 | commissaire | son téléphone | page Staff, mot de passe, « Entrer comme commissaire » | il garde sa partie : le bouton de retour vers le jeu est là |
-| 3 | commissaire | desk · Les jeux | ajouter un jeu apporté par un joueur | le parrain voit +10 sur son solde |
-| 4 | commissaire | desk · Direction | « Lancer la partie » | les cinq téléphones basculent sur le samedi |
-| 5 | commissaire | desk · Les tours | générer le tour 1, lire l'aperçu, publier | le mur passe à la grille tout seul ; « tour 1 sur 5 » |
-| 6 | les 5 | téléphone | lire « ton duel » | chacun a son adversaire et son rang de passage ; un seul est joker |
-| 7 | les 4 non-joueurs | téléphone | miser 10 sur un duel | on ne peut pas miser sur le sien ; la cote bouge **sur les autres téléphones** |
-| 8 | greffier | desk · Saisie | saisir les manches du duel qui passe | le mur suit le score ; le marché se ferme au coup d'envoi |
-| 9 | les 5 | téléphone | regarder le solde et « Moi » | gains crédités au verdict, classement à jour |
-| 10 | commissaire | desk · Les tours | générer et publier le tour 2 | même jeu, pas de liste à rechoisir ; le joker a changé de joueur |
-| 11 | greffier | desk · Saisie | mener le tour 2 au bout | — |
-| 12 | commissaire | desk · Les tours | publier le tour 3, et **ne pas le jouer** | la salle mise dessus |
-| 13 | commissaire | desk · Direction | lire l'avertissement, puis clôturer le samedi | « 2 rencontres non jouées, 2 marchés remboursés » ; les mises reviennent au jeton près |
-| 14 | les 5 | téléphone | classer trois jeux | on ne vote pas pour le sien |
-| 15 | commissaire | desk · Direction | clôturer le scrutin | le dépouillement tombe ; le parrain élu touche +50 |
-| 16 | commissaire | desk · Équipes | « Former les équipes », puis placer les restants | les capitaines viennent du classement ; « 0 joueur encore sans équipe » |
-| 17 | commissaire | desk · Direction, puis Les tours | ouvrir la phase des matchs, puis générer et publier le tour 1 | rien ne se pose à l'ouverture ; l'aperçu nomme les matchs, la publication ouvre leurs marchés |
-| 18 | les non-joueurs | téléphone | miser sur le match qui passe | les membres des deux camps ne sont pas invités |
-| 19 | greffier | desk · Matchs | saisir les manches | même écran que les duels ; chaque vainqueur touche sa prime |
-| 20 | les 5 | téléphone | second scrutin, puis clôture | le parrain du jeu élu du dimanche est payé |
-| 21 | commissaire | desk · Direction | ouvrir la remise des prix | le mur passe seul sur la cérémonie ; le jeu élu n'est nommé nulle part, sauf dans l'onglet Cérémonie du commissaire |
-| 22 | commissaire | desk · Cérémonie | « Révéler le titre suivant », cinq fois | un titre par appui, en grand sur le mur, et le palmarès dessous |
-| 23 | un joueur | téléphone | vider ses cookies, redemander un lien au desk | il retrouve son duel, ses mises et ses jetons |
+| 1 | all 5 | phone | scan the QR on the wall, nickname + avatar, join | the wall adds each newcomer **without a reload** |
+| 2 | commissioner | their phone | Staff page, password, "Entrer comme commissaire" | they keep their game: the button back to the game is there |
+| 3 | commissioner | desk · Les jeux | add a game brought by a player | the sponsor sees +10 on their balance |
+| 4 | commissioner | desk · Direction | "Lancer la partie" | all five phones switch to Saturday |
+| 5 | commissioner | desk · Les tours | generate round 1, read the preview, publish | the wall switches to the grid on its own; "tour 1 sur 5" |
+| 6 | all 5 | phone | read "ton duel" | everyone has their opponent and their place in the order; only one is the joker |
+| 7 | the 4 not playing | phone | bet 10 on a duel | you can't bet on your own; the odds move **on the other phones** |
+| 8 | scorekeeper | desk · Saisie | enter the legs of the current duel | the wall follows the score; the market closes at kickoff |
+| 9 | all 5 | phone | check the balance and "Moi" | winnings credited at the verdict, leaderboard up to date |
+| 10 | commissioner | desk · Les tours | generate and publish round 2 | same game, no list to pick again; the joker has moved to another player |
+| 11 | scorekeeper | desk · Saisie | play round 2 through to the end | — |
+| 12 | commissioner | desk · Les tours | publish round 3, and **don't play it** | the room bets on it |
+| 13 | commissioner | desk · Direction | read the warning, then close Saturday | "2 rencontres non jouées, 2 marchés remboursés"; every bet comes back, down to the last token |
+| 14 | all 5 | phone | rank three games | you can't vote for your own |
+| 15 | commissioner | desk · Direction | close the vote | the count comes in; the winning game's sponsor gets +50 |
+| 16 | commissioner | desk · Équipes | "Former les équipes", then place the rest | captains come from the leaderboard; "0 joueur encore sans équipe" |
+| 17 | commissioner | desk · Direction, then Les tours | open the match phase, then generate and publish round 1 | nothing is set up at opening; the preview names the matches, publishing opens their markets |
+| 18 | the non-players | phone | bet on the current match | members of both sides aren't invited to |
+| 19 | scorekeeper | desk · Matchs | enter the legs | same screen as for duels; each winner gets their bonus |
+| 20 | all 5 | phone | second vote, then close it | the sponsor of Sunday's winning game gets paid |
+| 21 | commissioner | desk · Direction | open the prize-giving | the wall switches to the ceremony on its own; the winning game isn't named anywhere except in the commissioner's Cérémonie tab |
+| 22 | commissioner | desk · Cérémonie | "Révéler le titre suivant", five times | one title per tap, large on the wall, with the honours list below |
+| 23 | a player | phone | clear their cookies, ask the desk for a new link | they get back their duel, their bets and their tokens |
 
-À surveiller pendant tout ça, et c'est ce que la traversée automatisée ne voit pas :
-**un écran qui cesse de bouger**. Le direct passe par Mercure ; si un téléphone décroche,
-notez à quel moment et rechargez-le — c'est ce que #29 (le rechargement de secours) doit
-rattraper.
+Keep an eye out the whole time for what the automated run-through can't see: **a screen
+that stops moving**. Live updates go through Mercure. If a phone drops off, note when and
+reload it. That's what #29 (the fallback reload) is supposed to catch.
 
-Une réserve, à connaître avant de monter le dimanche : `teams.size` vaut 4 dans
-`config/betclash.yaml`, c'est-à-dire **quatre joueurs par équipe**, et le nombre d'équipes
-s'en déduit de l'effectif (ADR-028). À cinq joueurs, ça fait **deux équipes**, l'une de
-trois et l'autre de deux — donc un seul match, et au mieux une personne hors des deux camps
-pour tenir le marché. Ça suffit à vérifier l'enchaînement, pas l'équilibre. Pour répéter le
-dimanche pour de vrai, il faut huit téléphones ; le commissaire peut aussi changer la taille
-depuis la section Les équipes, avant de former, sans toucher au fichier.
+One caveat to know before setting up Sunday: `teams.size` is 4 in
+`config/betclash.yaml`, meaning **four players per team**, and the number of teams follows
+from the headcount (ADR-028). With five players that makes **two teams**, one of three and
+one of two. So there's only one match, and at best one person outside both sides to keep
+the market going. That's enough to check the sequence, not the balance. To rehearse Sunday
+for real you need eight phones. The commissioner can also change the team size from the
+Les équipes section, before forming teams, without touching the file.
 
-Et sous **cinq joueurs**, aucune équipe ne se forme : la section le dit, et la partie
-s'arrête aux duels.
+And with fewer than **five players**, no team forms. The section says so, and the game
+stops after the duels.
 
-## Qualité
+## Quality
 
-Trois outils, dans cet ordre — c'est aussi celui de la CI (`.github/workflows/ci.yml`) :
+Three tools, in this order. It's also the order the CI uses (`.github/workflows/ci.yml`):
 
 ```bash
 make cs        # php-cs-fixer, en lecture seule (make cs-fix pour corriger)
@@ -192,31 +190,31 @@ make test      # phpunit (make test-unit pour le domaine pur, sans base)
 make check     # les trois à la suite : ce que la CI dira, avant de pousser
 ```
 
-Les scripts `composer cs|stan|test|check` sous-jacents restent la source de vérité de ces
-commandes ; les cibles `make` ne font que les appeler dans le bon ordre, avec ce qu'ils
-supposent en place.
+The underlying `composer cs|stan|test|check` scripts remain the source of truth for these
+commands. The `make` targets only call them in the right order, with what they expect
+already in place.
 
-La suite `unit` ne touche ni au noyau ni à la base ; la suite `functional` a besoin de
-Postgres, sur la base `betclash_test` — `compose.yaml` ne crée que `betclash`, d'où le
-`make db-test` que `make dev` et `make test` déclenchent pour vous.
+The `unit` suite touches neither the kernel nor the database. The `functional` suite needs
+Postgres, on the `betclash_test` database. `compose.yaml` only creates `betclash`, hence
+the `make db-test` that `make dev` and `make test` run for you.
 
-## Mise en production
+## Deploying to production
 
-La cible est **une seule machine** : FrankenPHP y sert l'application, obtient son
-certificat TLS et fait tourner le hub Mercure dans le même processus, à côté d'un
-PostgreSQL 16 et d'un service qui sauvegarde la base toutes les 15 minutes
-([ADR-009](doc/11-decisions.md)). L'image est construite pour **arm64** — une VM Oracle
-Cloud Always Free, Ampere A1 — et pour amd64, si un VPS classique doit prendre le relais.
+The target is **a single machine**. FrankenPHP serves the app there, gets its TLS
+certificate and runs the Mercure hub in the same process, next to PostgreSQL 16 and a
+service that backs up the database every 15 minutes ([ADR-009](doc/11-decisions.md)). The
+image is built for **arm64**, an Oracle Cloud Always Free Ampere A1 VM, and for amd64 in
+case a regular VPS has to take over.
 
-### Avant le premier déploiement, à la main
+### Before the first deploy, by hand
 
-1. Une VM avec une IP publique fixe, et **les ports 80 et 443 ouverts** — sur Oracle, la
-   security list *et* l'`iptables` de l'image Ubuntu, qui ne laisse passer que 22.
-2. Le nom de domaine du QR (`betclash.app`, [doc/05](doc/05-flow-invitation.md) §2) pointé
-   sur cette IP. Sans DNS résolu, Let's Encrypt refuse le certificat.
-3. Docker et le plugin Compose installés, et le dépôt cloné sur la machine.
+1. A VM with a fixed public IP and **ports 80 and 443 open**. On Oracle that means the
+   security list *and* the `iptables` of the Ubuntu image, which only lets 22 through.
+2. The QR code's domain name (`betclash.app`, [doc/05](doc/05-flow-invitation.md) §2)
+   pointed at that IP. If DNS doesn't resolve, Let's Encrypt refuses the certificate.
+3. Docker and the Compose plugin installed, and the repository cloned on the machine.
 
-### Déployer
+### Deploying
 
 ```bash
 mkdir -p backups
@@ -224,52 +222,53 @@ cp compose.prod.env.dist prod.env && $EDITOR prod.env   # tous les secrets, aucu
 docker compose -f compose.prod.yaml --env-file prod.env up -d --build
 ```
 
-`prod.env` est lu par **Docker Compose**, pas par Symfony : `SERVER_NAME` est prise par
-Caddy avant même que PHP ne démarre, et un `.env.prod.local` serait cuit dans l'image, donc
-inéditable depuis la machine. Compose refuse de démarrer tant qu'une variable est vide.
+`prod.env` is read by **Docker Compose**, not by Symfony. Caddy picks up `SERVER_NAME`
+before PHP even starts, and a `.env.prod.local` would be baked into the image, so you
+couldn't edit it on the machine. Compose refuses to start while any variable is empty.
 
-Au démarrage, le conteneur lance `betclash:prod:check` puis les migrations Doctrine, et ne
-sert **rien** si un secret vaut encore la valeur d'exemple du dépôt, si `APP_ENV` n'est pas
-`prod`, si les trois clés Mercure divergent ou si les assets n'ont pas été compilés dans
-l'image. La vérification est rejouable à tout moment :
+On startup, the container runs `betclash:prod:check` and then the Doctrine migrations. It
+serves **nothing** if a secret still has the repository's example value, if `APP_ENV` isn't
+`prod`, if the three Mercure keys don't match, or if the assets weren't compiled into the
+image. You can rerun the check at any time:
 
 ```bash
 docker compose -f compose.prod.yaml --env-file prod.env exec app php bin/console betclash:prod:check
 ```
 
-Mettre à jour, c'est reconstruire : `up -d --build` refait l'image et rejoue les migrations.
-Pendant un évènement, les migrations doivent rester **additives** ([doc/09](doc/09-ci-cd.md)
-§3), et les déploiements sont gelés 48 h avant.
+Updating means rebuilding: `up -d --build` rebuilds the image and reruns the migrations.
+During an event, migrations must stay **additive** ([doc/09](doc/09-ci-cd.md) §3), and
+deploys are frozen 48 h beforehand.
 
-### Si le certificat n'arrive pas
+### If the certificate doesn't come through
 
-`docker compose logs app` montre Caddy boucler sur l'obtention du certificat. Le repli tient
-en deux lignes de `prod.env`, **sans reconstruire l'image** :
+`docker compose logs app` shows Caddy looping while trying to get the certificate. The
+fallback takes two lines in `prod.env`, **without rebuilding the image**:
 
 ```
 SERVER_NAME=:80
 PUBLIC_ORIGIN=http://<l-ip-publique>
 ```
 
-puis `up -d`. On sert alors en clair : `betclash:prod:check` le signale, le cookie de session
-part sans `Secure` ([doc/10](doc/10-securite.md) §1), et c'est à corriger dès que le DNS suit.
+then `up -d`. The app is then served over plain HTTP. `betclash:prod:check` flags it, the
+session cookie goes out without `Secure` ([doc/10](doc/10-securite.md) §1), and it needs
+fixing as soon as DNS catches up.
 
-### Sauvegardes
+### Backups
 
-Le service `backup` écrit un `pg_dump -Fc` dans `./backups` toutes les 15 minutes et ne garde
-que les 192 derniers fichiers, soit 48 h. Un dump qui échoue ne laisse **aucun** fichier, crie
-dans `docker compose logs backup`, et le service passe `unhealthy` dès que le plus récent a
-plus de 20 minutes — `docker compose ps` suffit à le voir.
+The `backup` service writes a `pg_dump -Fc` to `./backups` every 15 minutes and keeps only
+the last 192 files, which is 48 h. A failed dump leaves **no** file and complains loudly in
+`docker compose logs backup`. The service turns `unhealthy` as soon as the newest file is
+more than 20 minutes old, and `docker compose ps` is enough to see it.
 
-Les fichiers appartiennent à `BACKUP_UID:BACKUP_GID` (1000:1000 par défaut, le premier
-utilisateur d'une VM Ubuntu) : ils se copient sans `sudo`. **Emporter une copie hors de la
-machine reste un geste à faire** ([doc/09](doc/09-ci-cd.md) §4) — un `scp` depuis un poste de
-la salle suffit, et c'est la seule protection contre la perte de la VM elle-même.
+The files belong to `BACKUP_UID:BACKUP_GID` (1000:1000 by default, the first user on an
+Ubuntu VM), so you can copy them without `sudo`. **Taking a copy off the machine is still a
+step you have to do yourself** ([doc/09](doc/09-ci-cd.md) §4). An `scp` from a laptop in
+the venue is enough, and it's the only protection against losing the VM itself.
 
-### Restaurer
+### Restoring
 
-Séquence jouée telle quelle, l'application arrêtée d'abord — sinon `dropdb` bute sur les
-connexions ouvertes :
+Run this sequence as is, with the app stopped first. Otherwise `dropdb` trips over the open
+connections:
 
 ```bash
 docker compose -f compose.prod.yaml --env-file prod.env stop app backup
@@ -282,21 +281,21 @@ docker compose -f compose.prod.yaml --env-file prod.env exec -T database \
 docker compose -f compose.prod.yaml --env-file prod.env start app backup
 ```
 
-On recrée la base, on ne restaure **pas** par-dessus : `pg_restore --data-only` bute sur les
-clés primaires, et vider d'abord est impossible — le trigger append-only du ledger refuse
-`TRUNCATE` ([doc/02](doc/02-base-de-donnees.md) §7).
+You recreate the database. You do **not** restore on top of it: `pg_restore --data-only`
+trips over the primary keys, and emptying the tables first is impossible because the
+ledger's append-only trigger refuses `TRUNCATE` ([doc/02](doc/02-base-de-donnees.md) §7).
 
-Ce que la restauration coûte : les téléphones gardent leur cookie et retrouvent leur session,
-**sauf** ceux entrés dans le quart d'heure perdu. Ceux-là devront rejoindre à nouveau, ce qui
-crée un nouveau participant recrédité de 100 jetons. Le rattachement d'un compte à l'autre
-n'existe pas dans le MVP ; ce qui existe, c'est `betclash:ledger:adjust`, de quoi remettre
-les deux cagnottes d'aplomb à la main (voir ci-dessous).
+What a restore costs: phones keep their cookie and get their session back, **except** the
+ones that joined during the lost quarter hour. Those will have to join again, which
+creates a new participant credited with another 100 tokens. Linking one account to the
+other doesn't exist in the MVP. What does exist is `betclash:ledger:adjust`, which lets you
+set both wallets straight by hand (see below).
 
-### Commandes de secours
+### Emergency commands
 
-Quatre commandes pour ce qu'aucun écran ne sait défaire (MVP-26). Elles s'adressent à qui a
-accès au serveur, pas au desk : ce sont des manœuvres rares, et on ne les met pas au bout
-d'un bouton posé sur un bar.
+Four commands for what no screen can undo (MVP-26). They are meant for whoever has access
+to the server, not for the desk. These are rare operations, and they don't belong behind a
+button on a phone left lying on a bar.
 
 ```bash
 # Annuler un duel — même réglé : reprend les gains des parieurs, rend les mises,
@@ -314,31 +313,31 @@ bin/console betclash:ledger:adjust <code> <pseudo> <montant> --motif="…" --par
 bin/console betclash:export <code> [--sortie=partie.json]
 ```
 
-L'identifiant du duel est celui que porte l'URL du desk. `betclash:duel:cancel` est
-**relançable** : si elle s'arrête entre l'annulation et le remboursement, la rejouer finit le
-travail sans rien reprendre deux fois.
+The duel ID is the one in the desk URL. `betclash:duel:cancel` is **safe to rerun**: if it
+stops between the cancellation and the refund, running it again finishes the job without
+taking anything back twice.
 
-## Développement
+## Development
 
-Les tickets du [plan MVP](doc/13-tickets.md) sont ouverts en
+The tickets in the [MVP plan](doc/13-tickets.md) are open as
 [issues](https://github.com/petite-olive-verte/betclash/issues?q=is%3Aissue+is%3Aopen+label%3Amvp),
-jalonnées « MVP — Olympiade de l'adresse ».
+under the milestone "MVP — Olympiade de l'adresse".
 
-Des agents [sandcastle](https://github.com/mattpocock/sandcastle) peuvent les prendre en
-charge un par un, dans un conteneur isolé (PHP 8.3 · Composer · Postgres 16 · gh) :
+[sandcastle](https://github.com/mattpocock/sandcastle) agents can pick them up one at a
+time, in an isolated container (PHP 8.3 · Composer · Postgres 16 · gh):
 
 ```bash
 npm install
 npm run sandcastle
 ```
 
-La configuration vit dans `.sandcastle/` — voir [`.sandcastle/README.md`](.sandcastle/README.md).
-Le `package.json` à la racine ne sert **qu'à cet outillage** : l'app est en Symfony +
-AssetMapper, il n'y a pas de build front.
+The configuration lives in `.sandcastle/`. See [`.sandcastle/README.md`](.sandcastle/README.md).
+The `package.json` at the root is **only for this tooling**. The app is Symfony +
+AssetMapper, and there is no front-end build.
 
-## Statut
+## Status
 
-Socle en place (Symfony 7.4, Postgres, Mercure, AssetMapper) ; les écrans arrivent ticket par
-ticket. Les documents 01 → 12 décrivent la cible ; le [plan MVP](doc/13-tickets.md) décrit ce
-qu'on construit d'abord, en quelques jours, pour faire tourner l'Olympiade. En cas de
-divergence, le MVP gagne jusqu'au 11 octobre 2026.
+The foundation is in place (Symfony 7.4, Postgres, Mercure, AssetMapper), and the screens
+are arriving ticket by ticket. Documents 01 → 12 describe the target. The
+[MVP plan](doc/13-tickets.md) describes what we build first, in a few days, to run the
+Olympiade. Where the two disagree, the MVP wins until October 11, 2026.
