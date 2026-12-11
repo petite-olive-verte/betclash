@@ -5,15 +5,15 @@
    il n'a plus d'objet quand le tour de parole se tient à voix haute
    (doc/13-tickets.md §1).
 
-   Pas de couleur d'équipe non plus : aucun token n'en définit une, et
-   l'artboard lui-même ne peint qu'une colonne en or et le reste en neutre.
-   Les colonnes se distinguent par leur nom, qui est celui du capitaine. #}
+   Chaque colonne porte la couleur de son rang en filet (#283), mais c'est
+   le nom qui les distingue : celui du capitaine, ou celui que l'équipe s'est
+   choisi. #}
 <main class="master master--dense">
     <header class="master-grid__head">
         {# Le titre de l'artboard, mot pour mot. Le desk, lui, garde « Les
            équipes » sur son bouton : c'est une vue qu'on choisit, pas un
            moment qu'on annonce. #}
-        <h1 class="master-grid__title">Draft des équipes</h1>
+        <h1 class="master-grid__title">{{ teams|filter(team => team.captainId)|length > 0 ? 'Draft des équipes' : 'Les équipes' }}</h1>
         {% if unassigned is not empty %}
             <p class="master-grid__meta">{{ unassigned|length }} encore à placer</p>
         {% endif %}
@@ -21,7 +21,7 @@
 
     <div class="master-teams">
         {% for team in teams %}
-            <section class="master-team">
+            <section class="master-team team-hue--{{ team_hue(team.seed) }}">
                 <h2 class="master-team__name">{{ team.name }}</h2>
                 <ol class="master-team__members">
                     {% for member in team.members %}

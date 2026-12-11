@@ -18,6 +18,7 @@ use App\Module\Teams\Event\TeamsComposed;
 use App\Module\Teams\Event\TeamsFormed;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Repository\TeamRoundRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -59,7 +60,69 @@ final readonly class ComposeTeams
         private ParticipantRepository $participants,
         private RankingReaderInterface $rankings,
         private MessageBusInterface $bus,
+        private TeamRoundRepository $rounds,
     ) {
+    }
+
+    /**
+     * Créer une équipe nommée, sans capitaine (#283).
+     *
+     * Les joueurs se sont groupés entre eux et ont choisi un nom ; le desk le
+     * tape. L'équipe prend le rang suivant, donc la couleur suivante, et
+     * c'est l'ordre de création qui fixe les paires de la rotation.
+     *
+     * Elle s'ajoute **à côté** des équipes existantes, y compris celles d'un
+     * draft : un groupe arrivé en retard se nomme et joue. La seule borne est
+     * le premier tour d'équipes publié — au-delà, la rotation a commencé sur
+     * un nombre d'équipes, et une de plus changerait les paires des tours à
+     * venir sous les yeux de la salle.
+     *
+     * La naissance des équipes (`TeamsFormed`) se dit quand la deuxième est
+     * posée : c'est là qu'il y a deux camps, et que le mur peut les montrer.
+     *
+     * @throws InvalidTeam nom vide, trop long ou déjà pris ; tour déjà publié
+     */
+    public function createNamed(Event $event, string $name): Team
+    {
+        $name = \trim((string) \preg_replace('/\s+/u', ' ', $name));
+
+        if ('' === $name) {
+            throw new InvalidTeam('Donne un nom à l\'équipe.');
+        }
+
+        if (\mb_strlen($name) > Team::NAME_MAX_LENGTH) {
+            throw new InvalidTeam(\sprintf('Le nom d\'une équipe tient en %d caractères au plus.', Team::NAME_MAX_LENGTH));
+        }
+
+        if (!$this->acceptsNewTeams($event)) {
+            throw new InvalidTeam('Le premier tour d\'équipes est publié : les équipes ne changent plus de nombre.');
+        }
+
+        $existing = $this->teams->ofEvent($event);
+
+        foreach ($existing as $team) {
+            if (\mb_strtolower($team->getName()) === \mb_strtolower($name)) {
+                throw new InvalidTeam(\sprintf('Une équipe s\'appelle déjà « %s ».', $team->getName()));
+            }
+        }
+
+        $seed = 1 + \array_reduce($existing, static fn (int $max, Team $team): int => \max($max, $team->getSeed()), 0);
+        $team = Team::named($event, $name, $seed);
+        $this->entityManager->persist($team);
+
+        $this->announce($event);
+
+        if (2 === \count($existing) + 1) {
+            $this->bus->dispatch(new TeamsFormed($event->getId()));
+        }
+
+        return $team;
+    }
+
+    /** Tant qu'aucun tour d'équipes n'est publié, une équipe peut encore naître. */
+    public function acceptsNewTeams(Event $event): bool
+    {
+        return [] === $this->rounds->of($event);
     }
 
     /**
@@ -176,7 +239,7 @@ final readonly class ComposeTeams
     public function assign(Event $event, Participant $participant, ?Team $team): void
     {
         foreach ($this->teams->ofEvent($event) as $own) {
-            if ($own->getCaptainId() === $participant->getId()->toRfc4122() && null !== $team && $own !== $team) {
+            if (null !== $own->getCaptainId() && $own->getCaptainId() === $participant->getId()->toRfc4122() && null !== $team && $own !== $team) {
                 throw new InvalidTeam(\sprintf('%s est capitaine de %s : un capitaine ne passe pas dans une autre équipe.', $participant->getNickname(), $own->getName()));
             }
         }

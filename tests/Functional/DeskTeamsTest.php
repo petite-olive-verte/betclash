@@ -6,17 +6,22 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Domain\RankingRow;
 use App\Module\Duels\Entity\RankingSnapshot;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Service\ComposeTeams;
 use App\Tests\Support\Avatars;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -34,6 +39,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskTeamsTest extends WebTestCase
 {
+    use PublishesTeamRounds;
     use StartsTheGame;
 
     private const string PASSWORD = 'change-moi';
@@ -589,6 +595,178 @@ final class DeskTeamsTest extends WebTestCase
         // fois le dimanche ouvert (#148). Plus de bouton de rattrapage.
         self::assertSelectorExists('a:contains("Générer les tours du dimanche, dans Les tours ›")');
         self::assertSelectorNotExists('button:contains("Générer les matchs")');
+    }
+
+    #[TestDox('Créer une équipe nommée la pose sans capitaine, au rang suivant')]
+    public function testCreatingANamedTeamPosesItWithoutACaptainAtTheNextRank(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+
+        self::assertSame(
+            [['Les Rennes Furieux', 1, null], ['Les Lutins', 2, null]],
+            \array_map(
+                static fn (Team $team): array => [$team->getName(), $team->getSeed(), $team->getCaptainId()],
+                $this->allTeams(),
+            ),
+        );
+    }
+
+    #[TestDox('Le nom d\'une équipe se nettoie de ses espaces')]
+    public function testTheNameOfATeamIsTrimmed(): void
+    {
+        $this->names('   Les Pingouins  ');
+
+        self::assertSame('Les Pingouins', $this->allTeams()[0]->getName());
+    }
+
+    #[TestDox('Une équipe sans nom est refusée, et rien ne se crée')]
+    public function testATeamWithoutANameIsRefused(): void
+    {
+        $this->names('   ');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Donne un nom à l\'équipe.');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Un nom déjà pris est refusé, majuscules comprises')]
+    public function testANameAlreadyTakenIsRefusedWhateverTheCase(): void
+    {
+        $this->names('Les Lutins');
+        $this->names('LES LUTINS');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Une équipe s\'appelle déjà « Les Lutins ».');
+        self::assertCount(1, $this->allTeams());
+    }
+
+    #[TestDox('Un nom trop long est refusé')]
+    public function testANameTooLongIsRefused(): void
+    {
+        $this->names(\str_repeat('a', 61));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', '60 caractères au plus');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Dans une équipe nommée, tout joueur se place, se déplace et ressort')]
+    public function testInANamedTeamAnyPlayerIsPlacedMovedAndTakenOut(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+
+        $this->assigns('Alice', 'Les Rennes Furieux');
+        self::assertSame('Les Rennes Furieux', $this->teamOf('Alice'));
+
+        $this->assigns('Alice', 'Les Lutins');
+        self::assertSame('Les Lutins', $this->teamOf('Alice'));
+
+        $this->assigns('Alice', null);
+        self::assertNull($this->teamOf('Alice'));
+    }
+
+    #[TestDox('Une équipe nommée ne montre aucune mention de capitaine')]
+    public function testANamedTeamShowsNoCaptainMention(): void
+    {
+        $this->names('Les Lutins');
+        $this->assigns('Alice', 'Les Lutins');
+
+        $this->client->request('GET', $this->teams());
+
+        self::assertSelectorNotExists('.row__captain');
+        self::assertSelectorTextContains('.board-section:contains("Les effectifs")', 'Les Lutins');
+        self::assertSelectorTextNotContains('.board-section:contains("Les effectifs")', 'capitaine');
+    }
+
+    #[TestDox('On ajoute encore une équipe nommée après avoir formé les équipes des capitaines')]
+    public function testANamedTeamCanStillBeAddedOnceTheCaptainsTeamsAreFormed(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé');
+        $this->names('Les Retardataires');
+
+        self::assertSame(4, $this->team('Les Retardataires')->getSeed());
+    }
+
+    #[TestDox('Une fois le premier tour d\'équipes publié, plus d\'équipe nouvelle')]
+    public function testOnceTheFirstTeamRoundIsPublishedNoNewTeam(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+        $this->assigns('Alice', 'Les Rennes Furieux');
+        $this->assigns('Bob', 'Les Lutins');
+
+        $event = $this->event();
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
+
+        self::publishTeamRounds($event);
+
+        $this->client->request('GET', $this->teams());
+        self::assertSelectorNotExists('button:contains("Créer l\'équipe")');
+
+        $this->client->request('POST', $this->teams().'/name', [
+            '_csrf_token' => $this->token(),
+            'name' => 'Les Retardataires',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Le premier tour d\'équipes est publié : les équipes ne changent plus de nombre.');
+        self::assertCount(2, $this->allTeams());
+    }
+
+    #[TestDox('La deuxième équipe nommée fait naître les équipes : le mur passe sur elles')]
+    public function testTheSecondNamedTeamBringsTheWallToTheTeams(): void
+    {
+        $this->names('Les Rennes Furieux');
+        self::assertNotSame(MasterView::Draft, $this->event()->getMasterView());
+
+        $this->names('Les Lutins');
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::assertSame(MasterView::Draft, $this->event()->getMasterView());
+    }
+
+    #[TestDox('Le téléphone d\'un joueur nomme son équipe telle quelle, sans « Équipe » devant')]
+    public function testThePhoneNamesTheTeamAsItIs(): void
+    {
+        $this->names('Les Lutins');
+
+        // Zoé entre : le navigateur devient son téléphone. Le desk la place.
+        $this->joins('Zoé');
+        $lutins = $this->team('Les Lutins');
+        self::getContainer()->get(ComposeTeams::class)->assign($this->event(), $this->participant('Zoé'), $lutins);
+
+        $this->client->request('GET', '/e/'.$this->code.'/me');
+
+        self::assertSelectorTextContains('.identity__role', 'Les Lutins');
+        self::assertSelectorTextNotContains('.identity__role', 'Équipe Les Lutins');
+    }
+
+    #[TestDox('Un formulaire de nom sans jeton valide ne crée aucune équipe')]
+    public function testANamingFormWithoutAValidTokenCreatesNoTeam(): void
+    {
+        $this->client->request('POST', $this->teams().'/name', [
+            '_csrf_token' => 'périmé',
+            'name' => 'Les Lutins',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->allTeams());
+    }
+
+    /** Le geste du desk : il tape le nom d'une équipe et la crée. */
+    private function names(string $name): void
+    {
+        $this->client->request('GET', $this->teams());
+        $this->client->submitForm('Créer l\'équipe', ['name' => $name]);
+
+        if ($this->client->getResponse()->isRedirect()) {
+            $this->client->followRedirect();
+        }
     }
 
     /**

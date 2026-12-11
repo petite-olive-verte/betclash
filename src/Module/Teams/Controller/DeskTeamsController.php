@@ -120,6 +120,28 @@ final class DeskTeamsController extends AbstractController
         });
     }
 
+    /**
+     * Le desk tape le nom qu'une équipe s'est choisi (#283) : elle naît sans
+     * capitaine, au rang suivant.
+     */
+    #[Route('/e/{code}/desk/teams/name', name: 'desk_teams_name', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function createNamed(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, null, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                $this->compose->createNamed($event, $request->getPayload()->getString('name'));
+            } catch (InvalidTeam $refusal) {
+                return $this->page($event, null, $refusal->getMessage());
+            }
+
+            return $this->back($event);
+        });
+    }
+
     #[Route('/e/{code}/desk/teams/assign', name: 'desk_teams_assign', requirements: ['code' => self::CODE], methods: ['POST'])]
     public function assign(string $code, Request $request): Response
     {
@@ -292,6 +314,10 @@ final class DeskTeamsController extends AbstractController
             // Sous le seuil, la section ne propose rien : elle dit pourquoi.
             'minimumPlayers' => TeamFormation::MINIMUM_PLAYERS,
             'minimumSize' => TeamFormation::MINIMUM_SIZE,
+            // Une équipe nommée naît tant que la rotation n'a pas commencé
+            // (#283) : passé le premier tour publié, le formulaire se retire.
+            'canName' => $this->compose->acceptsNewTeams($event),
+            'nameMaxLength' => Team::NAME_MAX_LENGTH,
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
     }

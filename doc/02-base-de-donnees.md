@@ -268,9 +268,11 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 ## 5. Module Teams
 
 ### `team_team`
-`id, event_id, name, color, captain_id (uuid → participant), seed (smallint), points, wins, losses, created_at`
+`id, event_id, name, color, captain_id (uuid → participant, nullable), seed (smallint), points, wins, losses, created_at`
 
-`color` **n'est pas créée** (MVP-20) : rien ne dit d'où sortirait sa valeur — ni `TeamsConfig`, ni un token de `assets/styles/`, et l'artboard « Maître · Draft » ne peint pas quatre couleurs, il peint la colonne « au tour de » en or. `design/README.md` demande de signaler un token manquant plutôt que de l'inventer. La colonne reviendra avec sa palette.
+`captain_id` est **nullable** depuis #283 : une équipe nommée naît sans capitaine (ADR-056). Une équipe de draft en a toujours un.
+
+`color` **n'est pas créée** : la couleur d'une équipe se déduit de son rang (`TeamHue`, tokens `--team-1` à `--team-4`, ADR-056). Une colonne serait une seconde vérité à tenir d'accord avec `seed`.
 
 ### `team_member`
 `id, event_id, team_id, participant_id, created_at, UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe. Le capitaine est membre de sa propre équipe : MVP-21 crédite *chaque membre* du vainqueur.

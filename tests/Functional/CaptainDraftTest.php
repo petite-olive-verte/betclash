@@ -78,6 +78,17 @@ final class CaptainDraftTest extends WebTestCase
         self::getContainer()->get(ComposeTeams::class)->create($this->event(), [$this->participant('Alice'), $this->participant('Bob')]);
     }
 
+    #[TestDox('Une équipe nommée ferme le draft : aucun téléphone n\'annonce de tour, et l\'accueil s\'ouvre')]
+    public function testANamedTeamClosesTheDraft(): void
+    {
+        self::getContainer()->get(ComposeTeams::class)->createNamed($this->event(), 'Les Retardataires');
+
+        self::assertFalse(self::getContainer()->get(CaptainDraft::class)->isOpen($this->event()));
+
+        $this->opens('Chloé');
+        self::assertSelectorNotExists('.draft-call');
+    }
+
     #[TestDox('Le dernier capitaine choisit le premier : son téléphone dit « C\'est à toi »')]
     public function testTheLastCaptainPicksFirst(): void
     {

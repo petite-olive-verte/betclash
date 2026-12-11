@@ -62,6 +62,16 @@
   --ink-loss:#f08b8b;
   --ink-rank-1:#ffe08a;
   --ink-rank-3:#e8a86f;
+
+  /* Les équipes (#283, ADR-056) : une couleur par rang, dans l'ordre de
+     création, et la cinquième reprend la première. Hors des teintes qui ont
+     déjà un sens — or, jeton, succès, erreur, info, rangs — pour qu'une
+     équipe ne se lise pas comme un gain ou un refus. Elles marquent une
+     pastille ou un filet, jamais un texte. Les mêmes en clair et en sombre. */
+  --team-1:#6c7bff;   /* indigo */
+  --team-2:#b26bff;   /* violet */
+  --team-3:#19c2c9;   /* cyan */
+  --team-4:#ff5fa2;   /* rose */
 }
 
 /* ---- mode clair — servi le jour sur tous les écrans, et sur choix du joueur

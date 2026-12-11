@@ -757,6 +757,20 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 
 **Conséquences.** Une colonne nullable, une migration, aucun topic nouveau. Le dimanche, si les équipes sont formées, le nouveau joueur n'en a pas : l'écran de validation le dit, et « Les équipes » le place, ou le draft s'il est encore ouvert. Une relance garde la demande en attente. Le joueur admis n'apparaît au classement qu'au verdict suivant, qui le recalcule. Le réglage `allow_late_join` de doc/02 reste sans code, comme avant.
 
+## ADR-056 — Des équipes nommées, sans capitaine, et une couleur par rang
+
+**Contexte.** Le 11 décembre 2026, Oli prépare l'Olympiade de Noël (#275) : aucun duel, quatre équipes qui se forment entre joueurs et choisissent leur nom (#283). Une équipe ne naissait qu'avec un capitaine tiré du classement des duels, et portait son nom. MVP-20 avait refusé toute couleur d'équipe, faute de token.
+
+**Décision.**
+
+1. **Une équipe peut naître nommée, sans capitaine** (`Team::named()`, `team_team.captain_id` nullable). Le desk tape le nom, l'équipe prend le rang suivant, et il y place ses joueurs avec le sélecteur existant. Le nom est nettoyé, non vide, de 60 caractères au plus, et libre dans la partie sans tenir compte de la casse.
+2. **Elle s'ajoute à côté des autres**, y compris après un draft, ce qui amende ADR-015 (une pose unique) et ADR-028 (on règle une taille, pas un nombre) pour ce seul chemin. La borne est le premier tour d'équipes publié : au-delà, la rotation a commencé sur un nombre d'équipes.
+3. **`TeamsFormed` part aussi à la deuxième équipe nommée**, ce qui amende ADR-020 item 4 : c'est là qu'il y a deux camps à montrer.
+4. **Une équipe nommée ferme le draft des capitaines** : elle n'a personne pour choisir à son tour, et le serpentin compte un capitaine par équipe.
+5. **La couleur se déduit du rang** (`TeamHue`, de 1 à 4 puis en boucle), sur quatre tokens nouveaux, `--team-1` à `--team-4`, choisis hors des teintes qui ont déjà un sens (or, jeton, succès, erreur, info, rangs). Elle marque une pastille ou un filet, jamais un texte. Pas de colonne `color`.
+
+**Conséquences.** Une migration. Le mur titre « Les équipes » quand aucune équipe n'a de capitaine. Le téléphone nomme l'équipe telle quelle, sans « Équipe » devant, ce qui corrige aussi « Équipe Équipe Alice ». Les quatre tokens sont à reporter dans le projet Claude Design avant un ré-export.
+
 ---
 
 ## À trancher (décisions ouvertes)

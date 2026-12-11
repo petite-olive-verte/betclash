@@ -15,7 +15,7 @@
             <span>
                 <span class="identity__nickname">{{ identity.nickname }}</span><br>
                 <span class="identity__role">
-                    {%- set about = [team ? 'Équipe ' ~ team, game ? 'ton jeu : ' ~ game]|filter(part => part) -%}
+                    {%- set about = [team, game ? 'ton jeu : ' ~ game]|filter(part => part) -%}
                     {{- about is empty ? 'Ta partie, en deux économies' : about|join(' · ') -}}
                 </span>
             </span>

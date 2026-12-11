@@ -44,11 +44,24 @@ final readonly class CaptainDraft implements DraftReaderInterface
     /**
      * Le draft se tient en tête de la phase des matchs d'équipe : il est
      * ouvert dès qu'elle est active, et le premier tour publié le ferme.
+     *
+     * Une équipe nommée le ferme aussi (#283) : elle n'a pas de capitaine pour
+     * choisir à son tour, et le serpentin compte un capitaine par équipe. Ses
+     * joueurs se placent au desk, comme ceux des autres.
      */
     public function isOpen(Event $event): bool
     {
-        return PhaseKind::TeamMatches === $event->getActivePhase()?->getKind()
-            && 0 === $this->rounds->lastNumber($event);
+        if (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind() || 0 !== $this->rounds->lastNumber($event)) {
+            return false;
+        }
+
+        foreach ($this->teams->ofEvent($event) as $team) {
+            if (null === $team->getCaptainId()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function turn(Event $event): ?DraftTurn

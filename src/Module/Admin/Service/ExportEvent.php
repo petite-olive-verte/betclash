@@ -273,7 +273,7 @@ final readonly class ExportEvent
             'id' => $team->getId()->toRfc4122(),
             'name' => $team->getName(),
             'seed' => $team->getSeed(),
-            'captain' => $team->getCaptain()->getNickname(),
+            'captain' => $team->getCaptain()?->getNickname(),
             'points' => $team->getPoints(),
             'wins' => $team->getWins(),
             'losses' => $team->getLosses(),
