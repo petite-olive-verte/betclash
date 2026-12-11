@@ -141,6 +141,15 @@ class Team
         return $this->name;
     }
 
+    /**
+     * Le desk renomme l'équipe (#295). Le nom arrive nettoyé et vérifié :
+     * c'est `ComposeTeams` qui sait s'il est libre dans la partie.
+     */
+    public function rename(string $name): void
+    {
+        $this->name = $name;
+    }
+
     /** Le capitaine, ou `null` pour une équipe nommée (#283). */
     public function getCaptain(): ?Participant
     {

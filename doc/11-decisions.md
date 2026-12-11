@@ -892,6 +892,24 @@ Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un
 
 ---
 
+## ADR-064 — Les équipes se composent en cartes et en touches
+
+Supplante en partie [ADR-015](#adr-015--le-draft-se-tient-à-voix-haute--le-commissaire-saisit-les-équipes-au-desk) (« un sélecteur d'équipe par joueur »).
+
+**Contexte.** Au premier essai de l'Olympiade de Noël, composer quatre équipes nommées avec une liste déroulante par joueur et un bouton « Affecter » était lent et peu lisible : on ne voyait pas les équipes se remplir. Olivier a choisi l'option « Cartes et touches », plutôt qu'un glisser-déposer ou qu'une liste simplifiée (#295).
+
+**Décision.**
+
+1. **« Sans équipe » en haut, puis une carte par équipe**, à sa couleur, avec son effectif et une puce par joueur. On touche un joueur (un lien qui le sélectionne, `?player=`), puis la cible « Placer X ici » de la carte où il va, ou de « Sans équipe » pour l'en sortir. Sans JavaScript : chaque touche est un lien ou un formulaire. Un capitaine ne se propose que vers son équipe, ou la sortie.
+2. **« Répartir au hasard »** place les joueurs actifs encore sans équipe : un par un, dans un ordre tiré au sort, chacun dans l'une des plus petites équipes (`TeamSpread`). Les effectifs finissent à un joueur près quand il y a de quoi combler l'écart. Un capitaine sorti retourne d'abord dans la sienne.
+3. **Une équipe se renomme sur sa carte** et garde ses joueurs, son rang et sa couleur. Un nom pris, casse comprise, se refuse. Le premier tour publié, les noms ne changent plus : les matchs, leurs marchés et le mur les portent.
+4. **Les sections du draft** (taille d'équipe, capitaines tirés du classement) ne s'affichent que dans une partie qui a des duels et dont aucune équipe n'est nommée.
+5. **Le même écran sert le week-end et Noël.** Pendant le vote du slogan, rien ne bouge : les puces ne se touchent plus, et la répartition comme le renommage se refusent.
+
+**Conséquences.** Le sélecteur par joueur disparaît, et la contrainte `uniq_team_member_participant` reste le filet contre deux desks en même temps. Le guide de la phase Slogans décrit le geste. Pas de migration.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

@@ -204,7 +204,8 @@ final readonly class DeskGuide
             new GuideStep(
                 'team',
                 'Composer les équipes',
-                \sprintf('%d équipe%s, %d joueur%s encore sans équipe.', \count($slogans), \count($slogans) > 1 ? 's' : '', $unassigned, $unassigned > 1 ? 's' : ''),
+                // Le geste des cartes (#295), puis où l'on en est.
+                \sprintf('Nomme chaque équipe, puis touche un joueur et sa carte, ou « Répartir au hasard ». %d équipe%s, %d joueur%s encore sans équipe.', \count($slogans), \count($slogans) > 1 ? 's' : '', $unassigned, $unassigned > 1 ? 's' : ''),
                 'desk_teams',
                 \count($slogans) >= 2 && 0 === $unassigned,
             ),

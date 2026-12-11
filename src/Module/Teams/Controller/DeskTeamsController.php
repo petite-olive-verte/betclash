@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Controller;
 
 use App\Module\Core\Controller\DeskPage;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
@@ -37,11 +38,12 @@ use Symfony\Component\Uid\Uuid;
  * rende la page telle qu'elle était. Une fois les équipes posées, il n'a plus
  * d'objet : ce sont les équipes qui existent.
  *
- * Un sélecteur d'équipe **par joueur**, et non une liste de joueurs par
- * équipe : un joueur n'a alors qu'une case, il ne *peut* pas se retrouver dans
- * deux équipes, et « déplacer Malo chez Zoé » est un seul geste. La contrainte
- * `uniq_team_member_participant` redevient ce qu'elle doit être — un filet
- * contre deux desks qui saisissent en même temps, pas la règle elle-même.
+ * La composition se fait en **cartes et en touches** (#295, ADR-064) : on
+ * touche un joueur, puis la carte où il va. Le joueur touché voyage dans
+ * l'adresse (`?player=`), et chaque cible est un formulaire : rien ne tient
+ * dans le navigateur. Un joueur n'a qu'une place, il ne *peut* pas se
+ * retrouver dans deux équipes ; la contrainte `uniq_team_member_participant`
+ * reste un filet contre deux desks qui saisissent en même temps.
  */
 final class DeskTeamsController extends AbstractController
 {
@@ -62,7 +64,52 @@ final class DeskTeamsController extends AbstractController
         return $this->onDesk($this->events, $code, fn (Event $event): Response => $this->page(
             $event,
             $request->query->has('size') ? $request->query->getInt('size') : null,
+            selected: $request->query->getString('player'),
         ));
+    }
+
+    /** « Répartir au hasard » (#295) : ceux qui restent, dans les plus petites équipes. */
+    #[Route('/e/{code}/desk/teams/spread', name: 'desk_teams_spread', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function spread(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, null, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                $this->compose->spread($event);
+            } catch (InvalidTeam $refusal) {
+                return $this->page($event, null, $refusal->getMessage());
+            }
+
+            return $this->back($event);
+        });
+    }
+
+    /** Renommer une équipe sur sa carte (#295). */
+    #[Route('/e/{code}/desk/teams/rename', name: 'desk_teams_rename', requirements: ['code' => self::CODE], methods: ['POST'])]
+    public function rename(string $code, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->page($event, null, 'Le formulaire a expiré. Recommence.');
+            }
+
+            $team = $this->withId($this->teams->ofEvent($event), $request->getPayload()->getString('team'));
+
+            if (!$team instanceof Team) {
+                return $this->page($event, null, 'Cette équipe n\'existe pas.');
+            }
+
+            try {
+                $this->compose->rename($event, $team, $request->getPayload()->getString('name'));
+            } catch (InvalidTeam $refusal) {
+                return $this->page($event, null, $refusal->getMessage());
+            }
+
+            return $this->back($event);
+        });
     }
 
     #[Route('/e/{code}/desk/teams/create', name: 'desk_teams_create', requirements: ['code' => self::CODE], methods: ['POST'])]
@@ -250,11 +297,13 @@ final class DeskTeamsController extends AbstractController
      * quand c'est leur envoi qui a été refusé : la page les lui rend tels
      * quels, au lieu de reproposer le classement par-dessus sa correction.
      *
-     * @param ?int          $wanted la taille d'équipe que le commissaire vient
-     *                              de régler, `null` pour celle du fichier
+     * @param ?int          $wanted   la taille d'équipe que le commissaire vient
+     *                                de régler, `null` pour celle du fichier
      * @param ?list<string> $chosen
+     * @param string        $selected le joueur touché (#295), dont l'écran
+     *                                propose les équipes où il peut aller
      */
-    private function page(Event $event, ?int $wanted = null, ?string $error = null, ?array $chosen = null): Response
+    private function page(Event $event, ?int $wanted = null, ?string $error = null, ?array $chosen = null, string $selected = ''): Response
     {
         $teams = $this->teams->ofEvent($event);
         $players = $this->composables($event);
@@ -285,17 +334,44 @@ final class DeskTeamsController extends AbstractController
         $size = TeamFormation::clampSize(\count($roster), $wanted ?? $event->getRules()->teams->size);
         $composed = TeamFormation::teamsFor(\count($roster), $size);
 
+        // Les cartes (#295) : les joueurs de chaque équipe, ceux de « Sans
+        // équipe », et le joueur touché, s'il est de ceux-là.
+        $cards = [];
+        $loose = [];
+
+        foreach ($teams as $team) {
+            $cards[$team->getId()->toRfc4122()] = [];
+        }
+
+        foreach ($players as $player) {
+            $team = $of[$player->getId()->toRfc4122()];
+
+            if (null === $team) {
+                $loose[] = $player;
+            } else {
+                $cards[$team][] = $player;
+            }
+        }
+
+        $frozen = $event->slogansAreFrozen();
+        $touched = $frozen ? null : $this->withId($players, $selected);
+
         return $this->render('desk/teams.html.twig', [
             'event' => $event,
             'teams' => $teams,
-            // L'effectif de chacune : `Team` ne porte pas de collection, et
-            // c'est ce compte que le commissaire lit avant de passer à la
-            // phase suivante.
-            'sizes' => \array_map(\count(...), $this->members->byTeam($event)),
+            'cards' => $cards,
+            'loose' => $loose,
+            'touched' => $touched,
+            // Les cartes où le joueur touché peut aller, `''` pour « Sans
+            // équipe » : c'est Teams qui sait qu'un capitaine reste chez lui.
+            'targets' => null === $touched ? [] : $this->compose->targets($event, $teams, $touched),
+            'frozen' => $frozen,
+            // Le draft du week-end — taille d'équipe, capitaines tirés du
+            // classement des duels — n'a de sens que s'il y a des duels, et
+            // tant qu'aucune équipe ne s'est nommée (#295).
+            'showsDraft' => $event->hasPhase(PhaseKind::Duels) && [] === \array_filter($teams, static fn (Team $team): bool => null === $team->getCaptainId()),
+            'canRename' => !$frozen && $this->compose->acceptsNewTeams($event),
             'players' => $players,
-            // L'équipe de chacun, par identifiant : c'est ce que le sélecteur
-            // de sa ligne montre comme sélectionné.
-            'teamOf' => $of,
             'unassigned' => $unassigned,
             // Les capitaines ne se proposent que tant qu'il n'y a pas
             // d'équipes : une fois posées, ce qui est écrit gagne, et un duel
@@ -316,7 +392,7 @@ final class DeskTeamsController extends AbstractController
             'minimumSize' => TeamFormation::MINIMUM_SIZE,
             // Une équipe nommée naît tant que la rotation n'a pas commencé
             // (#283) : passé le premier tour publié, le formulaire se retire.
-            'canName' => $this->compose->acceptsNewTeams($event),
+            'canName' => !$frozen && $this->compose->acceptsNewTeams($event),
             'nameMaxLength' => Team::NAME_MAX_LENGTH,
             'error' => $error,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));

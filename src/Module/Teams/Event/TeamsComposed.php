@@ -18,7 +18,13 @@ use Symfony\Component\Uid\Uuid;
  */
 final readonly class TeamsComposed
 {
-    public function __construct(public Uuid $eventId)
-    {
+    /**
+     * @param list<string> $moved les joueurs dont l'équipe, ou le nom de
+     *                            l'équipe, vient de changer (#295)
+     */
+    public function __construct(
+        public Uuid $eventId,
+        public array $moved = [],
+    ) {
     }
 }
