@@ -9,6 +9,7 @@ use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
 use App\Module\Core\Service\JoinEvent;
 use App\Module\Core\Service\RecoveryLink;
 use App\Shared\Config\BetclashConfig;
@@ -48,11 +49,19 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  * il tient le desk et ne vote pas pour un slogan ; s'il ne parie pas, il ne
  * fausse aucun classement.
  *
- * Le résumé donne le code de reprise de chaque joueur : c'est ainsi qu'on
- * prend son téléphone, en tapant son pseudo sur la page d'arrivée. ADR-044
- * veut ce code montré une fois, à son seul porteur ; ici les joueurs sont
- * fictifs et le testeur tient tous les téléphones. `--format=shell` ne
- * l'imprime pas, et rien ne l'écrit sur le disque.
+ * `--joueurs=N` y règle l'effectif (#292) : N joueurs, un quart par équipe.
+ * Hors `--noel`, l'option est refusée : la partie ordinaire n'a pas d'équipes
+ * à remplir.
+ *
+ * Le résumé donne, pour chaque joueur, son lien de reprise : ouvert, il montre
+ * « Tu reprends la place de … », et un clic connecte la fenêtre (dix minutes,
+ * un seul usage). Il donne aussi son code de reprise, pour reprendre sa place
+ * plus tard, pseudo tapé sur la page d'arrivée. ADR-044 veut ce code montré
+ * une fois, à son seul porteur ; ici les joueurs sont fictifs et le testeur
+ * tient tous les téléphones. `--format=shell` ne l'imprime pas, et rien ne
+ * l'écrit sur le disque : chaque joueur y ajoute seulement une ligne
+ * `PLAYER=équipe|pseudo|lien` après les clés, où `bin/playtest-noel` ouvre une
+ * fenêtre par joueur.
  */
 #[AsCommand(
     name: 'betclash:playtest',
@@ -94,6 +103,7 @@ final class PlaytestCommand extends Command
     {
         $this->addOption('format', null, InputOption::VALUE_REQUIRED, 'humain ou shell', 'humain');
         $this->addOption('noel', null, InputOption::VALUE_NONE, 'l\'Olympiade de Noël : slogans, matchs d\'équipe, vote du slogan, cérémonie');
+        $this->addOption('joueurs', null, InputOption::VALUE_REQUIRED, 'avec --noel seulement : l\'effectif, un multiple de 4 entre 4 et 20 (20 par défaut)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -110,10 +120,24 @@ final class PlaytestCommand extends Command
         }
 
         $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->event->timezone));
-        $codes = [];
+        $players = [];
+
+        if (true !== $input->getOption('noel') && null !== $input->getOption('joueurs')) {
+            $io->error('--joueurs règle l\'effectif de l\'Olympiade de Noël : il ne vaut qu\'avec --noel.');
+
+            return Command::FAILURE;
+        }
 
         if (true === $input->getOption('noel')) {
-            ['event' => $event, 'codes' => $codes] = $this->christmas->load($this->slug($now), $this->name($now, 'Olympiade de Noël · test'));
+            $perTeam = $this->perTeam($input->getOption('joueurs') ?? (string) (4 * ChristmasFixtures::PER_TEAM));
+
+            if (null === $perTeam) {
+                $io->error(\sprintf('L\'Olympiade de Noël se joue à 4 équipes égales : un effectif multiple de 4, entre 4 et %d.', 4 * ChristmasFixtures::PER_TEAM));
+
+                return Command::FAILURE;
+            }
+
+            ['event' => $event, 'players' => $players] = $this->christmas->load($this->slug($now), $this->name($now, 'Olympiade de Noël · test'), $perTeam);
             $role = ParticipantRole::Spectator;
         } else {
             $event = $this->fixtures->load($this->slug($now), $this->name($now));
@@ -123,10 +147,18 @@ final class PlaytestCommand extends Command
         $referee = ($this->join)($event, Nickname::fromString(self::REFEREE_NICKNAME), self::REFEREE_AVATAR, $role);
 
         $values = $this->values($event, $this->links->issue($referee->participant));
+        $phones = \array_map(
+            fn (array $player): array => [...$player, 'link' => $this->links->issue($player['participant'])],
+            $players,
+        );
 
         if ('shell' === $input->getOption('format')) {
             foreach (self::SHELL_KEYS as $key) {
                 $output->writeln($key.'='.$values[$key]);
+            }
+
+            foreach ($phones as $phone) {
+                $output->writeln(\sprintf('PLAYER=%s|%s|%s', $phone['team'], $phone['participant']->getNickname(), $phone['link']));
             }
 
             return Command::SUCCESS;
@@ -134,8 +166,8 @@ final class PlaytestCommand extends Command
 
         $this->summary($io, $event, $values);
 
-        if ([] !== $codes) {
-            $this->teams($io, $codes);
+        if ([] !== $phones) {
+            $this->teams($io, $phones);
         }
 
         return Command::SUCCESS;
@@ -186,25 +218,44 @@ final class PlaytestCommand extends Command
     }
 
     /**
-     * Les joueurs de l'Olympiade de Noël, par équipe, avec de quoi prendre leur
-     * téléphone : leur pseudo sur la page d'arrivée, puis ce code.
-     *
-     * @param array<string, string> $codes le code de reprise par pseudo
+     * L'effectif demandé, en joueurs par équipe ; nul s'il ne se partage pas
+     * en quatre équipes égales.
      */
-    private function teams(SymfonyStyle $io, array $codes): void
+    private function perTeam(mixed $players): ?int
     {
-        $rows = [];
-
-        foreach (ChristmasFixtures::TEAMS as $team => $nicknames) {
-            foreach ($nicknames as $nickname) {
-                $rows[] = [$team, $nickname, $codes[$nickname] ?? ''];
-            }
+        if (!\is_string($players) || 1 !== \preg_match('/^\d+$/', $players)) {
+            return null;
         }
 
+        $players = (int) $players;
+
+        return 0 === $players % 4 && $players >= 4 && $players <= 4 * ChristmasFixtures::PER_TEAM ? \intdiv($players, 4) : null;
+    }
+
+    /**
+     * Les joueurs de l'Olympiade de Noël, par équipe, avec de quoi prendre leur
+     * téléphone : leur lien de reprise tout de suite, leur code ensuite.
+     *
+     * @param list<array{team: string, participant: Participant, code: string, link: string}> $phones
+     */
+    private function teams(SymfonyStyle $io, array $phones): void
+    {
         $io->section('Les joueurs');
-        $io->table(['Équipe', 'Pseudo', 'Code de reprise'], $rows);
+        $io->table(
+            ['Équipe', 'Pseudo', 'Code de reprise'],
+            \array_map(static fn (array $phone): array => [$phone['team'], $phone['participant']->getNickname(), $phone['code']], $phones),
+        );
+
+        $io->section('Leurs liens de reprise');
+
+        foreach ($phones as $phone) {
+            $io->writeln(\sprintf(' %s · %s', $phone['participant']->getNickname(), $phone['link']));
+        }
+
         $io->writeln([
-            ' Pour prendre le téléphone d\'un joueur : la page Joueurs, son pseudo, puis son code et « Reprendre ma place ».',
+            '',
+            ' Un lien ouvert montre « Tu reprends la place de … » : un clic sur « Reprendre ma place » connecte la fenêtre, dans les dix minutes, une seule fois.',
+            ' Ensuite, pour reprendre un téléphone : la page Joueurs, son pseudo, puis son code et « Reprendre ma place ».',
             ' L\'Arbitre est spectateur : il tient l\'espace commissaire, ne vote pas pour un slogan, et ne parie pas pour ne pas fausser le classement des parieurs.',
             ' Un navigateur ne tient qu\'un joueur : une fenêtre privée ou un profil par téléphone simulé.',
             '',

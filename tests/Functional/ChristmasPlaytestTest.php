@@ -41,9 +41,11 @@ use App\Module\Titles\Contract\CeremonyReaderInterface;
 use App\Module\Titles\Contract\DecoratedTitle;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpKernel\KernelInterface;
 
@@ -98,14 +100,7 @@ final class ChristmasPlaytestTest extends KernelTestCase
         $this->runCommand();
         $event = $this->evening();
 
-        $members = self::getContainer()->get(TeamMemberRepository::class)->byTeam($event);
-        $rosters = [];
-
-        foreach (self::getContainer()->get(TeamRepository::class)->ofEvent($event) as $team) {
-            $rosters[$team->getName()] = \array_map(static fn (TeamMember $member): string => $member->getParticipant()->getNickname(), $members[$team->getId()->toRfc4122()] ?? []);
-        }
-
-        self::assertSame(ChristmasFixtures::TEAMS, $rosters);
+        self::assertSame(ChristmasFixtures::TEAMS, $this->rosters($event));
         self::assertCount(20, self::getContainer()->get(ParticipantRepository::class)->players($event));
 
         $referee = $this->participant($event, 'Arbitre');
@@ -138,6 +133,87 @@ final class ChristmasPlaytestTest extends KernelTestCase
         $this->runCommand();
 
         self::assertSame(MasterView::Lobby, $this->evening()->getMasterView());
+    }
+
+    #[TestDox('Huit joueurs : quatre équipes de deux, les deux premiers de chaque équipe')]
+    public function testEightPlayersMakeFourTeamsOfTwo(): void
+    {
+        $this->runCommand(['--joueurs' => '8'])->assertCommandIsSuccessful();
+
+        self::assertSame(
+            ['Les Lutins' => ['Alice', 'Malo'], 'Les Rennes' => ['Bob', 'Lou'], 'Les Étoiles' => ['Zoé', 'Lina'], 'Les Sapins' => ['Paul', 'Rose']],
+            $this->rosters($this->evening()),
+        );
+        self::assertCount(8, self::getContainer()->get(ParticipantRepository::class)->players($this->evening()));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function unevenHeadcounts(): iterable
+    {
+        yield 'pas un multiple de 4' => ['10'];
+        yield 'moins de 4' => ['0'];
+        yield 'plus de 20' => ['24'];
+        yield 'pas un nombre' => ['huit'];
+    }
+
+    #[DataProvider('unevenHeadcounts')]
+    #[TestDox('Un effectif qui ne se partage pas en quatre équipes égales est refusé, sans rien créer')]
+    public function testAnUnevenHeadcountIsRefused(string $headcount): void
+    {
+        $tester = $this->runCommand(['--joueurs' => $headcount]);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        // Le bloc d'erreur replie ses lignes : on relit le texte d'un seul tenant.
+        self::assertStringContainsString('multiple de 4', (string) \preg_replace('/[\s\[\]]+/u', ' ', \str_replace('[ERROR]', '', $tester->getDisplay())));
+        self::assertSame([], self::getContainer()->get(EventRepository::class)->findAll());
+    }
+
+    #[TestDox('--joueurs sans --noel est refusé, sans rien créer')]
+    public function testThePlayersOptionNeedsTheChristmasOption(): void
+    {
+        $tester = new CommandTester((new Application($this->testKernel))->find('betclash:playtest'));
+        $tester->execute(['--joueurs' => '8']);
+
+        self::assertSame(Command::FAILURE, $tester->getStatusCode());
+        self::assertStringContainsString('--noel', $tester->getDisplay());
+        self::assertSame([], self::getContainer()->get(EventRepository::class)->findAll());
+    }
+
+    #[TestDox('En sortie machine, chaque joueur a sa ligne : son équipe, son pseudo et son lien de reprise signé')]
+    public function testTheShellOutputGivesEachPlayersLink(): void
+    {
+        $display = $this->runCommand(['--joueurs' => '8', '--format' => 'shell'])->getDisplay();
+        $event = $this->evening();
+
+        \preg_match_all('/^PLAYER=(.+)$/m', $display, $lines);
+        self::assertCount(8, $lines[1]);
+        [$team, $nickname, $link] = \explode('|', $lines[1][0]);
+
+        self::assertSame(['Les Lutins', 'Alice'], [$team, $nickname]);
+        self::assertStringContainsString('/e/'.$event->getJoinCode()->value.'/recovery', $link);
+        self::assertStringContainsString('participant='.$this->participant($event, 'Alice')->getId()->toRfc4122(), $link);
+        self::assertStringContainsString('_hash=', $link);
+        // Trois champs, jamais le code de reprise : la sortie machine peut finir
+        // dans un fichier, le code ne s'écrit nulle part (ADR-044).
+        foreach ($lines[1] as $line) {
+            self::assertCount(3, \explode('|', $line));
+        }
+
+        self::assertStringNotContainsString('Code de reprise', $display);
+    }
+
+    #[TestDox('Le résumé donne aussi le lien de connexion de chaque joueur')]
+    public function testTheSummaryGivesEachPlayersLink(): void
+    {
+        $display = $this->runCommand(['--joueurs' => '8'])->getDisplay();
+        $event = $this->evening();
+
+        foreach (['Alice', 'Lou', 'Lina', 'Rose'] as $nickname) {
+            self::assertStringContainsString($nickname.' · http', $display);
+            self::assertStringContainsString('participant='.$this->participant($event, $nickname)->getId()->toRfc4122(), $display);
+        }
     }
 
     #[TestDox('Deux lancements donnent deux soirées distinctes, chacune avec ses seules quatre équipes')]
@@ -207,10 +283,13 @@ final class ChristmasPlaytestTest extends KernelTestCase
         self::assertSame('Les Lutins', $titles[3]->winner()->teamName);
     }
 
-    private function runCommand(): CommandTester
+    /**
+     * @param array<string, string> $options
+     */
+    private function runCommand(array $options = []): CommandTester
     {
         $tester = new CommandTester((new Application($this->testKernel))->find('betclash:playtest'));
-        $tester->execute(['--noel' => true]);
+        $tester->execute(['--noel' => true, ...$options]);
 
         return $tester;
     }
@@ -315,6 +394,19 @@ final class ChristmasPlaytestTest extends KernelTestCase
         }
 
         self::fail(\sprintf('Aucune équipe ne s\'appelle %s.', $name));
+    }
+
+    /** @return array<string, list<string>> les pseudos de chaque équipe */
+    private function rosters(Event $event): array
+    {
+        $members = self::getContainer()->get(TeamMemberRepository::class)->byTeam($event);
+        $rosters = [];
+
+        foreach (self::getContainer()->get(TeamRepository::class)->ofEvent($event) as $team) {
+            $rosters[$team->getName()] = \array_map(static fn (TeamMember $member): string => $member->getParticipant()->getNickname(), $members[$team->getId()->toRfc4122()] ?? []);
+        }
+
+        return $rosters;
     }
 
     /** @return list<Phase> */
