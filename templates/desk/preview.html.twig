@@ -44,7 +44,7 @@
            sera publié, et il porte un seul bouton qui agit. #}
         <ul class="engage list">
             <li class="notice">Le jeu « {{ preview.game.name }} » est consommé : il ne donnera pas d'autre tour.</li>
-            <li class="notice">Les duels sont annoncés à la salle, et leur marché s'ouvre aux mises.</li>
+            <li class="notice">Les duels sont annoncés à la salle{{ preview.game.opensBets ? ', et leur marché s\'ouvre aux mises' : ' ; ce jeu n\'ouvre pas de paris' }}.</li>
         </ul>
 
         <form class="push" method="post" action="{{ path('desk_round_publish', {code: event.joinCode}) }}">

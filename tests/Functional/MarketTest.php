@@ -127,6 +127,7 @@ final class MarketTest extends KernelTestCase
             $bob->getId(),
             'Bob',
             $bob->getId(),
+            opensBets: true,
         ));
 
         $market = self::getContainer()->get(MarketRepository::class)

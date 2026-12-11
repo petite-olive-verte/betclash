@@ -24,6 +24,9 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Games\Contract\CatalogueEntry;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Games\Contract\ScoringMode;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Domain\TeamPairing;
@@ -137,6 +140,28 @@ final class TeamRoundTest extends KernelTestCase
             self::assertSame($round->getGameId()->toRfc4122(), $match->getGameId()->toRfc4122());
             self::assertSame(TeamMatchStatus::Announced, $match->getStatus());
             self::assertSame([], $match->getRelaxations());
+        }
+    }
+
+    #[TestDox('Un tour sur un jeu sans paris n\'ouvre aucun marché')]
+    public function testARoundOnAGameWithoutBetsOpensNoMarket(): void
+    {
+        $this->opensSunday();
+        $this->composes('Alice', 'Bob', 'Chloé', 'David');
+
+        $preview = $this->generate();
+        $game = self::getContainer()->get(GameRepository::class)->find($preview->game->id);
+        self::assertInstanceOf(Game::class, $game);
+        $game->configure(ScoringMode::Legs, false);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $this->publish($preview);
+
+        self::assertCount(2, $this->teamMatches());
+
+        foreach ($this->teamMatches() as $match) {
+            self::assertNull(self::getContainer()->get(MarketRepository::class)
+                ->findOneBySubject(SubjectType::TeamMatch, $match->getId(), MarketKind::Winner));
         }
     }
 

@@ -179,6 +179,26 @@ final class SetupController extends AbstractController
             $this->setup->chooseGamesMode($event, $mode);
         }
 
+        // Le mode de score et les paris de chaque jeu de la liste (#276),
+        // enregistrés à chaque envoi comme le mode du catalogue : un réglage
+        // changé puis « Continuer » ne se perd pas.
+        foreach (\is_array($form['settings'] ?? null) ? $form['settings'] : [] as $id => $settings) {
+            if (!\is_string($id) || !Uuid::isValid($id) || !\is_array($settings)) {
+                continue;
+            }
+
+            $refusal = $this->catalogue->configure(
+                $event,
+                Uuid::fromString($id),
+                \is_string($settings['scoring'] ?? null) ? $settings['scoring'] : '',
+                \is_string($settings['betting'] ?? null) ? $settings['betting'] : '',
+            );
+
+            if (null !== $refusal) {
+                throw new InvalidSetup($refusal);
+            }
+        }
+
         if ('game:add' === $gesture) {
             $refusal = $this->catalogue->add($event, GameDraft::fromForm(\is_array($form['game'] ?? null) ? $form['game'] : []));
 
@@ -331,6 +351,7 @@ final class SetupController extends AbstractController
                 'mode' => $this->setup->gamesModeOf($event),
                 'game' => GameDraft::fromForm(\is_array($submitted['game'] ?? null) ? $submitted['game'] : []),
                 'formats' => $this->catalogue->formats(),
+                'scorings' => $this->catalogue->scorings(),
             ];
         }
 

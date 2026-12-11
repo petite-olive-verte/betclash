@@ -17,6 +17,10 @@ final readonly class GameDraft
         public string $win = '',
         public string $format = '',
         public string $duration = '',
+        /** `legs`, `points` ou `last_standing` ; vide, manches gagnantes (#276). */
+        public string $scoring = '',
+        /** `yes` ou `no` ; vide, avec paris (#276). */
+        public string $betting = '',
     ) {
     }
 
@@ -27,6 +31,6 @@ final readonly class GameDraft
     {
         $field = static fn (string $key): string => \is_scalar($form[$key] ?? null) ? \trim((string) $form[$key]) : '';
 
-        return new self($field('name'), $field('material'), $field('rules'), $field('win'), $field('format'), $field('duration'));
+        return new self($field('name'), $field('material'), $field('rules'), $field('win'), $field('format'), $field('duration'), $field('scoring'), $field('betting'));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Service;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamRoundPreview;
 use App\Module\Teams\Entity\Team;
@@ -41,6 +42,7 @@ final readonly class PublishTeamRound
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
         private MessageBusInterface $bus,
+        private CatalogueReaderInterface $catalogue,
     ) {
     }
 
@@ -92,6 +94,10 @@ final readonly class PublishTeamRound
             },
         );
 
+        // Relu au catalogue, et non dans l'aperçu : le réglage a pu changer
+        // entre l'aperçu et la publication (#276).
+        $opensBets = $this->catalogue->find($event, $round->getGameId())->opensBets ?? true;
+
         foreach ($round->getMatches() as $match) {
             $this->bus->dispatch(new TeamMatchAnnounced(
                 $match->getId(),
@@ -100,6 +106,7 @@ final readonly class PublishTeamRound
                 $match->getTeamA()->getName(),
                 $match->getTeamB()->getId(),
                 $match->getTeamB()->getName(),
+                $opensBets,
             ));
         }
 

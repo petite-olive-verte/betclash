@@ -14,7 +14,10 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\Exception\GameRefused;
+use App\Module\Games\Entity\Game;
+use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\AddGame;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
@@ -271,6 +274,100 @@ final class OrganizerSetupTest extends WebTestCase
         self::assertSame(4, $this->reloaded($draft)->getSetupStep());
     }
 
+    #[TestDox("Un jeu d'équipe s'ajoute aux points et sans paris, et la liste le dit")]
+    public function testATeamGameIsAddedWithPointsAndWithoutBets(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', $this->aGame('Pong-œuf', 'team', 'points', 'no'));
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.organizer-game', 'Points');
+        self::assertSelectorTextContains('.organizer-game', 'Sans paris');
+
+        $game = $this->gameNamed($draft, 'Pong-œuf');
+        self::assertSame(ScoringMode::Points, $game->getScoring());
+        self::assertFalse($game->opensBets());
+    }
+
+    #[TestDox('Sans choix, un jeu se joue en manches gagnantes, avec paris')]
+    public function testWithoutAChoiceAGameIsPlayedInLegsWithBets(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $form = $this->aGame('Mölkky', 'duel', '', '');
+        unset($form['game[scoring]'], $form['game[betting]']);
+        $this->client->submitForm('Ajouter ce jeu', $form);
+        $this->client->followRedirect();
+
+        $game = $this->gameNamed($draft, 'Mölkky');
+        self::assertSame(ScoringMode::Legs, $game->getScoring());
+        self::assertTrue($game->opensBets());
+    }
+
+    #[TestDox('Un jeu en 1v1 se joue en manches gagnantes : les points sont refusés')]
+    public function testADuelGameIsPlayedInLegsOnly(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', $this->aGame('Mölkky', 'duel', 'points', 'yes'));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.organizer-error', 'Un jeu en Duel 1v1 se joue en manches gagnantes.');
+        self::assertSame([], self::getContainer()->get(GameRepository::class)->catalogue($this->reloaded($draft)));
+    }
+
+    #[TestDox("Un jeu au dernier survivant n'ouvre jamais de paris")]
+    public function testALastStandingGameNeverOpensBets(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', $this->aGame('Bataille des ballons', 'team', 'last_standing', 'yes'));
+        $this->client->followRedirect();
+
+        $game = $this->gameNamed($draft, 'Bataille des ballons');
+        self::assertSame(ScoringMode::LastStanding, $game->getScoring());
+        self::assertFalse($game->opensBets());
+    }
+
+    #[TestDox('Le mode de score et les paris d\'un jeu se changent depuis la liste')]
+    public function testTheScoringAndBetsOfAGameChangeFromTheList(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', $this->aGame('Car-ton palet', 'team', 'legs', 'yes'));
+        $this->client->followRedirect();
+
+        $id = $this->gameNamed($draft, 'Car-ton palet')->getId()->toRfc4122();
+        $this->client->submitForm('Continuer', [
+            'settings['.$id.'][scoring]' => 'points',
+            'settings['.$id.'][betting]' => 'no',
+        ]);
+
+        $game = $this->gameNamed($draft, 'Car-ton palet');
+        self::assertSame(ScoringMode::Points, $game->getScoring());
+        self::assertFalse($game->opensBets());
+    }
+
+    #[TestDox('Un jeu en 1v1 de la liste ne propose pas de mode de score : il se joue en manches gagnantes')]
+    public function testADuelGameOfTheListOffersNoScoringChoice(): void
+    {
+        $draft = $this->aDraftAtTheGames();
+
+        $this->client->submitForm('Ajouter ce jeu', $this->aGame('Pierre-feuille', 'duel', 'legs', 'yes'));
+        $crawler = $this->client->followRedirect();
+
+        $id = $this->gameNamed($draft, 'Pierre-feuille')->getId()->toRfc4122();
+        self::assertCount(0, $crawler->filter('select[name="settings['.$id.'][scoring]"]'));
+        self::assertCount(1, $crawler->filter('select[name="settings['.$id.'][betting]"]'));
+
+        $this->client->submitForm('Continuer', ['settings['.$id.'][betting]' => 'no']);
+
+        $game = $this->gameNamed($draft, 'Pierre-feuille');
+        self::assertSame(ScoringMode::Legs, $game->getScoring());
+        self::assertFalse($game->opensBets());
+    }
+
     #[TestDox('Un jeu mal saisi se refuse, et la saisie reste')]
     public function testAGameEnteredWrongIsRefusedAndTheInputStays(): void
     {
@@ -348,6 +445,34 @@ final class OrganizerSetupTest extends WebTestCase
         $this->client->followRedirect();
 
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->client->getCrawler()->filter('.organizer-game'));
+    }
+
+    /**
+     * Un jeu complet, tel que l'organisateur le tape.
+     *
+     * @return array<string, string>
+     */
+    private function aGame(string $name, string $format, string $scoring, string $betting): array
+    {
+        return [
+            'game[name]' => $name,
+            'game[format]' => $format,
+            'game[scoring]' => $scoring,
+            'game[betting]' => $betting,
+            'game[duration]' => '10',
+            'game[material]' => 'Des balles et des verres',
+            'game[rules]' => 'On lance.',
+            'game[win]' => 'Le plus de points.',
+        ];
+    }
+
+    private function gameNamed(Event $event, string $name): Game
+    {
+        $this->entityManager()->clear();
+        $game = self::getContainer()->get(GameRepository::class)->named($this->reloaded($event), $name);
+        self::assertInstanceOf(Game::class, $game);
+
+        return $game;
     }
 
     private function aDraftAtTheGames(): Event

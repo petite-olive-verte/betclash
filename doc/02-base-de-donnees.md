@@ -440,6 +440,8 @@ Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient
 | win_condition | text | |
 | format | enum `duel · team` | un jeu est 1v1 ou équipe, jamais les deux (#149, ADR-031) ; les `both` d'avant ont été convertis |
 | leg_duration_min | smallint | |
+| scoring | enum `legs · points · last_standing`, défaut `legs` | le mode de score (#276, ADR-057) ; `points` et `last_standing` exigent `format = team` (`CHECK`) |
+| opens_bets | boolean, défaut `true` | le jeu ouvre-t-il des marchés (#276) ; toujours `false` pour `last_standing` (`CHECK`) |
 | status | enum `proposed · approved · rejected · retired` | |
 | reviewed_by, reviewed_at | | |
 

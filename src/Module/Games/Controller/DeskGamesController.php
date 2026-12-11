@@ -9,6 +9,7 @@ use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
@@ -78,7 +79,7 @@ final class DeskGamesController extends AbstractController
             /** @var array<string, string> $draft ce que le commissaire vient de taper */
             $draft = [];
 
-            foreach (['name', 'material', 'rules', 'win', 'format', 'duration', 'sponsor'] as $field) {
+            foreach (['name', 'material', 'rules', 'win', 'format', 'duration', 'sponsor', 'scoring', 'betting'] as $field) {
                 $draft[$field] = \trim($request->getPayload()->getString($field));
             }
 
@@ -277,6 +278,7 @@ final class DeskGamesController extends AbstractController
             // Sans vote, l'organisateur choisit la liste : pas de parrain (#173).
             'sponsored' => AddGame::playersBringGames($event),
             'formats' => $formats,
+            'scorings' => ScoringMode::cases(),
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :
             // l'appariement garde le sien, chiffré.

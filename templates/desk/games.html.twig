@@ -237,6 +237,26 @@
                         </select>
                     </label>
 
+                    {# Le mode de score et les paris (#276) : points et dernier
+                       survivant se jouent en équipe, et le dernier survivant
+                       n'ouvre jamais de paris. #}
+                    <label class="field">
+                        <span class="field__label">Le score</span>
+                        <select class="field__input" name="scoring">
+                            {% for scoring in scorings %}
+                                <option value="{{ scoring.value }}" {{ draft.scoring|default('legs') == scoring.value ? 'selected' }}>{{ scoring.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+
+                    <label class="field">
+                        <span class="field__label">Les paris</span>
+                        <select class="field__input" name="betting">
+                            <option value="yes" {{ draft.betting|default('yes') != 'no' ? 'selected' }}>Avec paris</option>
+                            <option value="no" {{ draft.betting|default('yes') == 'no' ? 'selected' }}>Sans paris</option>
+                        </select>
+                    </label>
+
                     <label class="field">
                         <span class="field__label">La durée d'une manche, en minutes</span>
                         <input class="field__input" type="number" name="duration" min="1"
