@@ -39,6 +39,12 @@ enum ScoringMode: string
         return self::Points === $this;
     }
 
+    /** Un tour sur ce jeu publie une bataille, toutes les équipes ensemble (#278). */
+    public function isLastStanding(): bool
+    {
+        return self::LastStanding === $this;
+    }
+
     /** Ce que comptent les deux nombres d'un score, pour l'écran (#277). */
     public function unit(): string
     {

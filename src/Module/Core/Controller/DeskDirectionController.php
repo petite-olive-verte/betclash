@@ -590,9 +590,10 @@ final class DeskDirectionController extends AbstractController
         $active = $event->getActivePhase();
         $doomed = null === $active ? [] : $this->pending->pendingDuelIds($active->getId());
         $doomedMatches = null === $active ? [] : $this->pendingMatches->pendingTeamMatchIds($active->getId());
+        $doomedBattles = null === $active ? [] : $this->pendingMatches->pendingTeamBattleIds($active->getId());
 
         return [
-            \count($doomed) + \count($doomedMatches),
+            \count($doomed) + \count($doomedMatches) + \count($doomedBattles),
             ([] === $doomed ? 0 : $this->markets->countRefundableMarketsOfDuels($event, $doomed))
                 + ([] === $doomedMatches ? 0 : $this->markets->countRefundableMarketsOfTeamMatches($event, $doomedMatches)),
         ];

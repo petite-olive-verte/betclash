@@ -20,6 +20,7 @@ enum ReferenceType: string
     case Bet = 'bet';
     case Duel = 'duel';
     case TeamMatch = 'team_match';
+    case TeamBattle = 'team_battle';
     case Game = 'game';
     case Penalty = 'penalty';
     case Manual = 'manual';

@@ -101,6 +101,12 @@ final readonly class IdempotencyKey
         return self::fromString('tm_won:'.$teamMatchId->toRfc4122().':'.$participantId->toRfc4122());
     }
 
+    /** La prime d'une bataille gagnée (#278) : une par joueur de l'équipe du survivant. */
+    public static function teamBattleWon(Uuid $teamBattleId, Uuid $participantId): self
+    {
+        return self::fromString('tb_won:'.$teamBattleId->toRfc4122().':'.$participantId->toRfc4122());
+    }
+
     /**
      * La prime du meilleur jeu, **une par scrutin** : c'est la phase qui la
      * nomme, et non le jeu. Un parrain peut être élu au samedi soir puis au

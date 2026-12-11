@@ -319,6 +319,22 @@ Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équi
 | started_at, settled_at, cancelled_at | | |
 | version | int | |
 
+### `team_battle`
+
+Une bataille : toutes les équipes dans une seule partie, sur un jeu au dernier survivant (#278, ADR-059). Elle naît d'un tour d'équipes, à la place de ses matchs.
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid FK | |
+| round_id | uuid FK unique | le tour qui l'a posée ; un tour porte des matchs ou une bataille |
+| game_id | uuid | |
+| status | enum `announced · running · settled · cancelled` | les états d'un match ; le verdict passe d'annoncée à réglée en un geste |
+| survivor_id | uuid FK → participant nullable | le dernier debout, désigné au desk |
+| winner_team_id | uuid FK → team nullable | l'équipe du survivant au verdict : elle gagne |
+| settled_at, cancelled_at, cancel_reason | | |
+| version | int | |
+
 ### `team_match_leg`
 Identique à `duel_leg` avec `match_id`.
 
@@ -333,7 +349,7 @@ Identique à `duel_leg` avec `match_id`.
 | participant_id | uuid FK nullable | **null = la maison** (amorce, boost, centimes absorbés) |
 | amount | int | signé. Jetons entiers, jamais de décimales |
 | kind | enum | voir ci-dessous |
-| reference_type | varchar(32) | `market`, `bet`, `duel`, `team_match`, `game`, `penalty`, `manual` |
+| reference_type | varchar(32) | `market`, `bet`, `duel`, `team_match`, `team_battle`, `game`, `penalty`, `manual` |
 | reference_id | uuid nullable | |
 | idempotency_key | varchar(80) UNIQUE | ex. `settle:market:{id}:bet:{id}`, garantit qu'un règlement rejoué n'écrit pas deux fois |
 | memo | varchar(120) | texte du feed : « +26 · pari sur Bob » |

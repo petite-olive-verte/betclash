@@ -22,4 +22,9 @@ interface PendingTeamMatchesReaderInterface
      * @return list<string> les identifiants des matchs encore en suspens
      */
     public function pendingTeamMatchIds(Uuid $phaseId): array;
+
+    /**
+     * @return list<string> les identifiants des batailles qui attendent leur survivant (#278) : elles n'ont pas de marché
+     */
+    public function pendingTeamBattleIds(Uuid $phaseId): array;
 }

@@ -870,3 +870,6 @@
 .master-vote__name{font-size:var(--text-lg); font-weight:700}
 .master-vote__sponsor{font-size:var(--text-sm); color:var(--text-faint)}
 .master-vote__count{margin:0; font-size:var(--text-xl); font-weight:700; color:var(--text)}
+
+/* La bataille au mur (#278) : les équipes en lice, l'une sous l'autre. */
+.master-battle__teams{display:flex; flex-direction:column; align-items:center; gap:var(--sp-3); margin:0; padding:0; list-style:none}

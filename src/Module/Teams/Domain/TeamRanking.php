@@ -26,12 +26,13 @@ final class TeamRanking
     }
 
     /**
-     * @param array<string, int>     $seeds    les équipes à classer, chacune avec son rang
-     * @param list<TeamMatchOutcome> $outcomes les matchs réglés de l'édition
+     * @param array<string, int>       $seeds    les équipes à classer, chacune avec son rang
+     * @param list<TeamMatchOutcome>   $outcomes les matchs réglés de l'édition
+     * @param list<array{string, int}> $battles  les batailles réglées (#278) : l'équipe gagnante et ce que sa victoire vaut
      *
      * @return list<TeamRankingRow> de la première à la dernière
      */
-    public static function of(array $seeds, array $outcomes): array
+    public static function of(array $seeds, array $outcomes, array $battles = []): array
     {
         /** @var array<string, int> $points */
         $points = [];
@@ -54,6 +55,13 @@ final class TeamRanking
             $losses[$outcome->loserTeamId] = ($losses[$outcome->loserTeamId] ?? 0) + 1;
             $legsFor[$outcome->loserTeamId] = ($legsFor[$outcome->loserTeamId] ?? 0) + $outcome->loserLegs;
             $legsAgainst[$outcome->loserTeamId] = ($legsAgainst[$outcome->loserTeamId] ?? 0) + $outcome->winnerLegs;
+        }
+
+        // Une bataille gagnée compte une victoire, sans adversaire ni écart
+        // (#278) : toutes les équipes y jouaient ensemble.
+        foreach ($battles as [$teamId, $battlePoints]) {
+            $points[$teamId] = ($points[$teamId] ?? 0) + $battlePoints;
+            $wins[$teamId] = ($wins[$teamId] ?? 0) + 1;
         }
 
         $rows = [];

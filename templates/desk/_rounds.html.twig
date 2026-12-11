@@ -22,7 +22,7 @@
 {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
 {% if current %}
-    {% set items = team ? current.matches : current.duels %}
+    {% set items = team ? current.encounters : current.duels %}
     {% set finished = items|filter(item => item.status.value in ['settled', 'cancelled'])|length %}
     {% set state = team ? current.state : current.status %}
     <section class="card round-now">
@@ -36,9 +36,19 @@
         </p>
         <div class="round-now__progress">
             <div class="round-now__bar"><span style="width:{{ items|length > 0 ? (finished * 100 / items|length)|round : 0 }}%"></span></div>
-            <p class="round-now__count tnum">{{ finished }} / {{ items|length }} {{ units }} réglés</p>
+            <p class="round-now__count tnum">
+                {%- if team and current.battle -%}
+                    {{ finished }} / 1 bataille réglée
+                {%- else -%}
+                    {{ finished }} / {{ items|length }} {{ units }} réglés
+                {%- endif -%}
+            </p>
         </div>
-        <a class="button" href="{{ path(scoring, {code: event.joinCode}) }}">{{ icon('write', 16) }} Saisir les manches</a>
+        {% if team and current.battle %}
+            <a class="button" href="{{ path('desk_battle', {code: event.joinCode, battleId: current.battle.id}) }}">{{ icon('write', 16) }} Désigner le survivant</a>
+        {% else %}
+            <a class="button" href="{{ path(scoring, {code: event.joinCode}) }}">{{ icon('write', 16) }} Saisir les manches</a>
+        {% endif %}
     </section>
 {% endif %}
 
@@ -85,7 +95,7 @@
     <h2 class="card__eyebrow">Les tours</h2>
     <div class="list">
         {% for round in rounds|reverse %}
-            {% set items = team ? round.matches : round.duels %}
+            {% set items = team ? round.encounters : round.duels %}
             {% set state = team ? round.state : round.status %}
             <p class="row row--duel{{ round == current ? ' row--current' }}">
                 <span class="row__what">
@@ -93,7 +103,7 @@
                     <span class="row__sub">{{ games[round.gameId.toRfc4122] ?? 'Jeu retiré' }}</span>
                 </span>
                 <span class="row__role">
-                    {{ items|length }} {{ items|length > 1 ? units : unit }} ·
+                    {% if team and round.battle %}1 bataille{% else %}{{ items|length }} {{ items|length > 1 ? units : unit }}{% endif %} ·
                     {{ icon(state.icon, 16) }} {{ state.label }}
                 </span>
             </p>

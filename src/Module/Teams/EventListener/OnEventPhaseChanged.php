@@ -7,7 +7,9 @@ namespace App\Module\Teams\EventListener;
 use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Event\EventPhaseChanged;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Service\CancelTeamBattle;
 use App\Module\Teams\Service\CancelTeamMatch;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -22,6 +24,8 @@ use Symfony\Component\Uid\Uuid;
  * sujet, donc la cascade passe par les matchs.
  *
  * Un match réglé n'est pas touché : il a eu lieu, ses primes sont versées.
+ * Une bataille sans survivant (#278) s'annule de même, par `CancelTeamBattle` ;
+ * elle n'a pas de marché à rendre.
  *
  * L'ouverture, elle, ne pose plus rien (#148). Les matchs naissent tour par
  * tour, quand le commissaire publie un tour d'équipes, comme les duels du
@@ -34,6 +38,8 @@ final readonly class OnEventPhaseChanged
         private EntityManagerInterface $entityManager,
         private TeamMatchRepository $matches,
         private CancelTeamMatch $cancel,
+        private TeamBattleRepository $battles,
+        private CancelTeamBattle $cancelBattle,
     ) {
     }
 
@@ -50,6 +56,11 @@ final readonly class OnEventPhaseChanged
 
         foreach ($this->matches->pendingOfPhase($phase) as $match) {
             ($this->cancel)($match, \sprintf('Phase « %s » close : ce match ne se jouera pas.', $phase->getLabel()));
+        }
+
+        // Une bataille sans survivant ne se jouera pas non plus (#278).
+        foreach ($this->battles->pendingOfPhase($phase) as $battle) {
+            ($this->cancelBattle)($battle, \sprintf('Phase « %s » close : cette bataille ne se jouera pas.', $phase->getLabel()));
         }
     }
 

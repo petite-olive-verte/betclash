@@ -13,6 +13,9 @@ use App\Module\Core\Service\ProjectScreen;
 use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
+use App\Module\Teams\Event\TeamBattleAnnounced;
+use App\Module\Teams\Event\TeamBattleSettled;
 use App\Module\Teams\Event\TeamMatchSettled;
 use App\Module\Teams\Event\TeamMatchStarted;
 use App\Module\Teams\Event\TeamsFormed;
@@ -42,6 +45,7 @@ final readonly class OnMomentOpened
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ProjectScreen $projector,
+        private ProjectedTeamMatchReaderInterface $battles,
     ) {
     }
 
@@ -118,6 +122,39 @@ final readonly class OnMomentOpened
 
         if ($event instanceof Event) {
             $this->projector->followMatch($event, $settled->teamMatchId);
+        }
+    }
+
+    /**
+     * Une bataille publiée (#278) prend le mur quand plus aucun match n'est à
+     * jouer : le mur suit alors le moment, et le moment, c'est elle. Un match
+     * encore en jeu garde l'écran ; la bataille viendra par la même règle à
+     * son verdict.
+     */
+    #[AsMessageHandler(priority: -100)]
+    public function onTeamBattleAnnounced(TeamBattleAnnounced $announced): void
+    {
+        $event = $this->find($announced->eventId);
+
+        if (!$event instanceof Event || $event->followsTheMatchOfTheMoment() || null === $this->battles->battle($event)) {
+            return;
+        }
+
+        $this->projector->followMatch($event, null);
+    }
+
+    /**
+     * Son verdict garde le mur, le survivant à l'écran, comme le verdict d'un
+     * match (ADR-030) : « Match suivant » au desk, ou le coup d'envoi suivant,
+     * le rend.
+     */
+    #[AsMessageHandler(priority: 100)]
+    public function onTeamBattleSettled(TeamBattleSettled $settled): void
+    {
+        $event = $this->find($settled->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->followMatch($event, $settled->teamBattleId);
         }
     }
 

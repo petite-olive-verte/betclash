@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Module\Teams\Service;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Phase;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamRoundPreview;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Event\TeamBattleAnnounced;
 use App\Module\Teams\Event\TeamMatchAnnounced;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
@@ -75,6 +78,12 @@ final readonly class PublishTeamRound
         // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
         $played = $this->matches->lastNumber($phase);
 
+        // Un jeu au dernier survivant ne s'apparie pas : toutes les équipes
+        // jouent une seule bataille, sans marché (#278).
+        if ($scoring->isLastStanding()) {
+            return $this->publishBattle($event, $phase, $preview);
+        }
+
         $round = $this->entityManager->wrapInTransaction(
             static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played, $scoring): TeamRound {
                 $round = new TeamRound($phase, $preview->number, $preview->game->id);
@@ -113,6 +122,26 @@ final readonly class PublishTeamRound
                 $opensBets,
             ));
         }
+
+        return $round;
+    }
+
+    private function publishBattle(Event $event, Phase $phase, TeamRoundPreview $preview): TeamRound
+    {
+        $round = $this->entityManager->wrapInTransaction(
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview): TeamRound {
+                $round = new TeamRound($phase, $preview->number, $preview->game->id);
+                $entityManager->persist($round);
+                $entityManager->persist(new TeamBattle($round));
+                $entityManager->flush();
+
+                return $round;
+            },
+        );
+
+        $battle = $round->getBattle();
+        \assert($battle instanceof TeamBattle);
+        $this->bus->dispatch(new TeamBattleAnnounced($battle->getId(), $event->getId()));
 
         return $round;
     }

@@ -66,6 +66,10 @@ class TeamRound
     #[ORM\OneToMany(targetEntity: TeamMatch::class, mappedBy: 'round', cascade: ['persist'])]
     private Collection $matches;
 
+    /** La bataille du tour, quand son jeu se joue au dernier survivant (#278). */
+    #[ORM\OneToOne(targetEntity: TeamBattle::class, mappedBy: 'round', cascade: ['persist'])]
+    private ?TeamBattle $battle = null;
+
     #[ORM\Column(name: 'published_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $publishedAt;
 
@@ -144,9 +148,35 @@ class TeamRound
         };
     }
 
-    /** Plus rien à jouer : chaque match est réglé ou annulé. */
+    /**
+     * Ce qui se joue dans le tour : ses matchs, ou sa bataille (#278). C'est
+     * ce que la page des tours compte.
+     *
+     * @return list<TeamMatch|TeamBattle>
+     */
+    public function getEncounters(): array
+    {
+        return null === $this->battle ? $this->getMatches() : [$this->battle];
+    }
+
+    public function getBattle(): ?TeamBattle
+    {
+        return $this->battle;
+    }
+
+    /** @internal appelé par `TeamBattle::__construct` */
+    public function holdBattle(TeamBattle $battle): void
+    {
+        $this->battle = $battle;
+    }
+
+    /** Plus rien à jouer : chaque match, et la bataille, est réglé ou annulé. */
     public function isOver(): bool
     {
+        if (true === $this->battle?->isPending()) {
+            return false;
+        }
+
         foreach ($this->matches as $match) {
             if (\in_array($match->getStatus(), TeamMatchStatus::pending(), true)) {
                 return false;
@@ -156,9 +186,13 @@ class TeamRound
         return true;
     }
 
-    /** Un match au moins a quitté l'annonce : le tour a commencé. */
+    /** Un match au moins, ou la bataille, a quitté l'annonce : le tour a commencé. */
     public function hasStarted(): bool
     {
+        if (null !== $this->battle && TeamMatchStatus::Announced !== $this->battle->getStatus()) {
+            return true;
+        }
+
         foreach ($this->matches as $match) {
             if (TeamMatchStatus::Announced !== $match->getStatus()) {
                 return true;

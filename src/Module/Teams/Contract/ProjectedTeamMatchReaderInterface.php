@@ -23,4 +23,10 @@ interface ProjectedTeamMatchReaderInterface
 {
     /** `null` quand aucun match n'est projetable. */
     public function projected(Event $event): ?ProjectedTeamMatch;
+
+    /**
+     * La bataille qui tient le mur (#278) : celle à laquelle il est accroché,
+     * sinon celle qui attend son survivant quand aucun match n'est à jouer.
+     */
+    public function battle(Event $event): ?ProjectedTeamBattle;
 }

@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Déjà saisie — {{ game ?? 'Bataille' }}{% endblock %}
+
+{% block body %}
+    {# Même forme que « Desk · Conflit » : un autre téléphone a désigné le
+       survivant entre-temps. On montre l'état réel, on n'écrit rien. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="notice notice--info">
+            <p class="card__title">Cette bataille a bougé pendant que tu regardais</p>
+            <p class="card__text">
+                {% if battle.status.value == 'settled' %}
+                    Un autre téléphone a désigné {{ battle.survivor.nickname }} : {{ battle.winner.name }} gagne la bataille.
+                {% else %}
+                    Un autre téléphone l'a modifiée : elle est « {{ battle.status.label }} ».
+                {% endif %}
+                Ton appui n'a rien écrit.
+            </p>
+        </div>
+
+        <a class="button push" href="{{ path('desk_battle', {code: event.joinCode, battleId: battle.id}) }}">
+            Revoir la bataille
+        </a>
+    </main>
+{% endblock %}

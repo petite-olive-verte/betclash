@@ -15,7 +15,9 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\KickOffTeamMatch;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
@@ -64,6 +66,7 @@ final class DeskTeamMatchController extends AbstractController
         private readonly KickOffTeamMatch $kickOffMatch,
         private readonly UndoLastTeamMatchLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
+        private readonly TeamBattleRepository $battles,
     ) {
     }
 
@@ -72,13 +75,15 @@ final class DeskTeamMatchController extends AbstractController
     {
         return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
             $matches = $this->matches->ofEvent($event);
+            $battles = $this->battles->ofEvent($event);
             $tab = $request->query->getString('tab', 'todo');
 
             return $this->render('desk/matches.html.twig', [
                 'event' => $event,
                 'tab' => \in_array($tab, ['todo', 'running', 'done'], true) ? $tab : 'todo',
                 'matches' => $matches,
-                'counts' => $this->counts($matches),
+                'battles' => $battles,
+                'counts' => $this->counts([...$matches, ...$battles]),
                 'games' => $this->gameNames($event),
             ]);
         });
@@ -422,7 +427,7 @@ final class DeskTeamMatchController extends AbstractController
      * Combien de matchs dans chaque onglet : le greffier voit le reste à faire
      * avant même d'ouvrir la liste.
      *
-     * @param list<TeamMatch> $matches
+     * @param list<TeamMatch|TeamBattle> $matches
      *
      * @return array{todo: int, running: int, done: int}
      */

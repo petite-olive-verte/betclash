@@ -11,7 +11,31 @@
     `data-theme` posé ici reprend la palette sombre pour toute la vue, quel que
     soit le mode du `<body>`. -#}
 <main class="master master--moment" data-theme="dark">
-    {% if match is null %}
+    {% if battle|default(null) %}
+        {# Une bataille (#278) : toutes les équipes dans une seule partie, puis
+           le dernier debout et son équipe. Pas de marché : elle n'en ouvre pas. #}
+        <section class="master-duel master-match" id="master-battle-{{ battle.teamBattleId }}">
+            <header class="master-duel__head">
+                <p class="master-duel__round">{{ battle.game ?? 'Bataille' }} · {{ battle.status.label }}</p>
+            </header>
+            {% if battle.status.value == 'settled' %}
+                <div class="master-duel__middle">
+                    <p class="master-face__crown">Dernier debout</p>
+                    <p class="master-duel__score">{{ battle.survivor }}</p>
+                    <p class="master-duel__game"><span class="team-dot team-hue--{{ team_hue(battle.winnerSeed) }}" aria-hidden="true"></span>{{ battle.winner }} gagne la bataille</p>
+                </div>
+            {% else %}
+                <div class="master-duel__middle">
+                    <p class="master-duel__legs">Toutes les équipes · dernier survivant</p>
+                    <ul class="master-battle__teams">
+                        {% for team in battle.teams %}
+                            <li class="master-face__name"><span class="team-dot team-hue--{{ team_hue(team.seed) }}" aria-hidden="true"></span>{{ team.name }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </section>
+    {% elseif match is null %}
         <p class="master-empty">Aucun match d'équipe à suivre pour l'instant.</p>
     {% else %}
         <section class="master-duel master-match" id="master-match-{{ match.teamMatchId }}">

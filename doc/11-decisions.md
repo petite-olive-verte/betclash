@@ -806,6 +806,20 @@ Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe
 
 **Conséquences.** Une colonne, un `CHECK`, une migration. `TeamMatchOutcome` admet l'égalité, que seul un départage produit. Le verdict se construit au même endroit pour les deux saisies (`TeamMatchSettled::of()`), et `TeamMatchLegRecorded` devient `TeamMatchScoreChanged`, qui dit aussi un score aux points. Les champs `legs`, `legsFor` et `legsDiff` des lectures portent des points pour un match aux points. Un jeu au dernier survivant publié avant #278 retombe en manches : #278 le traite.
 
+## ADR-059 — Le dernier survivant se joue en bataille, toutes les équipes ensemble
+
+**Contexte.** La bataille des ballons de l'Olympiade de Noël (#275) met toutes les équipes dans une seule partie : le dernier ballon intact fait gagner son équipe. Un tour d'équipes ne savait qu'apparier des équipes deux à deux (#278).
+
+**Décision.**
+
+1. **Un tour sur un jeu au dernier survivant publie une bataille** (`TeamBattle`) au lieu de matchs. Elle réunit toutes les équipes de la partie, n'ouvre aucun marché, et l'aperçu le dit. Le tour reste un tour : il consomme son jeu. Il n'avance pas la rotation, dont le cran compte les seuls tours à matchs : sinon, des paires sauteraient.
+2. **Le desk désigne le survivant** parmi les joueurs des équipes, par un `GET` vers l'écran du verdict puis une confirmation (ADR-034). Un joueur sans équipe est refusé. La confirmation porte la version de la bataille et l'équipe annoncée : un autre téléphone qui a réglé entre-temps mène à l'écran de conflit, un joueur changé d'équipe à un refus.
+3. **Une bataille gagnée compte une victoire**, au meilleur gain du barème (ADR-058), sans écart et sans défaite pour les autres équipes. Elle paie la prime d'un match gagné à chaque joueur de l'équipe.
+4. **Le mur la montre** dans la vue des matchs : les équipes en lice, puis le survivant et son équipe. À sa publication, elle prend le mur si plus aucun match n'est à jouer ; sinon elle vient quand le dernier se règle. Son verdict tient le mur comme celui d'un match (ADR-030), jusqu'à « Match suivant » ou au coup d'envoi suivant. Annulée, elle ne retient jamais l'écran.
+5. **La phase qui se ferme annule** une bataille sans survivant, comme un match en attente, et la page Direction la compte dans ce que la clôture annulera.
+
+**Conséquences.** Une table, une migration. Le téléphone ne montre pas encore la bataille : le mur et la voix du desk suffisent pour une soirée. Le survivant est relu par #281 pour le titre « Gagnant des gagnants ».
+
 ---
 
 ## À trancher (décisions ouvertes)

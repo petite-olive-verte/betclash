@@ -26,6 +26,25 @@
 
         <div class="list">
             {% set shown = 0 %}
+            {# Les batailles (#278) : toutes les équipes dans une seule partie. #}
+            {% for battle in battles %}
+                {% set bucket = battle.status.value == 'announced' ? 'todo' : (battle.status.value == 'running' ? 'running' : 'done') %}
+                {% if bucket == tab %}
+                    {% set shown = shown + 1 %}
+                    <a class="row row--duel row--tap"
+                       href="{{ path('desk_battle', {code: event.joinCode, battleId: battle.id}) }}">
+                        <span class="row__what">
+                            <span class="row__nickname">Toutes les équipes</span><br>
+                            <span class="row__role row__role--under">
+                                Bataille{% if games[battle.gameId.toRfc4122] is defined %} · {{ games[battle.gameId.toRfc4122] }}{% endif %}
+                            </span>
+                        </span>
+                        <span class="row__state row__state--{{ battle.status.value }}">
+                            {{ icon(battle.status.icon, 16) }} {{ battle.status.label }}{% if battle.winner %} · {{ battle.winner.name }}{% endif %}
+                        </span>
+                    </a>
+                {% endif %}
+            {% endfor %}
             {% for match in matches %}
                 {% set bucket = match.status.value == 'announced' ? 'todo' : (match.status.value == 'running' ? 'running' : 'done') %}
                 {% if bucket == tab %}
@@ -47,7 +66,7 @@
 
             {% if shown == 0 %}
                 <p class="list__empty">
-                    {%- if matches is empty -%}
+                    {%- if matches is empty and battles is empty -%}
                         {{ icon('empty', 16) }} Aucun match d'équipe. Ils naissent à la publication d'un tour d'équipes, dans la section Les tours.
                     {%- else -%}
                         {{ icon('empty', 16) }} Rien dans cet onglet.
