@@ -19,8 +19,10 @@ use App\Module\Duels\Domain\RoundStatus;
 use App\Module\Games\Contract\BestGameBallot;
 use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Contract\SloganReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Teams\Contract\TeamRoundReaderInterface;
+use App\Module\Teams\Contract\TeamSlogan;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 
 /**
@@ -46,6 +48,7 @@ final readonly class DeskGuide
         private TeamRoundReaderInterface $teamRounds,
         private BestGameReaderInterface $bestGame,
         private CeremonyReaderInterface $ceremony,
+        private SloganReaderInterface $slogans,
     ) {
     }
 
@@ -64,6 +67,7 @@ final readonly class DeskGuide
         $phase = $event->getActivePhase();
 
         return match ($phase?->getKind()) {
+            PhaseKind::Slogans => $this->slogans($event, $phase),
             PhaseKind::Duels => $this->saturday($event, $phase),
             PhaseKind::TeamMatches => $this->sunday($event, $phase),
             PhaseKind::Vote => $this->vote($event, $phase),
@@ -86,7 +90,10 @@ final readonly class DeskGuide
                 'Faire le catalogue',
                 \sprintf('%d jeu%s 1v1 · %d jeu%s d\'équipe. Il en faut au moins %d en tout pour le vote.', $duel, $duel > 1 ? 'x' : '', $team, $team > 1 ? 'x' : '', ChangePhase::VOTE_MINIMUM),
                 'desk_games',
-                $duel >= 1 && $duel + $team >= ChangePhase::VOTE_MINIMUM,
+                // Une partie sans duels (#279, l'Olympiade de Noël) n'a besoin
+                // que de jeux d'équipe ; le minimum du vote ne vaut qu'avec lui.
+                ($event->hasPhase(PhaseKind::Duels) ? $duel >= 1 : $team >= 1)
+                    && (!$event->hasPhase(PhaseKind::Vote) || $duel + $team >= ChangePhase::VOTE_MINIMUM),
             ),
             new GuideStep(
                 'phone',
@@ -177,6 +184,26 @@ final readonly class DeskGuide
         $steps[] = $this->nextPhase($event, 'Quand le dernier match est joué : place au vote du meilleur jeu.');
 
         return new Guide($phase->getLabel(), $steps);
+    }
+
+    /** La phase Slogans (#279) : des équipes, puis un slogan par équipe. */
+    private function slogans(Event $event, Phase $phase): Guide
+    {
+        $slogans = $this->slogans->slogans($event);
+        $written = \count(\array_filter($slogans, static fn (TeamSlogan $team): bool => $team->written()));
+        $unassigned = \count($this->teams->unassigned($event));
+
+        return new Guide($phase->getLabel(), [
+            new GuideStep(
+                'team',
+                'Composer les équipes',
+                \sprintf('%d équipe%s, %d joueur%s encore sans équipe.', \count($slogans), \count($slogans) > 1 ? 's' : '', $unassigned, $unassigned > 1 ? 's' : ''),
+                'desk_teams',
+                \count($slogans) >= 2 && 0 === $unassigned,
+            ),
+            new GuideStep('write', 'Faire écrire les slogans', \sprintf('%d / %d déposés, depuis les téléphones. Le mur coche, sans le texte.', $written, \count($slogans)), 'desk_slogans', [] !== $slogans && $written === \count($slogans)),
+            $this->nextPhase($event, 'Les slogans restent modifiables jusqu\'au vote du slogan.'),
+        ]);
     }
 
     private function vote(Event $event, Phase $phase): Guide

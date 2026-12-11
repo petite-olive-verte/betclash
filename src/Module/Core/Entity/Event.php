@@ -693,7 +693,9 @@ class Event
     /**
      * Le jour de l'espace commissaire (#257), lu sur les phases atteintes.
      * Une partie lancée reste au samedi tant que la phase des équipes n'a pas
-     * commencé, et au dimanche ensuite, vote et cérémonie compris.
+     * commencé, et au dimanche ensuite, vote et cérémonie compris. La phase
+     * Slogans (#279), active, est déjà un jour d'équipes : on y compose les
+     * équipes et on lit leurs slogans.
      *
      * @phpstan-impure il se relit sur les phases, que `Phase::activate()` et
      *                 `Phase::close()` changent sans passer par la partie
@@ -704,7 +706,7 @@ class Event
             return DeskDay::BeforeLaunch;
         }
 
-        return $this->hasReached(PhaseKind::TeamMatches) ? DeskDay::Sunday : DeskDay::Saturday;
+        return $this->hasReached(PhaseKind::TeamMatches) || PhaseKind::Slogans === $this->getActivePhase()?->getKind() ? DeskDay::Sunday : DeskDay::Saturday;
     }
 
     /**
@@ -716,6 +718,26 @@ class Event
     public function hasReachedTheVote(): bool
     {
         return $this->hasReached(PhaseKind::Vote) || $this->hasReached(PhaseKind::Ceremony);
+    }
+
+    /**
+     * La partie a-t-elle une phase Slogans ? Le desk n'en montre la section
+     * qu'alors (#279).
+     */
+    public function writesSlogans(): bool
+    {
+        return $this->hasPhase(PhaseKind::Slogans);
+    }
+
+    /**
+     * Les slogans s'écrivent-ils ? Dès l'ouverture de leur phase, tant que la
+     * partie tourne (#279).
+     *
+     * @phpstan-impure pour la même raison que `deskDay()`
+     */
+    public function takesSlogans(): bool
+    {
+        return $this->isRunning() && $this->hasReached(PhaseKind::Slogans);
     }
 
     private function hasReached(PhaseKind $kind): bool

@@ -1,0 +1,44 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Les slogans — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {# Les slogans au desk (#279) : chaque équipe, son slogan, et de quoi le
+       corriger. Le mur n'en montre qu'une coche ; ici on lit tout. #}
+    <main class="screen">
+        <header class="header desk-head">
+            <h1 class="header__title">Les slogans</h1>
+            {{ include('desk/_back.html.twig') }}
+            <p class="header__meta">
+                {% if event.takesSlogans %}Les équipes écrivent depuis leurs téléphones. Corrige ici une faute ou un slogan déplacé.{% else %}La phase Slogans n'est pas encore ouverte.{% endif %}
+            </p>
+        </header>
+
+        <div class="list">
+            {% for team in teams %}
+                {% set mine = failed == team.id.toRfc4122 %}
+                <section class="board-section" id="slogan-{{ team.id }}">
+                    <h2 class="card__eyebrow"><span class="team-dot team-hue--{{ team_hue(team.seed) }}" aria-hidden="true"></span>{{ team.name }}</h2>
+                    <p class="card__text">{{ team.slogan ? '« ' ~ team.slogan ~ ' »' : 'Pas encore de slogan.' }}</p>
+                    {% if event.takesSlogans %}
+                        <form method="post" action="{{ path('desk_slogan_correct', {code: event.joinCode, teamId: team.id}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                            <div class="field">
+                                <label class="field__label" for="slogan-input-{{ team.id }}">Corriger</label>
+                                <textarea class="field__input" id="slogan-input-{{ team.id }}" name="slogan" rows="2" maxlength="{{ constant('App\\Module\\Teams\\Entity\\Team::SLOGAN_MAX_LENGTH') }}" required>{{ mine ? typed : team.slogan }}</textarea>
+                                {% if mine and error %}<p class="field__error" role="alert">{{ error }}</p>{% endif %}
+                            </div>
+                            <button class="button button--quiet" type="submit">Enregistrer</button>
+                        </form>
+                    {% elseif mine and error %}
+                        <p class="field__error" role="alert">{{ error }}</p>
+                    {% endif %}
+                </section>
+            {% else %}
+                <p class="list__empty">{{ icon('empty', 16) }} Aucune équipe. Compose-les dans <a href="{{ path('desk_teams', {code: event.joinCode}) }}">Les équipes</a>.</p>
+            {% endfor %}
+        </div>
+
+        {{ include('desk/_nav.html.twig', {section: 'slogans'}) }}
+    </main>
+{% endblock %}

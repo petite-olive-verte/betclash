@@ -1,0 +1,52 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Slogan — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Le slogan de mon équipe (#279). Tout membre l'écrit ou le remplace : la
+       dernière version gagne, et elle s'affiche ici pour toute l'équipe. Le
+       mur ne montre qu'une coche ; le texte se découvre au vote. #}
+    <main class="screen screen--tabbed">
+        <header class="header">
+            <h1 class="header__title">Le slogan</h1>
+            {% if team %}<p class="header__meta"><span class="team-dot team-hue--{{ team_hue(team.seed) }}" aria-hidden="true"></span>{{ team.name }}</p>{% endif %}
+        </header>
+
+        {% if team is null %}
+            {% if error %}<p class="field__error" role="alert">{{ error }}</p>{% endif %}
+            <div class="card">
+                <p class="card__title">Tu n'es dans aucune équipe.</p>
+                <p class="card__text">Le slogan s'écrit pour son équipe. Demande au desk de te placer.</p>
+            </div>
+        {% elseif not event.takesSlogans %}
+            <div class="card">
+                <p class="card__title">Les slogans ne s'écrivent pas encore.</p>
+                <p class="card__text">L'onglet s'ouvre avec la phase Slogans.</p>
+            </div>
+        {% else %}
+            <div class="card">
+                <p class="card__eyebrow">Le slogan de l'équipe</p>
+                {% if team.slogan %}
+                    <p class="card__title" id="team-slogan">« {{ team.slogan }} »</p>
+                    <p class="card__text">Toute l'équipe le voit. Tu peux le remplacer : la dernière version gagne.</p>
+                {% else %}
+                    <p class="card__text" id="team-slogan">Pas encore de slogan. Le premier qui l'écrit le dépose pour toute l'équipe.</p>
+                {% endif %}
+            </div>
+
+            <form class="push" method="post" action="{{ path('player_slogan_write', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('slogan') }}">
+                <div class="field">
+                    <label class="field__label" for="slogan">{{ team.slogan ? 'Remplacer le slogan' : 'Écrire le slogan' }}</label>
+                    <textarea class="field__input" id="slogan" name="slogan" rows="3" maxlength="{{ constant('App\\Module\\Teams\\Entity\\Team::SLOGAN_MAX_LENGTH') }}" required>{{ typed ?? team.slogan }}</textarea>
+                    {% if error %}<p class="field__error" role="alert">{{ error }}</p>{% endif %}
+                </div>
+                <button class="button" type="submit">{{ icon('write', 16) }} Déposer le slogan</button>
+            </form>
+        {% endif %}
+
+        {{ include('player/_nav.html.twig', {tab: 'slogan'}) }}
+    </main>
+{% endblock %}

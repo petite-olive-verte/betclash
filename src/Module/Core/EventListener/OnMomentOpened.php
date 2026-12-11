@@ -168,6 +168,12 @@ final readonly class OnMomentOpened
     #[AsMessageHandler]
     public function onTeamsFormed(TeamsFormed $formed): void
     {
+        // Pendant les slogans (#279), le mur coche les équipes qui ont déposé :
+        // les former ne le ramène pas au draft.
+        if (PhaseKind::Slogans === $this->find($formed->eventId)?->getActivePhase()?->getKind()) {
+            return;
+        }
+
         $this->project($formed->eventId, MasterView::Draft);
     }
 
@@ -215,6 +221,7 @@ final readonly class OnMomentOpened
         $phase = $this->entityManager->find(Phase::class, $changed->nextPhaseId);
 
         $view = match ($phase instanceof Phase ? $phase->getKind() : null) {
+            PhaseKind::Slogans => MasterView::Slogans,
             PhaseKind::Vote => MasterView::Vote,
             PhaseKind::Ceremony => MasterView::Ceremony,
             default => null,

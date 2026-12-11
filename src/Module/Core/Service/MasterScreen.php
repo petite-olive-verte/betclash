@@ -18,7 +18,9 @@ use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
+use App\Module\Teams\Contract\SloganReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
+use App\Module\Teams\Contract\TeamSlogan;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -55,6 +57,7 @@ final readonly class MasterScreen
         private CreatorRankingReaderInterface $creators,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
+        private SloganReaderInterface $slogans,
     ) {
     }
 
@@ -76,6 +79,7 @@ final readonly class MasterScreen
             MasterView::Duel => $this->duel($event),
             MasterView::Ranking => $this->ranking($event),
             MasterView::Draft => $this->draft($event),
+            MasterView::Slogans => $this->slogans($event),
             MasterView::TeamMatch => $this->teamMatch($event),
             MasterView::Vote => ['ballot' => $this->bestGame->ballot($event)],
             MasterView::Ceremony => $this->ceremony($event),
@@ -204,6 +208,20 @@ final readonly class MasterScreen
             'teams' => $this->teams->teams($event),
             'unassigned' => $this->teams->unassigned($event),
         ];
+    }
+
+    /**
+     * Les équipes et leur slogan déposé (#279) : une coche, jamais le texte,
+     * qui reste secret jusqu'au vote.
+     *
+     * @return array<string, mixed>
+     */
+    private function slogans(Event $event): array
+    {
+        return ['slogans' => \array_map(
+            static fn (TeamSlogan $team): array => ['name' => $team->name, 'seed' => $team->seed, 'written' => $team->written()],
+            $this->slogans->slogans($event),
+        )];
     }
 
     /**

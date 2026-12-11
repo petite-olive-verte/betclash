@@ -145,7 +145,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | id | uuid PK | |
 | event_id | uuid FK | |
 | position | smallint | ordre |
-| kind | enum `duels · team_matches · vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
+| kind | enum `slogans · duels · team_matches · vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |
@@ -268,7 +268,9 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 ## 5. Module Teams
 
 ### `team_team`
-`id, event_id, name, color, captain_id (uuid → participant, nullable), seed (smallint), points, wins, losses, created_at`
+`id, event_id, name, color, captain_id (uuid → participant, nullable), seed (smallint), points, wins, losses, created_at, slogan (varchar 140, nullable), slogan_written_at (nullable)`
+
+Le slogan (#279) : tout membre l'écrit, la dernière version gagne, le desk le corrige.
 
 `captain_id` est **nullable** depuis #283 : une équipe nommée naît sans capitaine (ADR-056). Une équipe de draft en a toujours un.
 

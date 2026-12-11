@@ -283,6 +283,8 @@ final readonly class ExportEvent
             'points' => $team->getPoints(),
             'wins' => $team->getWins(),
             'losses' => $team->getLosses(),
+            'slogan' => $team->getSlogan(),
+            'sloganWrittenAt' => $team->getSloganWrittenAt()?->format(\DATE_ATOM),
             'members' => \array_map(
                 static fn (TeamMember $member): string => $member->getParticipant()->getNickname(),
                 $members,

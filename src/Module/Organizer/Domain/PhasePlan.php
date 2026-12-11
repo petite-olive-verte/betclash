@@ -41,6 +41,7 @@ final readonly class PhasePlan
     public static function labelFor(PhaseKind $kind): string
     {
         return match ($kind) {
+            PhaseKind::Slogans => 'Slogans',
             PhaseKind::Duels => 'Duels',
             PhaseKind::TeamMatches => 'Matchs d\'équipe',
             PhaseKind::Vote => 'Vote du meilleur jeu',
