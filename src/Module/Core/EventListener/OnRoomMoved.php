@@ -10,6 +10,7 @@ use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Games\Event\VoteCast;
+use App\Module\Teams\Event\SloganWritten;
 use App\Module\Teams\Event\TeamBattleAnnounced;
 use App\Module\Teams\Event\TeamBattleCancelled;
 use App\Module\Teams\Event\TeamBattleSettled;
@@ -93,6 +94,13 @@ final readonly class OnRoomMoved
     public function onTeamBattleAnnounced(TeamBattleAnnounced $announced): void
     {
         $this->announce($announced->eventId);
+    }
+
+    /** Un slogan déposé (#279) : le mur coche l'équipe. */
+    #[AsMessageHandler]
+    public function onSloganWritten(SloganWritten $written): void
+    {
+        $this->announce($written->eventId);
     }
 
     #[AsMessageHandler]

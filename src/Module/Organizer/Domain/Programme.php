@@ -15,7 +15,7 @@ use App\Module\Organizer\Domain\Exception\InvalidSetup;
 final readonly class Programme
 {
     /** Ce qu'on peut ajouter : la cérémonie est déjà là, et le temps libre n'a pas d'écran. */
-    public const array ADDABLE = [PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote];
+    public const array ADDABLE = [PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote];
 
     /**
      * @param list<PhasePlan> $phases

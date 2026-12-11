@@ -820,6 +820,21 @@ Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe
 
 **Conséquences.** Une table, une migration. Le téléphone ne montre pas encore la bataille : le mur et la voix du desk suffisent pour une soirée. Le survivant est relu par #281 pour le titre « Gagnant des gagnants ».
 
+## ADR-060 — Le slogan appartient à l'équipe, et tout membre l'écrit
+
+**Contexte.** L'Olympiade de Noël (#275) s'ouvre sur une manche de slogans : chaque équipe trouve le sien en cinq minutes, puis la salle les départage par un vote (#280). Les équipes n'ont pas de capitaine (ADR-056).
+
+**Décision.**
+
+1. **Une phase Slogans** (`slogans`) s'ajoute au programme dans l'assistant. À son ouverture, le mur passe sur la vue Les slogans, et le desk passe au jour des équipes : il compose les équipes et lit les slogans.
+2. **Le slogan est une colonne de l'équipe** (`team_team.slogan`, 140 caractères), pas une proposition par joueur : il n'y a qu'un slogan par équipe à voter.
+3. **Tout membre l'écrit ou le remplace**, depuis l'onglet Slogan de son téléphone, et la dernière version gagne. Il n'y a pas de capitaine pour trancher, et l'équipe est autour de la même table. Un joueur sans équipe est refusé.
+4. **Le desk le corrige**, sous les mêmes règles (une faute, un slogan déplacé).
+5. **Le mur ne montre qu'une coche** par équipe, jamais le texte, qui se découvre au vote.
+6. **Il s'écrit dès l'ouverture de la phase**, tant que la partie tourne. Le vote du slogan (#280) le fige à son ouverture.
+
+**Conséquences.** Une migration de deux colonnes. Les autres membres voient le slogan en ouvrant l'onglet : il n'y a pas de poussée en direct vers les téléphones, le mur seul se repeint.
+
 ---
 
 ## À trancher (décisions ouvertes)

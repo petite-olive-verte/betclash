@@ -10,11 +10,24 @@
    est un mensonge, et la nature d'une phase est une notion de Core — la barre
    n'apprend rien du module Games pour ça. #}
 {% set voting = event.activePhase is not null and event.activePhase.kind.value == 'vote' %}
+{# Pendant la phase Slogans (#279), l'onglet Slogan prend la place de Jeux :
+   c'est le seul geste du moment. #}
+{% set sloganing = event.activePhase is not null and event.activePhase.kind.value == 'slogans' %}
 {# L'onglet Vote est neuf tant que ce téléphone n'a pas ouvert la page de ce
    scrutin (#179) : une pastille sur l'onglet, et une bulle qui y mène. La page
    de vote pose `bc_vote_seen` à l'identifiant du scrutin, et les deux
    disparaissent. Sur la page de vote elle-même, rien : on y est. #}
 {% set freshVote = voting and tab != 'vote' and app.request.cookies.get('bc_vote_seen') != event.activePhase.id.toRfc4122 %}
+{% if sloganing and tab != 'slogan' %}
+    <a class="vote-call" href="{{ path('player_slogan', {code: event.joinCode}) }}">
+        <span class="vote-call__icon" aria-hidden="true">{{ icon('write', 20) }}</span>
+        <span class="vote-call__text">
+            <strong>À vous de trouver le slogan</strong>
+            <span>N'importe qui de l'équipe l'écrit, dans l'onglet Slogan.</span>
+        </span>
+        {{ icon('more', 18) }}
+    </a>
+{% endif %}
 {% if freshVote %}
     <a class="vote-call" href="{{ path('player_vote', {code: event.joinCode}) }}">
         <span class="vote-call__icon" aria-hidden="true">{{ icon('vote', 20) }}</span>
@@ -34,7 +47,9 @@
         {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'},
         voting
             ? {route: 'player_vote', key: 'vote', label: 'Vote', icon: 'vote'}
-            : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'},
+            : (sloganing
+                ? {route: 'player_slogan', key: 'slogan', label: 'Slogan', icon: 'write'}
+                : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'}),
         {route: 'player_rankings', key: 'rankings', label: 'Classements', icon: 'trophy'},
         {route: 'player_me', key: 'me', label: 'Moi', icon: 'me'},
     ] %}

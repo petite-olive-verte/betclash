@@ -46,6 +46,15 @@ final class ProgrammeTest extends TestCase
         self::assertSame([PhaseKind::Duels, PhaseKind::Vote, PhaseKind::Ceremony], $programme->kinds());
     }
 
+    #[TestDox('La phase Slogans s\'ajoute sous son nom, et monte en tête du programme')]
+    public function testTheSlogansPhaseIsAddedAndMovedFirst(): void
+    {
+        $programme = $this->short()->apply('add', 'slogans')->moveUp(1);
+
+        self::assertSame([PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::Ceremony], $programme->kinds());
+        self::assertSame('Slogans', $programme->phases[0]->label);
+    }
+
     #[TestDox('Une phase monte et descend, sans jamais passer la cérémonie')]
     public function testAPhaseMovesUpAndDownWithoutEverPassingTheCeremony(): void
     {

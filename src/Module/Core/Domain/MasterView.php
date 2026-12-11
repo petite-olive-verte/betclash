@@ -38,6 +38,7 @@ enum MasterView: string
     case Duel = 'duel';
     case Ranking = 'ranking';
     case Draft = 'draft';
+    case Slogans = 'slogans';
     case TeamMatch = 'match';
     case Vote = 'vote';
     case Ceremony = 'ceremony';
@@ -51,6 +52,7 @@ enum MasterView: string
             self::Duel => 'Le duel en cours',
             self::Ranking => 'Le classement',
             self::Draft => 'Les équipes',
+            self::Slogans => 'Les slogans',
             self::TeamMatch => 'Le match d\'équipe',
             self::Vote => 'Le vote du meilleur jeu',
             self::Ceremony => 'La cérémonie',
@@ -66,6 +68,7 @@ enum MasterView: string
             self::Duel => 'Un duel en grand, son score et son marché.',
             self::Ranking => 'Les dix premiers au classement individuel.',
             self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
+            self::Slogans => 'Les équipes, et celles qui ont déposé leur slogan, sans le texte.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
             self::Vote => 'Les jeux en lice, puis combien ont voté.',
             self::Ceremony => 'Les titres, révélés un par un depuis l\'espace commissaire.',

@@ -873,3 +873,7 @@
 
 /* La bataille au mur (#278) : les équipes en lice, l'une sous l'autre. */
 .master-battle__teams{display:flex; flex-direction:column; align-items:center; gap:var(--sp-3); margin:0; padding:0; list-style:none}
+
+/* Les slogans au mur (#279) : une coche par équipe, jamais le texte. */
+.master-slogan{display:flex; align-items:center; gap:var(--sp-2); margin:0; color:var(--text-muted); font-size:var(--text-lg)}
+.master-slogan--written{color:var(--success)}

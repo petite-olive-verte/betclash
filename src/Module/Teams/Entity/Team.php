@@ -6,6 +6,7 @@ namespace App\Module\Teams\Entity;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Teams\Domain\Slogan;
 use App\Module\Teams\Domain\TeamRankingRow;
 use App\Module\Teams\Repository\TeamRepository;
 use Doctrine\DBAL\Types\Types;
@@ -45,6 +46,9 @@ class Team
 {
     /** La longueur que la colonne `name` accepte. */
     public const int NAME_MAX_LENGTH = 60;
+
+    /** La longueur d'un slogan (#279) : une phrase qu'on lit au mur. */
+    public const int SLOGAN_MAX_LENGTH = Slogan::MAX_LENGTH;
 
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
@@ -86,6 +90,16 @@ class Team
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
+
+    /**
+     * Le slogan de l'équipe (#279) : tout membre l'écrit, la dernière version
+     * gagne, et le desk peut le corriger.
+     */
+    #[ORM\Column(length: self::SLOGAN_MAX_LENGTH, nullable: true)]
+    private ?string $slogan = null;
+
+    #[ORM\Column(name: 'slogan_written_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $sloganWrittenAt = null;
 
     /**
      * Une équipe de draft, nommée d'après son capitaine. Une équipe nommée
@@ -172,5 +186,22 @@ class Team
         $this->points = $row->points;
         $this->wins = $row->wins;
         $this->losses = $row->losses;
+    }
+
+    public function getSlogan(): ?string
+    {
+        return $this->slogan;
+    }
+
+    public function getSloganWrittenAt(): ?\DateTimeImmutable
+    {
+        return $this->sloganWrittenAt;
+    }
+
+    /** `WriteSlogan` sait si la phase le permet ; `Slogan` garantit le texte. */
+    public function writeSlogan(Slogan $slogan): void
+    {
+        $this->slogan = $slogan->value;
+        $this->sloganWrittenAt = new \DateTimeImmutable();
     }
 }
