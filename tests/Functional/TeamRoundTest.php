@@ -201,7 +201,7 @@ final class TeamRoundTest extends KernelTestCase
         $pairs = [];
 
         foreach ($matches as $match) {
-            $pair = [$match->getTeamA()->getCaptain()->getNickname(), $match->getTeamB()->getCaptain()->getNickname()];
+            $pair = [(string) $match->getTeamA()->getCaptain()?->getNickname(), (string) $match->getTeamB()->getCaptain()?->getNickname()];
             \sort($pair);
             $pairs[] = \implode('|', $pair);
         }

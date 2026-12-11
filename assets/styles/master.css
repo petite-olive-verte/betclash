@@ -524,12 +524,12 @@
   gap:var(--sp-3);
   padding:var(--sp-4);
   border:1px solid var(--line);
+  border-top:4px solid var(--team-color, var(--line));
   border-radius:var(--radius-md);
   background:var(--surface);
 }
-/* Les colonnes ne se distinguent pas par une couleur : aucun token n'en
-   définit une pour les équipes, et l'artboard lui-même n'en peint pas quatre.
-   C'est le nom — celui du capitaine — qui les sépare (MVP-20).
+/* Le filet du haut porte la couleur du rang (#283) ; c'est le nom — celui du
+   capitaine, ou celui que l'équipe s'est choisi — qui les sépare (MVP-20).
 
    L'encre est celle du texte, comme au classement : `--ink-terrain` n'existe
    pas en token, et jamais celle des jetons — le terrain remplit la cagnotte,

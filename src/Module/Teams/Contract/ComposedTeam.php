@@ -16,7 +16,8 @@ namespace App\Module\Teams\Contract;
  * dans l'ordre de la liste et le drapeau d'un membre : un lecteur qui range
  * les colonnes ou qui apparie les équipes ne doit pas avoir à déduire d'une
  * position ce que la donnée sait dire. Le capitaine reste porté même quand il
- * a quitté sa propre équipe — le nom de l'équipe, lui, ne bouge pas.
+ * a quitté sa propre équipe — le nom de l'équipe, lui, ne bouge pas. Une
+ * équipe nommée n'en a pas : `null` (#283).
  */
 final readonly class ComposedTeam
 {
@@ -26,7 +27,7 @@ final readonly class ComposedTeam
     public function __construct(
         public string $teamId,
         public string $name,
-        public string $captainId,
+        public ?string $captainId,
         public int $seed,
         public array $members,
     ) {

@@ -14,7 +14,7 @@
         <header class="header desk-head">
             <h1 class="header__title">Les équipes</h1>
             {{ include('desk/_back.html.twig') }}
-            <p class="header__meta">Le draft se dit à voix haute, il s'enregistre ici.</p>
+            <p class="header__meta">{{ teams|filter(team => not team.captainId)|length > 0 ? 'Les équipes se composent ici.' : 'Le draft se dit à voix haute, il s\'enregistre ici.' }}</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
@@ -88,7 +88,7 @@
                 {# Un capitaine ne change pas de camp : son équipe porte son nom.
                    Sa ligne n'offre que la sienne, ou la sortie. #}
                 {% set captained = {} %}
-                {% for team in teams %}{% set captained = captained|merge({(team.captainId): team.id}) %}{% endfor %}
+                {% for team in teams|filter(team => team.captainId) %}{% set captained = captained|merge({(team.captainId): team.id}) %}{% endfor %}
 
                 <div class="list">
                     {% for player in players %}
@@ -118,10 +118,10 @@
                 <div class="list">
                     {% for team in teams %}
                         <p class="row">
-                            <span class="row__nickname">{{ team.name }}</span>
+                            <span class="row__nickname"><span class="team-dot team-hue--{{ team_hue(team.seed) }}" aria-hidden="true"></span>{{ team.name }}</span>
                             <span class="row__role">
-                                {{ sizes[team.id]|default(0) }} joueur{{ sizes[team.id]|default(0) > 1 ? 's' }} ·
-                                capitaine {{ team.captain.nickname }}
+                                {{ sizes[team.id]|default(0) }} joueur{{ sizes[team.id]|default(0) > 1 ? 's' }}
+                                {%- if team.captain %} · capitaine {{ team.captain.nickname }}{% endif %}
                                 {# Le minimum de l'organisateur ne se refuse plus une fois
                                    les équipes posées — il faut pouvoir sortir celui qui ne
                                    s'est pas réveillé (ADR-015) : il se signale. #}
@@ -130,6 +130,26 @@
                         </p>
                     {% endfor %}
                 </div>
+            </section>
+        {% endif %}
+
+        {% if canName %}
+            {# Les équipes qui se sont groupées entre elles et ont choisi leur
+               nom (#283) : le desk le tape, l'équipe naît sans capitaine,
+               au rang suivant. L'ordre de création fixe les paires de la
+               rotation, et la couleur de chacune. #}
+            <section class="board-section">
+                <h2 class="card__eyebrow">Une équipe nommée</h2>
+                <p class="desk-stat">Les joueurs ont choisi leur nom : tape-le, puis place-les dans la composition.</p>
+
+                <form method="post" action="{{ path('desk_teams_name', {code: event.joinCode}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <label class="field">
+                        <span class="field__label">Nom de l'équipe</span>
+                        <input class="field__input" type="text" name="name" maxlength="{{ nameMaxLength }}" autocomplete="off" placeholder="Les Rennes Furieux">
+                    </label>
+                    <button class="button" type="submit">Créer l'équipe</button>
+                </form>
             </section>
         {% endif %}
 
