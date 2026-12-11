@@ -1,0 +1,50 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ game ?? 'Bataille' }} — toutes les équipes{% endblock %}
+
+{% block body %}
+    {# La bataille au desk (#278) : toutes les équipes dans une seule partie.
+       Le desk choisit le dernier joueur debout ; le choix mène à l'écran qui
+       dit ce que le verdict engage (ADR-034). #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <h1 class="header__title">{{ game ?? 'Bataille' }}</h1>
+        <p class="tally__meta">toutes les équipes · dernier survivant · sans paris</p>
+
+        {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
+
+        {% if battle.status.value == 'settled' %}
+            <div class="card">
+                <p class="card__title">{{ battle.winner.name }} gagne la bataille</p>
+                <p class="card__text">{{ battle.survivor.nickname }} est le dernier debout. Chaque joueur de l'équipe a touché sa prime.</p>
+            </div>
+            {# Le verdict tient le mur jusqu'ici (ADR-030), comme celui d'un match. #}
+            <form class="push" method="post"
+                  action="{{ path('desk_battle_next', {code: event.joinCode, battleId: battle.id}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <button class="button" type="submit">Match suivant</button>
+            </form>
+        {% elseif battle.status.value == 'cancelled' %}
+            <p class="card__text push">Cette bataille ne se joue pas : {{ battle.cancelReason }}</p>
+        {% else %}
+            <form class="push" method="get"
+                  action="{{ path('desk_battle_confirm', {code: event.joinCode, battleId: battle.id}) }}">
+                {% for roster in rosters %}
+                    <fieldset class="field">
+                        <legend class="field__label"><span class="team-dot team-hue--{{ team_hue(roster.team.seed) }}" aria-hidden="true"></span>{{ roster.team.name }}</legend>
+                        {% for member in roster.members %}
+                            <label class="row">
+                                <input type="radio" name="survivor" value="{{ member.participant.id }}" required>
+                                <span class="row__nickname">{{ member.participant.nickname }}</span>
+                            </label>
+                        {% else %}
+                            <p class="card__note">Personne dans cette équipe.</p>
+                        {% endfor %}
+                    </fieldset>
+                {% endfor %}
+                <button class="button" type="submit">Désigner le survivant</button>
+            </form>
+        {% endif %}
+    </main>
+{% endblock %}

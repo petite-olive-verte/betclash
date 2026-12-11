@@ -146,6 +146,32 @@ final class TeamRankingTest extends TestCase
         self::assertSame([18, 18], \array_map(static fn (TeamRankingRow $row): int => $row->legsFor, $ranking));
     }
 
+    #[TestDox('Une bataille gagnée compte une victoire au gain donné, sans écart ni défaite pour les autres')]
+    public function testABattleWonCountsAWinWithoutLossesForTheOthers(): void
+    {
+        $ranking = TeamRanking::of(['alice' => 1, 'zoe' => 2, 'karim' => 3], [], [['karim', 4]]);
+
+        self::assertSame(['karim', 'alice', 'zoe'], self::teams($ranking));
+        self::assertSame([4, 0, 0], \array_map(static fn (TeamRankingRow $row): int => $row->points, $ranking));
+        self::assertSame([1, 0, 0], \array_map(static fn (TeamRankingRow $row): int => $row->wins, $ranking));
+        self::assertSame([0, 0, 0], \array_map(static fn (TeamRankingRow $row): int => $row->losses, $ranking));
+        self::assertSame([0, 0, 0], \array_map(static fn (TeamRankingRow $row): int => $row->legsDiff(), $ranking));
+    }
+
+    #[TestDox('La bataille s\'ajoute aux matchs : son vainqueur passe devant à victoires égales')]
+    public function testABattleAddsToTheMatches(): void
+    {
+        $ranking = TeamRanking::of(
+            ['alice' => 1, 'zoe' => 2],
+            [self::match('alice', 'zoe', 2, 1)],
+            [['zoe', 4]],
+        );
+
+        self::assertSame(['zoe', 'alice'], self::teams($ranking));
+        self::assertSame([5, 3], \array_map(static fn (TeamRankingRow $row): int => $row->points, $ranking));
+        self::assertSame([1, 1], \array_map(static fn (TeamRankingRow $row): int => $row->wins, $ranking));
+    }
+
     #[TestDox('Un vainqueur qui marque moins que le perdant ne se règle pas')]
     public function testAWinnerWhoScoredLessIsRefused(): void
     {

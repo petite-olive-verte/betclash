@@ -1,0 +1,35 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer — {{ game ?? 'Bataille' }}{% endblock %}
+
+{% block body %}
+    {# Le verdict d'une bataille (#278), dans la forme de « Desk ·
+       Confirmation » : qui gagne au centre, ce que ça déclenche dessous, un
+       seul bouton qui engage. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="verdict">
+            <p class="verdict__who">{{ survivor.nickname }}, dernier debout</p>
+            <p class="verdict__score">{{ team.name }} gagne la bataille</p>
+            <p class="verdict__meta">
+                {{ game ?? 'bataille' }} · toutes les équipes<br>
+                {{ team.name }} +{{ points }} pt{{ points > 1 ? 's' }} au classement ·
+                +{{ reward }} jetons à chaque joueur de l'équipe
+            </p>
+        </div>
+
+        <form class="push" method="post"
+              action="{{ path('desk_battle_designate', {code: event.joinCode, battleId: battle.id}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <input type="hidden" name="survivor" value="{{ survivor.id }}">
+            <input type="hidden" name="team" value="{{ team.id }}">
+            <input type="hidden" name="version" value="{{ battle.version }}">
+            <button class="button" type="submit">Confirmer · {{ survivor.nickname }}</button>
+        </form>
+
+        <a class="button button--quiet" href="{{ path('desk_battle', {code: event.joinCode, battleId: battle.id}) }}">
+            Revenir au choix
+        </a>
+    </main>
+{% endblock %}

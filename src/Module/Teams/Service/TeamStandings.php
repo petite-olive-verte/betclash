@@ -11,6 +11,7 @@ use App\Module\Teams\Domain\TeamRanking;
 use App\Module\Teams\Domain\TeamRankingRow;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
 
@@ -30,6 +31,7 @@ final readonly class TeamStandings
     public function __construct(
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
+        private TeamBattleRepository $battles,
     ) {
     }
 
@@ -44,7 +46,19 @@ final readonly class TeamStandings
             $seeds[$team->getId()->toRfc4122()] = $team->getSeed();
         }
 
-        return TeamRanking::of($seeds, $this->outcomes($event));
+        // Une bataille gagnée vaut une victoire hors manches (#278, ADR-058).
+        $win = $event->getRules()->teams->pointsForAWin();
+        $battles = [];
+
+        foreach ($this->battles->settledOfEvent($event) as $battle) {
+            $winner = $battle->getWinner();
+
+            if (null !== $winner) {
+                $battles[] = [$winner->getId()->toRfc4122(), $win];
+            }
+        }
+
+        return TeamRanking::of($seeds, $this->outcomes($event), $battles);
     }
 
     /**

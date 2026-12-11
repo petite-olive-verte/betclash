@@ -24,10 +24,12 @@ use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Repository\VoteRepository;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMatchLeg;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
@@ -63,6 +65,7 @@ final readonly class ExportEvent
         private TeamRepository $teams,
         private TeamMemberRepository $teamMembers,
         private TeamMatchRepository $teamMatches,
+        private TeamBattleRepository $teamBattles,
         private TeamRoundRepository $teamRounds,
         private TitleRepository $titles,
     ) {
@@ -84,6 +87,7 @@ final readonly class ExportEvent
             'teams' => $this->teams($event),
             'teamRounds' => \array_map($this->teamRound(...), $this->teamRounds->of($event)),
             'teamMatches' => \array_map($this->teamMatch(...), $this->teamMatches->findBy(['event' => $event], ['number' => 'ASC'])),
+            'teamBattles' => \array_map($this->teamBattle(...), $this->teamBattles->ofEvent($event)),
             'markets' => \array_map($this->market(...), $this->markets->findBy(['event' => $event], ['id' => 'ASC'])),
             'ledger' => \array_map($this->entry(...), $this->ledger->findBy(['event' => $event], ['id' => 'ASC'])),
             'penalties' => \array_map($this->penalty(...), $this->penalties->ofEvent($event)),
@@ -300,6 +304,21 @@ final readonly class ExportEvent
             'phaseId' => $round->getPhase()->getId()->toRfc4122(),
             'gameId' => $round->getGameId()->toRfc4122(),
             'publishedAt' => $round->getPublishedAt()->format(\DATE_ATOM),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function teamBattle(TeamBattle $battle): array
+    {
+        return [
+            'id' => $battle->getId()->toRfc4122(),
+            'roundId' => $battle->getRound()->getId()->toRfc4122(),
+            'status' => $battle->getStatus()->value,
+            'survivor' => $battle->getSurvivor()?->getNickname(),
+            'winner' => $battle->getWinner()?->getName(),
+            'cancelReason' => $battle->getCancelReason(),
         ];
     }
 

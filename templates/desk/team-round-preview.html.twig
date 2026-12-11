@@ -9,6 +9,17 @@
     <main class="screen">
         <a class="market__back" href="{{ path('desk', {code: event.joinCode}) }}">‹ Les tours</a>
         <h1 class="header__title">Tour {{ preview.number }} — aperçu</h1>
+        {% if preview.game.scoring.lastStanding %}
+        {# Un jeu au dernier survivant (#278) : une seule bataille, toutes les
+           équipes ensemble, sans marché. #}
+        <p class="header__meta">{{ preview.game.name }} · une bataille, toutes les équipes ensemble · sans paris</p>
+
+        <div class="list">
+            {% for name in preview.names %}
+                <p class="row row--duel"><span class="row__nickname">{{ name }}</span></p>
+            {% endfor %}
+        </div>
+        {% else %}
         <p class="header__meta">
             {{ preview.game.name }} ·
             {{ preview.pairing.matches|length }} match{{ preview.pairing.matches|length > 1 ? 's' }} à la suite
@@ -38,6 +49,7 @@
                 </p>
             {% endfor %}
         </div>
+        {% endif %}
 
         <form class="push" method="post" action="{{ path('desk_team_round_publish', {code: event.joinCode}) }}">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">

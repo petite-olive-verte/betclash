@@ -10,6 +10,9 @@ use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Games\Event\VoteCast;
+use App\Module\Teams\Event\TeamBattleAnnounced;
+use App\Module\Teams\Event\TeamBattleCancelled;
+use App\Module\Teams\Event\TeamBattleSettled;
 use App\Module\Teams\Event\TeamMatchCancelled;
 use App\Module\Teams\Event\TeamMatchScoreChanged;
 use App\Module\Teams\Event\TeamRankingUpdated;
@@ -83,6 +86,25 @@ final readonly class OnRoomMoved
     public function onTeamMatchScoreChanged(TeamMatchScoreChanged $recorded): void
     {
         $this->announce($recorded->eventId);
+    }
+
+    /** Une bataille annoncée ou réglée (#278) : le mur et les téléphones la suivent. */
+    #[AsMessageHandler]
+    public function onTeamBattleAnnounced(TeamBattleAnnounced $announced): void
+    {
+        $this->announce($announced->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamBattleSettled(TeamBattleSettled $settled): void
+    {
+        $this->announce($settled->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamBattleCancelled(TeamBattleCancelled $cancelled): void
+    {
+        $this->announce($cancelled->eventId);
     }
 
     #[AsMessageHandler]

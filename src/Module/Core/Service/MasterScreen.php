@@ -218,15 +218,24 @@ final readonly class MasterScreen
      */
     private function teamMatch(Event $event): array
     {
+        // Une bataille (#278) prend la vue des matchs : toutes les équipes,
+        // puis le survivant. Elle n'a pas de marché.
+        $battle = $this->projectedMatches->battle($event);
+
+        if (null !== $battle) {
+            return ['battle' => $battle, 'match' => null, 'market' => null];
+        }
+
         $match = $this->projectedMatches->projected($event);
 
         if (!$match instanceof ProjectedTeamMatch) {
-            return ['match' => null, 'market' => null];
+            return ['battle' => null, 'match' => null, 'market' => null];
         }
 
         $markets = $this->markets->snapshotsOfTeamMatches($event, [$match->teamMatchId]);
 
         return [
+            'battle' => null,
             'match' => $match,
             'market' => $markets[$match->teamMatchId] ?? null,
         ];
