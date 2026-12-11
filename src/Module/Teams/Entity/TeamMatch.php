@@ -7,6 +7,7 @@ namespace App\Module\Teams\Entity;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Repository\TeamMatchRepository;
@@ -47,7 +48,9 @@ use Symfony\Component\Uid\Uuid;
  * depuis les scores et le barème de l'édition.
  *
  * `legs_to_win` est **copié** de la configuration à l'annonce : le match reste
- * juste même si l'édition change de format en cours de route.
+ * juste même si l'édition change de format en cours de route. `scoring` est
+ * copié du jeu de la même façon (#277) : un match aux points porte dans
+ * `score_a` et `score_b` le total de chaque équipe, saisi en un geste.
  */
 #[ORM\Entity(repositoryClass: TeamMatchRepository::class)]
 #[ORM\Table(name: 'team_match')]
@@ -55,6 +58,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_team_match_event_status', columns: ['event_id', 'status'])]
 class TeamMatch
 {
+    /** Le plus haut total d'un match aux points (ADR-058) : trois chiffres au desk. */
+    public const int MAX_POINTS = 999;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -107,6 +113,10 @@ class TeamMatch
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $relaxations;
 
+    /** Comment il se gagne, copié du jeu à l'annonce (#277). */
+    #[ORM\Column(length: 16, enumType: ScoringMode::class, options: ['default' => 'legs'])]
+    private ScoringMode $scoring;
+
     /** @var Collection<int, TeamMatchLeg> */
     #[ORM\OneToMany(targetEntity: TeamMatchLeg::class, mappedBy: 'match', cascade: ['persist'], orphanRemoval: true)]
     private Collection $legs;
@@ -149,6 +159,7 @@ class TeamMatch
         int $legsToWin,
         ?TeamRound $round = null,
         array $relaxations = [],
+        ScoringMode $scoring = ScoringMode::Legs,
     ) {
         if ($teamA->getId()->equals($teamB->getId())) {
             throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
@@ -168,6 +179,7 @@ class TeamMatch
         $this->legsToWin = $legsToWin;
         $this->round = $round;
         $this->relaxations = $relaxations;
+        $this->scoring = $scoring;
         $this->legs = new ArrayCollection();
 
         $round?->addMatch($this);
@@ -222,6 +234,30 @@ class TeamMatch
     public function getStatus(): TeamMatchStatus
     {
         return $this->status;
+    }
+
+    /**
+     * Le coup d'envoi d'un match aux points (#277), donné au desk : il ferme
+     * le guichet comme la première manche le fait d'un match en manches.
+     */
+    public function kickOff(): void
+    {
+        if (!$this->scoring->isOnPoints()) {
+            throw new InvalidTeamMatch('Un match en manches démarre à sa première manche.');
+        }
+
+        $this->start();
+    }
+
+    public function getScoring(): ScoringMode
+    {
+        return $this->scoring;
+    }
+
+    /** Réglé à égalité de points : le départage a désigné le vainqueur (#277). */
+    public function wonOnTiebreak(): bool
+    {
+        return TeamMatchStatus::Settled === $this->status && $this->scoreA === $this->scoreB;
     }
 
     public function getLegsToWin(): int
@@ -314,6 +350,10 @@ class TeamMatch
             throw new InvalidTeamMatch(\sprintf('Un match « %s » ne prend pas de manche.', $this->status->value));
         }
 
+        if (ScoringMode::Legs !== $this->scoring) {
+            throw new InvalidTeamMatch('Ce match ne se joue pas en manches : saisis le score de chaque équipe.');
+        }
+
         if ($this->isDecided()) {
             throw new InvalidTeamMatch('Ce match est joué : il reste à confirmer le résultat, pas à saisir une manche.');
         }
@@ -388,6 +428,62 @@ class TeamMatch
 
         $this->settledAt = $this->transitionTo(TeamMatchStatus::Settled);
         $this->winner = $this->getLeader();
+    }
+
+    /**
+     * Le verdict d'un match aux points (#277) : le total de chaque équipe, en
+     * un geste, et le plus haut gagne. À égalité, le départage désigne le
+     * vainqueur et le score reste tel quel, 18–18.
+     *
+     * @throws InvalidTeamMatch hors du mode points, hors d'un match en cours,
+     *                          un total hors bornes, une égalité sans départage
+     */
+    public function settleOnPoints(int $scoreA, int $scoreB, ?Team $tiebreak = null): void
+    {
+        if (ScoringMode::Points !== $this->scoring) {
+            throw new InvalidTeamMatch('Ce match ne se joue pas aux points : saisis ses manches une à une.');
+        }
+
+        if (TeamMatchStatus::Running !== $this->status) {
+            throw new InvalidTeamMatch(\sprintf('Un match « %s » ne prend pas de score.', $this->status->value));
+        }
+
+        foreach ([$scoreA, $scoreB] as $score) {
+            if ($score < 0 || $score > self::MAX_POINTS) {
+                throw new InvalidTeamMatch(\sprintf('Un total va de 0 à %d points.', self::MAX_POINTS));
+            }
+        }
+
+        $winner = $this->winnerOnPoints($scoreA, $scoreB, $tiebreak);
+
+        if (!$winner instanceof Team) {
+            throw new InvalidTeamMatch(\sprintf('Égalité %d–%d : dis quelle équipe a gagné le départage.', $scoreA, $scoreB));
+        }
+
+        $this->scoreA = $scoreA;
+        $this->scoreB = $scoreB;
+        $this->settledAt = $this->transitionTo(TeamMatchStatus::Settled);
+        $this->winner = $winner;
+    }
+
+    /**
+     * Qui gagnerait sur ces totaux : le plus haut, ou à égalité l'équipe du
+     * départage, ou personne tant qu'elle n'est pas désignée. C'est la
+     * question que l'écran de confirmation pose avant d'écrire.
+     *
+     * @throws InvalidTeamMatch une équipe de départage qui ne joue pas ce match
+     */
+    public function winnerOnPoints(int $scoreA, int $scoreB, ?Team $tiebreak = null): ?Team
+    {
+        if ($scoreA !== $scoreB) {
+            return $scoreA > $scoreB ? $this->teamA : $this->teamB;
+        }
+
+        if ($tiebreak instanceof Team && !$this->opposes($tiebreak)) {
+            throw new InvalidTeamMatch('Cette équipe ne joue pas ce match.');
+        }
+
+        return $tiebreak;
     }
 
     /**

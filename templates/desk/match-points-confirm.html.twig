@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Confirmer — {{ match.teamA.name }} — {{ match.teamB.name }}{% endblock %}
+
+{% block body %}
+    {# Le jumeau de match-confirm pour un match aux points (#277), atteint par un
+       GET (ADR-034) : le verdict au centre, ce qu'il déclenche dessous, un seul
+       bouton qui engage, et qui renvoie les totaux tapés. #}
+    <main class="screen screen--scoring">
+        <a class="market__back" href="{{ path('desk_matches', {code: event.joinCode}) }}">‹ Matchs à saisir</a>
+
+        <div class="verdict">
+            <p class="verdict__who">{{ winner.name }} gagne{{ tiebreak ? ' au départage' }}</p>
+            <p class="verdict__score tnum">{{ match.teamA.name }} {{ scoreA }} – {{ scoreB }} {{ match.teamB.name }}</p>
+            <p class="verdict__meta">
+                points · {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}<br>
+                {{ winner.name }} +{{ points }} pt{{ points > 1 ? 's' }} au classement ·
+                +{{ reward }} jetons à chaque joueur de l'équipe · le marché se règle, s'il y en a un
+            </p>
+        </div>
+
+        <form class="push" method="post"
+              action="{{ path('desk_match_points_record', {code: event.joinCode, matchId: match.id}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <input type="hidden" name="version" value="{{ match.version }}">
+            <input type="hidden" name="score_a" value="{{ scoreA }}">
+            <input type="hidden" name="score_b" value="{{ scoreB }}">
+            {% if tiebreak %}<input type="hidden" name="tiebreak" value="{{ tiebreak.id }}">{% endif %}
+            <button class="button" type="submit">Confirmer · {{ scoreA }} – {{ scoreB }}</button>
+        </form>
+
+        <a class="button button--quiet" href="{{ path('desk_match', {code: event.joinCode, matchId: match.id}) }}">
+            Revenir à la saisie
+        </a>
+    </main>
+{% endblock %}

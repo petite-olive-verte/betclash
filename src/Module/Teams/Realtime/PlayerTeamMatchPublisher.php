@@ -14,7 +14,7 @@ use App\Module\Teams\Domain\TeamMatchFocus;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Event\TeamMatchAnnounced;
 use App\Module\Teams\Event\TeamMatchCancelled;
-use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamMatchScoreChanged;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
@@ -74,7 +74,7 @@ final readonly class PlayerTeamMatchPublisher
     }
 
     #[AsMessageHandler]
-    public function onTeamMatchLegRecorded(TeamMatchLegRecorded $recorded): void
+    public function onTeamMatchScoreChanged(TeamMatchScoreChanged $recorded): void
     {
         $this->pushTo($recorded->eventId);
     }

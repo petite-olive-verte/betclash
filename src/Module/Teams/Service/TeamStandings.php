@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Service;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\TeamMatchOutcome;
 use App\Module\Teams\Domain\TeamRanking;
 use App\Module\Teams\Domain\TeamRankingRow;
@@ -81,14 +82,17 @@ final readonly class TeamStandings
         $loserLegs = $winnerIsA ? $match->getScoreB() : $match->getScoreA();
 
         $scale = $match->getEvent()->getRules()->teams;
+        // Le barème se lit en manches. Hors manches, une victoire vaut le
+        // meilleur gain, une défaite rien (#277, ADR-058).
+        $legs = ScoringMode::Legs === $match->getScoring();
 
         return new TeamMatchOutcome(
             $winner->getId()->toRfc4122(),
             ($winnerIsA ? $match->getTeamB() : $match->getTeamA())->getId()->toRfc4122(),
             $winnerLegs,
             $loserLegs,
-            $scale->pointsFor($winnerLegs, $loserLegs),
-            $scale->pointsFor($loserLegs, $winnerLegs),
+            $legs ? $scale->pointsFor($winnerLegs, $loserLegs) : $scale->pointsForAWin(),
+            $legs ? $scale->pointsFor($loserLegs, $winnerLegs) : 0,
         );
     }
 }

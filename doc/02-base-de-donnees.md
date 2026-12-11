@@ -312,8 +312,9 @@ Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équi
 | game_id | uuid | |
 | status | enum `announced · betting_open · running · settled · cancelled` | même machine que `duel_duel` |
 | legs_to_win | smallint | |
-| winner_team_id | uuid nullable | |
-| score_a, score_b | smallint | |
+| scoring | enum `legs · points · last_standing`, défaut `legs` | copié du jeu à l'annonce (#277, ADR-058), `CHECK` |
+| winner_team_id | uuid nullable | à égalité de points, l'équipe du départage |
+| score_a, score_b | smallint | les manches, ou le total de chaque équipe pour un match aux points (0 à 999) |
 | best_player_id | uuid nullable | désigné par le greffier, résout le pari annexe |
 | started_at, settled_at, cancelled_at | | |
 | version | int | |

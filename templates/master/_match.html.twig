@@ -27,7 +27,7 @@
 
                 <div class="master-duel__middle">
                     <p class="master-duel__score tnum">{{ match.scoreA }} – {{ match.scoreB }}</p>
-                    <p class="master-duel__legs">manches</p>
+                    <p class="master-duel__legs">{{ match.scoring.unit }}{{ match.wonOnTiebreak ? ' · au départage' }}</p>
                     <p class="master-duel__game">{{ match.game ?? 'Jeu à confirmer' }}</p>
                 </div>
 

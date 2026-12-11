@@ -11,7 +11,7 @@ use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Games\Event\VoteCast;
 use App\Module\Teams\Event\TeamMatchCancelled;
-use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamMatchScoreChanged;
 use App\Module\Teams\Event\TeamRankingUpdated;
 use App\Module\Teams\Event\TeamsComposed;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -80,7 +80,7 @@ final readonly class OnRoomMoved
     }
 
     #[AsMessageHandler]
-    public function onTeamMatchLegRecorded(TeamMatchLegRecorded $recorded): void
+    public function onTeamMatchScoreChanged(TeamMatchScoreChanged $recorded): void
     {
         $this->announce($recorded->eventId);
     }

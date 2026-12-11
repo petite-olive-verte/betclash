@@ -160,7 +160,7 @@ flowchart TD
 - Rien ne se pose à l'activation de la phase. Le desk génère un tour dans la section Les tours, qui montre les tours d'équipes dès que la phase du dimanche a commencé. Générer et publier exigent la phase **active**.
 - La rotation est la **méthode du cercle** de `Teams\Domain\RoundRobin` : le cran avance d'un tour au suivant, et chaque équipe rencontre une équipe nouvelle tant que le catalogue d'équipe ne dépasse pas le cercle. Au-delà, il boucle, et la revanche se déclare.
 - À nombre impair, **une équipe se repose** à chaque tour, et le repos tourne. Il n'y a pas d'équipe joker.
-- Un match se gagne en **3 manches**, avec le barème des duels (§3.2). La machine à états est celle du duel (§3).
+- Un match se gagne au mode de score de son jeu (ADR-057) : en **3 manches** par défaut, avec le barème des duels (§3.2), ou aux points, le total de chaque équipe saisi en un geste, avec un départage à égalité (ADR-058). La machine à états est celle du duel (§3) ; un match aux points démarre à son coup d'envoi, qui ferme les paris.
 - La **rotation joueurs/public** est déduite : pour chaque match, `public = toutes les équipes − {a, b}`.
 - Le catalogue d'équipe s'ouvre le dimanche, tant qu'aucun tour d'équipes n'est publié (§1).
 
@@ -185,7 +185,7 @@ Ce qui reste d'un match d'équipe, tour ou pas :
 1. Ferme tout ce qui traîne (un marché ouvert à ce stade est annulé et remboursé).
 2. Calcule chaque titre depuis sa `rule` :
    - `duel_champion` : classement individuel (points, puis Buchholz, puis manches).
-   - `team_champion` : classement par équipe (points, puis différence de manches).
+   - `team_champion` : classement par équipe (points, puis différence de manches ou de points, puis manches ou points marqués). Une victoire aux points vaut le meilleur gain du barème : une partie aux points se classe aux victoires (ADR-058).
    - `best_bettor` : **net des paris** (voir [02-base-de-donnees.md](02-base-de-donnees.md) §10) — pas la cagnotte totale.
    - `best_creator` : points 3·2·1 du scrutin du dimanche soir (cumulés sur tous les scrutins dépouillés, pour les parties d'avant qui en avaient deux).
    - `absolute_champion` : `rank_sum` — somme des rangs dans les quatre classements précédents, plus petite somme gagne ; départage par le meilleur rang individuel. Un participant absent d'un classement (pas d'équipe, aucun pari) prend le rang `dernier + 1`.

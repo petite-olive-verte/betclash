@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Teams\Service;
 
 use App\Module\Teams\Entity\TeamMatch;
-use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamMatchScoreChanged;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -35,7 +35,7 @@ final readonly class UndoLastTeamMatchLeg
             $this->entityManager->flush();
         });
 
-        $this->bus->dispatch(new TeamMatchLegRecorded($match->getId(), $match->getEvent()->getId()));
+        $this->bus->dispatch(new TeamMatchScoreChanged($match->getId(), $match->getEvent()->getId()));
 
         return $match;
     }

@@ -6,6 +6,7 @@ namespace App\Module\Teams\Service;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamRoundPreview;
 use App\Module\Teams\Entity\Team;
@@ -66,12 +67,16 @@ final readonly class PublishTeamRound
             }
         }
         $legsToWin = $event->getRules()->teams->legsToWin;
+        // Le jeu se lit au catalogue, qui est la source de ses réglages
+        // (#276, #277) : son mode de score se copie sur chaque match.
+        $entry = $this->catalogue->find($event, $preview->game->id);
+        $scoring = $entry->scoring ?? ScoringMode::Legs;
         // L'ordre de passage se compte sur la phase, d'un tour au suivant :
         // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
         $played = $this->matches->lastNumber($phase);
 
         $round = $this->entityManager->wrapInTransaction(
-            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played): TeamRound {
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played, $scoring): TeamRound {
                 $round = new TeamRound($phase, $preview->number, $preview->game->id);
                 $entityManager->persist($round);
 
@@ -85,6 +90,7 @@ final readonly class PublishTeamRound
                         $legsToWin,
                         $round,
                         $pairing->relaxations,
+                        $scoring,
                     ));
                 }
 
@@ -94,9 +100,7 @@ final readonly class PublishTeamRound
             },
         );
 
-        // Relu au catalogue, et non dans l'aperçu : le réglage a pu changer
-        // entre l'aperçu et la publication (#276).
-        $opensBets = $this->catalogue->find($event, $round->getGameId())->opensBets ?? true;
+        $opensBets = $entry->opensBets ?? true;
 
         foreach ($round->getMatches() as $match) {
             $this->bus->dispatch(new TeamMatchAnnounced(

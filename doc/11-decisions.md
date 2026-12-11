@@ -789,6 +789,23 @@ Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un
 
 **Conséquences.** Deux colonnes, trois `CHECK`, une migration. La saisie aux points est #277, le dernier survivant #278.
 
+## ADR-058 — Un match aux points se saisit en un geste, et l'égalité se tranche au départage
+
+Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) après ADR-057 : un match aux points ne se joue pas « au format d'un duel ». Lève aussi le refus de l'égalité dans `TeamMatchOutcome` (MVP-21), pour le seul match gagné au départage.
+
+**Contexte.** À l'Olympiade de Noël (#275), le pong-œuf et le car-ton palet se jouent aux points : chaque équipe marque un total, 23–17. Un match d'équipe ne savait que compter des manches, une à une, et n'admettait pas l'égalité (#277).
+
+**Décision.**
+
+1. **Un match copie le mode de score de son jeu à l'annonce** (`team_match.scoring`), comme il copie `legs_to_win` : il reste juste si le catalogue change ensuite.
+2. **Le coup d'envoi ferme le guichet.** Un match aux points n'a pas de première manche pour fermer les paris : le desk appuie « Coup d'envoi » quand le jeu commence, et le match passe en cours. Sans lui, on parierait jusqu'à la saisie, sur un résultat connu.
+3. **Le desk saisit les deux totaux en un geste.** Le premier appui est un `GET` vers l'écran qui dit ce que le verdict engage (ADR-034), et la confirmation écrit et règle. Une saisie sans coup d'envoi démarre le match au passage. Un total va de 0 à 999.
+4. **À égalité, le desk désigne le vainqueur du départage.** Le score reste 18–18, et la différence compte 0. Sans départage, rien ne se règle, et la feuille garde les totaux tapés.
+5. **Le barème se lit en manches.** Hors manches, une victoire vaut le meilleur gain du barème et une défaite rien (`TeamsConfig::pointsForAWin()`). Une partie qui ne joue qu'aux points se classe donc aux victoires, puis à la différence de points, puis aux points marqués, comme Oli l'a demandé. Un week-end en manches garde son barème. Dans une partie qui mêle les deux modes, la différence additionne des manches et des points : c'est assumé.
+6. **Le mur et les téléphones disent l'unité** (`ScoringMode::unit()`) et « au départage ». Le classement du desk titre sa colonne « Écart ».
+
+**Conséquences.** Une colonne, un `CHECK`, une migration. `TeamMatchOutcome` admet l'égalité, que seul un départage produit. Le verdict se construit au même endroit pour les deux saisies (`TeamMatchSettled::of()`), et `TeamMatchLegRecorded` devient `TeamMatchScoreChanged`, qui dit aussi un score aux points. Les champs `legs`, `legsFor` et `legsDiff` des lectures portent des points pour un match aux points. Un jeu au dernier survivant publié avant #278 retombe en manches : #278 le traite.
+
 ---
 
 ## À trancher (décisions ouvertes)

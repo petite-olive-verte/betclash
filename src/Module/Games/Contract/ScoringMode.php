@@ -33,6 +33,18 @@ enum ScoringMode: string
         return '' === $choice ? self::Legs : self::tryFrom($choice);
     }
 
+    /** Un match aux points : le total de chaque équipe, saisi en un geste (#277). */
+    public function isOnPoints(): bool
+    {
+        return self::Points === $this;
+    }
+
+    /** Ce que comptent les deux nombres d'un score, pour l'écran (#277). */
+    public function unit(): string
+    {
+        return self::Points === $this ? 'points' : 'manches';
+    }
+
     /** Le mode ordinaire, que les lignes du desk ne répètent pas. */
     public function isDefault(): bool
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Module\Teams\Domain;
 
+use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchOutcome;
 use App\Module\Teams\Domain\TeamRanking;
 use App\Module\Teams\Domain\TeamRankingRow;
@@ -129,6 +130,28 @@ final class TeamRankingTest extends TestCase
 
         self::assertSame([1, 1, 3], \array_map(static fn (TeamRankingRow $row): int => $row->rank, $ranking));
         self::assertSame(['alice', 'zoe', 'karim'], self::teams($ranking));
+    }
+
+    #[TestDox('Un match gagné au départage, 18–18, se classe : une victoire, une différence nulle')]
+    public function testAMatchWonOnTheTiebreakIsRankedAsAWinWithNoDifference(): void
+    {
+        $ranking = TeamRanking::of(
+            ['alice' => 1, 'zoe' => 2],
+            [new TeamMatchOutcome('zoe', 'alice', 18, 18, 4, 0)],
+        );
+
+        self::assertSame(['zoe', 'alice'], self::teams($ranking));
+        self::assertSame([1, 0], \array_map(static fn (TeamRankingRow $row): int => $row->wins, $ranking));
+        self::assertSame([0, 0], \array_map(static fn (TeamRankingRow $row): int => $row->legsDiff(), $ranking));
+        self::assertSame([18, 18], \array_map(static fn (TeamRankingRow $row): int => $row->legsFor, $ranking));
+    }
+
+    #[TestDox('Un vainqueur qui marque moins que le perdant ne se règle pas')]
+    public function testAWinnerWhoScoredLessIsRefused(): void
+    {
+        $this->expectException(InvalidTeamMatch::class);
+
+        new TeamMatchOutcome('zoe', 'alice', 17, 18, 4, 0);
     }
 
     #[TestDox('Une équipe qui n\'a encore rien joué figure au classement, en bas')]

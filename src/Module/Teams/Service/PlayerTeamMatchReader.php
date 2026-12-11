@@ -77,6 +77,8 @@ final readonly class PlayerTeamMatchReader implements PlayerTeamMatchReaderInter
             $match->getLegsToWin(),
             $this->gameName($event, $match),
             $this->hasWon($match, $team),
+            $match->getScoring(),
+            $match->wonOnTiebreak(),
         );
     }
 
