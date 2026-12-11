@@ -129,7 +129,8 @@ demi-heure, réglable par `PLAYTEST_ATTENTE` (en secondes) ; `PLAYTEST_DRY_RUN` 
 ### L'Olympiade de Noël
 
 ```bash
-make console c="betclash:playtest --noel"
+make playtest-noel joueurs=8              # la soirée à 8, une fenêtre par joueur sur son lien
+make console c="betclash:playtest --noel" # la soirée à 20, sans fenêtre
 ```
 
 La commande monte l'**Olympiade de Noël** à côté de l'Olympiade du week-end, datée du jour,
@@ -142,9 +143,19 @@ sans ouvrir de fenêtre :
 - les titres dans l'ordre de la cérémonie : Meilleur slogan, Meilleur parieur, Équipe
   championne, Gagnant des gagnants.
 
-Elle imprime les URL (mur, desk, Staff, page d'arrivée) et, pour chaque joueur, son équipe
-et son **code de reprise** : pour prendre son téléphone, on ouvre la page d'arrivée, on tape
-son pseudo, puis son code. Un navigateur ne tient qu'un joueur : une fenêtre privée ou un
+`--joueurs=N` règle l'effectif : un multiple de 4, entre 4 et 20, un quart par équipe.
+
+Elle imprime les URL (mur, desk, Staff, page d'arrivée) et, pour chaque joueur, son équipe,
+son **lien de reprise** (dix minutes, une fois : ouvert, un clic sur « Reprendre ma place »
+connecte la fenêtre) et son **code de reprise** : passé le lien, on ouvre la page d'arrivée,
+on tape son pseudo, puis son code.
+
+`make playtest-noel` (`bin/playtest-noel`) ouvre en plus les fenêtres : celle du commissaire
+sur le lien Arbitre, le mur et la direction, puis une fenêtre téléphone par joueur, ouverte
+sur son lien : un clic sur « Reprendre ma place » dans chacune, dans les dix minutes. Ce
+chemin n'imprime pas les codes de reprise ; un lien expiré se refait dans l'espace
+commissaire, Direction, « Nouveau lien ». `PLAYTEST_DRY_RUN`, `PLAYTEST_CHROME` et
+`PLAYTEST_LARGEUR` valent comme pour `bin/playtest`. Un navigateur ne tient qu'un joueur : une fenêtre privée ou un
 profil Chrome par téléphone simulé. Arbitre entre en **spectateur** : il tient le desk, ne
 vote pas pour un slogan, et ne parie pas, sinon il entre au classement des parieurs. Le mur
 s'ouvre sur l'accueil et son QR. Chaque lancement monte une nouvelle soirée, la précédente

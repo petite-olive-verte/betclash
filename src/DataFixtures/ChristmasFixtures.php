@@ -10,6 +10,7 @@ use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
 use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Service\JoinEvent;
 use App\Module\Games\Contract\ScoringMode;
@@ -45,6 +46,9 @@ final readonly class ChristmasFixtures
         'Les Étoiles' => ['Zoé', 'Lina', 'Léo', 'Inès', 'Sacha'],
         'Les Sapins' => ['Paul', 'Rose', 'Yanis', 'Mila', 'Théo'],
     ];
+
+    /** Le plus de joueurs qu'une équipe compte : celui de la soirée réelle. */
+    public const int PER_TEAM = 5;
 
     /**
      * Les titres de la soirée, dans l'ordre de la cérémonie (épique #275).
@@ -103,13 +107,20 @@ final readonly class ChristmasFixtures
 
     /**
      * Crée la soirée, datée du jour, ouvre le lobby, puis y fait entrer les
-     * vingt joueurs. Le code de reprise de chacun revient avec la partie :
-     * c'est ainsi que le testeur prend son téléphone.
+     * joueurs, les premiers de chaque équipe (#292). Chacun revient avec la
+     * partie, son équipe et son code de reprise : c'est ainsi que le testeur
+     * prend son téléphone.
      *
-     * @return array{event: Event, codes: array<string, string>}
+     * @param int $perTeam les joueurs de chaque équipe, de 1 à 5
+     *
+     * @return array{event: Event, players: list<array{team: string, participant: Participant, code: string}>}
      */
-    public function load(string $slug, string $name): array
+    public function load(string $slug, string $name, int $perTeam = self::PER_TEAM): array
     {
+        if ($perTeam < 1 || $perTeam > self::PER_TEAM) {
+            throw new \InvalidArgumentException(\sprintf('Une équipe compte de 1 à %d joueurs.', self::PER_TEAM));
+        }
+
         $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->event->timezone));
         $event = new Event(
             $name,
@@ -141,34 +152,34 @@ final readonly class ChristmasFixtures
         }
 
         $this->entityManager->flush();
-        $codes = $this->players($event);
+        $players = $this->players($event, $perTeam);
 
         // Former la deuxième équipe met le mur sur « Les équipes » : la
         // soirée commence pourtant par l'accueil, son QR et son code.
         $event->project(MasterView::Lobby);
         $this->entityManager->flush();
 
-        return ['event' => $event, 'codes' => $codes];
+        return ['event' => $event, 'players' => $players];
     }
 
     /**
-     * @return array<string, string> le code de reprise par pseudo
+     * @return list<array{team: string, participant: Participant, code: string}>
      */
-    private function players(Event $event): array
+    private function players(Event $event, int $perTeam): array
     {
         $avatars = ['renard', 'panda', 'poulpe', 'lion', 'abeille', 'crabe', 'tortue', 'licorne', 'manchot', 'herisson', 'baleine', 'dinosaure', 'grenouille', 'aigle', 'loup', 'blaireau', 'koala', 'flamant', 'cheval', 'cerf'];
-        $codes = [];
+        $players = [];
 
         foreach (self::TEAMS as $teamName => $nicknames) {
             $team = $this->teams->createNamed($event, $teamName);
 
-            foreach ($nicknames as $nickname) {
+            foreach (\array_slice($nicknames, 0, $perTeam) as $nickname) {
                 $joined = ($this->join)($event, Nickname::fromString($nickname), (string) \array_shift($avatars), ParticipantRole::Player);
                 $this->teams->assign($event, $joined->participant, $team);
-                $codes[$nickname] = $joined->recoveryCode;
+                $players[] = ['team' => $teamName, 'participant' => $joined->participant, 'code' => $joined->recoveryCode];
             }
         }
 
-        return $codes;
+        return $players;
     }
 }

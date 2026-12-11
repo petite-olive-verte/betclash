@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+#
+# Monte l'Olympiade de Noël à répéter et ouvre ses fenêtres, déjà connectées (#292).
+#
+#   bin/playtest-noel [joueurs]      — 8 joueurs par défaut, 2 par équipe
+#
+# « joueurs » est l'effectif de la soirée : un multiple de 4, entre 4 et 20,
+# que la commande partage en quatre équipes. L'Arbitre, spectateur, s'y ajoute.
+#
+# La fenêtre du commissaire s'ouvre en premier, sur le lien Arbitre, le mur et
+# la direction. Puis une fenêtre téléphone par joueur, chacune sur son lien de
+# reprise : elle montre « Tu reprends la place de … », et un seul clic sur
+# « Reprendre ma place » la connecte, sans pseudo ni code à taper. Le clic
+# reste à faire : un lien ouvert ne connecte personne tout seul (MVP-19). Les
+# liens ne valent que dix minutes et une fois : les fenêtres s'ouvrent tout de
+# suite.
+#
+# Comme bin/playtest, il tourne sur le Mac et lit PLAYTEST_CONSOLE,
+# PLAYTEST_DRY_RUN, PLAYTEST_CHROME et PLAYTEST_LARGEUR.
+
+set -euo pipefail
+
+players="${1:-8}"
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+console="${PLAYTEST_CONSOLE:-docker compose exec -T app php bin/console}"
+chrome="${PLAYTEST_CHROME:-/Applications/Google Chrome.app}"
+dry_run="${PLAYTEST_DRY_RUN:-0}"
+
+# shellcheck source=bin/playtest-fenetres.sh
+. "$root/bin/playtest-fenetres.sh"
+
+code=""
+arbitre_url=""
+master_url=""
+staff_url=""
+direction_url=""
+names=()
+links=()
+
+# Lu ligne à ligne, jamais par « eval » : les liens de reprise portent des « & ».
+# Un refus (effectif inégal) s'écrit sur la sortie qu'on capture : on la rend.
+# shellcheck disable=SC2086
+if ! output=$($console betclash:playtest --noel --joueurs="$players" --format=shell); then
+  printf '%s\n' "$output"
+  exit 1
+fi
+
+while IFS='=' read -r key value; do
+  case "$key" in
+    CODE) code="$value" ;;
+    ARBITRE_URL) arbitre_url="$value" ;;
+    MASTER_URL) master_url="$value" ;;
+    STAFF_URL) staff_url="$value" ;;
+    DIRECTION_URL) direction_url="$value" ;;
+    PLAYER)
+      IFS='|' read -r team nickname link <<< "$value"
+      names+=("$nickname ($team)")
+      links+=("$link")
+      ;;
+  esac
+done <<< "$output"
+
+if [ -z "$code" ]; then
+  echo "La commande betclash:playtest --noel n'a pas rendu de code de partie."
+  exit 1
+fi
+
+summary() {
+  echo
+  echo "L'Olympiade de Noël « $code » est ouverte, ${#links[@]} joueurs."
+  echo "  Arbitre       $arbitre_url"
+  echo "  Écran maître  $master_url"
+  echo "  Staff         $staff_url"
+  echo "  Direction     $direction_url"
+  echo
+  echo "Les joueurs, chacun son lien de reprise (dix minutes, une fois) :"
+
+  index=0
+  while [ "$index" -lt "${#links[@]}" ]; do
+    echo "  ${names[$index]}  ${links[$index]}"
+    index=$(( index + 1 ))
+  done
+
+  echo
+  echo "Il reste trois gestes, à la main, dans les dix minutes :"
+  echo "  1. dans chaque fenêtre joueur, toucher « Reprendre ma place » ;"
+  echo "  2. dans la fenêtre du commissaire, confirmer la reprise de place d'Arbitre ;"
+  echo "  3. aller sur $staff_url et donner le mot de passe de BETCLASH_STAFF_PASSWORD."
+  echo
+  echo "Un lien a expiré ? Dans l'espace commissaire, Direction, « Nouveau lien » à côté du joueur."
+}
+
+if [ "$dry_run" != "1" ] && [ ! -d "$chrome" ]; then
+  echo "Google Chrome n'est pas dans $chrome : ouvre les fenêtres toi-même."
+  summary
+  exit 0
+fi
+
+profiles="$root/var/playtest/$code"
+[ "$dry_run" = "1" ] || mkdir -p "$profiles"
+
+open_window "$profiles/commissaire" "1280,900" "0,0" "$arbitre_url" "$master_url" "$direction_url"
+
+if [ "${#links[@]}" -gt 0 ]; then
+  open_phone_windows "$profiles" "${links[@]}"
+fi
+
+summary
