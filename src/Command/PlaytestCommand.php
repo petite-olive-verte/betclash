@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
+use App\DataFixtures\ChristmasFixtures;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
@@ -40,6 +41,18 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  *
  * `--format=shell` rend la même chose en `CLE=valeur`, une par ligne : c'est
  * ce que lit `bin/playtest` pour ouvrir les fenêtres.
+ *
+ * `--noel` monte à la place l'Olympiade de Noël (#282) : ses quatre phases,
+ * ses trois jeux, ses vingt joueurs déjà placés en quatre équipes, et ses
+ * titres dans l'ordre de la cérémonie. L'Arbitre y entre en **spectateur** :
+ * il tient le desk et ne vote pas pour un slogan ; s'il ne parie pas, il ne
+ * fausse aucun classement.
+ *
+ * Le résumé donne le code de reprise de chaque joueur : c'est ainsi qu'on
+ * prend son téléphone, en tapant son pseudo sur la page d'arrivée. ADR-044
+ * veut ce code montré une fois, à son seul porteur ; ici les joueurs sont
+ * fictifs et le testeur tient tous les téléphones. `--format=shell` ne
+ * l'imprime pas, et rien ne l'écrit sur le disque.
  */
 #[AsCommand(
     name: 'betclash:playtest',
@@ -64,6 +77,7 @@ final class PlaytestCommand extends Command
 
     public function __construct(
         private readonly OlympiadeFixtures $fixtures,
+        private readonly ChristmasFixtures $christmas,
         private readonly JoinEvent $join,
         private readonly RecoveryLink $links,
         private readonly UrlGeneratorInterface $urls,
@@ -79,6 +93,7 @@ final class PlaytestCommand extends Command
     protected function configure(): void
     {
         $this->addOption('format', null, InputOption::VALUE_REQUIRED, 'humain ou shell', 'humain');
+        $this->addOption('noel', null, InputOption::VALUE_NONE, 'l\'Olympiade de Noël : slogans, matchs d\'équipe, vote du slogan, cérémonie');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -95,9 +110,17 @@ final class PlaytestCommand extends Command
         }
 
         $now = new \DateTimeImmutable('now', new \DateTimeZone($this->config->event->timezone));
-        $event = $this->fixtures->load($this->slug($now), $this->name($now));
+        $codes = [];
 
-        $referee = ($this->join)($event, Nickname::fromString(self::REFEREE_NICKNAME), self::REFEREE_AVATAR, ParticipantRole::Player);
+        if (true === $input->getOption('noel')) {
+            ['event' => $event, 'codes' => $codes] = $this->christmas->load($this->slug($now), $this->name($now, 'Olympiade de Noël · test'));
+            $role = ParticipantRole::Spectator;
+        } else {
+            $event = $this->fixtures->load($this->slug($now), $this->name($now));
+            $role = ParticipantRole::Player;
+        }
+
+        $referee = ($this->join)($event, Nickname::fromString(self::REFEREE_NICKNAME), self::REFEREE_AVATAR, $role);
 
         $values = $this->values($event, $this->links->issue($referee->participant));
 
@@ -110,6 +133,10 @@ final class PlaytestCommand extends Command
         }
 
         $this->summary($io, $event, $values);
+
+        if ([] !== $codes) {
+            $this->teams($io, $codes);
+        }
 
         return Command::SUCCESS;
     }
@@ -159,6 +186,32 @@ final class PlaytestCommand extends Command
     }
 
     /**
+     * Les joueurs de l'Olympiade de Noël, par équipe, avec de quoi prendre leur
+     * téléphone : leur pseudo sur la page d'arrivée, puis ce code.
+     *
+     * @param array<string, string> $codes le code de reprise par pseudo
+     */
+    private function teams(SymfonyStyle $io, array $codes): void
+    {
+        $rows = [];
+
+        foreach (ChristmasFixtures::TEAMS as $team => $nicknames) {
+            foreach ($nicknames as $nickname) {
+                $rows[] = [$team, $nickname, $codes[$nickname] ?? ''];
+            }
+        }
+
+        $io->section('Les joueurs');
+        $io->table(['Équipe', 'Pseudo', 'Code de reprise'], $rows);
+        $io->writeln([
+            ' Pour prendre le téléphone d\'un joueur : la page Joueurs, son pseudo, puis son code et « Reprendre ma place ».',
+            ' L\'Arbitre est spectateur : il tient l\'espace commissaire, ne vote pas pour un slogan, et ne parie pas pour ne pas fausser le classement des parieurs.',
+            ' Un navigateur ne tient qu\'un joueur : une fenêtre privée ou un profil par téléphone simulé.',
+            '',
+        ]);
+    }
+
+    /**
      * @param array<string, string> $parameters
      */
     private function url(string $route, array $parameters): string
@@ -178,8 +231,8 @@ final class PlaytestCommand extends Command
         return \sprintf('playtest-%s-%s', $now->format('Ymd-His'), \bin2hex(\random_bytes(2)));
     }
 
-    private function name(\DateTimeImmutable $now): string
+    private function name(\DateTimeImmutable $now, string $prefix = 'Partie de test'): string
     {
-        return \sprintf('Partie de test · %s', $now->format('d/m H:i'));
+        return \sprintf('%s · %s', $prefix, $now->format('d/m H:i'));
     }
 }
