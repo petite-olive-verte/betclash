@@ -36,6 +36,9 @@
         {% else %}
             <p class="focus__eyebrow">
                 {{ icon('team', 16) }} {{ teamMatch.mine ? 'Ton match' : 'Tu es public' }} — Match {{ teamMatch.number }}
+                {%- if teamMatch.takingBets and not teamMatch.mine %}
+                    <span class="badge badge--live"><span class="badge__dot"></span>Paris ouverts</span>
+                {% endif -%}
                 {%- if teamMatch.status.value == 'running' %}
                     <span class="badge badge--live"><span class="badge__dot"></span>En direct</span>
                 {% endif -%}
@@ -62,6 +65,8 @@
             {# Le bouton n'est que pour le public : un membre des deux camps ne
                mise ni pour ni contre son équipe (doc/06-paris-et-cotes.md §5),
                et l'écran ne le lui propose pas plutôt que de le lui refuser. #}
+            {# Le moment des paris (#294) : le marché n'existe qu'une fois le
+               desk l'a ouvert au mur ; avant, rien à proposer. #}
             {% if not teamMatch.mine and teamMarket %}
                 <a class="button push" href="{{ path('market', {code: event.joinCode, id: teamMarket}) }}">
                     {{ teamMatch.isBettable ? 'Parie sur ce match' : 'Les paris sont fermés — voir le marché' }}

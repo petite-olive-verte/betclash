@@ -79,6 +79,7 @@ final readonly class PlayerTeamMatchReader implements PlayerTeamMatchReaderInter
             $this->hasWon($match, $team),
             $match->getScoring(),
             $match->wonOnTiebreak(),
+            $match->isTakingBets(),
         );
     }
 

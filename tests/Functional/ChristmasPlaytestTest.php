@@ -34,6 +34,7 @@ use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Service\CastSloganVote;
 use App\Module\Teams\Service\DesignateSurvivor;
 use App\Module\Teams\Service\GenerateTeamRound;
+use App\Module\Teams\Service\OpenTeamMatchBets;
 use App\Module\Teams\Service\PublishTeamRound;
 use App\Module\Teams\Service\RecordTeamMatchPoints;
 use App\Module\Teams\Service\WriteSlogan;
@@ -353,6 +354,8 @@ final class ChristmasPlaytestTest extends KernelTestCase
         $bettor = ChristmasFixtures::TEAMS[$bystanders[0]][1];
         $participant = $this->participant($match->getEvent(), $bettor);
 
+        // Le moment des paris de ce match (#294) : son marché ouvre ici.
+        self::getContainer()->get(OpenTeamMatchBets::class)($match);
         $market = self::getContainer()->get(MarketRepository::class)->findOneBySubject(SubjectType::TeamMatch, $match->getId(), MarketKind::Winner);
         self::assertInstanceOf(Market::class, $market);
 

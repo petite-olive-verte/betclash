@@ -131,6 +131,20 @@ class TeamMatch
     #[ORM\Column(name: 'score_b', type: Types::SMALLINT, options: ['default' => 0])]
     private int $scoreB = 0;
 
+    /**
+     * Le jeu du match ouvre-t-il des paris (#276) ? Sans eux, pas de moment
+     * des paris : le match se lance directement (#294).
+     */
+    #[ORM\Column(name: 'opens_bets', type: Types::BOOLEAN, options: ['default' => true])]
+    private bool $opensBets;
+
+    /**
+     * Quand le desk a ouvert les paris au mur (#294) : le marché du match
+     * n'ouvre qu'à ce moment-là, plus à la publication du tour.
+     */
+    #[ORM\Column(name: 'bets_opened_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $betsOpenedAt = null;
+
     #[ORM\Column(name: 'started_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $startedAt = null;
 
@@ -160,6 +174,7 @@ class TeamMatch
         ?TeamRound $round = null,
         array $relaxations = [],
         ScoringMode $scoring = ScoringMode::Legs,
+        bool $opensBets = true,
     ) {
         if ($teamA->getId()->equals($teamB->getId())) {
             throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
@@ -180,6 +195,7 @@ class TeamMatch
         $this->round = $round;
         $this->relaxations = $relaxations;
         $this->scoring = $scoring;
+        $this->opensBets = $opensBets;
         $this->legs = new ArrayCollection();
 
         $round?->addMatch($this);
@@ -237,16 +253,83 @@ class TeamMatch
     }
 
     /**
-     * Le coup d'envoi d'un match aux points (#277), donné au desk : il ferme
-     * le guichet comme la première manche le fait d'un match en manches.
+     * Le coup d'envoi, donné au desk (#277) : « Fermer les paris et lancer
+     * le match » (#294). Il ferme le guichet ; un match en manches peut aussi
+     * démarrer à sa première manche, sans ce geste.
      */
     public function kickOff(): void
     {
-        if (!$this->scoring->isOnPoints()) {
-            throw new InvalidTeamMatch('Un match en manches démarre à sa première manche.');
+        $this->start();
+    }
+
+    public function opensBets(): bool
+    {
+        return $this->opensBets;
+    }
+
+    public function getBetsOpenedAt(): ?\DateTimeImmutable
+    {
+        return $this->betsOpenedAt;
+    }
+
+    /** Le moment des paris (#294) : ouvert par le desk, le match pas encore lancé. */
+    public function isTakingBets(): bool
+    {
+        return null !== $this->betsOpenedAt && TeamMatchStatus::Announced === $this->status;
+    }
+
+    /**
+     * Ouvrir les paris du match, au mur (#294). Seulement avant le lancement,
+     * une seule fois, sur un jeu qui en ouvre, et pas pendant qu'un autre
+     * match se joue : le mur quitterait son score, puis son verdict reprendrait
+     * le mur et ferait tomber l'appel à parier des téléphones.
+     *
+     * @param list<self> $ofTheEvent les matchs de la partie
+     *
+     * @throws InvalidTeamMatch
+     */
+    public function openBets(array $ofTheEvent): void
+    {
+        if (!$this->opensBets) {
+            throw new InvalidTeamMatch('Ce jeu se joue sans paris : lance le match directement.');
         }
 
-        $this->start();
+        if (TeamMatchStatus::Cancelled === $this->status) {
+            throw new InvalidTeamMatch('Ce match est annulé : ses paris ne s\'ouvrent plus.');
+        }
+
+        if (TeamMatchStatus::Announced !== $this->status) {
+            throw new InvalidTeamMatch('Ce match est lancé : ses paris ne s\'ouvrent plus.');
+        }
+
+        if (null !== $this->betsOpenedAt) {
+            throw new InvalidTeamMatch('Les paris de ce match sont déjà ouverts.');
+        }
+
+        foreach ($ofTheEvent as $other) {
+            if (TeamMatchStatus::Running === $other->status && !$other->id->equals($this->id)) {
+                throw new InvalidTeamMatch(\sprintf('Le match %d se joue encore : ouvre ces paris quand il est fini.', $other->number));
+            }
+        }
+
+        $this->betsOpenedAt = new \DateTimeImmutable();
+    }
+
+    /** Le desk peut-il encore ouvrir les paris de ce match ? (#294) */
+    public function canOpenBets(): bool
+    {
+        return $this->opensBets && TeamMatchStatus::Announced === $this->status && null === $this->betsOpenedAt;
+    }
+
+    /**
+     * Un match avec paris ne se saisit qu'une fois lancé : sa saisie attend le
+     * moment des paris, puis « Fermer les paris et lancer le match » (#294).
+     * Sans ça, une première manche saisie trop tôt lancerait un match sur
+     * lequel personne n'a pu parier.
+     */
+    public function waitsForKickOff(): bool
+    {
+        return $this->opensBets && TeamMatchStatus::Announced === $this->status;
     }
 
     public function getScoring(): ScoringMode

@@ -200,10 +200,11 @@ final class RecordTeamMatchLegTest extends KernelTestCase
     #[TestDox('Le mur se repeint sur la manche saisie, et trois fois sur celle qui règle le match')]
     public function testTheWallRepaintsOnTheRecordedLegAndThreeTimesOnTheDecidingOne(): void
     {
-        // Le mur est déjà sur le match, comme le suivi automatique l'y met au
-        // coup d'envoi (#97) : sans ça, la première manche poserait *aussi* la
-        // vue, et compterait pour deux.
-        $this->event->project(\App\Module\Core\Domain\MasterView::TeamMatch);
+        // Le mur est déjà sur le match du moment, comme le suivi automatique
+        // l'y met au coup d'envoi (#97) : sans ça, la première manche poserait
+        // *aussi* la vue, et compterait pour deux. Le moment des paris l'avait
+        // accroché à ce match-ci (#294) ; le coup d'envoi le rend à la file.
+        $this->event->followMatch(null);
         self::getContainer()->get(EntityManagerInterface::class)->flush();
 
         SpyHub::forget();
@@ -267,7 +268,7 @@ final class RecordTeamMatchLegTest extends KernelTestCase
 
         // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
         // la publication d'un tour d'équipes (#148).
-        self::publishTeamRounds($this->event);
+        self::publishTeamRounds($this->event, withBets: true);
     }
 
     /** Jouer le match jusqu'au bout, manche par manche. */

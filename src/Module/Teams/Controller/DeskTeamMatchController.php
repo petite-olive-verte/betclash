@@ -20,6 +20,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Service\KickOffTeamMatch;
+use App\Module\Teams\Service\OpenTeamMatchBets;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
 use App\Module\Teams\Service\RecordTeamMatchPoints;
 use App\Module\Teams\Service\UndoLastTeamMatchLeg;
@@ -64,6 +65,7 @@ final class DeskTeamMatchController extends AbstractController
         private readonly RecordTeamMatchLeg $recordLeg,
         private readonly RecordTeamMatchPoints $recordPoints,
         private readonly KickOffTeamMatch $kickOffMatch,
+        private readonly OpenTeamMatchBets $openBets,
         private readonly UndoLastTeamMatchLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
         private readonly TeamBattleRepository $battles,
@@ -299,9 +301,36 @@ final class DeskTeamMatchController extends AbstractController
     }
 
     /**
-     * Le coup d'envoi d'un match aux points (#277) : le jeu commence, le
-     * guichet ferme. Un appui sans écran de validation, comme la première
-     * manche d'un match en manches.
+     * Le moment des paris (#294) : le marché du match ouvre, le mur passe sur
+     * lui et les téléphones reçoivent l'appel à parier.
+     */
+    #[Route('/e/{code}/desk/matches/{matchId}/open-bets', name: 'desk_match_open_bets', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
+    public function openBets(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->sheet($match, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                ($this->openBets)($match);
+            } catch (InvalidTeamMatch $refusal) {
+                return $this->sheet($match, $refusal->getMessage());
+            }
+
+            return $this->backToSheet($event, $match);
+        });
+    }
+
+    /**
+     * Le coup d'envoi (#277) : « Fermer les paris et lancer le match » (#294).
+     * Le jeu commence, le guichet ferme. Un appui sans écran de validation.
      */
     #[Route('/e/{code}/desk/matches/{matchId}/kick-off', name: 'desk_match_kick_off', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
     public function kickOff(string $code, string $matchId, Request $request): Response

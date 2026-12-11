@@ -40,8 +40,14 @@
     {% else %}
         <section class="master-duel master-match" id="master-match-{{ match.teamMatchId }}">
             <header class="master-duel__head">
-                <p class="master-duel__round">Match {{ match.number }} · {{ match.status.label }}</p>
+                <p class="master-duel__round">Match {{ match.number }} · {{ match.takingBets ? 'Paris ouverts' : match.status.label }}</p>
             </header>
+
+            {# Le moment des paris (#294) : la salle parie maintenant, depuis
+               ses téléphones, jusqu'à ce que le desk lance le match. #}
+            {% if match.takingBets %}
+                <p class="master-match__call">Pariez sur vos téléphones&nbsp;!</p>
+            {% endif %}
 
             <div class="master-duel__faces">
                 <div class="master-face{{ match.hasWon(match.teamAId) ? ' master-face--winner' }}">
@@ -63,7 +69,11 @@
 
             {# Le même bloc que sous un duel, au mot près : ce n'en est pas un, et un
                marché absent doit le dire juste. #}
-            {{ include('master/_duel-market.html.twig', {market: market, subject: 'match'}) }}
+            {% if market is null and match.awaitsBets %}
+                <p class="master-duel__nomarket">Les paris ouvrent juste avant le match.</p>
+            {% else %}
+                {{ include('master/_duel-market.html.twig', {market: market, subject: 'match'}) }}
+            {% endif %}
         </section>
     {% endif %}
 </main>

@@ -332,6 +332,16 @@
 
 .master-duel{width:100%; flex:1; display:flex; flex-direction:column; gap:var(--sp-6); min-height:0}
 .master-duel__head{display:flex; align-items:center; justify-content:space-between}
+/* Le moment des paris d'un match (#294) : l'appel, au-dessus des deux camps. */
+.master-match__call{
+  font-family:var(--font-display); font-size:var(--display-md); line-height:var(--lh-tight);
+  text-align:center; color:var(--moment-gold); margin:0 0 var(--sp-5);
+  animation:master-match-call 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes master-match-call{from{opacity:.75} to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .master-match__call{animation:none}
+}
 .master-duel__round{
   margin:0;
   font-size:var(--text-base);

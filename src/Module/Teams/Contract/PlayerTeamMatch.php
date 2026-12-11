@@ -42,6 +42,8 @@ final readonly class PlayerTeamMatch
         public ScoringMode $scoring,
         /** Réglé à égalité de points, au départage (#277). */
         public bool $wonOnTiebreak,
+        /** Le desk a ouvert les paris au mur, le match n'est pas lancé (#294). */
+        public bool $takingBets = false,
     ) {
     }
 

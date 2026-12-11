@@ -359,6 +359,10 @@ final class RehearsalTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__meta', '1 à saisir');
 
+        // Le moment des paris (#294) : le commissaire les ouvre au mur, sur
+        // le match qui passe.
+        $this->opensTheBetsOfTheNextMatch();
+
         // Le public mise sur le match qui passe, et les membres des deux camps
         // ne se le voient pas proposer : l'invitation tombe exactement sur ceux
         // qui ne jouent pas (récits 19 et 20).
@@ -823,6 +827,18 @@ final class RehearsalTest extends WebTestCase
         return \array_merge($this->membersOf($camps[0]), $this->membersOf($camps[1]));
     }
 
+    /** Le commissaire ouvre les paris du premier match de la file, au mur. */
+    private function opensTheBetsOfTheNextMatch(): void
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/matches'));
+        $this->client->click($crawler->filter('.list a.row--tap')->first()->link());
+        $this->client->submitForm('Ouvrir les paris au mur');
+
+        self::assertResponseRedirects();
+        self::assertStringContainsString('Pariez sur vos téléphones', $this->client->request('GET', $this->url('/master?t='.self::MASTER_TOKEN))->filter('body')->text());
+    }
+
     /**
      * Miser sur le match du dimanche, si l'écran le propose : un membre des
      * deux camps n'y est pas invité (MVP-21). Rend vrai si la mise est passée.
@@ -876,6 +892,11 @@ final class RehearsalTest extends WebTestCase
         $crawler = $this->client->click($crawler->filter('.list a.row--tap')->first()->link());
 
         self::assertResponseIsSuccessful();
+
+        // Un seul appui ferme les paris et lance le match (#294) : la saisie
+        // vient après.
+        $this->client->submitForm('Fermer les paris et lancer le match');
+        $crawler = $this->client->followRedirect();
 
         // Le bouton de la manche décisive nomme le vainqueur et son score : on
         // le désigne par ce qu'il a de stable.

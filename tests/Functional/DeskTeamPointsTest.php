@@ -91,9 +91,10 @@ final class DeskTeamPointsTest extends WebTestCase
         $this->reachesTheTeamMatchesPhase();
     }
 
-    #[TestDox('La feuille d\'un match aux points demande le total de chaque équipe, sans boutons de manche')]
+    #[TestDox('Lancée, la feuille d\'un match aux points demande le total de chaque équipe, sans boutons de manche')]
     public function testThePointsSheetAsksForEachTeamTotal(): void
     {
+        $this->kicksOff();
         $crawler = $this->client->request('GET', $this->sheet());
 
         self::assertResponseIsSuccessful();
@@ -134,13 +135,14 @@ final class DeskTeamPointsTest extends WebTestCase
     #[TestDox('18–18 demande le vainqueur du départage, et ne règle rien sans lui')]
     public function testATieAsksForTheTiebreakWinner(): void
     {
+        $this->kicksOff();
         $crawler = $this->enters('18', '18');
 
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('.field__error', 'Égalité 18–18 : quelle équipe a gagné le départage ?');
         self::assertCount(2, $crawler->filter('button[name="tiebreak"]'));
         self::assertSame('18', $crawler->filter('input[name="score_a"]')->attr('value'));
-        self::assertSame(TeamMatchStatus::Announced, $this->match()->getStatus());
+        self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
     }
 
     #[TestDox('Au départage, le score reste 18–18 et le vainqueur est l\'équipe du départage')]
@@ -162,6 +164,7 @@ final class DeskTeamPointsTest extends WebTestCase
     #[TestDox('Un total qui n\'est pas un nombre de 0 à 999 se refuse, et la saisie reste')]
     public function testATotalThatIsNotANumberIsRefused(): void
     {
+        $this->kicksOff();
         $crawler = $this->enters('vingt', '17');
 
         self::assertResponseStatusCodeSame(422);
@@ -170,7 +173,8 @@ final class DeskTeamPointsTest extends WebTestCase
 
         $this->enters('1000', '17');
         self::assertResponseStatusCodeSame(422);
-        self::assertSame(TeamMatchStatus::Announced, $this->match()->getStatus());
+        self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
+        self::assertSame([0, 0], [$this->match()->getScoreA(), $this->match()->getScoreB()]);
     }
 
     #[TestDox('Le coup d\'envoi ferme les paris et passe le match en cours, avant toute saisie')]
@@ -397,7 +401,7 @@ final class DeskTeamPointsTest extends WebTestCase
             $phases->next($event);
         }
 
-        self::publishTeamRounds($event);
+        self::publishTeamRounds($event, withBets: true);
     }
 
     private function event(): Event

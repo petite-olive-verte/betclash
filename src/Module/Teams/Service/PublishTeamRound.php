@@ -27,9 +27,10 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * et la salle l'apprend (#148, doc/03-flow-partie.md §6).
  *
  * C'est ici, et nulle part ailleurs, qu'un match d'équipe naît. Chacun part
- * `announced` et emporte son `TeamMatchAnnounced` : Betting l'écoute et ouvre
- * le marché avec l'amorce de la maison. Les marchés d'un tour s'ouvrent
- * ensemble et se ferment un par un au coup d'envoi, comme le samedi.
+ * `announced` et emporte son `TeamMatchAnnounced`, qui l'annonce aux
+ * téléphones. Son marché, lui, n'ouvre plus ici : il attend le moment des
+ * paris, que le desk ouvre match par match (`OpenTeamMatchBets`, #294), et il
+ * ferme au coup d'envoi.
  *
  * Tout est écrit dans une transaction : un tour à moitié publié laisserait
  * des équipes sans match et des marchés sans sujet.
@@ -74,6 +75,7 @@ final readonly class PublishTeamRound
         // (#276, #277) : son mode de score se copie sur chaque match.
         $entry = $this->catalogue->find($event, $preview->game->id);
         $scoring = $entry->scoring ?? ScoringMode::Legs;
+        $opensBets = $entry->opensBets ?? true;
         // L'ordre de passage se compte sur la phase, d'un tour au suivant :
         // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
         $played = $this->matches->lastNumber($phase);
@@ -85,7 +87,7 @@ final readonly class PublishTeamRound
         }
 
         $round = $this->entityManager->wrapInTransaction(
-            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played, $scoring): TeamRound {
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played, $scoring, $opensBets): TeamRound {
                 $round = new TeamRound($phase, $preview->number, $preview->game->id);
                 $entityManager->persist($round);
 
@@ -100,6 +102,7 @@ final readonly class PublishTeamRound
                         $round,
                         $pairing->relaxations,
                         $scoring,
+                        $opensBets,
                     ));
                 }
 
@@ -109,8 +112,6 @@ final readonly class PublishTeamRound
             },
         );
 
-        $opensBets = $entry->opensBets ?? true;
-
         foreach ($round->getMatches() as $match) {
             $this->bus->dispatch(new TeamMatchAnnounced(
                 $match->getId(),
@@ -119,7 +120,6 @@ final readonly class PublishTeamRound
                 $match->getTeamA()->getName(),
                 $match->getTeamB()->getId(),
                 $match->getTeamB()->getName(),
-                $opensBets,
             ));
         }
 

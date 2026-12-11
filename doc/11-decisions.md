@@ -873,6 +873,25 @@ Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe
 
 ---
 
+## ADR-063 — Le moment des paris : le desk ouvre les paris d'un match au mur, puis les ferme en le lançant
+
+Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) §1 (« les marchés d'un tour s'ouvrent ensemble ») et [ADR-057](#adr-057--chaque-jeu-choisit-son-mode-de-score-et-sil-ouvre-des-paris) §4 (le réglage passe dans l'annonce).
+
+**Contexte.** Jusqu'ici, publier un tour d'équipes ouvrait d'un coup les marchés de tous ses matchs (ADR-029 §1). Au premier essai de l'Olympiade de Noël, la salle ne savait pas quand parier : rien ne l'y appelait, et le mur montrait le match du moment sans dire que son guichet était ouvert. Olivier veut un temps dédié avant chaque match : le mur affiche le moment des paris, chacun parie depuis son téléphone, puis le desk ferme les paris et lance le match (#294).
+
+**Décision.**
+
+1. **Le marché d'un match n'ouvre plus à la publication**, mais au moment des paris, quand le desk appuie sur « Ouvrir les paris au mur » (`OpenTeamMatchBets`, évènement `TeamMatchBetsOpened`). Betting écoute ce fait au lieu de `TeamMatchAnnounced`. `team_match` retient si son jeu ouvre des paris (`opens_bets`, figé à la publication) et quand le desk les a ouverts (`bets_opened_at`).
+2. **Le moment des paris pose le mur** : Core accroche le mur à ce match (`followMatch`), qui devient le match que les téléphones mettent en tête. Le mur affiche « Paris ouverts » et « Pariez sur vos téléphones ! » ; la carte du public porte un badge « Paris ouverts » et son bouton « Parie sur ce match ». C'est le cinquième déclencheur qu'ADR-020 envisageait.
+3. **Un seul geste ferme et lance** : « Fermer les paris et lancer le match » (le coup d'envoi, `KickOffTeamMatch`). Il vaut désormais pour tout match, en manches comme aux points ; un match en manches démarre toujours aussi à sa première manche.
+4. **Un jeu sans paris n'a pas de moment des paris** : le desk propose directement « Lancer le match », et l'ouverture se refuse.
+5. Les paris d'un match ne s'ouvrent **qu'une fois**, plus une fois le match lancé, et **pas pendant qu'un autre match se joue** : le mur quitterait son score, et son verdict reprendrait le mur en faisant tomber l'appel à parier des téléphones.
+6. **Un match avec paris ne se saisit qu'une fois lancé** : la feuille cache la saisie jusqu'à « Fermer les paris et lancer le match ». Une première manche saisie trop tôt lancerait un match sur lequel personne n'a pu parier.
+
+**Conséquences.** La migration marque comme ouverts les matchs déjà publiés qui ont un marché : une partie en cours ne se voit pas proposer d'ouvrir des paris qui le sont. Le coup d'envoi rend le mur à la file (`followMatch(null)`), comme avant. Le réglage « avec paris » du jeu se fige sur le match à la publication (`team_match.opens_bets`) au lieu de voyager dans `TeamMatchAnnounced`, qui le perd. Le guide du desk ajoute deux étapes à la phase des matchs : « Ouvrir les paris au mur », puis « Fermer les paris et lancer le match ».
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

@@ -192,9 +192,9 @@ cinq téléphones sur le réseau de la salle. Comptez une heure.
 | 14 | les 5 | téléphone | classer trois jeux | on ne vote pas pour le sien |
 | 15 | commissaire | desk · Direction | clôturer le scrutin | le dépouillement tombe ; le parrain élu touche +50 |
 | 16 | commissaire | desk · Équipes | « Former les équipes », puis placer les restants | les capitaines viennent du classement ; « 0 joueur encore sans équipe » |
-| 17 | commissaire | desk · Direction, puis Les tours | ouvrir la phase des matchs, puis générer et publier le tour 1 | rien ne se pose à l'ouverture ; l'aperçu nomme les matchs, la publication ouvre leurs marchés |
-| 18 | les non-joueurs | téléphone | miser sur le match qui passe | les membres des deux camps ne sont pas invités |
-| 19 | greffier | desk · Matchs | saisir les manches | même écran que les duels ; chaque vainqueur touche sa prime |
+| 17 | commissaire | desk · Direction, puis Les tours | ouvrir la phase des matchs, puis générer et publier le tour 1 | rien ne se pose à l'ouverture ; l'aperçu nomme les matchs, aucun marché n'ouvre encore |
+| 18 | commissaire, puis les non-joueurs | desk · Matchs, puis téléphone | « Ouvrir les paris au mur », puis miser sur le match | le mur passe sur le match, « Pariez sur vos téléphones ! » ; les membres des deux camps ne sont pas invités |
+| 19 | greffier | desk · Matchs | « Fermer les paris et lancer le match », puis saisir les manches | le guichet ferme d'un appui ; même écran que les duels ; chaque vainqueur touche sa prime |
 | 20 | les 5 | téléphone | second scrutin, puis clôture | le parrain du jeu élu du dimanche est payé |
 | 21 | commissaire | desk · Direction | ouvrir la remise des prix | le mur passe seul sur la cérémonie ; le jeu élu n'est nommé nulle part, sauf dans l'onglet Cérémonie du commissaire |
 | 22 | commissaire | desk · Cérémonie | « Révéler le titre suivant », cinq fois | un titre par appui, en grand sur le mur, et le palmarès dessous |

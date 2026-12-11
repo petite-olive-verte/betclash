@@ -35,65 +35,72 @@
                 <button class="button" type="submit">Match suivant</button>
             </form>
         {% elseif match.status.value in ['announced', 'running'] and match.scoring.isOnPoints %}
-            {# Un match aux points (#277). Le coup d'envoi ferme le guichet
-               quand le jeu commence ; le score, le total de chaque équipe en un
-               geste, mène à l'écran qui dit ce que le verdict engage. À
-               égalité, il demande d'abord qui a gagné le départage. #}
+            {# Un match aux points (#277). Le moment des paris, puis le
+               lancement qui ferme le guichet, avant la saisie (#294) ; le
+               score, le total de chaque équipe en un geste, mène à l'écran
+               qui dit ce que le verdict engage. À égalité, il demande d'abord
+               qui a gagné le départage. #}
             {% if match.status.value == 'announced' %}
-                <form class="push" method="post"
-                      action="{{ path('desk_match_kick_off', {code: event.joinCode, matchId: match.id}) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                    <button class="button button--quiet" type="submit">Coup d'envoi · fermer les paris</button>
+                {{ include('desk/_match-bets.html.twig') }}
+            {% endif %}
+            {% if not match.waitsForKickOff %}
+                <form class="push" method="get"
+                      action="{{ path('desk_match_points', {code: event.joinCode, matchId: match.id}) }}">
+                    <label class="field">
+                        <span class="field__label">{{ match.teamA.name }}</span>
+                        <input class="field__input tnum" type="number" name="score_a" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[0] }}">
+                    </label>
+                    <label class="field">
+                        <span class="field__label">{{ match.teamB.name }}</span>
+                        <input class="field__input tnum" type="number" name="score_b" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[1] }}">
+                    </label>
+                    {% if tie %}
+                        <p class="field__label">Qui a gagné le départage ?</p>
+                        <div class="taps">
+                            {% for team in [match.teamA, match.teamB] %}
+                                <button class="tap" type="submit" name="tiebreak" value="{{ team.id }}">
+                                    <span class="tap__lead">Départage pour</span>
+                                    <span class="tap__name">{{ team.name }}</span>
+                                </button>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <button class="button" type="submit">Enregistrer le score</button>
+                    {% endif %}
                 </form>
             {% endif %}
-            <form class="push" method="get"
-                  action="{{ path('desk_match_points', {code: event.joinCode, matchId: match.id}) }}">
-                <label class="field">
-                    <span class="field__label">{{ match.teamA.name }}</span>
-                    <input class="field__input tnum" type="number" name="score_a" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[0] }}">
-                </label>
-                <label class="field">
-                    <span class="field__label">{{ match.teamB.name }}</span>
-                    <input class="field__input tnum" type="number" name="score_b" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[1] }}">
-                </label>
-                {% if tie %}
-                    <p class="field__label">Qui a gagné le départage ?</p>
-                    <div class="taps">
-                        {% for team in [match.teamA, match.teamB] %}
-                            <button class="tap" type="submit" name="tiebreak" value="{{ team.id }}">
-                                <span class="tap__lead">Départage pour</span>
-                                <span class="tap__name">{{ team.name }}</span>
-                            </button>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <button class="button" type="submit">Enregistrer le score</button>
-                {% endif %}
-            </form>
         {% elseif match.status.value in ['announced', 'running'] %}
-            <div class="taps">
-                {% for team in [match.teamA, match.teamB] %}
-                    {% if match.wouldDecide(team) %}
-                        {# La manche décisive ne s'écrit pas d'un pouce : elle
-                           mène d'abord à l'écran qui dit ce qu'elle engage. #}
-                        <a class="tap" href="{{ path('desk_match_confirm', {code: event.joinCode, matchId: match.id, teamId: team.id}) }}">
-                            <span class="tap__lead">Manche pour</span>
-                            <span class="tap__name">{{ team.name }}</span>
-                        </a>
-                    {% else %}
-                        <form class="taps__form" method="post"
-                              action="{{ path('desk_match_leg', {code: event.joinCode, matchId: match.id}) }}">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                            <input type="hidden" name="winner" value="{{ team.id }}">
-                            <input type="hidden" name="version" value="{{ match.version }}">
-                            <button class="tap" type="submit">
+            {# Un match en manches : son moment des paris, puis le lancement,
+               avant la saisie. Sans paris, la première manche le lance aussi
+               (#294). #}
+            {% if match.status.value == 'announced' %}
+                {{ include('desk/_match-bets.html.twig') }}
+            {% endif %}
+            {% if not match.waitsForKickOff %}
+                <div class="taps">
+                    {% for team in [match.teamA, match.teamB] %}
+                        {% if match.wouldDecide(team) %}
+                            {# La manche décisive ne s'écrit pas d'un pouce : elle
+                               mène d'abord à l'écran qui dit ce qu'elle engage. #}
+                            <a class="tap" href="{{ path('desk_match_confirm', {code: event.joinCode, matchId: match.id, teamId: team.id}) }}">
                                 <span class="tap__lead">Manche pour</span>
                                 <span class="tap__name">{{ team.name }}</span>
-                            </button>
-                        </form>
-                    {% endif %}
-                {% endfor %}
-            </div>
+                            </a>
+                        {% else %}
+                            <form class="taps__form" method="post"
+                                  action="{{ path('desk_match_leg', {code: event.joinCode, matchId: match.id}) }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                                <input type="hidden" name="winner" value="{{ team.id }}">
+                                <input type="hidden" name="version" value="{{ match.version }}">
+                                <button class="tap" type="submit">
+                                    <span class="tap__lead">Manche pour</span>
+                                    <span class="tap__name">{{ team.name }}</span>
+                                </button>
+                            </form>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% endif %}
 
             {% if match.legs|length > 0 %}
                 <form class="push" method="post"
