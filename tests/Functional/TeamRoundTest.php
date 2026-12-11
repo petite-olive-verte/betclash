@@ -27,6 +27,7 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
+use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Domain\TeamPairing;
@@ -37,11 +38,13 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Entity\TeamRound;
 use App\Module\Teams\Event\TeamMatchAnnounced;
+use App\Module\Teams\Event\TeamMatchBetsOpened;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
 use App\Module\Teams\Service\CancelTeamMatch;
 use App\Module\Teams\Service\GenerateTeamRound;
+use App\Module\Teams\Service\OpenTeamMatchBets;
 use App\Module\Teams\Service\PublishTeamRound;
 use App\Module\Teams\Service\UnplayedTeamGames;
 use App\Tests\Support\SpyBus;
@@ -143,8 +146,8 @@ final class TeamRoundTest extends KernelTestCase
         }
     }
 
-    #[TestDox('Un tour sur un jeu sans paris n\'ouvre aucun marché')]
-    public function testARoundOnAGameWithoutBetsOpensNoMarket(): void
+    #[TestDox('Un tour sur un jeu sans paris fige ce réglage sur ses matchs : leurs paris ne s\'ouvrent jamais')]
+    public function testARoundOnAGameWithoutBetsGivesMatchesThatNeverOpenBets(): void
     {
         $this->opensSunday();
         $this->composes('Alice', 'Bob', 'Chloé', 'David');
@@ -159,14 +162,26 @@ final class TeamRoundTest extends KernelTestCase
 
         self::assertCount(2, $this->teamMatches());
 
-        foreach ($this->teamMatches() as $match) {
-            self::assertNull(self::getContainer()->get(MarketRepository::class)
-                ->findOneBySubject(SubjectType::TeamMatch, $match->getId(), MarketKind::Winner));
+        // Le réglage du catalogue bouge après la publication : le match garde
+        // celui de sa publication.
+        $game->configure(ScoringMode::Legs, true);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        [$match] = $this->teamMatches();
+        self::assertFalse($match->opensBets());
+
+        try {
+            self::getContainer()->get(OpenTeamMatchBets::class)($match);
+            self::fail('Les paris d\'un match sans paris se sont ouverts.');
+        } catch (InvalidTeamMatch $refusal) {
+            self::assertSame('Ce jeu se joue sans paris : lance le match directement.', $refusal->getMessage());
         }
+
+        self::assertCount(0, SpyBus::of(TeamMatchBetsOpened::class));
     }
 
-    #[TestDox('Chaque match publié ouvre son marché, avec l\'amorce de la maison sur les deux équipes')]
-    public function testEveryPublishedMatchOpensItsMarketWithTheHouseSeedOnBothTeams(): void
+    #[TestDox('Un tour publié annonce ses matchs sans ouvrir aucun marché : les paris attendent leur moment')]
+    public function testAPublishedRoundOpensNoMarketYet(): void
     {
         $this->opensSunday();
         $this->composes('Alice', 'Bob', 'Chloé', 'David');
@@ -175,28 +190,45 @@ final class TeamRoundTest extends KernelTestCase
 
         self::assertCount(2, SpyBus::of(TeamMatchAnnounced::class));
 
-        $labels = [];
-
         foreach ($this->teamMatches() as $match) {
-            $market = self::getContainer()->get(MarketRepository::class)
-                ->findOneBySubject(SubjectType::TeamMatch, $match->getId(), MarketKind::Winner);
-
-            self::assertInstanceOf(Market::class, $market, \sprintf('Le match %d n\'a pas de marché.', $match->getNumber()));
-            self::assertSame(MarketStatus::Open, $market->getStatus());
-
-            foreach ($market->getOutcomes() as $camp) {
-                // Un camp d'équipe se désigne par son équipe, jamais par un
-                // joueur (doc/02-base-de-donnees.md §6).
-                self::assertNotNull($camp->getRefTeamId());
-                $labels[] = $camp->getLabel();
-            }
+            self::assertNull(self::getContainer()->get(MarketRepository::class)->findOneBySubject(SubjectType::TeamMatch, $match->getId(), MarketKind::Winner));
         }
 
-        \sort($labels);
+        self::assertCount(0, self::getContainer()->get(LedgerEntryRepository::class)->findBy(['kind' => LedgerKind::HouseSeed]));
+    }
 
-        self::assertSame(['Équipe Alice', 'Équipe Bob', 'Équipe Chloé', 'Équipe David'], $labels);
-        // Deux matchs, deux camps chacun : quatre amorces.
-        self::assertCount(4, self::getContainer()->get(LedgerEntryRepository::class)->findBy(['kind' => LedgerKind::HouseSeed]));
+    #[TestDox('Le moment des paris d\'un match ouvre son marché, et le sien seul, avec l\'amorce de la maison sur les deux équipes')]
+    public function testOpeningTheBetsOfAMatchOpensItsMarketOnly(): void
+    {
+        $this->opensSunday();
+        $this->composes('Alice', 'Bob', 'Chloé', 'David');
+        $this->publish($this->generate());
+        [$first, $second] = $this->teamMatches();
+
+        self::getContainer()->get(OpenTeamMatchBets::class)($first);
+
+        $market = self::getContainer()->get(MarketRepository::class)->findOneBySubject(SubjectType::TeamMatch, $first->getId(), MarketKind::Winner);
+        self::assertInstanceOf(Market::class, $market);
+        self::assertSame(MarketStatus::Open, $market->getStatus());
+
+        $labels = [];
+
+        foreach ($market->getOutcomes() as $camp) {
+            // Un camp d'équipe se désigne par son équipe, jamais par un
+            // joueur (doc/02-base-de-donnees.md §6).
+            self::assertNotNull($camp->getRefTeamId());
+            $labels[] = $camp->getLabel();
+        }
+
+        // Les deux camps sont les deux équipes de ce match, et elles seules.
+        $playing = [$first->getTeamA()->getName(), $first->getTeamB()->getName()];
+        \sort($labels);
+        \sort($playing);
+        self::assertSame($playing, $labels);
+        self::assertSame($labels, \array_values(\array_intersect($labels, ['Équipe Alice', 'Équipe Bob', 'Équipe Chloé', 'Équipe David'])));
+        self::assertNull(self::getContainer()->get(MarketRepository::class)->findOneBySubject(SubjectType::TeamMatch, $second->getId(), MarketKind::Winner));
+        // Un match, deux camps : deux amorces.
+        self::assertCount(2, self::getContainer()->get(LedgerEntryRepository::class)->findBy(['kind' => LedgerKind::HouseSeed]));
     }
 
     #[TestDox('Chaque jeu donne un tour, et l\'adversaire tourne d\'un jeu au suivant')]

@@ -184,7 +184,10 @@ final readonly class DeskGuide
         }
 
         $steps[] = new GuideStep('rounds', 'Générer et publier un tour d\'équipes', 'Un jeu par tour, chaque équipe joue une fois.', 'desk', $published);
-        $steps[] = new GuideStep('write', 'Saisir les matchs', 'Manche par manche, et le meilleur joueur quand le marché le demande.', 'desk_matches', null);
+        // Le moment des paris, avant chaque match (#294, ADR-063).
+        $steps[] = new GuideStep('screen', 'Ouvrir les paris au mur', 'Avant chaque match : le mur appelle à parier, la salle parie sur ses téléphones.', 'desk_matches', null);
+        $steps[] = new GuideStep('play', 'Fermer les paris et lancer le match', 'Un seul appui, quand le jeu commence. Un jeu sans paris se lance directement.', 'desk_matches', null);
+        $steps[] = new GuideStep('write', 'Saisir les matchs', 'Le score, ou manche par manche, et le meilleur joueur quand le marché le demande.', 'desk_matches', null);
         $steps[] = $this->nextPhase($event, 'Quand le dernier match est joué : place à la phase suivante.');
 
         return new Guide($phase->getLabel(), $steps);

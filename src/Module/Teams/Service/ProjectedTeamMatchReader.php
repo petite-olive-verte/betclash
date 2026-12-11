@@ -109,6 +109,8 @@ final readonly class ProjectedTeamMatchReader implements ProjectedTeamMatchReade
             $match->getWinner()?->getId()->toRfc4122(),
             $match->getScoring(),
             $match->wonOnTiebreak(),
+            $match->opensBets(),
+            $match->isTakingBets(),
         );
     }
 

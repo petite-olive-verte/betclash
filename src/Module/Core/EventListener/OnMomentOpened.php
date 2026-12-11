@@ -16,6 +16,7 @@ use App\Module\Duels\Event\RoundPublished;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Event\TeamBattleAnnounced;
 use App\Module\Teams\Event\TeamBattleSettled;
+use App\Module\Teams\Event\TeamMatchBetsOpened;
 use App\Module\Teams\Event\TeamMatchSettled;
 use App\Module\Teams\Event\TeamMatchStarted;
 use App\Module\Teams\Event\TeamsFormed;
@@ -200,6 +201,24 @@ final readonly class OnMomentOpened
         }
 
         $this->projector->followMatch($event, null);
+    }
+
+    /**
+     * Le moment des paris d'un match (#294) : le mur s'accroche à ce match,
+     * guichet ouvert, pour que la salle parie depuis ses téléphones. La vue et
+     * l'accroche se posent en une seule écriture.
+     *
+     * `priority: -100` : Betting ouvre le marché sur ce fait, avant que le mur
+     * ne se repeigne avec lui.
+     */
+    #[AsMessageHandler(priority: -100)]
+    public function onTeamMatchBetsOpened(TeamMatchBetsOpened $opened): void
+    {
+        $event = $this->find($opened->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->followMatch($event, $opened->teamMatchId);
+        }
     }
 
     /**

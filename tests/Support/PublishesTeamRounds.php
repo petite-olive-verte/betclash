@@ -7,6 +7,7 @@ namespace App\Tests\Support;
 use App\Module\Core\Entity\Event;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Service\GenerateTeamRound;
+use App\Module\Teams\Service\OpenTeamMatchBets;
 use App\Module\Teams\Service\PublishTeamRound;
 
 /**
@@ -27,11 +28,12 @@ trait PublishesTeamRounds
      * ordre de passage.
      *
      * Trois équipes et trois tours rendent les trois rencontres d'un round
-     * robin, une par tour.
+     * robin, une par tour. `withBets` ouvre en plus le moment des paris de
+     * chacun (#294), pour un test qui parle du marché.
      *
      * @return list<TeamMatch>
      */
-    protected static function publishTeamRounds(Event $event, int $rounds = 1): array
+    protected static function publishTeamRounds(Event $event, int $rounds = 1, bool $withBets = false): array
     {
         $matches = [];
 
@@ -44,6 +46,21 @@ trait PublishesTeamRounds
             $matches = [...$matches, ...$published->getMatches()];
         }
 
+        if ($withBets) {
+            self::opensTheBets(...$matches);
+        }
+
         return $matches;
+    }
+
+    /**
+     * Le moment des paris de ces matchs (#294) : leur marché n'ouvre plus à
+     * la publication, mais quand le desk l'ouvre au mur.
+     */
+    protected static function opensTheBets(TeamMatch ...$matches): void
+    {
+        foreach ($matches as $match) {
+            self::getContainer()->get(OpenTeamMatchBets::class)($match);
+        }
     }
 }

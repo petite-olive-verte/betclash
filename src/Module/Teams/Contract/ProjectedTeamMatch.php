@@ -37,7 +37,17 @@ final readonly class ProjectedTeamMatch
         public ScoringMode $scoring,
         /** Réglé à égalité de points, au départage (#277). */
         public bool $wonOnTiebreak,
+        /** Le jeu ouvre des paris : le match aura son moment des paris (#294). */
+        public bool $opensBets = true,
+        /** Le moment des paris est en cours : le mur appelle à parier (#294). */
+        public bool $takingBets = false,
     ) {
+    }
+
+    /** Annoncé, avec paris, guichet pas encore ouvert : le mur prévient (#294). */
+    public function awaitsBets(): bool
+    {
+        return $this->opensBets && TeamMatchStatus::Announced === $this->status && !$this->takingBets;
     }
 
     /** Cette équipe-ci a-t-elle gagné ? C'est elle qui passe en or. */

@@ -43,7 +43,7 @@ interface CatalogueReaderInterface
 
     /**
      * Un jeu de la partie par son identifiant, quel que soit son statut : un
-     * tour publié relit ses réglages (#276) au moment où il ouvre ses marchés.
+     * tour publié relit ses réglages (#276) et les fige sur ses matchs.
      */
     public function find(Event $event, Uuid $gameId): ?CatalogueEntry;
 }

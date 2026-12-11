@@ -13,8 +13,10 @@ use App\Module\Teams\Contract\PlayerTeamMatchReaderInterface;
 use App\Module\Teams\Domain\TeamMatchFocus;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Event\TeamMatchAnnounced;
+use App\Module\Teams\Event\TeamMatchBetsOpened;
 use App\Module\Teams\Event\TeamMatchCancelled;
 use App\Module\Teams\Event\TeamMatchScoreChanged;
+use App\Module\Teams\Event\TeamMatchStarted;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Shared\Realtime\Publish;
 use App\Shared\Realtime\Topic;
@@ -38,10 +40,12 @@ use Symfony\Component\Uid\Uuid;
  * ouvert depuis samedi garderait le verdict de son duel au-dessus du match du
  * jour.
  *
- * Trois moments la déclenchent : la **manche saisie**, qui démarre le match,
+ * Cinq moments la déclenchent : la **manche saisie**, qui démarre le match,
  * fait bouger le score puis rend le verdict ; l'**annulation**, qui fait
- * passer la salle au match suivant ; et l'**annonce**, mais seulement celle du
- * match que la règle élit. Un tour d'équipes en annonce plusieurs d'un coup,
+ * passer la salle au match suivant ; l'**annonce**, mais seulement celle du
+ * match que la règle élit ; le **moment des paris** (#294), qui met ce match
+ * en tête de chaque téléphone avec son bouton pour parier ; et le **coup
+ * d'envoi**, qui ferme ce guichet. Un tour d'équipes en annonce plusieurs d'un coup,
  * et des salves identiques ne diraient pas plusieurs choses.
  */
 final readonly class PlayerTeamMatchPublisher
@@ -71,6 +75,26 @@ final readonly class PlayerTeamMatchPublisher
         if ($elected instanceof TeamMatch && $elected->getId()->equals($announced->teamMatchId)) {
             $this->push($event);
         }
+    }
+
+    /**
+     * `priority: -200` : après Betting, qui ouvre le marché, et après Core,
+     * qui accroche le mur à ce match — c'est cette accroche qui l'élit.
+     */
+    #[AsMessageHandler(priority: -200)]
+    public function onTeamMatchBetsOpened(TeamMatchBetsOpened $opened): void
+    {
+        $this->pushTo($opened->eventId);
+    }
+
+    /**
+     * Le coup d'envoi ferme le guichet : le bouton « Parie sur ce match »
+     * devient « Les paris sont fermés ». `priority: -200`, après Betting.
+     */
+    #[AsMessageHandler(priority: -200)]
+    public function onTeamMatchStarted(TeamMatchStarted $started): void
+    {
+        $this->pushTo($started->eventId);
     }
 
     #[AsMessageHandler]

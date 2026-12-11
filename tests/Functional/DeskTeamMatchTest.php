@@ -121,14 +121,27 @@ final class DeskTeamMatchTest extends WebTestCase
         self::assertStringContainsString('Match 1', $crawler->filter('.row__role')->first()->text());
     }
 
-    #[TestDox('La feuille du match porte le score et les deux gros boutons')]
-    public function testTheMatchSheetCarriesTheScoreAndTheTwoBigButtons(): void
+    #[TestDox('Avant le lancement, la feuille d\'un match en manches ne propose que le moment des paris, sans saisie')]
+    public function testBeforeItsLaunchALegsMatchOffersOnlyItsBettingMoment(): void
     {
-        $this->client->request('GET', $this->sheet());
+        $crawler = $this->client->request('GET', $this->sheet());
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.tally__score', '0 – 0');
-        self::assertCount(2, $this->client->getCrawler()->filter('.tap'));
+        self::assertCount(0, $crawler->filter('.tap'));
+        self::assertSame('Ouvrir les paris au mur', \trim($crawler->filter('form[action$="/open-bets"] button')->text()));
+    }
+
+    #[TestDox('Paris ouverts, puis fermés d\'un appui : le match en manches est lancé, et la feuille porte les deux gros boutons')]
+    public function testOnceLaunchedTheLegsMatchSheetCarriesTheTwoBigButtons(): void
+    {
+        $this->client->request('POST', $this->sheet().'/open-bets', ['_csrf_token' => $this->token()]);
+        $this->client->request('POST', $this->sheet().'/kick-off', ['_csrf_token' => $this->token()]);
+
+        self::assertSame(TeamMatchStatus::Running, $this->match()->getStatus());
+        $crawler = $this->client->request('GET', $this->sheet());
+        self::assertCount(2, $crawler->filter('.tap'));
+        self::assertCount(0, $crawler->filter('form[action$="/kick-off"]'));
     }
 
     #[TestDox('Une manche saisie fait bouger le score, et le match passe en cours')]
