@@ -856,6 +856,23 @@ Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe
 
 ---
 
+## ADR-062 — Les titres de Noël, et l'ordre de la cérémonie choisi dans l'assistant
+
+**Contexte.** L'Olympiade de Noël (#275) remet quatre titres, dans cet ordre : Meilleur slogan, Meilleur parieur, Équipe championne, Gagnant des gagnants (#281). Les règles d'une partie portent déjà la liste ordonnée de ses titres (`rules.titles`), mais seul le choix du mode du catalogue y touchait (#173).
+
+**Décision.**
+
+1. **Deux clés de plus** dans `TitleKey` : `best_slogan` lit le dépouillement du vote du slogan (#280), `winner_of_winners` le survivant de la dernière bataille réglée (#278), par un contrat Teams (`BattleSurvivorReaderInterface`). Leur règle est câblée dans l'enum, comme les cinq autres.
+2. **Un titre de Noël sans son jeu n'est pas remis** : sans bulletin ou sans bataille réglée, `ComputeTitles` ne l'enregistre pas, et la cérémonie compte un titre de moins. Un « Non décerné » n'aurait pas de sens dans une partie qui n'a jamais eu ce jeu. Les cinq autres titres gardent leur « Non décerné ».
+3. **L'organisateur choisit les titres et leur ordre** à l'étape des points de l'assistant : une case et un rang par titre. Les cases cochées s'enregistrent dans l'ordre des rangs ; un rang vide, non entier ou en double se refuse, et il faut au moins un titre.
+4. **Le meilleur slogan a sa chorégraphie** : ses marches (chacune avec son slogan et ses joueurs) arrivent 3e, 2e, puis 1re, par des délais d'animation CSS posés par le gabarit. Un seul appui du desk, aucun état de plus côté serveur, et la page comme le fragment poussé se rendent pareil. doc/13-tickets.md §1 avait coupé cette chorégraphie pour les titres du week-end ; elle revient pour celui-ci seulement, parce que le slogan se lit à voix haute.
+5. **Une égalité parfaite au slogan partage la marche** : toutes les équipes classées dans les trois premiers montent, et deux slogans premiers s'écrivent en grand, « ex æquo ». Le titre, lui, garde un seul vainqueur enregistré, la première équipe par rang de création : le palmarès et l'export la nomment. L'épique ne tranche pas au-delà des deuxièmes places.
+6. **Le gagnant des gagnants a son écran** : son avatar, son nom, son équipe, le jeu. S'il y a eu plusieurs batailles réglées, la dernière désignée couronne.
+
+**Conséquences.** Pas de migration : la clé de titre est un `varchar(32)`. Le choix du mode du catalogue remet toujours le titre de meilleur créateur quand les joueurs votent (#173) : un organisateur qui le décoche à l'étape 3 le retrouve s'il choisit ce mode à l'étape 4.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

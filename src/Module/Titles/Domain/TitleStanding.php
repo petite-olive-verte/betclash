@@ -8,7 +8,7 @@ namespace App\Module\Titles\Domain;
  * Une ligne du classement figé d'un titre (MVP-24,
  * doc/03-flow-partie.md §8 « fige `standings` »).
  *
- * Une **forme unique** pour les cinq titres, là où les quatre classements
+ * Une **forme unique** pour tous les titres, là où les classements
  * d'origine en ont quatre : le mur n'a alors qu'une branche de gabarit, et il
  * n'a pas à savoir si la ligne qu'il rend désigne un joueur ou une équipe.
  * `detail` porte ce qui distingue chaque titre — des points, un net en jetons,
@@ -17,8 +17,9 @@ namespace App\Module\Titles\Domain;
  * Elle est figée au calcul et jamais recalculée à l'affichage : le classement
  * décerné doit rester celui de l'instant où il a été décerné.
  *
- * Deux titres ont leur écran (#227), et la ligne porte ce qu'il montre en
- * plus : `members` et `record` pour une équipe, `game` pour un créateur. Ils
+ * Des titres ont leur écran (#227, #281), et la ligne porte ce qu'il montre
+ * en plus : `members` et `record` pour une équipe, `game` pour un créateur,
+ * `slogan` pour le meilleur slogan, `teamName` pour le gagnant des gagnants. Ils
  * sont figés avec le reste, et vides pour les autres titres comme pour les
  * lignes calculées avant #227.
  *
@@ -42,6 +43,8 @@ namespace App\Module\Titles\Domain;
  *     game?: string|null,
  *     breakdown?: list<StandingCell>,
  *     total?: int|null,
+ *     slogan?: string|null,
+ *     teamName?: string|null,
  * }
  */
 final readonly class TitleStanding
@@ -52,6 +55,8 @@ final readonly class TitleStanding
      * @param string|null          $game      le jeu qu'un créateur a apporté
      * @param list<StandingCell>   $breakdown les quatre cases du champion absolu, dans l'ordre des trophées
      * @param int|null             $total     la somme des places du champion absolu
+     * @param string|null          $slogan    le slogan d'une équipe, au meilleur slogan (#281)
+     * @param string|null          $teamName  l'équipe d'un joueur, au gagnant des gagnants (#281)
      */
     public function __construct(
         public int $rank,
@@ -65,6 +70,8 @@ final readonly class TitleStanding
         public ?string $game = null,
         public array $breakdown = [],
         public ?int $total = null,
+        public ?string $slogan = null,
+        public ?string $teamName = null,
     ) {
     }
 
@@ -85,6 +92,8 @@ final readonly class TitleStanding
             'game' => $this->game,
             'breakdown' => $this->breakdown,
             'total' => $this->total,
+            'slogan' => $this->slogan,
+            'teamName' => $this->teamName,
         ];
     }
 
@@ -105,6 +114,8 @@ final readonly class TitleStanding
             $row['game'] ?? null,
             $row['breakdown'] ?? [],
             $row['total'] ?? null,
+            $row['slogan'] ?? null,
+            $row['teamName'] ?? null,
         );
     }
 }

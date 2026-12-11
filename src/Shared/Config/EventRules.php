@@ -83,6 +83,17 @@ final readonly class EventRules
         return new self($this->duels, new TeamsConfig($size, $legsToWin, $points), $this->betting, $this->titles);
     }
 
+    /**
+     * Les mêmes règles, avec ces titres, dans cet ordre de révélation : le
+     * choix de l'organisateur dans l'assistant (#281).
+     *
+     * @param list<string> $titles
+     */
+    public function withTitles(array $titles): self
+    {
+        return new self($this->duels, $this->teams, $this->betting, $titles);
+    }
+
     /** Les mêmes règles, sans ce titre-là (#173). */
     public function withoutTitle(string $title): self
     {

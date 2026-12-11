@@ -490,7 +490,7 @@ UNIQUE (phase_id, voter_id, rank) et UNIQUE (phase_id, voter_id, game_id). Inter
 |---|---|---|
 | id | uuid PK | |
 | event_id | uuid FK | |
-| key | varchar(32) | `duel_champion`, `team_champion`, `best_bettor`, `best_creator`, `absolute_champion` |
+| key | varchar(32) | `duel_champion`, `team_champion`, `best_bettor`, `best_creator`, `absolute_champion`, `best_slogan`, `winner_of_winners` (#281) |
 | label | varchar(60) | |
 | rule | jsonb | `{"source": "ranking", "ranking": "individual"}` ou `{"source": "composite", "of": ["duel_champion","team_champion","best_bettor","best_creator"], "method": "rank_sum"}` |
 | position | smallint | ordre de révélation |

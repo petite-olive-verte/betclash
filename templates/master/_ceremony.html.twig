@@ -3,7 +3,9 @@
    révélations la salle doit savoir ce qu'elle attend.
 
    Pas de chorégraphie 3e → 2e → 1er : doc/13-tickets.md §1 la coupe, un appui
-   découvre un titre entier. Le podium sort donc d'un coup.
+   découvre un titre entier. Le podium sort donc d'un coup. Sauf le meilleur
+   slogan (#281) : le même appui découvre ses marches 3e, 2e, puis 1re, par
+   des délais d'animation, sans état de plus côté serveur.
 
    Le classement affiché est celui **figé** au calcul, jamais relu depuis les
    quatre classements : un score corrigé après la révélation ne doit pas
@@ -25,9 +27,10 @@
         {% endif %}
     {% else %}
         {% set winner = current.winner %}
-        {# Trois titres ont leur écran : l'équipe entière monte sur la marche,
-           le créateur est montré avec son jeu (#227), et le champion absolu
-           avec le tableau qui fait sa somme (#256). Une ligne figée avant eux
+        {# Cinq titres ont leur écran : l'équipe entière monte sur la marche,
+           le créateur est montré avec son jeu (#227), le champion absolu avec
+           le tableau qui fait sa somme (#256), le meilleur slogan avec ses
+           marches et le gagnant des gagnants avec son équipe (#281). Une ligne figée avant eux
            n'a ni membres, ni jeu, ni cases, et garde la liste. #}
         {% set screen = null %}
         {% if winner and current.key == 'team_champion' and winner.members is not empty %}
@@ -36,6 +39,10 @@
             {% set screen = 'creator' %}
         {% elseif winner and current.key == 'absolute_champion' and winner.breakdown is not empty %}
             {% set screen = 'absolute' %}
+        {% elseif winner and current.key == 'best_slogan' and winner.slogan %}
+            {% set screen = 'slogan' %}
+        {% elseif winner and current.key == 'winner_of_winners' and winner.teamName %}
+            {% set screen = 'survivor' %}
         {% elseif winner %}
             {% set screen = 'podium' %}
         {% endif %}
@@ -146,6 +153,43 @@
                 {% if current.tiebrokenByDuels %}
                     <p class="master-absolute__tiebreak">À total égal, le classement des duels départage.</p>
                 {% endif %}
+            </section>
+        {% elseif screen == 'slogan' %}
+            {# Le meilleur slogan (#281) : les marches arrivent 3e, 2e, puis
+               1re, et le slogan gagnant s'écrit en grand. Une égalité parfaite
+               partage la marche : toutes les équipes classées dans les trois
+               premiers montent, et deux slogans à la 1re place s'écrivent
+               tous deux en grand, ex æquo. #}
+            {% set podium = current.standings|filter(row => row.rank <= 3)|reverse %}
+            {% set firsts = current.standings|filter(row => row.rank == 1) %}
+            <section class="master-slogan-podium" data-title="{{ current.key }}">
+                <ol class="master-slogan-podium__steps">
+                    {% for row in podium %}
+                        <li class="master-ceremony__card master-slogan-podium__step master-slogan-podium__step--{{ row.rank }}"
+                            style="--reveal:{{ loop.index0 }}">
+                            <span class="master-slogan-podium__rank tnum">{{ row.rank }}{{ row.rank == 1 ? 're' : 'e' }}</span>
+                            <span class="master-slogan-podium__team">{{ row.name }}</span>
+                            <span class="master-slogan-podium__slogan">« {{ row.slogan }} »</span>
+                            <span class="master-slogan-podium__members">{{ row.members|map(member => member.name)|join(' · ') }}</span>
+                            <span class="master-slogan-podium__points tnum">{{ row.detail }}</span>
+                        </li>
+                    {% endfor %}
+                </ol>
+                {% for row in firsts %}
+                    <p class="master-slogan-podium__winner" style="--reveal:{{ podium|length }}">« {{ row.slogan }} »</p>
+                {% endfor %}
+                {% if firsts|length > 1 %}
+                    <p class="master-slogan-podium__tie" style="--reveal:{{ podium|length }}">Ex æquo</p>
+                {% endif %}
+            </section>
+        {% elseif screen == 'survivor' %}
+            {# Le gagnant des gagnants (#281) : le dernier debout de la
+               bataille, et l'équipe qu'il fait gagner. #}
+            <section class="master-survivor" data-title="{{ current.key }}">
+                {% if winner.avatar %}<span class="master-survivor__avatar">{{ avatar_glyph(winner.avatar) }}</span>{% endif %}
+                <p class="master-survivor__name">{{ winner.name }}</p>
+                <p class="master-survivor__team">{{ winner.teamName }}</p>
+                <p class="master-survivor__detail">{{ winner.detail }}</p>
             </section>
         {% elseif screen == 'podium' %}
             <ol class="master-ranking master-ceremony__podium">

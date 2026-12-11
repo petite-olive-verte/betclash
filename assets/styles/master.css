@@ -699,7 +699,7 @@
   .master-ceremony__confetti{display:none}
 }
 
-/* ---- Les deux titres qui ont leur écran (#227) ---- */
+/* ---- Les titres qui ont leur écran (#227, #256, #281) ---- */
 
 .master-ceremony__card{
   background:rgba(255,255,255,.06);
@@ -744,6 +744,51 @@
   border-top:1px solid rgba(255,255,255,.12); padding-top:var(--sp-4);
 }
 .master-ceremony__runners{font-size:20px; color:var(--text-muted); margin:0}
+
+/* Le meilleur slogan (#281) : trois marches qui arrivent l'une après l'autre,
+   3e, 2e, 1re, puis le slogan gagnant en grand. `--reveal` est le rang
+   d'apparition, posé par le gabarit ; le même appui du desk les découvre
+   toutes, la page et le fragment poussé se rendent pareil. */
+.master-slogan-podium{display:flex; flex-direction:column; align-items:center; gap:var(--sp-5); width:100%; max-width:1500px}
+.master-slogan-podium__steps{display:flex; flex-direction:column; gap:var(--sp-4); width:100%; margin:0; padding:0; list-style:none}
+.master-slogan-podium__step, .master-slogan-podium__winner, .master-slogan-podium__tie{
+  animation:master-slogan-reveal var(--dur-slow) var(--ease-out) both;
+  animation-delay:calc(var(--reveal) * 1.8s);
+}
+.master-slogan-podium__step{display:grid; grid-template-columns:auto 1fr auto; align-items:baseline; column-gap:var(--sp-6); padding:var(--sp-4) var(--sp-7)}
+.master-slogan-podium__rank{font-family:var(--font-display); font-size:var(--display-sm); color:var(--text-muted); grid-row:span 3}
+.master-slogan-podium__step--1{border-color:var(--gold); box-shadow:var(--shadow-gold-glow)}
+.master-slogan-podium__step--1 .master-slogan-podium__rank{color:var(--rank-1)}
+.master-slogan-podium__step--2 .master-slogan-podium__rank{color:var(--rank-2)}
+.master-slogan-podium__step--3 .master-slogan-podium__rank{color:var(--rank-3)}
+.master-slogan-podium__team{font-size:20px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-muted)}
+.master-slogan-podium__slogan{font-size:30px; font-weight:700; color:var(--moment-ink); grid-column:2}
+.master-slogan-podium__members{font-size:18px; color:var(--text-muted); grid-column:2}
+.master-slogan-podium__points{font-family:var(--font-display); font-size:28px; color:var(--text-muted); grid-row:1 / span 3; grid-column:3}
+.master-slogan-podium__winner{
+  font-family:var(--font-display); font-size:72px; line-height:1.05; text-align:center;
+  color:var(--moment-gold); margin:0;
+}
+.master-slogan-podium__tie{font-size:20px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--text-muted); margin:0}
+@keyframes master-slogan-reveal{from{opacity:0; transform:translateY(24px)} to{opacity:1; transform:none}}
+
+/* Le gagnant des gagnants (#281) : le dernier debout, son équipe dessous. */
+.master-survivor{display:flex; flex-direction:column; align-items:center; gap:var(--sp-3)}
+.master-survivor__avatar{
+  width:200px; height:200px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:100px;
+  background:var(--gold); box-shadow:var(--shadow-gold-glow);
+}
+.master-survivor__name{
+  font-family:var(--font-display); font-size:80px; line-height:1; letter-spacing:.04em;
+  text-transform:uppercase; color:var(--moment-gold); margin:0;
+}
+.master-survivor__team{font-family:var(--font-display); font-size:var(--display-sm); color:var(--moment-ink); margin:0}
+.master-survivor__detail{font-size:22px; color:var(--text-muted); margin:0}
+
+@media (prefers-reduced-motion:reduce){
+  .master-slogan-podium__step, .master-slogan-podium__winner, .master-slogan-podium__tie{animation:none}
+}
 
 /* Le champion absolu en tableau (#256) : une ligne par trophée, une colonne
    par joueur. Toute la salle y tient, à la demande de l'organisateur, alors la

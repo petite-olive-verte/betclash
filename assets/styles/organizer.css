@@ -230,6 +230,9 @@ a.organizer-step__link:hover{background:var(--surface-2)}
   min-height:44px; border-top:1px solid var(--line); font-size:var(--text-sm);
 }
 .organizer-line__value{display:flex; align-items:center; gap:var(--sp-2); font-size:var(--text-xs); color:var(--text-muted)}
+/* Un titre de la cérémonie (#281) : sa case, puis son rang. */
+.organizer-check{display:flex; align-items:center; gap:var(--sp-3); cursor:pointer}
+.organizer-check input{accent-color:var(--gold); width:20px; height:20px}
 .organizer-number{width:72px; text-align:center; font-weight:800; padding:var(--sp-2); color:var(--ink-terrain)}
 .organizer-number--jeton{color:var(--ink-jeton)}
 .organizer-cap{display:grid; grid-template-columns:1fr auto; gap:var(--sp-3); align-items:baseline}
