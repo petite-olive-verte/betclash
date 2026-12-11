@@ -15,12 +15,12 @@ use App\Module\Organizer\Domain\Exception\InvalidSetup;
 final readonly class Programme
 {
     /** Ce qu'on peut ajouter : la cérémonie est déjà là, et le temps libre n'a pas d'écran. */
-    public const array ADDABLE = [PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote];
+    public const array ADDABLE = [PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::SloganVote];
 
     /**
      * @param list<PhasePlan> $phases
      *
-     * @throws InvalidSetup si la cérémonie manque, n'est pas dernière, ou reste seule
+     * @throws InvalidSetup si la cérémonie manque, n'est pas dernière, ou reste seule ; si le vote du slogan n'a pas de phase Slogans avant lui, ou se double
      */
     public function __construct(public array $phases)
     {
@@ -32,6 +32,19 @@ final readonly class Programme
 
         if (\count($phases) < 2) {
             throw new InvalidSetup('Le programme compte au moins une phase avant la cérémonie.');
+        }
+
+        // Le vote du slogan porte sur les slogans écrits avant lui (#280) :
+        // une phase Slogans le précède, et il n'y en a qu'un.
+        $kinds = \array_map(static fn (PhasePlan $phase): PhaseKind => $phase->kind, $phases);
+        $vote = \array_search(PhaseKind::SloganVote, $kinds, true);
+
+        if (\count(\array_filter($kinds, static fn (PhaseKind $kind): bool => PhaseKind::SloganVote === $kind)) > 1) {
+            throw new InvalidSetup('Le programme ne compte qu\'un vote du slogan.');
+        }
+
+        if (\is_int($vote) && !\in_array(PhaseKind::Slogans, \array_slice($kinds, 0, $vote), true)) {
+            throw new InvalidSetup('Le vote du slogan vient après la phase Slogans : ajoute-la d\'abord, ou place-la avant.');
         }
     }
 

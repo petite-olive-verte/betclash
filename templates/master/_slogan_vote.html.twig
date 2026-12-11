@@ -1,0 +1,22 @@
+{# Le vote du slogan au mur (#280) : les slogans en lice, et combien ont
+   voté. Jamais qui mène : le résultat se révèle à la cérémonie (#281). #}
+<main class="master master--dense">
+    <header class="master-grid__head">
+        <h1 class="master-grid__title">Le meilleur slogan</h1>
+        {% if board %}
+            <p class="master-grid__meta tnum">{{ board.voters }} vote{{ board.voters > 1 ? 's' }} sur {{ board.players }}{% if not board.open %} · vote clos{% endif %}</p>
+        {% endif %}
+    </header>
+
+    <div class="master-teams">
+        {% for team in board.slogans ?? [] %}
+            <section class="master-team team-hue--{{ team_hue(team.seed) }}">
+                <h2 class="master-team__name">{{ team.name }}</h2>
+                <p class="master-slogan-text">« {{ team.slogan }} »</p>
+            </section>
+        {% else %}
+            {# Avant l'ouverture du vote, le texte reste caché (ADR-060). #}
+            <p class="master-empty">{{ board and not board.revealed ? "Les slogans se découvrent à l'ouverture du vote." : "Aucun slogan n'est en lice." }}</p>
+        {% endfor %}
+    </div>
+</main>

@@ -1,0 +1,103 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Vote du slogan — {{ event.name }}{% endblock %}
+
+{% block body %}
+    {{ include('realtime/_subscription.html.twig') }}
+
+    {# Le vote du slogan (#280), dans la forme du vote des jeux : trois
+       emplacements 3 · 2 · 1 en cartes, puis les slogans. Celui de mon équipe
+       n'est pas au scrutin : il se montre grisé, « le tien ». #}
+    <main class="screen screen--tabbed">
+        <header class="header">
+            <h1 class="header__title">Vote du slogan</h1>
+            {% if phase %}<p class="header__meta">{{ phase.label }}</p>{% endif %}
+        </header>
+
+        {% if phase is null %}
+            {% if error %}<p class="field__error" role="alert">{{ error }}</p>{% endif %}
+            <div class="card">
+                {% if closed %}
+                    <p class="card__title">Le vote du slogan est clos.</p>
+                    <p class="card__text">Le meilleur slogan se découvre à la cérémonie.</p>
+                {% else %}
+                    <p class="card__title">Le vote du slogan n'est pas ouvert.</p>
+                    <p class="card__text">Il s'ouvre après les matchs d'équipe. Le résultat se découvre à la cérémonie.</p>
+                {% endif %}
+            </div>
+        {% elseif slogans is empty %}
+            <div class="card">
+                <p class="card__title">Aucun slogan à classer.</p>
+                <p class="card__text">Aucune autre équipe n'a déposé de slogan.</p>
+            </div>
+        {% else %}
+            {% set wanted = slots|length %}
+            <form id="slogan-vote-form" class="vote" method="post" action="{{ path('player_slogan_vote_cast', {code: event.joinCode}) }}"
+                  {{ stimulus_controller('ballot') }}>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('slogan-vote') }}">
+
+                <p class="card__text">Classe les {{ wanted }} slogan{{ wanted > 1 ? 's' }}, du meilleur au moins bon. Celui de ton équipe ne compte pas.</p>
+
+                {% if error %}<p class="field__error" role="alert">{{ error }}</p>{% endif %}
+
+                {% set names = {} %}
+                {% for team in slogans %}{% set names = names|merge({(team.id.toRfc4122): team.slogan}) %}{% endfor %}
+
+                <div class="vote__cards">
+                    {% for slot in slots %}
+                        {% set points = 3 - loop.index0 %}
+                        <button class="vote__card vote__card--{{ points }}{{ chosen[slot] ? '' : ' vote__card--empty' }}" type="button"
+                                {{ stimulus_target('ballot', 'slot') }} {{ stimulus_action('ballot', 'clear') }}
+                                data-ballot-index-param="{{ loop.index0 }}">
+                            <span class="vote__points tnum">{{ points }}</span>
+                            <span class="vote__slot-name">{{ names[chosen[slot]] ?? 'Touche un slogan' }}</span>
+                        </button>
+                    {% endfor %}
+                </div>
+
+                <div class="vote__selects">
+                    {% for slot in slots %}
+                        {% set points = 3 - loop.index0 %}
+                        <div class="field vote__slot vote__slot--{{ points }}">
+                            <label class="field__label" for="slogan-vote-{{ slot }}">
+                                <span class="vote__points tnum">{{ points }}</span> {{ points > 1 ? points ~ ' points' : '1 point' }}
+                            </label>
+                            <select class="field__input" id="slogan-vote-{{ slot }}" name="{{ slot }}" {{ stimulus_target('ballot', 'select') }}>
+                                <option value="">Choisis un slogan</option>
+                                {% for team in slogans %}
+                                    <option value="{{ team.id }}"{{ chosen[slot] == team.id ? ' selected' }}>{{ team.slogan }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <h2 class="card__eyebrow vote__catalogue-title">Les slogans</h2>
+                <ul class="vote__catalogue">
+                    {% for team in slogans %}
+                        <li>
+                            <button class="vote__game" type="button" data-name="{{ team.slogan }}"
+                                    {{ stimulus_target('ballot', 'game') }} {{ stimulus_action('ballot', 'pick') }}
+                                    data-ballot-id-param="{{ team.id }}">
+                                <span>« {{ team.slogan }} »</span>
+                                <span class="vote__game-mark" aria-hidden="true">{{ icon('add', 16) }}</span>
+                            </button>
+                        </li>
+                    {% endfor %}
+                    {% if own and own.slogan %}
+                        <li class="vote__game vote__game--own">
+                            <span>« {{ own.slogan }} »</span>
+                            <span class="vote__game-mark">le tien</span>
+                        </li>
+                    {% endif %}
+                </ul>
+
+                <button class="button" type="submit">Enregistrer mon vote</button>
+
+                <p class="card__note">Tu peux revenir sur ton vote tant que le scrutin est ouvert.</p>
+            </form>
+        {% endif %}
+
+        {{ include('player/_nav.html.twig', {tab: 'slogan-vote'}) }}
+    </main>
+{% endblock %}

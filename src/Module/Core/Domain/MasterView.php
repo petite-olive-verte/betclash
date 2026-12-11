@@ -41,6 +41,7 @@ enum MasterView: string
     case Slogans = 'slogans';
     case TeamMatch = 'match';
     case Vote = 'vote';
+    case SloganVote = 'slogan_vote';
     case Ceremony = 'ceremony';
 
     /** Ce que le desk lit sur son bouton. */
@@ -55,6 +56,7 @@ enum MasterView: string
             self::Slogans => 'Les slogans',
             self::TeamMatch => 'Le match d\'équipe',
             self::Vote => 'Le vote du meilleur jeu',
+            self::SloganVote => 'Le vote du slogan',
             self::Ceremony => 'La cérémonie',
         };
     }
@@ -71,6 +73,7 @@ enum MasterView: string
             self::Slogans => 'Les équipes, et celles qui ont déposé leur slogan, sans le texte.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
             self::Vote => 'Les jeux en lice, puis combien ont voté.',
+            self::SloganVote => 'Les slogans en lice, puis combien ont voté, jamais qui mène.',
             self::Ceremony => 'Les titres, révélés un par un depuis l\'espace commissaire.',
         };
     }

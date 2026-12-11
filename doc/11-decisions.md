@@ -837,6 +837,25 @@ Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe
 
 ---
 
+## ADR-061 — Le vote du slogan : 3 · 2 · 1 sur les slogans des autres, résultat secret
+
+**Contexte.** Après les matchs d'équipe, la salle élit le meilleur slogan (#275, #280). Le vote du meilleur jeu (ADR-034) a déjà un bulletin 3 · 2 · 1 que les joueurs connaissent.
+
+**Décision.**
+
+1. **Une phase Vote du slogan** (`slogan_vote`) s'ajoute au programme dans l'assistant. À son ouverture, le mur passe sur la vue Le vote du slogan, et l'onglet Vote du téléphone mène au bulletin.
+2. **Chaque joueur actif classe les slogans des autres équipes**, 3 points, 2, puis 1. Le bulletin est complet : trois slogans, ou tous ceux en lice s'il y en a moins. Le slogan de son équipe est refusé, et une équipe sans slogan n'est pas en lice. Un joueur sans équipe vote ; un spectateur ne vote pas : c'est la salle des équipes qui élit son slogan, et le mur compte « N votes sur M joueurs ».
+3. **Le bulletin se réécrit** tant que la phase est ouverte (`CastSloganVote`). Le dépôt verrouille la phase (`PESSIMISTIC_WRITE`) : un bulletin ne passe pas sous une clôture. Réécrire efface les lignes du bulletin et les repose : comme pour `game_vote`, l'append-only est la règle du livre de comptes, pas du bulletin (exception assumée au principe 4 de doc/02).
+4. **Le dépouillement** (`SloganTally`, pur) additionne les points ; à égalité, le plus de premières places, puis de deuxièmes. Une égalité parfaite partage la place ; le rang de l'équipe ne fixe que l'ordre d'affichage. Il ne se lit qu'à la cérémonie (#281), par `SloganVoteReaderInterface::ranking()`.
+5. **Le mur montre les slogans et « N votes sur M »**, jamais qui mène. Avant l'ouverture du vote, la vue reste muette, même choisie par le desk : le texte se découvre au vote (ADR-060).
+6. **À l'ouverture du vote, les slogans et les équipes sont figés** (`Event::slogansAreFrozen()`) : ni un membre ni le desk ne changent un slogan, et le desk ne déplace plus un joueur, dont les points iraient sinon à son nouveau slogan. L'écriture d'un slogan verrouille la phase du vote, comme le dépôt d'un bulletin.
+7. **Le programme impose l'ordre** : un seul vote du slogan, après une phase Slogans. Le vote ne s'ouvre qu'avec au moins deux slogans déposés.
+8. **Une table à part** (`team_slogan_vote`), dans le module Teams, et non le `game_vote` du meilleur jeu : le bulletin y pointe une équipe, pas un jeu, et les gardes ne sont pas les mêmes.
+
+**Conséquences.** Une migration d'une table. L'export garde le dépouillement par équipe, sans les votants, comme pour le meilleur jeu.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

@@ -45,6 +45,7 @@ final readonly class PhasePlan
             PhaseKind::Duels => 'Duels',
             PhaseKind::TeamMatches => 'Matchs d\'équipe',
             PhaseKind::Vote => 'Vote du meilleur jeu',
+            PhaseKind::SloganVote => 'Vote du slogan',
             PhaseKind::Ceremony => 'Remise des prix',
             PhaseKind::Free => 'Temps libre',
         };

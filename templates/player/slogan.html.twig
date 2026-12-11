@@ -20,6 +20,13 @@
                 <p class="card__title">Tu n'es dans aucune équipe.</p>
                 <p class="card__text">Le slogan s'écrit pour son équipe. Demande au desk de te placer.</p>
             </div>
+        {% elseif event.slogansAreFrozen %}
+            {# Le vote est ouvert (#280) : le slogan se lit, il ne change plus. #}
+            <div class="card">
+                <p class="card__eyebrow">Le slogan de l'équipe</p>
+                <p class="card__title" id="team-slogan">{{ team.slogan ? '« ' ~ team.slogan ~ ' »' : 'Pas de slogan.' }}</p>
+                <p class="card__text">Le vote du slogan est ouvert : les slogans sont figés.</p>
+            </div>
         {% elseif not event.takesSlogans %}
             <div class="card">
                 <p class="card__title">Les slogans ne s'écrivent pas encore.</p>

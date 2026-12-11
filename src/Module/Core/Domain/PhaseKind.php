@@ -16,6 +16,7 @@ enum PhaseKind: string
     case Duels = 'duels';
     case TeamMatches = 'team_matches';
     case Vote = 'vote';
+    case SloganVote = 'slogan_vote';
     case Ceremony = 'ceremony';
     case Free = 'free';
 
@@ -30,6 +31,7 @@ enum PhaseKind: string
             self::Duels => 'duel',
             self::TeamMatches => 'team',
             self::Vote => 'vote',
+            self::SloganVote => 'vote',
             self::Ceremony => 'trophy',
             self::Free => 'game',
         };

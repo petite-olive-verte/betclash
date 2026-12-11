@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Teams\Service;
 
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Teams\Domain\Exception\InvalidTeam;
@@ -11,6 +12,7 @@ use App\Module\Teams\Domain\Slogan;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Event\SloganWritten;
 use App\Module\Teams\Repository\TeamMemberRepository;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -59,12 +61,26 @@ final readonly class WriteSlogan
         $event = $team->getEvent();
 
         if (!$event->takesSlogans()) {
-            throw new InvalidTeam($event->writesSlogans() ? 'Les slogans ne s\'écrivent pas encore : la phase Slogans n\'est pas ouverte.' : 'Cette partie n\'a pas de phase Slogans.');
+            throw new InvalidTeam(self::closed($event));
         }
 
         $slogan = Slogan::from($slogan);
 
-        $this->entityManager->wrapInTransaction(static function (EntityManagerInterface $entityManager) use ($team, $slogan): void {
+        $this->entityManager->wrapInTransaction(static function (EntityManagerInterface $entityManager) use ($event, $team, $slogan): void {
+            // Le verrou sur la phase du vote sérialise l'écriture avec son
+            // ouverture (#280) : un slogan ne change pas sous les yeux des
+            // premiers votants.
+            foreach ($event->getPhases() as $phase) {
+                if (PhaseKind::SloganVote === $phase->getKind()) {
+                    $entityManager->lock($phase, LockMode::PESSIMISTIC_WRITE);
+                    $entityManager->refresh($phase);
+                }
+            }
+
+            if (!$event->takesSlogans()) {
+                throw new InvalidTeam(self::closed($event));
+            }
+
             $team->writeSlogan($slogan);
             $entityManager->flush();
         });
@@ -72,5 +88,17 @@ final readonly class WriteSlogan
         $this->bus->dispatch(new SloganWritten($event->getId(), $team->getId()));
 
         return $team;
+    }
+
+    /** Pourquoi le slogan ne s'écrit pas, selon où en est la partie. */
+    private static function closed(Event $event): string
+    {
+        if ($event->slogansAreFrozen()) {
+            return 'Le vote du slogan est ouvert : les slogans sont figés.';
+        }
+
+        return $event->writesSlogans()
+            ? 'Les slogans ne s\'écrivent pas encore : la phase Slogans n\'est pas ouverte.'
+            : 'Cette partie n\'a pas de phase Slogans.';
     }
 }
