@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\Command\PlaytestCommand;
+use App\DataFixtures\ChristmasFixtures;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Core\Domain\EventStatus;
@@ -142,6 +143,7 @@ final class PlaytestCommandTest extends KernelTestCase
         // noyau `prod` : la commande le reçoit par son constructeur.
         $tester = new CommandTester(new PlaytestCommand(
             fixtures: self::getContainer()->get(OlympiadeFixtures::class),
+            christmas: self::getContainer()->get(ChristmasFixtures::class),
             join: self::getContainer()->get(JoinEvent::class),
             links: self::getContainer()->get(RecoveryLink::class),
             urls: self::getContainer()->get(UrlGeneratorInterface::class),

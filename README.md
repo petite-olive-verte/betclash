@@ -126,6 +126,30 @@ un organisateur, et `bin/playtest-organisateur` ouvre les fenêtres. L'attente d
 demi-heure, réglable par `PLAYTEST_ATTENTE` (en secondes) ; `PLAYTEST_DRY_RUN` et
 `PLAYTEST_CHROME` valent comme pour `bin/playtest`.
 
+### L'Olympiade de Noël
+
+```bash
+make console c="betclash:playtest --noel"
+```
+
+La commande monte l'**Olympiade de Noël** à côté de l'Olympiade du week-end, datée du jour,
+sans ouvrir de fenêtre :
+
+- les quatre phases : Slogans, Matchs d'équipe, Vote du slogan, Cérémonie ;
+- les trois jeux : Pong-œuf et Car-ton palet aux points avec paris, la Bataille des ballons
+  au dernier survivant sans paris ;
+- vingt joueurs déjà placés en quatre équipes nommées ;
+- les titres dans l'ordre de la cérémonie : Meilleur slogan, Meilleur parieur, Équipe
+  championne, Gagnant des gagnants.
+
+Elle imprime les URL (mur, desk, Staff, page d'arrivée) et, pour chaque joueur, son équipe
+et son **code de reprise** : pour prendre son téléphone, on ouvre la page d'arrivée, on tape
+son pseudo, puis son code. Un navigateur ne tient qu'un joueur : une fenêtre privée ou un
+profil Chrome par téléphone simulé. Arbitre entre en **spectateur** : il tient le desk, ne
+vote pas pour un slogan, et ne parie pas, sinon il entre au classement des parieurs. Le mur
+s'ouvre sur l'accueil et son QR. Chaque lancement monte une nouvelle soirée, la précédente
+reste en base.
+
 ### La répétition générale, à cinq vrais téléphones
 
 `tests/Functional/RehearsalTest.php` rejoue le week-end entier à chaque `make test` :

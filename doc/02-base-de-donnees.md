@@ -555,4 +555,5 @@ GROUP BY participant_id ORDER BY betting_net DESC;
 
 - Migrations Doctrine versionnées, une par PR, jamais éditées après merge.
 - `App\DataFixtures\OlympiadeFixtures` : l'évènement de référence (édition 2) avec sa configuration complète, 24 participants, le catalogue de jeux. C'est le jeu de données des tests fonctionnels et de la démo.
+- `App\DataFixtures\ChristmasFixtures` : l'Olympiade de Noël (#282), que monte `betclash:playtest --noel` : ses quatre phases, ses trois jeux d'équipe, vingt joueurs placés en quatre équipes nommées, et ses titres dans l'ordre de la cérémonie.
 - Un `bin/console betclash:event:seed olympiade-2026` recharge cet évènement en dev.
