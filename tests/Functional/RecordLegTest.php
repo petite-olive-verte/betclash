@@ -371,6 +371,8 @@ final class RecordLegTest extends KernelTestCase
             'Alice',
             $this->bob->getId(),
             'Bob',
+            jokerId: null,
+            opensBets: true,
         ));
 
         return $duel;
@@ -406,6 +408,7 @@ final class RecordLegTest extends KernelTestCase
             $this->bob->getId(),
             'Bob',
             $this->bob->getId(),
+            opensBets: true,
         ));
 
         SpyBus::forget();

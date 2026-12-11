@@ -6,6 +6,7 @@ namespace App\Module\Games\Contract;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Ce que Games laisse lire aux autres modules : le catalogue retenu, pour un
@@ -39,4 +40,10 @@ interface CatalogueReaderInterface
      * pseudo (#187).
      */
     public function broughtBy(Participant $participant): ?CatalogueEntry;
+
+    /**
+     * Un jeu de la partie par son identifiant, quel que soit son statut : un
+     * tour publié relit ses réglages (#276) au moment où il ouvre ses marchés.
+     */
+    public function find(Event $event, Uuid $gameId): ?CatalogueEntry;
 }

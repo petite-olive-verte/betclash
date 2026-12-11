@@ -124,6 +124,15 @@ final class DeskGamesTest extends WebTestCase
         );
     }
 
+    #[TestDox('Au desk, un jeu d\'équipe s\'ajoute aux points et sans paris, et sa ligne le dit')]
+    public function testAtTheDeskATeamGameIsAddedWithPointsAndWithoutBets(): void
+    {
+        $this->adds(['name' => 'Pong-œuf', 'format' => 'team', 'scoring' => 'points', 'betting' => 'no']);
+        $this->client->followRedirect();
+
+        self::assertSelectorTextContains('.row:contains("Pong-œuf")', 'Points · sans paris');
+    }
+
     #[TestDox('Une section sans jeu le dit, plutôt qu\'un bloc vide')]
     public function testASectionWithoutAGameSaysSo(): void
     {

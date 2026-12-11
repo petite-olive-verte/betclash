@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Games\Domain\Exception;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\GameFormat;
 
 /**
@@ -109,6 +110,16 @@ final class GameRefused extends \RuntimeException
     public static function formatUnknown(): self
     {
         return new self(\sprintf('Le format d\'un jeu est « %s » ou « %s ».', GameFormat::Duel->label(), GameFormat::Team->label()));
+    }
+
+    public static function scoringUnknown(): self
+    {
+        return new self('Un jeu se gagne en manches gagnantes, aux points ou au dernier survivant.');
+    }
+
+    public static function scoringNeedsTeams(ScoringMode $scoring, GameFormat $format): self
+    {
+        return new self(\sprintf('Un jeu en %s se joue en manches gagnantes. « %s » oppose des équipes : choisis le format « %s ».', $format->label(), $scoring->label(), GameFormat::Team->label()));
     }
 
     public static function durationUnusable(): self

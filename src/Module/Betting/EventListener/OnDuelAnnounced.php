@@ -44,7 +44,9 @@ final readonly class OnDuelAnnounced
     {
         $event = $this->entityManager->find(Event::class, $announced->eventId);
 
-        if (null === $event) {
+        // Un jeu réglé « sans paris » n'ouvre aucun marché (#276) : le
+        // téléphone n'a alors rien à proposer sur ce match.
+        if (null === $event || !$announced->opensBets) {
             return;
         }
 

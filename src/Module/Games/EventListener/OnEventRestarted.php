@@ -74,6 +74,9 @@ final readonly class OnEventRestarted
             $game->getLegDurationMin(),
             $this->counterpartOf($event, $game->getProposedBy()),
         );
+        // Le mode de score et les paris voyagent avec le jeu (#276) : la
+        // soirée de test relancée pour la vraie garde ses jeux sans paris.
+        $copy->configure($game->getScoring(), $game->opensBets());
 
         $this->entityManager->persist($copy);
         $this->entityManager->flush();

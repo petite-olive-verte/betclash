@@ -24,6 +24,8 @@ final readonly class TeamMatchAnnounced
         public string $nameA,
         public Uuid $teamBId,
         public string $nameB,
+        /** Le jeu du match ouvre-t-il des paris ? (#276) */
+        public bool $opensBets,
     ) {
     }
 }

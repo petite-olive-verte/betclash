@@ -326,6 +326,8 @@ Deux choses que le porteur du projet doit voir. **Le seuil est pris à la lettre
 
 > **Supplantée sur la justification de son item 2 par [ADR-031](#adr-031--un-jeu-est-1v1-ou-équipe-et-le-desk-parle-de-deux-parties)** : un jeu n'a plus qu'un format, et les jeux « Les deux » ont été convertis. Le reste de l'entrée tient.
 
+> **Supplantée en partie par [ADR-057](#adr-057--chaque-jeu-choisit-son-mode-de-score-et-sil-ouvre-des-paris)** : un match d'équipe se joue au format de son jeu (manches gagnantes, points ou dernier survivant), et un jeu sans paris n'ouvre aucun marché. Pour un jeu en manches gagnantes avec paris, l'entrée tient.
+
 **Contexte.** Depuis MVP-21, activer la phase des matchs d'équipe posait d'un coup tout un round robin, 6 matchs pour 4 équipes, et tirait le jeu de chaque match dans le catalogue d'équipe à tour de rôle. Le desk ne choisissait ni le jeu ni le moment, ne relisait rien avant l'ouverture des marchés, et un jeu se retrouvait éparpillé sur quelques matchs au lieu de faire jouer tout le monde. Un match se gagnait en 2 manches, quand les duels sont passés à 3 avec #134. L'organisateur l'a tranché le 29 septembre 2026 (#148) : le dimanche se tient comme le samedi. Le desk génère les tours, un jeu donne un seul tour où chaque équipe joue une fois, et un match se joue au format d'un duel.
 
 **Décision.** Six arbitrages.
@@ -770,6 +772,22 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 5. **La couleur se déduit du rang** (`TeamHue`, de 1 à 4 puis en boucle), sur quatre tokens nouveaux, `--team-1` à `--team-4`, choisis hors des teintes qui ont déjà un sens (or, jeton, succès, erreur, info, rangs). Elle marque une pastille ou un filet, jamais un texte. Pas de colonne `color`.
 
 **Conséquences.** Une migration. Le mur titre « Les équipes » quand aucune équipe n'a de capitaine. Le téléphone nomme l'équipe telle quelle, sans « Équipe » devant, ce qui corrige aussi « Équipe Équipe Alice ». Les quatre tokens sont à reporter dans le projet Claude Design avant un ré-export.
+
+## ADR-057 — Chaque jeu choisit son mode de score, et s'il ouvre des paris
+
+Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) : « un match se joue au format d'un duel » et « les marchés d'un tour s'ouvrent ensemble » ne valent plus que pour un jeu en manches gagnantes avec paris.
+
+**Contexte.** L'Olympiade de Noël (#275) mélange un jeu aux points (le pong-œuf), un autre jeu aux points (le car-ton palet) et une bataille des ballons au dernier survivant, sans paris. Le format d'un match était fixé pour toute la partie (`EventRules::$teams`), et chaque match ouvrait son marché (#276).
+
+**Décision.**
+
+1. **Le mode de score est un réglage du jeu** (`ScoringMode` : `legs`, `points`, `last_standing`), dans les contrats de Games, parce que le catalogue l'expose et que Teams le lira pour saisir un score (#277). Par défaut, manches gagnantes : les jeux existants et ceux qu'un joueur propose ne changent pas.
+2. **Points et dernier survivant se jouent en équipe.** `Game::configure()` refuse un mode d'équipe sur un jeu en 1v1, et des `CHECK` posent la même règle sur la ligne. L'assistant ne propose le choix du mode qu'aux jeux d'équipe.
+3. **Les paris sont un réglage du jeu**, oui par défaut. Le dernier survivant n'en ouvre jamais : un marché à deux camps n'y désignerait rien.
+4. **La publication lit le réglage dans le catalogue**, qui en est la source, et le passe dans l'annonce (`opensBets`, sans valeur par défaut : un fait oublié ne doit pas ouvrir de marché). Betting n'ouvre aucun marché quand il vaut `false`.
+5. **Les réglages se posent à l'ajout**, dans l'assistant comme au desk, et se changent dans l'assistant tant que la partie se prépare. Ils ne se modifient pas au desk : le corps de #276 le prévoyait, l'écart est assumé. Un jeu proposé par un joueur garde le défaut. Une relance recopie les réglages, et l'export les écrit.
+
+**Conséquences.** Deux colonnes, trois `CHECK`, une migration. La saisie aux points est #277, le dernier survivant #278.
 
 ---
 

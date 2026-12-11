@@ -188,6 +188,8 @@ final readonly class ExportEvent
             'winCondition' => $game->getWinCondition(),
             'format' => $game->getFormat()->value,
             'legDurationMin' => $game->getLegDurationMin(),
+            'scoring' => $game->getScoring()->value,
+            'opensBets' => $game->opensBets(),
             'status' => $game->getStatus()->value,
             'sponsor' => $game->getSponsor()?->getNickname(),
         ];

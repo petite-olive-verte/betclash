@@ -28,7 +28,30 @@
                     <span class="organizer-game__name">{{ entry.name }}</span>
                     <span class="organizer-faint tnum">~{{ entry.minutes }} min</span>
                 </div>
-                <span class="organizer-faint">{{ icon(entry.formatIcon, 14) }} {{ entry.formatLabel }} · {{ entry.material }}</span>
+                <span class="organizer-faint">{{ icon(entry.formatIcon, 14) }} {{ entry.formatLabel }} · {{ entry.scoring.label }} · {{ entry.opensBets ? 'Avec paris' : 'Sans paris' }} · {{ entry.material }}</span>
+                {# Le mode de score et les paris (#276) se règlent ici, et
+                   s'enregistrent avec n'importe quel bouton de l'étape. Le
+                   dernier survivant n'ouvre jamais de paris, quel que soit le
+                   choix (ADR-057). #}
+                <div class="organizer-pair organizer-game__settings">
+                    {# Un jeu en 1v1 se joue en manches gagnantes : il n'a pas de choix
+                       à offrir, et l'envoi sans ce champ le garde au défaut. #}
+                    {% if entry.forTeams %}
+                        <label class="field">
+                            <span class="field__label">Score<span class="visually-hidden"> de « {{ entry.name }} »</span></span>
+                            <select class="field__input" name="settings[{{ entry.id.toRfc4122 }}][scoring]">
+                                {% for value, label in scorings %}<option value="{{ value }}"{{ entry.scoring.value == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    {% endif %}
+                    <label class="field">
+                        <span class="field__label">Paris<span class="visually-hidden"> sur « {{ entry.name }} »</span></span>
+                        <select class="field__input" name="settings[{{ entry.id.toRfc4122 }}][betting]">
+                            <option value="yes"{{ entry.opensBets ? ' selected' }}>Avec paris</option>
+                            <option value="no"{{ not entry.opensBets ? ' selected' }}>Sans paris</option>
+                        </select>
+                    </label>
+                </div>
                 <button class="organizer-icon-button organizer-icon-button--danger organizer-game__retire" type="submit" name="action" value="game:retire:{{ entry.id.toRfc4122 }}">{{ icon('remove', 14) }}<span>Retirer</span><span class="visually-hidden"> « {{ entry.name }} »</span></button>
             </li>
         {% else %}
@@ -57,6 +80,22 @@
                     </label>
                 </div>
             </div>
+            <div class="organizer-pair">
+                <label class="field">
+                    <span class="field__label">Score</span>
+                    <select class="field__input" name="game[scoring]">
+                        {% for value, label in scorings %}<option value="{{ value }}"{{ game.scoring == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field__label">Paris</span>
+                    <select class="field__input" name="game[betting]">
+                        <option value="yes"{{ game.betting != 'no' ? ' selected' }}>Avec paris</option>
+                        <option value="no"{{ game.betting == 'no' ? ' selected' }}>Sans paris</option>
+                    </select>
+                </label>
+            </div>
+            <p class="organizer-faint">Points et dernier survivant se jouent en équipe. Le dernier survivant n'ouvre jamais de paris.</p>
             <label class="field">
                 <span class="field__label">Matériel</span>
                 <input class="field__input" name="game[material]" value="{{ game.material }}" placeholder="ex. Douze quilles numérotées">
