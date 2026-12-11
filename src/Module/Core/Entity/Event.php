@@ -710,14 +710,14 @@ class Event
     }
 
     /**
-     * Le vote, ou à défaut la cérémonie, a-t-il commencé ? La remise des prix
-     * se prépare.
+     * Un vote (du meilleur jeu ou du slogan), ou à défaut la cérémonie, a-t-il
+     * commencé ? La remise des prix se prépare.
      *
      * @phpstan-impure pour la même raison que `deskDay()`
      */
     public function hasReachedTheVote(): bool
     {
-        return $this->hasReached(PhaseKind::Vote) || $this->hasReached(PhaseKind::Ceremony);
+        return $this->hasReached(PhaseKind::Vote) || $this->hasReached(PhaseKind::SloganVote) || $this->hasReached(PhaseKind::Ceremony);
     }
 
     /**
@@ -731,13 +731,24 @@ class Event
 
     /**
      * Les slogans s'écrivent-ils ? Dès l'ouverture de leur phase, tant que la
-     * partie tourne (#279).
+     * partie tourne (#279), et jusqu'à l'ouverture de leur vote (#280).
      *
      * @phpstan-impure pour la même raison que `deskDay()`
      */
     public function takesSlogans(): bool
     {
-        return $this->isRunning() && $this->hasReached(PhaseKind::Slogans);
+        return $this->isRunning() && $this->hasReached(PhaseKind::Slogans) && !$this->slogansAreFrozen();
+    }
+
+    /**
+     * Le vote du slogan est-il ouvert, ou passé ? Les slogans sont figés : on
+     * vote sur ce qui est écrit (#280).
+     *
+     * @phpstan-impure pour la même raison que `deskDay()`
+     */
+    public function slogansAreFrozen(): bool
+    {
+        return $this->hasReached(PhaseKind::SloganVote);
     }
 
     private function hasReached(PhaseKind $kind): bool

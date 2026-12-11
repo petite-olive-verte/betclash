@@ -145,7 +145,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | id | uuid PK | |
 | event_id | uuid FK | |
 | position | smallint | ordre |
-| kind | enum `slogans · duels · team_matches · vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
+| kind | enum `slogans · duels · team_matches · vote · slogan_vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |
@@ -280,6 +280,11 @@ Le slogan (#279) : tout membre l'écrit, la dernière version gagne, le desk le 
 `id, event_id, team_id, participant_id, created_at, UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe. Le capitaine est membre de sa propre équipe : MVP-21 crédite *chaque membre* du vainqueur.
 
 `event_id` est **ajoutée** (MVP-20) : la contrainte `UNIQUE (event_id, participant_id)` ci-dessus l'exige, et l'invariant 2 du §1 la demande de toute table métier. `picked_at_round` n'est **pas créée** : c'est le numéro de tour du draft, et le draft en direct est coupé (ADR-015).
+
+### `team_slogan_vote`
+`id, event_id, phase_id, voter_id (→ participant), team_id, rank (smallint, CHECK 1..3), cast_at, UNIQUE (phase_id, voter_id, rank), UNIQUE (phase_id, voter_id, team_id)`
+
+Le bulletin du vote du slogan (#280, ADR-061) : une ligne par place donnée. Réécrire son bulletin efface les lignes et les repose, comme `game_vote` (ADR-061 §3). Le rang 1 vaut 3 points.
 
 ### `team_draft`
 `id, event_id UNIQUE, mode enum (draft · random · free), status enum (pending · running · completed), order jsonb (liste ordonnée des team_id, ex. serpentin), current_pick smallint, version int`

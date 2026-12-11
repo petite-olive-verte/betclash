@@ -10,6 +10,7 @@ use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Games\Event\VoteCast;
+use App\Module\Teams\Event\SloganVoteCast;
 use App\Module\Teams\Event\SloganWritten;
 use App\Module\Teams\Event\TeamBattleAnnounced;
 use App\Module\Teams\Event\TeamBattleCancelled;
@@ -101,6 +102,13 @@ final readonly class OnRoomMoved
     public function onSloganWritten(SloganWritten $written): void
     {
         $this->announce($written->eventId);
+    }
+
+    /** Un bulletin du vote du slogan (#280) : le mur recompte les votants. */
+    #[AsMessageHandler]
+    public function onSloganVoteCast(SloganVoteCast $cast): void
+    {
+        $this->announce($cast->eventId);
     }
 
     #[AsMessageHandler]

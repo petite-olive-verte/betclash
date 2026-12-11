@@ -10,7 +10,7 @@
             <h1 class="header__title">Les slogans</h1>
             {{ include('desk/_back.html.twig') }}
             <p class="header__meta">
-                {% if event.takesSlogans %}Les équipes écrivent depuis leurs téléphones. Corrige ici une faute ou un slogan déplacé.{% else %}La phase Slogans n'est pas encore ouverte.{% endif %}
+                {% if event.takesSlogans %}Les équipes écrivent depuis leurs téléphones. Corrige ici une faute ou un slogan déplacé.{% elseif event.slogansAreFrozen %}Le vote du slogan est ouvert : les slogans sont figés.{% else %}La phase Slogans n'est pas encore ouverte.{% endif %}
             </p>
         </header>
 

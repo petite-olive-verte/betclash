@@ -55,6 +55,40 @@ final class ProgrammeTest extends TestCase
         self::assertSame('Slogans', $programme->phases[0]->label);
     }
 
+    #[TestDox('Le vote du slogan suit la phase Slogans : le programme de Noël se compose')]
+    public function testTheSloganVoteFollowsTheSlogans(): void
+    {
+        $programme = $this->short()->add(PhaseKind::Slogans)->moveUp(1)->add(PhaseKind::SloganVote);
+
+        self::assertSame([PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::SloganVote, PhaseKind::Ceremony], $programme->kinds());
+        self::assertSame('Vote du slogan', $programme->phases[2]->label);
+    }
+
+    #[TestDox('Un vote du slogan sans phase Slogans avant lui se refuse, même déplacé devant elle')]
+    public function testASloganVoteWithoutSlogansBeforeItIsRefused(): void
+    {
+        try {
+            $this->short()->add(PhaseKind::SloganVote);
+            self::fail('Vote du slogan accepté sans phase Slogans.');
+        } catch (InvalidSetup $refusal) {
+            self::assertStringContainsString('vient après la phase Slogans', $refusal->getMessage());
+        }
+
+        $this->expectException(InvalidSetup::class);
+        $this->expectExceptionMessage('vient après la phase Slogans');
+
+        $this->short()->add(PhaseKind::Slogans)->add(PhaseKind::SloganVote)->moveUp(2);
+    }
+
+    #[TestDox('Un second vote du slogan se refuse')]
+    public function testASecondSloganVoteIsRefused(): void
+    {
+        $this->expectException(InvalidSetup::class);
+        $this->expectExceptionMessage('qu\'un vote du slogan');
+
+        $this->short()->add(PhaseKind::Slogans)->add(PhaseKind::SloganVote)->add(PhaseKind::SloganVote);
+    }
+
     #[TestDox('Une phase monte et descend, sans jamais passer la cérémonie')]
     public function testAPhaseMovesUpAndDownWithoutEverPassingTheCeremony(): void
     {

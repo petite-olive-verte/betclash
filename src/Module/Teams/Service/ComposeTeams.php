@@ -238,6 +238,13 @@ final readonly class ComposeTeams
      */
     public function assign(Event $event, Participant $participant, ?Team $team): void
     {
+        // Pendant et après le vote du slogan (#280), les équipes ne bougent
+        // plus : un joueur déplacé donnerait ses points au slogan de sa
+        // nouvelle équipe, ou voterait pour le sien.
+        if ($event->slogansAreFrozen()) {
+            throw new InvalidTeam('Le vote du slogan est ouvert : les équipes ne changent plus.');
+        }
+
         foreach ($this->teams->ofEvent($event) as $own) {
             if (null !== $own->getCaptainId() && $own->getCaptainId() === $participant->getId()->toRfc4122() && null !== $team && $own !== $team) {
                 throw new InvalidTeam(\sprintf('%s est capitaine de %s : un capitaine ne passe pas dans une autre équipe.', $participant->getNickname(), $own->getName()));

@@ -19,7 +19,9 @@ use App\Module\Duels\Domain\RoundStatus;
 use App\Module\Games\Contract\BestGameBallot;
 use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Contract\SloganBallotBoard;
 use App\Module\Teams\Contract\SloganReaderInterface;
+use App\Module\Teams\Contract\SloganVoteReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Teams\Contract\TeamRoundReaderInterface;
 use App\Module\Teams\Contract\TeamSlogan;
@@ -49,6 +51,7 @@ final readonly class DeskGuide
         private BestGameReaderInterface $bestGame,
         private CeremonyReaderInterface $ceremony,
         private SloganReaderInterface $slogans,
+        private SloganVoteReaderInterface $sloganVotes,
     ) {
     }
 
@@ -71,6 +74,7 @@ final readonly class DeskGuide
             PhaseKind::Duels => $this->saturday($event, $phase),
             PhaseKind::TeamMatches => $this->sunday($event, $phase),
             PhaseKind::Vote => $this->vote($event, $phase),
+            PhaseKind::SloganVote => $this->sloganVote($event, $phase),
             PhaseKind::Ceremony => $this->ceremony($event, $phase),
             default => new Guide($phase?->getLabel() ?? 'Aucune phase active', [
                 $this->nextPhase($event, 'Quand la salle est prête.'),
@@ -181,7 +185,7 @@ final readonly class DeskGuide
 
         $steps[] = new GuideStep('rounds', 'Générer et publier un tour d\'équipes', 'Un jeu par tour, chaque équipe joue une fois.', 'desk', $published);
         $steps[] = new GuideStep('write', 'Saisir les matchs', 'Manche par manche, et le meilleur joueur quand le marché le demande.', 'desk_matches', null);
-        $steps[] = $this->nextPhase($event, 'Quand le dernier match est joué : place au vote du meilleur jeu.');
+        $steps[] = $this->nextPhase($event, 'Quand le dernier match est joué : place à la phase suivante.');
 
         return new Guide($phase->getLabel(), $steps);
     }
@@ -203,6 +207,20 @@ final readonly class DeskGuide
             ),
             new GuideStep('write', 'Faire écrire les slogans', \sprintf('%d / %d déposés, depuis les téléphones. Le mur coche, sans le texte.', $written, \count($slogans)), 'desk_slogans', [] !== $slogans && $written === \count($slogans)),
             $this->nextPhase($event, 'Les slogans restent modifiables jusqu\'au vote du slogan.'),
+        ]);
+    }
+
+    /** Le vote du slogan (#280) : le mur, les bulletins, puis la clôture. */
+    private function sloganVote(Event $event, Phase $phase): Guide
+    {
+        $board = $this->sloganVotes->board($event);
+        $voters = $board instanceof SloganBallotBoard ? $board->voters : 0;
+        $players = $board instanceof SloganBallotBoard ? $board->players : 0;
+
+        return new Guide($phase->getLabel(), [
+            new GuideStep('vote', 'Montrer le vote au mur', 'Les slogans en lice et le compteur de bulletins, jamais qui mène.', 'desk_screen', MasterView::SloganVote === $event->getMasterView()),
+            new GuideStep('phone', 'Faire voter la salle', \sprintf('%d bulletin%s sur %d. Chacun classe les slogans des autres équipes, 3 · 2 · 1.', $voters, $voters > 1 ? 's' : '', $players), null, null),
+            $this->nextPhase($event, 'Fermer le vote le dépouille. Le meilleur slogan reste secret jusqu\'à la cérémonie.'),
         ]);
     }
 

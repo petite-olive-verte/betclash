@@ -29,6 +29,7 @@ use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMatchLeg;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Repository\SloganVoteRepository;
 use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamMemberRepository;
@@ -66,6 +67,7 @@ final readonly class ExportEvent
         private TeamMemberRepository $teamMembers,
         private TeamMatchRepository $teamMatches,
         private TeamBattleRepository $teamBattles,
+        private SloganVoteRepository $sloganVotes,
         private TeamRoundRepository $teamRounds,
         private TitleRepository $titles,
     ) {
@@ -92,6 +94,7 @@ final readonly class ExportEvent
             'ledger' => \array_map($this->entry(...), $this->ledger->findBy(['event' => $event], ['id' => 'ASC'])),
             'penalties' => \array_map($this->penalty(...), $this->penalties->ofEvent($event)),
             'ballots' => $this->ballots($event),
+            'sloganBallots' => $this->sloganBallots($event),
             'titles' => \array_map($this->title(...), $this->titles->ofEvent($event)),
         ];
     }
@@ -449,6 +452,27 @@ final readonly class ExportEvent
                 'phase' => $phase->getLabel(),
                 'ranks' => $ranks,
             ];
+        }
+
+        return $ballots;
+    }
+
+    /**
+     * Le dépouillement du vote du slogan (#280), équipe par équipe, secret
+     * comme celui des jeux : les places reçues, jamais qui les a données.
+     *
+     * @return list<array{phase: string, ranks: array<string, list<int>>}>
+     */
+    private function sloganBallots(Event $event): array
+    {
+        $ballots = [];
+
+        foreach ($event->getPhases() as $phase) {
+            $ranks = $this->sloganVotes->ranksOfPhase($phase);
+
+            if ([] !== $ranks) {
+                $ballots[] = ['phase' => $phase->getLabel(), 'ranks' => $ranks];
+            }
         }
 
         return $ballots;

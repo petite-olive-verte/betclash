@@ -223,6 +223,7 @@ final readonly class OnMomentOpened
         $view = match ($phase instanceof Phase ? $phase->getKind() : null) {
             PhaseKind::Slogans => MasterView::Slogans,
             PhaseKind::Vote => MasterView::Vote,
+            PhaseKind::SloganVote => MasterView::SloganVote,
             PhaseKind::Ceremony => MasterView::Ceremony,
             default => null,
         };

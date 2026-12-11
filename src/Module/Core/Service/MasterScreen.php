@@ -19,6 +19,7 @@ use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
 use App\Module\Teams\Contract\SloganReaderInterface;
+use App\Module\Teams\Contract\SloganVoteReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Teams\Contract\TeamSlogan;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
@@ -58,6 +59,7 @@ final readonly class MasterScreen
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
         private SloganReaderInterface $slogans,
+        private SloganVoteReaderInterface $sloganVotes,
     ) {
     }
 
@@ -82,6 +84,7 @@ final readonly class MasterScreen
             MasterView::Slogans => $this->slogans($event),
             MasterView::TeamMatch => $this->teamMatch($event),
             MasterView::Vote => ['ballot' => $this->bestGame->ballot($event)],
+            MasterView::SloganVote => ['board' => $this->sloganVotes->board($event)],
             MasterView::Ceremony => $this->ceremony($event),
         };
     }
