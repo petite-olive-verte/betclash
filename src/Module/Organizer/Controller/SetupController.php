@@ -25,6 +25,7 @@ use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\EventSetup;
 use App\Module\Organizer\Service\Recap;
 use App\Module\Organizer\Service\StaffTeam;
+use App\Module\Titles\Contract\TitleOptionsReaderInterface;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Config\InvalidRules;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -59,6 +60,7 @@ final class SetupController extends AbstractController
         private readonly Recap $recap,
         private readonly BetclashConfig $config,
         private readonly CatalogueEditorInterface $catalogue,
+        private readonly TitleOptionsReaderInterface $titleOptions,
     ) {
     }
 
@@ -160,7 +162,7 @@ final class SetupController extends AbstractController
      */
     private function saveScoring(Event $event, array $form): string
     {
-        $this->setup->changeRules($event, RulesForm::scoring($event->getRules(), $form));
+        $this->setup->changeRules($event, RulesForm::titles(RulesForm::scoring($event->getRules(), $form), $form, $this->titleOptions->options()));
 
         return '';
     }
@@ -373,7 +375,10 @@ final class SetupController extends AbstractController
         }
 
         if (null !== $event && SetupStep::Scoring === $step) {
-            $context += ['team_matches' => $this->setup->programmeOf($event)->has(PhaseKind::TeamMatches)];
+            $context += [
+                'team_matches' => $this->setup->programmeOf($event)->has(PhaseKind::TeamMatches),
+                'title_choices' => RulesForm::titleChoices($event->getRules(), $this->titleOptions->options(), \is_array($context['submitted'] ?? null) ? $context['submitted'] : []),
+            ];
         }
 
         return $this->render(

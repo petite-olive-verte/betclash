@@ -49,6 +49,25 @@
         </section>
     </div>
 
+    {# Les titres de la cérémonie (#281) : une case par titre, et son rang de
+       révélation. Un titre de Noël sans son jeu (pas de vote du slogan, pas
+       de bataille au dernier survivant) n'est pas remis, même coché. #}
+    <section class="organizer-panel" id="ceremony-titles">
+        <h2 class="organizer-label">{{ icon('trophy') }}Les titres de la cérémonie</h2>
+        <p class="organizer-faint">Coche ceux à remettre, et donne à chacun son rang : 1 se révèle en premier.</p>
+        {% for choice in title_choices %}
+            <div class="organizer-line">
+                <label class="organizer-check">
+                    <input type="checkbox" name="titles[{{ choice.key }}][on]" value="1"{{ choice.order is not null ? ' checked' }}>
+                    <span>{{ choice.label }}</span>
+                </label>
+                <span class="organizer-line__value">
+                    <input class="field__input organizer-number tnum" name="titles[{{ choice.key }}][order]" value="{{ choice.order }}" inputmode="numeric" aria-label="Rang de « {{ choice.label }} »">
+                </span>
+            </div>
+        {% endfor %}
+    </section>
+
     {% set percent = (rules.betting.maxStakeRatio * 100)|round %}
     <section class="organizer-panel">
         <label class="organizer-cap">

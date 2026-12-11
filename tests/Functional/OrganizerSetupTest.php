@@ -25,6 +25,8 @@ use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Field\ChoiceFormField;
+use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -445,6 +447,63 @@ final class OrganizerSetupTest extends WebTestCase
         $this->client->followRedirect();
 
         self::assertCount(OlympiadeFixtures::catalogueSize(), $this->client->getCrawler()->filter('.organizer-game'));
+    }
+
+    #[TestDox('À l\'étape des points, l\'organisateur choisit les titres de la cérémonie et leur ordre')]
+    public function testTheOrganizerChoosesTheCeremonyTitlesAndTheirOrder(): void
+    {
+        $draft = $this->aDraft();
+        $crawler = $this->client->request('GET', $this->step($draft, 'points'));
+        self::assertSelectorTextContains('#ceremony-titles', 'Meilleur slogan');
+
+        $form = $crawler->selectButton('Continuer')->form();
+
+        foreach (['duel_champion', 'best_creator', 'absolute_champion', 'best_bettor', 'team_champion'] as $key) {
+            $this->box($form, $key)->untick();
+            $form['titles['.$key.'][order]'] = '';
+        }
+
+        // L'ordre de l'Olympiade de Noël.
+        foreach (['best_slogan' => '1', 'best_bettor' => '2', 'team_champion' => '3', 'winner_of_winners' => '4'] as $key => $order) {
+            $this->box($form, $key)->tick();
+            $form['titles['.$key.'][order]'] = $order;
+        }
+
+        $this->client->submit($form);
+
+        self::assertResponseRedirects($this->step($draft, 'jeux'));
+        self::assertSame(['best_slogan', 'best_bettor', 'team_champion', 'winner_of_winners'], $this->reloaded($draft)->getRules()->titles);
+    }
+
+    #[TestDox('Deux titres au même rang se refusent, et les titres restent ceux d\'avant')]
+    public function testTwoTitlesWithTheSameRankAreRefused(): void
+    {
+        $draft = $this->aDraft();
+        $before = $this->reloaded($draft)->getRules()->titles;
+        $form = $this->client->request('GET', $this->step($draft, 'points'))->selectButton('Continuer')->form();
+
+        $this->box($form, 'best_slogan')->tick();
+        $form['titles[best_slogan][order]'] = '1';
+        $this->box($form, 'best_bettor')->tick();
+        $form['titles[best_bettor][order]'] = '1';
+
+        $crawler = $this->client->submit($form);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorTextContains('body', 'Deux titres ont le rang 1');
+        // La saisie revient telle quelle : l'organisateur corrige un rang.
+        self::assertCount(1, $crawler->filter('input[name="titles[best_slogan][on]"][checked]'));
+        self::assertSame('1', $crawler->filter('input[name="titles[best_slogan][order]"]')->attr('value'));
+        self::assertSame($before, $this->reloaded($draft)->getRules()->titles);
+    }
+
+    /** La case d'un titre, à l'étape des points. */
+    private function box(Form $form, string $title): ChoiceFormField
+    {
+        $box = $form['titles['.$title.'][on]'];
+        self::assertInstanceOf(ChoiceFormField::class, $box);
+
+        return $box;
     }
 
     /**

@@ -189,6 +189,10 @@ Ce qui reste d'un match d'équipe, tour ou pas :
    - `best_bettor` : **net des paris** (voir [02-base-de-donnees.md](02-base-de-donnees.md) §10) — pas la cagnotte totale.
    - `best_creator` : points 3·2·1 du scrutin du dimanche soir (cumulés sur tous les scrutins dépouillés, pour les parties d'avant qui en avaient deux).
    - `absolute_champion` : `rank_sum` — somme des rangs dans les quatre classements précédents, plus petite somme gagne ; départage par le meilleur rang individuel. Un participant absent d'un classement (pas d'équipe, aucun pari) prend le rang `dernier + 1`.
+   - `best_slogan` : le dépouillement du vote du slogan (#280), une marche par équipe, son slogan et ses joueurs figés avec elle (#281).
+   - `winner_of_winners` : le survivant de la dernière bataille réglée (#278), couronné avec son équipe (#281).
+
+   Les titres se calculent dans l'ordre de `rules.titles`, que l'organisateur choisit à l'étape des points de l'assistant (#281). `best_slogan` et `winner_of_winners` ne s'enregistrent pas quand la partie n'a pas de quoi les décerner (aucun bulletin, aucune bataille réglée) : la cérémonie compte alors un titre de moins.
 3. Fige `standings` (top 5, sauf le Champion absolu, figé pour tous les joueurs avec la place et le score de chaque trophée, #256) et passe `computed`.
 
 La cérémonie est pilotée depuis le tableau de bord : « révéler le titre suivant » → `TitleRevealed` → l'écran maître joue la révélation (3e, 2e, 1er), les téléphones reçoivent le résultat après l'écran (délai de 3 s côté client pour que la salle regarde l'écran).
