@@ -12,6 +12,7 @@ use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Teams\Domain\CaptainProposal;
 use App\Module\Teams\Domain\Exception\InvalidTeam;
 use App\Module\Teams\Domain\TeamFormation;
+use App\Module\Teams\Domain\TeamSpread;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Event\TeamsComposed;
@@ -20,6 +21,7 @@ use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Random\Randomizer;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
@@ -27,9 +29,10 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * draft se fait à voix haute ; le commissaire saisit les équipes sur le
  * desk »).
  *
- * Deux gestes, et deux seulement. **Créer** pose les équipes avec leurs
- * capitaines, une fois pour toutes. **Affecter** déplace un joueur d'une
- * équipe à l'autre, ou l'en sort.
+ * **Créer** pose les équipes avec leurs capitaines, une fois pour toutes, ou
+ * une équipe nommée (#283). **Affecter** déplace un joueur d'une équipe à
+ * l'autre, ou l'en sort. **Répartir au hasard** place ceux qui restent, et
+ * **renommer** change le nom d'une équipe (#295).
  *
  * Combien d'équipes ? Autant que la taille choisie par le commissaire en
  * donne, pour l'effectif du moment (#137, {@see TeamFormation}). Le service
@@ -61,6 +64,7 @@ final readonly class ComposeTeams
         private RankingReaderInterface $rankings,
         private MessageBusInterface $bus,
         private TeamRoundRepository $rounds,
+        private Randomizer $random = new Randomizer(),
     ) {
     }
 
@@ -80,18 +84,15 @@ final readonly class ComposeTeams
      * La naissance des équipes (`TeamsFormed`) se dit quand la deuxième est
      * posée : c'est là qu'il y a deux camps, et que le mur peut les montrer.
      *
-     * @throws InvalidTeam nom vide, trop long ou déjà pris ; tour déjà publié
+     * @throws InvalidTeam nom vide, trop long ou déjà pris ; vote du slogan ;
+     *                     tour déjà publié
      */
     public function createNamed(Event $event, string $name): Team
     {
-        $name = \trim((string) \preg_replace('/\s+/u', ' ', $name));
+        $name = self::cleanName($name);
 
-        if ('' === $name) {
-            throw new InvalidTeam('Donne un nom à l\'équipe.');
-        }
-
-        if (\mb_strlen($name) > Team::NAME_MAX_LENGTH) {
-            throw new InvalidTeam(\sprintf('Le nom d\'une équipe tient en %d caractères au plus.', Team::NAME_MAX_LENGTH));
+        if ($event->slogansAreFrozen()) {
+            throw new InvalidTeam('Le vote du slogan est ouvert : les équipes ne changent plus.');
         }
 
         if (!$this->acceptsNewTeams($event)) {
@@ -99,12 +100,7 @@ final readonly class ComposeTeams
         }
 
         $existing = $this->teams->ofEvent($event);
-
-        foreach ($existing as $team) {
-            if (\mb_strtolower($team->getName()) === \mb_strtolower($name)) {
-                throw new InvalidTeam(\sprintf('Une équipe s\'appelle déjà « %s ».', $team->getName()));
-            }
-        }
+        self::assertFree($name, $existing, null);
 
         $seed = 1 + \array_reduce($existing, static fn (int $max, Team $team): int => \max($max, $team->getSeed()), 0);
         $team = Team::named($event, $name, $seed);
@@ -272,14 +268,198 @@ final readonly class ComposeTeams
             $this->entityManager->persist(new TeamMember($team, $participant));
         }
 
-        $this->announce($event);
+        $this->announce($event, [$participant->getId()->toRfc4122()]);
     }
 
-    /** La composition a bougé, et la salle peut l'apprendre. */
-    private function announce(Event $event): void
+    /**
+     * Renommer une équipe sur sa carte (#295) : elle garde ses joueurs, son
+     * rang et sa couleur.
+     *
+     * Deux bornes. Le vote du slogan, comme pour tout geste de composition ;
+     * et le premier tour publié : les matchs, leurs marchés et le mur portent
+     * alors le nom, et un camp de marché ne se renomme pas sous les mises.
+     *
+     * @throws InvalidTeam nom vide, trop long ou déjà pris ; vote du slogan ;
+     *                     tour déjà publié
+     */
+    public function rename(Event $event, Team $team, string $name): void
+    {
+        if ($event->slogansAreFrozen()) {
+            throw new InvalidTeam('Le vote du slogan est ouvert : les équipes ne changent plus.');
+        }
+
+        if (!$this->acceptsNewTeams($event)) {
+            throw new InvalidTeam('Le premier tour d\'équipes est publié : les noms des équipes ne changent plus.');
+        }
+
+        $name = self::cleanName($name);
+        self::assertFree($name, $this->teams->ofEvent($event), $team);
+
+        $team->rename($name);
+        $this->announce($event, \array_map(
+            static fn (TeamMember $member): string => $member->getParticipant()->getId()->toRfc4122(),
+            $this->members->byTeam($event)[$team->getId()->toRfc4122()] ?? [],
+        ));
+    }
+
+    /**
+     * « Répartir au hasard » (#295) : les joueurs actifs encore sans équipe
+     * vont dans les plus petites équipes, au hasard, à un joueur près
+     * ({@see TeamSpread}).
+     *
+     * Un capitaine sorti de son équipe y retourne d'abord : il ne passe pas
+     * dans une autre. Une seule annonce à la fin, comme un seul geste.
+     *
+     * @throws InvalidTeam vote du slogan ouvert, ou aucune équipe
+     */
+    public function spread(Event $event): void
+    {
+        if ($event->slogansAreFrozen()) {
+            throw new InvalidTeam('Le vote du slogan est ouvert : les équipes ne changent plus.');
+        }
+
+        $teams = $this->teams->ofEvent($event);
+
+        if ([] === $teams) {
+            throw new InvalidTeam('Nomme d\'abord une équipe : il n\'y a nulle part où répartir.');
+        }
+
+        $byId = [];
+        $sizes = [];
+        $members = $this->members->byTeam($event);
+
+        foreach ($teams as $team) {
+            $id = $team->getId()->toRfc4122();
+            $byId[$id] = $team;
+            $sizes[$id] = \count($members[$id] ?? []);
+        }
+
+        $membership = $this->members->byParticipant($event);
+        $loose = [];
+        $placed = [];
+
+        foreach ($this->participants->players($event) as $player) {
+            $id = $player->getId()->toRfc4122();
+
+            if (isset($membership[$id])) {
+                continue;
+            }
+
+            $own = $this->captained($teams, $player);
+
+            if ($own instanceof Team) {
+                $this->entityManager->persist(new TeamMember($own, $player));
+                ++$sizes[$own->getId()->toRfc4122()];
+                $placed[] = $id;
+
+                continue;
+            }
+
+            $loose[$id] = $player;
+        }
+
+        foreach (TeamSpread::of($sizes, \array_keys($loose), $this->random) as $player => $team) {
+            $this->entityManager->persist(new TeamMember($byId[$team], $loose[$player]));
+            $placed[] = $player;
+        }
+
+        if ([] !== $placed) {
+            $this->announce($event, $placed);
+        }
+    }
+
+    /**
+     * Où ce joueur peut aller, d'une touche (#295) : les équipes, sauf la
+     * sienne, et « Sans équipe » (`''`) s'il en a une. Un capitaine ne
+     * s'offre que la sienne, ou la sortie. Rien pendant le vote du slogan.
+     *
+     * @param list<Team> $teams
+     *
+     * @return list<string> les identifiants des cibles, `''` pour la sortie
+     */
+    public function targets(Event $event, array $teams, Participant $player): array
+    {
+        if ($event->slogansAreFrozen()) {
+            return [];
+        }
+
+        $current = $this->members->of($event, $player)?->getTeam()->getId()->toRfc4122() ?? '';
+        $own = $this->captained($teams, $player)?->getId()->toRfc4122();
+        $targets = '' === $current ? [] : [''];
+
+        foreach ($teams as $team) {
+            $id = $team->getId()->toRfc4122();
+
+            if ($id !== $current && (null === $own || $id === $own)) {
+                $targets[] = $id;
+            }
+        }
+
+        return $targets;
+    }
+
+    /**
+     * L'équipe dont ce joueur est le capitaine, s'il l'est.
+     *
+     * @param list<Team> $teams
+     */
+    private function captained(array $teams, Participant $player): ?Team
+    {
+        foreach ($teams as $team) {
+            if ($team->getCaptainId() === $player->getId()->toRfc4122()) {
+                return $team;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Le nom tel qu'on le range : espaces resserrés, ni vide ni trop long.
+     *
+     * @throws InvalidTeam
+     */
+    private static function cleanName(string $name): string
+    {
+        $name = \trim((string) \preg_replace('/\s+/u', ' ', $name));
+
+        if ('' === $name) {
+            throw new InvalidTeam('Donne un nom à l\'équipe.');
+        }
+
+        if (\mb_strlen($name) > Team::NAME_MAX_LENGTH) {
+            throw new InvalidTeam(\sprintf('Le nom d\'une équipe tient en %d caractères au plus.', Team::NAME_MAX_LENGTH));
+        }
+
+        return $name;
+    }
+
+    /**
+     * Personne d'autre ne porte ce nom, casse comprise.
+     *
+     * @param list<Team> $teams
+     *
+     * @throws InvalidTeam
+     */
+    private static function assertFree(string $name, array $teams, ?Team $renamed): void
+    {
+        foreach ($teams as $team) {
+            if ($team !== $renamed && \mb_strtolower($team->getName()) === \mb_strtolower($name)) {
+                throw new InvalidTeam(\sprintf('Une équipe s\'appelle déjà « %s ».', $team->getName()));
+            }
+        }
+    }
+
+    /**
+     * La composition a bougé, et la salle peut l'apprendre.
+     *
+     * @param list<string> $moved les joueurs dont l'équipe, ou son nom, vient
+     *                            de changer : leur téléphone se recharge
+     */
+    private function announce(Event $event, array $moved = []): void
     {
         $this->entityManager->flush();
 
-        $this->bus->dispatch(new TeamsComposed($event->getId()));
+        $this->bus->dispatch(new TeamsComposed($event->getId(), $moved));
     }
 }

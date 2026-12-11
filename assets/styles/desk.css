@@ -602,3 +602,41 @@ a.guide__body:hover .guide__label{text-decoration:underline; text-underline-offs
 /* Une proposition de joueur (#191) : ses deux gestes côte à côte. */
 .row--proposal{gap:var(--sp-2)}
 .row--proposal form{display:flex}
+
+/* La composition en cartes et en touches (#295) : « Sans équipe », puis une
+   carte par équipe, à sa couleur. Un joueur se touche (puce), la carte où il
+   peut aller s'ouvre d'un gros bouton, le `.button` du dépôt. */
+.compose{display:flex; flex-direction:column; gap:var(--sp-4)}
+.compose__hint{margin:0; color:var(--text-muted); font-size:var(--text-sm)}
+.compose-card{
+  display:flex; flex-direction:column; gap:var(--sp-3);
+  padding:var(--sp-4);
+  border-radius:var(--radius-md);
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-left:4px solid var(--team-color, var(--line-strong));
+}
+.compose-card--none{border-left-style:dashed}
+.compose-card__head{display:flex; align-items:center; gap:var(--sp-2)}
+.compose-card__name{margin:0; flex:1; font-family:var(--font-display); font-size:var(--text-lg); text-transform:uppercase}
+.compose-card__count{color:var(--text-muted); font-size:var(--text-xs)}
+.compose-card__target{width:100%}
+.compose-card__rename summary{min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--text-muted); font-size:var(--text-sm)}
+.compose-card__rename form{display:flex; flex-direction:column; gap:var(--sp-2)}
+.compose-chips{display:flex; flex-wrap:wrap; gap:var(--sp-2); margin:0; padding:0; list-style:none}
+.compose-chips__empty{color:var(--text-muted); font-size:var(--text-xs)}
+.compose-chip{
+  min-height:44px;
+  display:inline-flex; align-items:center; gap:var(--sp-2);
+  padding:0 var(--sp-3);
+  border-radius:var(--radius-pill);
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  color:var(--text);
+  font-size:var(--text-sm); font-weight:700;
+  text-decoration:none;
+}
+a.compose-chip:hover{border-color:var(--line-strong)}
+.compose-chip--on{background:var(--gold); border-color:var(--gold); color:#181205}
+.compose-chip--on:hover{color:#181205}
+.compose-chip__tag{font-size:var(--text-xs); font-weight:400; opacity:.75}

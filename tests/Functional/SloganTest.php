@@ -25,6 +25,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\Cookie;
+use Symfony\Component\DomCrawler\Crawler;
 
 /**
  * La phase Slogans (#279) : tout membre écrit ou remplace le slogan de son
@@ -321,10 +322,12 @@ final class SloganTest extends WebTestCase
 
         foreach ($rosters as $name => $nicknames) {
             foreach ($nicknames as $nickname) {
+                // Deux touches (#295) : la puce du joueur, puis la carte de
+                // son équipe.
                 $crawler = $this->client->request('GET', '/e/'.$this->code.'/desk/teams');
-                $form = $crawler->filter('input[name="participant"][value="'.$this->participant($nickname)->getId()->toRfc4122().'"]')->closest('form')?->form();
-                self::assertNotNull($form);
-                $this->client->submit($form, ['team' => $this->team($name)->getId()->toRfc4122()]);
+                $chip = $crawler->filter('a.compose-chip')->reduce(static fn (Crawler $chip): bool => $nickname === \trim($chip->filter('.compose-chip__name')->text()));
+                $crawler = $this->client->click($chip->link());
+                $this->client->submit($crawler->selectButton(\sprintf('Placer %s ici — %s', $nickname, $name))->form());
             }
         }
     }

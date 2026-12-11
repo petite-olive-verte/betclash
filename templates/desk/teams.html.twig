@@ -3,23 +3,23 @@
 {% block title %}Les équipes — {{ event.name }}{% endblock %}
 
 {% block body %}
-    {# Le desk du draft à voix haute (MVP-20, doc/13-tickets.md §1). Il
-       alimente l'artboard « Maître · Draft », qui est au mur.
+    {# Le desk des équipes (MVP-20, doc/13-tickets.md §1). Il alimente
+       l'artboard « Maître · Draft », qui est au mur.
 
-       Deux temps, dans l'ordre du samedi soir : les capitaines d'abord, la
-       composition ensuite. Tant qu'il n'y a pas d'équipes, seul le premier
-       bloc s'affiche — proposer une composition sans équipe où affecter
-       n'aurait rien à montrer. #}
+       Le week-end, deux temps : les capitaines d'abord, la composition
+       ensuite. Une soirée d'équipes nommées (#283) n'a pas de draft : on
+       nomme les équipes, puis on les compose en cartes et en touches (#295).
+       Tant qu'il n'y a pas d'équipes, aucune carte ne s'affiche. #}
     <main class="screen">
         <header class="header desk-head">
             <h1 class="header__title">Les équipes</h1>
             {{ include('desk/_back.html.twig') }}
-            <p class="header__meta">{{ teams|filter(team => not team.captainId)|length > 0 ? 'Les équipes se composent ici.' : 'Le draft se dit à voix haute, il s\'enregistre ici.' }}</p>
+            <p class="header__meta">{{ showsDraft ? 'Le draft se dit à voix haute, il s\'enregistre ici.' : 'Les équipes se composent ici.' }}</p>
         </header>
 
         {% if error %}<p class="field__error">{{ error }}</p>{% endif %}
 
-        {% if teams is empty and slots == 0 %}
+        {% if showsDraft and teams is empty and slots == 0 %}
             {# Sous le seuil, la section ne propose rien : elle dit pourquoi,
                d'une phrase écrite pour être lue telle quelle (#137). #}
             <section class="board-section">
@@ -29,7 +29,7 @@
                     Le dimanche ne se joue pas à si peu : la partie s'arrête aux duels.
                 </p>
             </section>
-        {% elseif teams is empty %}
+        {% elseif showsDraft and teams is empty %}
             <section class="board-section">
                 <h2 class="card__eyebrow">Joueurs par équipe</h2>
 
@@ -80,56 +80,31 @@
                     <button class="button" type="submit">Former les {{ proposed|length }} équipes</button>
                 </form>
             </section>
-        {% else %}
-            <section class="board-section">
+        {% elseif teams is not empty %}
+            {# La composition en cartes et en touches (#295) : « Sans équipe »
+               en haut, une carte par équipe dessous. On touche un joueur, puis
+               la carte où il va ; tout se refait à la main, une touche à la
+               fois, et « Répartir au hasard » place ceux qui restent. #}
+            <section class="board-section compose">
                 <h2 class="card__eyebrow">La composition</h2>
                 <p class="desk-stat">{{ unassigned }} joueur{{ unassigned > 1 ? 's' }} encore sans équipe.</p>
+                <p class="compose__hint">
+                    {%- if frozen %}Le vote du slogan est ouvert : les équipes ne bougent plus.
+                    {%- elseif touched %}{{ touched.nickname }} : touche son équipe.
+                    {%- else %}Touche un joueur, puis l'équipe où il va.{% endif -%}
+                </p>
 
-                {# Un capitaine ne change pas de camp : son équipe porte son nom.
-                   Sa ligne n'offre que la sienne, ou la sortie. #}
-                {% set captained = {} %}
-                {% for team in teams|filter(team => team.captainId) %}{% set captained = captained|merge({(team.captainId): team.id}) %}{% endfor %}
+                {% if not frozen and loose is not empty %}
+                    <form method="post" action="{{ path('desk_teams_spread', {code: event.joinCode}) }}">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                        <button class="button button--quiet" type="submit">Répartir au hasard</button>
+                    </form>
+                {% endif %}
 
-                <div class="list">
-                    {% for player in players %}
-                        {% set own = captained[player.id.toRfc4122]|default(null) %}
-                        <form class="row" method="post" action="{{ path('desk_teams_assign', {code: event.joinCode}) }}">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
-                            <input type="hidden" name="participant" value="{{ player.id }}">
-                            <span class="row__nickname">{{ avatar_glyph(player.avatar) }} {{ player.nickname }}</span>
-                            {% if own %}<span class="row__captain">cap.</span>{% endif %}
-                            <select class="field__input" name="team">
-                                <option value="">— sans équipe —</option>
-                                {% for team in teams|filter(team => not own or team.id == own) %}
-                                    <option value="{{ team.id }}" {{ teamOf[player.id] == team.id ? 'selected' }}>{{ team.name }}</option>
-                                {% endfor %}
-                            </select>
-                            <button class="pill" type="submit">Affecter<span class="visually-hidden"> {{ player.nickname }}</span></button>
-                        </form>
-                    {% else %}
-                        <p class="list__empty">Aucun joueur actif : personne à répartir.</p>
-                    {% endfor %}
-                </div>
-            </section>
-
-            <section class="board-section">
-                <h2 class="card__eyebrow">Les effectifs</h2>
-
-                <div class="list">
-                    {% for team in teams %}
-                        <p class="row">
-                            <span class="row__nickname"><span class="team-dot team-hue--{{ team_hue(team.seed) }}" aria-hidden="true"></span>{{ team.name }}</span>
-                            <span class="row__role">
-                                {{ sizes[team.id]|default(0) }} joueur{{ sizes[team.id]|default(0) > 1 ? 's' }}
-                                {%- if team.captain %} · capitaine {{ team.captain.nickname }}{% endif %}
-                                {# Le minimum de l'organisateur ne se refuse plus une fois
-                                   les équipes posées — il faut pouvoir sortir celui qui ne
-                                   s'est pas réveillé (ADR-015) : il se signale. #}
-                                {% if sizes[team.id]|default(0) < minimumSize %} · il lui en faut {{ minimumSize }}{% endif %}
-                            </span>
-                        </p>
-                    {% endfor %}
-                </div>
+                {{ include('desk/_compose-card.html.twig', {name: 'Sans équipe', team: null, roster: loose}) }}
+                {% for team in teams %}
+                    {{ include('desk/_compose-card.html.twig', {name: team.name, team: team, roster: cards[team.id.toRfc4122]}) }}
+                {% endfor %}
             </section>
         {% endif %}
 
