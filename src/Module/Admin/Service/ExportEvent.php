@@ -314,6 +314,7 @@ final readonly class ExportEvent
             'number' => $match->getNumber(),
             'relaxations' => $match->getRelaxations(),
             'status' => $match->getStatus()->value,
+            'scoring' => $match->getScoring()->value,
             'teamA' => $match->getTeamA()->getName(),
             'teamB' => $match->getTeamB()->getName(),
             'winner' => $match->getWinner()?->getName(),

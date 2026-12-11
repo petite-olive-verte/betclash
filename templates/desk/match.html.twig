@@ -15,14 +15,14 @@
             <span class="tally__name">{{ match.teamB.name }}</span>
         </div>
         <p class="tally__meta">
-            manches · {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}
+            {{ match.scoring.unit }} · {{ game ?? 'jeu à confirmer' }} · match {{ match.number }}
         </p>
 
         {% if error %}<p class="field__error">{{ icon('lock', 16) }} {{ error }}</p>{% endif %}
 
         {% if match.status.value == 'settled' %}
             <div class="card">
-                <p class="card__title">{{ match.winner.name }} gagne</p>
+                <p class="card__title">{{ match.winner.name }} gagne{{ match.wonOnTiebreak ? ' au départage' }}</p>
                 <p class="card__text">
                     Chaque joueur de l'équipe a touché sa prime, et le marché est réglé.
                 </p>
@@ -33,6 +33,42 @@
                   action="{{ path('desk_match_next', {code: event.joinCode, matchId: match.id}) }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
                 <button class="button" type="submit">Match suivant</button>
+            </form>
+        {% elseif match.status.value in ['announced', 'running'] and match.scoring.isOnPoints %}
+            {# Un match aux points (#277). Le coup d'envoi ferme le guichet
+               quand le jeu commence ; le score, le total de chaque équipe en un
+               geste, mène à l'écran qui dit ce que le verdict engage. À
+               égalité, il demande d'abord qui a gagné le départage. #}
+            {% if match.status.value == 'announced' %}
+                <form class="push" method="post"
+                      action="{{ path('desk_match_kick_off', {code: event.joinCode, matchId: match.id}) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                    <button class="button button--quiet" type="submit">Coup d'envoi · fermer les paris</button>
+                </form>
+            {% endif %}
+            <form class="push" method="get"
+                  action="{{ path('desk_match_points', {code: event.joinCode, matchId: match.id}) }}">
+                <label class="field">
+                    <span class="field__label">{{ match.teamA.name }}</span>
+                    <input class="field__input tnum" type="number" name="score_a" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[0] }}">
+                </label>
+                <label class="field">
+                    <span class="field__label">{{ match.teamB.name }}</span>
+                    <input class="field__input tnum" type="number" name="score_b" min="0" max="{{ constant('App\\Module\\Teams\\Entity\\TeamMatch::MAX_POINTS') }}" inputmode="numeric" required value="{{ totals[1] }}">
+                </label>
+                {% if tie %}
+                    <p class="field__label">Qui a gagné le départage ?</p>
+                    <div class="taps">
+                        {% for team in [match.teamA, match.teamB] %}
+                            <button class="tap" type="submit" name="tiebreak" value="{{ team.id }}">
+                                <span class="tap__lead">Départage pour</span>
+                                <span class="tap__name">{{ team.name }}</span>
+                            </button>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <button class="button" type="submit">Enregistrer le score</button>
+                {% endif %}
             </form>
         {% elseif match.status.value in ['announced', 'running'] %}
             <div class="taps">

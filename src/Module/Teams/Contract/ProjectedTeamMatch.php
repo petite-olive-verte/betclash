@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Teams\Contract;
 
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\TeamMatchStatus;
 
 /**
@@ -32,6 +33,10 @@ final readonly class ProjectedTeamMatch
         public int $scoreA,
         public int $scoreB,
         public ?string $winnerId,
+        /** Comment il se gagne : l'écran en tire l'unité du score (#277). */
+        public ScoringMode $scoring,
+        /** Réglé à égalité de points, au départage (#277). */
+        public bool $wonOnTiebreak,
     ) {
     }
 

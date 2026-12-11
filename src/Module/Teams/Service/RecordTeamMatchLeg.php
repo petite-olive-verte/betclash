@@ -8,7 +8,7 @@ use App\Module\Core\Entity\Participant;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Entity\TeamMatch;
-use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamMatchScoreChanged;
 use App\Module\Teams\Event\TeamMatchSettled;
 use App\Module\Teams\Event\TeamMatchStarted;
 use Doctrine\ORM\EntityManagerInterface;
@@ -65,32 +65,14 @@ final readonly class RecordTeamMatchLeg
         }
 
         if ($settled) {
-            $this->bus->dispatch($this->verdict($match));
+            $this->bus->dispatch(TeamMatchSettled::of($match));
         }
 
         // En dernier, et quoi qu'il soit arrivé : le score a bougé, et les
         // écrans qui suivent ce match le lisent. Après le verdict, pour que ce
         // qui est poussé porte déjà le résultat.
-        $this->bus->dispatch(new TeamMatchLegRecorded($match->getId(), $match->getEvent()->getId()));
+        $this->bus->dispatch(new TeamMatchScoreChanged($match->getId(), $match->getEvent()->getId()));
 
         return $match;
-    }
-
-    private function verdict(TeamMatch $match): TeamMatchSettled
-    {
-        $winner = $match->getWinner();
-        \assert($winner instanceof Team);
-
-        $winnerIsA = $winner->getId()->equals($match->getTeamA()->getId());
-
-        return new TeamMatchSettled(
-            $match->getId(),
-            $match->getEvent()->getId(),
-            $winner->getId(),
-            $winner->getName(),
-            ($winnerIsA ? $match->getTeamB() : $match->getTeamA())->getId(),
-            $winnerIsA ? $match->getScoreA() : $match->getScoreB(),
-            $winnerIsA ? $match->getScoreB() : $match->getScoreA(),
-        );
     }
 }

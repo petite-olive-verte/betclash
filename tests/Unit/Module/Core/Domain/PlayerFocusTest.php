@@ -7,6 +7,7 @@ namespace App\Tests\Unit\Module\Core\Domain;
 use App\Module\Core\Domain\PlayerFocus;
 use App\Module\Duels\Contract\PlayerDuel;
 use App\Module\Duels\Domain\DuelStatus;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Contract\PlayerTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -73,6 +74,8 @@ final class PlayerFocusTest extends TestCase
             0,
             2,
             'Molkky',
+            false,
+            ScoringMode::Legs,
             false,
         );
     }

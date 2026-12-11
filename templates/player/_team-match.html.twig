@@ -14,8 +14,9 @@
         {% if teamMatch.mine and teamMatch.status.value == 'settled' %}
             <p class="focus__eyebrow">{{ icon('team', 16) }} Ton match — terminé</p>
             <div class="focus__verdict">
-                <p class="focus__outcome">{{ teamMatch.won ? 'Ton équipe gagne' : 'Ton équipe perd' }}</p>
+                <p class="focus__outcome">{{ teamMatch.won ? 'Ton équipe gagne' : 'Ton équipe perd' }}{{ teamMatch.wonOnTiebreak ? ' au départage' }}</p>
                 <p class="focus__score tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</p>
+                <p class="focus__meta">{{ teamMatch.scoring.unit }}</p>
                 <p class="focus__against">
                     {{ teamMatch.teamName }} contre {{ teamMatch.opponentName }}{% if teamMatch.game %} · {{ teamMatch.game }}{% endif %}
                 </p>
@@ -30,8 +31,8 @@
                 <span class="focus__score tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</span>
                 <span class="focus__side"><span class="focus__who focus__opponent">{{ teamMatch.opponentName }}</span></span>
             </div>
-            <p class="focus__meta">manches</p>
-            <p class="card__note">Le commissaire saisit les manches — le score se met à jour tout seul.</p>
+            <p class="focus__meta">{{ teamMatch.scoring.unit }}</p>
+            <p class="card__note">Le commissaire saisit {{ teamMatch.scoring.isOnPoints ? 'le score' : 'les manches' }} — il se met à jour tout seul.</p>
         {% else %}
             <p class="focus__eyebrow">
                 {{ icon('team', 16) }} {{ teamMatch.mine ? 'Ton match' : 'Tu es public' }} — Match {{ teamMatch.number }}
@@ -44,9 +45,13 @@
                     <span class="focus__opponent">{{ teamMatch.teamName }} contre {{ teamMatch.opponentName }}</span><br>
                     <span class="focus__legs">
                         {%- if teamMatch.status.value == 'announced' -%}
-                            Première à {{ teamMatch.legsToWin }} manche{{ teamMatch.legsToWin > 1 ? 's' }} gagnante{{ teamMatch.legsToWin > 1 ? 's' }}
+                            {%- if teamMatch.scoring.isOnPoints -%}
+                                Aux points : le plus haut total gagne
+                            {%- else -%}
+                                Première à {{ teamMatch.legsToWin }} manche{{ teamMatch.legsToWin > 1 ? 's' }} gagnante{{ teamMatch.legsToWin > 1 ? 's' }}
+                            {%- endif -%}
                         {%- else -%}
-                            <span class="tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</span> · manches
+                            <span class="tnum">{{ teamMatch.legs }} – {{ teamMatch.opponentLegs }}</span> · {{ teamMatch.scoring.unit }}
                         {%- endif -%}
                     </span>
                 </span>
