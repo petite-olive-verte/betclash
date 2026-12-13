@@ -47,9 +47,19 @@ final class GameRefused extends \RuntimeException
      * Le samedi, un jeu d'équipe attend : sa fenêtre s'ouvre avec la phase du
      * dimanche, pas avant (#148, ADR-029).
      */
-    public static function teamCatalogueNotOpenYet(): self
+    public static function teamCatalogueNotOpenYet(bool $duels = true): self
     {
-        return new self('La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.');
+        // Sans duels (#298), pas de « dimanche » : la soirée de Noël ouvre
+        // ses matchs après les slogans.
+        return new self($duels
+            ? 'La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.'
+            : 'La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute à l\'ouverture des matchs d\'équipe.');
+    }
+
+    /** Les Jeux de Noël Lyve se jouent en équipe, sans manches (#298). */
+    public static function notAtChristmas(): self
+    {
+        return new self('Aux Jeux de Noël Lyve, un jeu se joue en équipe, aux points ou au dernier survivant.');
     }
 
     /**

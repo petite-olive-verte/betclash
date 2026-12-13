@@ -40,7 +40,12 @@ final readonly class Recap
         // tant que les deux donnent le desk entier (ADR-042).
         $commissioners = 1 + \count($members);
 
+        // Sans duels (#298), le plafond se dit par match ; aux Jeux de Noël
+        // Lyve, les points par victoire d'équipe.
+        $duels = $programme->has(PhaseKind::Duels);
+
         return [
+            ['label' => 'Mode', 'step' => SetupStep::Event, 'value' => $event->getMode()->label()],
             ['label' => 'Évènement', 'step' => SetupStep::Event, 'value' => \implode(' · ', \array_filter(
                 [
                     $event->getName(),
@@ -54,15 +59,16 @@ final readonly class Recap
                 static fn (PhasePlan $phase): string => $phase->label,
                 $programme->phases,
             ))],
-            ['label' => 'Points', 'step' => SetupStep::Scoring, 'value' => \sprintf(
-                '%s · match arrangé %d',
-                \implode(' / ', $rules->duels->points),
-                $rules->duels->fixedMatchPenalty,
-            )],
+            ['label' => 'Points', 'step' => SetupStep::Scoring, 'value' => match (true) {
+                $event->getMode()->isChristmas() => \sprintf('%d par victoire d\'équipe', $rules->teams->pointsForAWin()),
+                $duels => \sprintf('%s · match arrangé %d', \implode(' / ', $rules->duels->points), $rules->duels->fixedMatchPenalty),
+                default => \sprintf('matchs d\'équipe %s', \implode(' / ', $rules->teams->points)),
+            }],
             ['label' => 'Jetons', 'step' => SetupStep::Scoring, 'value' => \sprintf(
-                '%d au départ · plafond %d %% par duel',
+                '%d au départ · plafond %d %% par %s',
                 $rules->betting->startingTokens,
                 (int) \round($rules->betting->maxStakeRatio * 100),
+                $duels ? 'duel' : 'match',
             )],
             ['label' => 'Jeux', 'step' => SetupStep::Games, 'value' => \sprintf(
                 '%s · %d au catalogue',

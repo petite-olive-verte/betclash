@@ -47,7 +47,7 @@
         {% if team and current.battle %}
             <a class="button" href="{{ path('desk_battle', {code: event.joinCode, battleId: current.battle.id}) }}">{{ icon('write', 16) }} Désigner le survivant</a>
         {% else %}
-            <a class="button" href="{{ path(scoring, {code: event.joinCode}) }}">{{ icon('write', 16) }} Saisir les manches</a>
+            <a class="button" href="{{ path(scoring, {code: event.joinCode}) }}">{{ icon('write', 16) }} {{ event.playsDuels ? 'Saisir les manches' : 'Saisir les scores' }}</a>
         {% endif %}
     </section>
 {% endif %}

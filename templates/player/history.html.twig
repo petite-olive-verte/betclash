@@ -20,14 +20,14 @@
         {% elseif state == 'done' %}
             <div class="card" id="history-done">
                 <p class="card__title">C'est gardé.</p>
-                <p class="card__text">La partie de {{ participant.nickname }} est rattachée à {{ email }} : ses duels, ses paris et ses titres restent.</p>
+                <p class="card__text">La partie de {{ participant.nickname }} est rattachée à {{ email }} : ses {{ event.playsDuels ? 'duels' : 'matchs' }}, ses paris et ses titres restent.</p>
             </div>
             <a class="button button--quiet" href="{{ path('player', {code: event.joinCode}) }}">Revenir à la partie</a>
         {% else %}
             <form class="card" method="post" action="{{ app.request.requestUri }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token('history') }}">
                 <p class="card__title">Rattacher la partie de {{ participant.nickname }} à {{ email }} ?</p>
-                <p class="card__text">Tes duels, tes paris et tes titres seront gardés sous cette adresse. Le compte ne donne aucun droit dans la partie.</p>
+                <p class="card__text">Tes {{ event.playsDuels ? 'duels' : 'matchs' }}, tes paris et tes titres seront gardés sous cette adresse. Le compte ne donne aucun droit dans la partie.</p>
                 {% if error|default(null) %}<p class="field__error">{{ error }}</p>{% endif %}
                 <button class="button" type="submit">Garder mon historique</button>
             </form>

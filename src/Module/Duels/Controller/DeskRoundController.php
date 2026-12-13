@@ -147,11 +147,16 @@ final class DeskRoundController extends DeskController
 
     /**
      * L'onglet ouvert : celui que l'adresse demande, sinon celui de la phase
-     * en cours (#149).
+     * en cours (#149). Sans duels, toujours les équipes (#298).
      */
     private function part(Request $request, Event $event): string
     {
         $asked = $request->query->getString('part');
+
+        // Une partie sans duels (#298) n'a que des tours d'équipes.
+        if (!$event->playsDuels()) {
+            return self::TEAM;
+        }
 
         if (\in_array($asked, [self::DUEL, self::TEAM], true)) {
             return $asked;

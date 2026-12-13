@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\DataFixtures\ChristmasFixtures;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
@@ -11,6 +12,7 @@ use App\Module\Betting\Entity\LedgerEntry;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\Wallet;
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\MasterView;
@@ -123,6 +125,15 @@ final class RestartEventTest extends KernelTestCase
         self::assertSame(EventStatus::Open, $restart->getStatus());
         self::assertTrue($restart->projects(MasterView::Lobby));
         self::assertSame($this->event->getId()->toRfc4122(), $restart->getRestartedFrom()?->getId()->toRfc4122());
+    }
+
+    #[TestDox('Une soirée de Noël relancée reste une soirée de Noël, et une Olympiade une Olympiade')]
+    public function testTheRestartKeepsTheMode(): void
+    {
+        $christmas = self::getContainer()->get(ChristmasFixtures::class)->load('noel-relance', 'Noël relancé', 1)['event'];
+
+        self::assertSame(EventMode::ChristmasLyve, $this->restart($christmas)->getMode());
+        self::assertSame(EventMode::Olympiade, $this->restart()->getMode());
     }
 
     #[TestDox('La partie relancée garde le mot de passe commissaire de l\'organisateur')]

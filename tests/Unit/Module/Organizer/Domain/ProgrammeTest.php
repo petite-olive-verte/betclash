@@ -30,6 +30,22 @@ final class ProgrammeTest extends TestCase
         self::assertEquals(new \DateTimeImmutable('2026-12-20 18:00'), $programme->phases[3]->startsAt);
     }
 
+    #[TestDox('Une partie de Noël reçoit son programme, calé sur ses dates : slogans, matchs, vote du slogan, cérémonie')]
+    public function testAChristmasEventGetsItsProgrammeFittedToItsDates(): void
+    {
+        $programme = Programme::christmas(new \DateTimeImmutable('2026-12-17 18:00'), new \DateTimeImmutable('2026-12-17 23:00'));
+
+        self::assertSame(
+            [PhaseKind::Slogans, PhaseKind::TeamMatches, PhaseKind::SloganVote, PhaseKind::Ceremony],
+            $programme->kinds(),
+        );
+        self::assertSame(
+            ['2026-12-17 18:00', '2026-12-17 18:30', '2026-12-17 22:00', '2026-12-17 22:30'],
+            \array_map(static fn (PhasePlan $phase): ?string => $phase->startsAt?->format('Y-m-d H:i'), $programme->phases),
+        );
+        self::assertSame(['Slogans', 'Matchs d\'équipe', 'Vote du slogan', 'Cérémonie'], \array_map(static fn (PhasePlan $phase): string => $phase->label, $programme->phases));
+    }
+
     #[TestDox('Le draft ne s\'ajoute pas au programme : il fait partie de la phase des équipes')]
     public function testTheDraftIsNotAPhaseOfItsOwn(): void
     {

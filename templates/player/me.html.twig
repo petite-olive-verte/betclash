@@ -22,6 +22,9 @@
             <a class="identity__settings" href="{{ path('player_settings', {code: event.joinCode}) }}" aria-label="Paramètres">{{ icon('settings', 22) }}</a>
         </header>
 
+        {# Le terrain d'un joueur, ce sont ses duels : une partie sans duels
+           (#298) n'en a pas, son équipe se lit dans Classements. #}
+        {% if event.playsDuels %}
         <section class="card" id="me-terrain">
             <h2 class="card__eyebrow"><span class="dot dot--terrain"></span>Terrain</h2>
             <div class="me__stats">
@@ -64,6 +67,7 @@
                 {% endfor %}
             </div>
         </section>
+        {% endif %}
 
         <section class="card" id="me-wallet">
             <h2 class="card__eyebrow"><span class="dot dot--jeton"></span>Cagnotte</h2>
@@ -105,7 +109,7 @@
                     </p>
                 {% else %}
                     <p class="me__line">
-                        <span class="me__line-what">Tu n'as pas encore parié. Ouvre la grille : chaque duel annoncé a son marché.</span>
+                        <span class="me__line-what">Tu n'as pas encore parié. {{ event.playsDuels ? 'Ouvre la grille : chaque duel annoncé a son marché.' : 'Chaque match d\'équipe a son marché, ouvert juste avant de jouer.' }}</span>
                     </p>
                 {% endfor %}
             </div>

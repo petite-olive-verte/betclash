@@ -166,7 +166,7 @@ final readonly class PlaceBet
         }
 
         if (!$market->acceptsBets()) {
-            throw BetRefused::marketClosed();
+            throw BetRefused::marketClosed($market->getSubjectType());
         }
 
         if ($amount <= 0) {

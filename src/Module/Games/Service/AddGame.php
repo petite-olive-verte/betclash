@@ -125,6 +125,12 @@ final readonly class AddGame
             throw GameRefused::scoringUnknown();
         }
 
+        // Aux Jeux de Noël Lyve (#298), ni duel ni manches : l'assistant ne
+        // les propose pas, et un envoi fait à la main ne les pose pas non plus.
+        if ($event->getMode()->isChristmas() && (GameFormat::Team !== $format || ScoringMode::Legs === $scoring)) {
+            throw GameRefused::notAtChristmas();
+        }
+
         $game->configure($scoring, 'no' !== ($draft['betting'] ?? ''));
 
         $this->entityManager->persist($game);

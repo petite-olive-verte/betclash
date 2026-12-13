@@ -180,6 +180,9 @@ final readonly class MasterScreen
         $teams = $this->teams->ranking($event);
 
         return [
+            // Sans duels (#298), pas de classement individuel : le mur ouvre
+            // sur les équipes.
+            'playsDuels' => $event->playsDuels(),
             'rows' => \array_slice($rows, 0, self::TOP),
             'total' => \count($rows),
             'shown' => self::TOP,

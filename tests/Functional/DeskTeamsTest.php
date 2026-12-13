@@ -612,7 +612,7 @@ final class DeskTeamsTest extends WebTestCase
 
         // Les matchs naissent tour par tour, dans la section Les tours, une
         // fois le dimanche ouvert (#148). Plus de bouton de rattrapage.
-        self::assertSelectorExists('a:contains("Générer les tours du dimanche, dans Les tours ›")');
+        self::assertSelectorExists('a:contains("Générer les tours d\'équipes, dans Les tours ›")');
         self::assertSelectorNotExists('button:contains("Générer les matchs")');
     }
 

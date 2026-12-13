@@ -145,6 +145,11 @@ sans ouvrir de fenêtre :
 
 `--joueurs=N` règle l'effectif : un multiple de 4, entre 4 et 20, un quart par équipe.
 
+La partie de test est en mode **Jeux de Noël Lyve** (ADR-065). Pour monter la vraie soirée,
+on la crée dans l'assistant (`/evenements/nouveau`, ou `bin/playtest-organisateur`) en
+cochant ce mode : programme, jeux et titres arrivent réglés, et ni l'assistant, ni le desk, ni le
+mur, ni les téléphones ne parlent de duels.
+
 Elle imprime les URL (mur, desk, Staff, page d'arrivée) et, pour chaque joueur, son équipe,
 son **lien de reprise** (dix minutes, une fois : ouvert, un clic sur « Reprendre ma place »
 connecte la fenêtre) et son **code de reprise** : passé le lien, on ouvre la page d'arrivée,

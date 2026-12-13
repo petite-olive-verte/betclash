@@ -5,6 +5,26 @@
 {% block lede %}Un nom et des dates. Il s'affiche dans le design de BetClash, sans couleur ni police à lui.{% endblock %}
 
 {% block step %}
+    {# Le mode de partie (#298) : il se choisit à la création, puis se lit.
+       Les Jeux de Noël Lyve arrivent avec leur programme, leurs jeux et
+       leurs titres ; les étapes suivantes restent modifiables. #}
+    {% if event is null %}
+        <fieldset class="organizer-modes">
+            <legend class="field__label">Mode de partie</legend>
+            {% for choice in event_modes %}
+                <label class="organizer-mode">
+                    <input class="organizer-mode__radio" type="radio" name="mode" value="{{ choice.value }}"{{ choice == event_mode ? ' checked' }}>
+                    <span class="organizer-mode__body">
+                        <span class="organizer-mode__title">{{ choice.label }}</span>
+                        <span class="organizer-muted">{{ choice.detail }}</span>
+                    </span>
+                </label>
+            {% endfor %}
+        </fieldset>
+    {% else %}
+        <p class="organizer-mode-read"><span class="field__label">Mode de partie</span> <strong>{{ event_mode.label }}</strong> <span class="organizer-faint">· choisi à la création</span></p>
+    {% endif %}
+
     <div class="organizer-columns" {{ stimulus_controller('header-preview') }}>
         <div class="organizer-stack">
             <label class="field{{ error and values.name is empty ? ' field--rejected' }}">

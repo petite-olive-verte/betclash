@@ -53,10 +53,14 @@
 <nav class="nav" aria-label="Les pages de la partie">
     {# Cinq onglets. Le troisième est Jeux (#191) ; pendant un scrutin, Vote
        prend sa place : on y vote sur le même catalogue, et la barre ne
-       déborde pas. #}
+       déborde pas. Sans duels (#298), l'accueil est celui de l'équipe, et la
+       grille des duels n'a pas d'onglet. #}
+    {% set duels = event.playsDuels %}
     {% for page in [
-        {route: 'player', key: 'duel', label: 'Ton duel', icon: 'duel'},
-        {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'},
+        duels
+            ? {route: 'player', key: 'duel', label: 'Ton duel', icon: 'duel'}
+            : {route: 'player', key: 'duel', label: 'Ton équipe', icon: 'team'},
+        duels ? {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'} : null,
         voting
             ? {route: 'player_vote', key: 'vote', label: 'Vote', icon: 'vote'}
             : (sloganing
@@ -66,7 +70,7 @@
                     : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'})),
         {route: 'player_rankings', key: 'rankings', label: 'Classements', icon: 'trophy'},
         {route: 'player_me', key: 'me', label: 'Moi', icon: 'me'},
-    ] %}
+    ]|filter(page => page is not null) %}
         <a class="nav__tab{{ page.key == tab ? ' nav__tab--current' }}"
            href="{{ path(page.route, {code: event.joinCode}) }}"
            {%- if page.key == tab %} aria-current="page"{% endif %}>

@@ -62,14 +62,30 @@ enum MasterView: string
     }
 
     /** Ce que le commissaire attend de la salle en la projetant. */
+    /**
+     * Les vues qu'une partie peut remplir (#298) : ni grille ni duel sans
+     * duels, ni vote du meilleur jeu sans ce vote. Le desk ne propose que
+     * celles-là, et refuse les autres.
+     *
+     * @return list<self>
+     */
+    public static function offered(bool $duels, bool $bestGameVote): array
+    {
+        return \array_values(\array_filter(self::cases(), static fn (self $view): bool => match ($view) {
+            self::Round, self::Duel => $duels,
+            self::Vote => $bestGameVote,
+            default => true,
+        }));
+    }
+
     public function hint(): string
     {
         return match ($this) {
             self::Lobby => 'Le code, le QR et qui est déjà entré.',
             self::Round => 'Tous les duels du tour, avec leurs cotes.',
             self::Duel => 'Un duel en grand, son score et son marché.',
-            self::Ranking => 'Les dix premiers au classement individuel.',
-            self::Draft => 'Les équipes du dimanche, et qui reste à placer.',
+            self::Ranking => 'Les dix premiers de chaque classement, à tour de rôle.',
+            self::Draft => 'Les équipes, et qui reste à placer.',
             self::Slogans => 'Les équipes, et celles qui ont déposé leur slogan, sans le texte.',
             self::TeamMatch => 'Le match du moment, son score et son marché.',
             self::Vote => 'Les jeux en lice, puis combien ont voté.',
