@@ -68,6 +68,8 @@
             {% endfor %}
         </section>
 
+        {# Une partie sans duels (#298) n'a pas de duel à suivre. #}
+        {% if event.playsDuels %}
         <section class="board-section">
             <h2 class="card__eyebrow">Le duel suivi</h2>
 
@@ -113,6 +115,7 @@
                 <p class="list__empty">Aucun tour publié : rien à suivre pour l'instant.</p>
             {% endfor %}
         </section>
+        {% endif %}
 
         {{ include('desk/_nav.html.twig', {section: 'screen'}) }}
     </main>

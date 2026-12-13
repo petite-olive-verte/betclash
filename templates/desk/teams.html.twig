@@ -129,11 +129,12 @@
         {% endif %}
 
         {% if teams|length >= 2 %}
-            {# Les matchs naissent tour par tour, une fois la phase du dimanche
-               ouverte, dans la section Les tours (#148). Rien ne les pose ici. #}
+            {# Les matchs naissent tour par tour, une fois la phase des matchs
+               d'équipe ouverte, dans la section Les tours (#148). Rien ne les
+               pose ici. #}
             <section class="board-section">
-                <h2 class="card__eyebrow">Les matchs du dimanche</h2>
-                <a class="desk-link" href="{{ path('desk', {code: event.joinCode}) }}">Générer les tours du dimanche, dans Les tours ›</a>
+                <h2 class="card__eyebrow">Les matchs d'équipe</h2>
+                <a class="desk-link" href="{{ path('desk', {code: event.joinCode}) }}">Générer les tours d'équipes, dans Les tours ›</a>
             </section>
         {% endif %}
 

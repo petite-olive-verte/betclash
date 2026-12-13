@@ -11,6 +11,7 @@ use App\Module\Betting\Entity\Market;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Repository\MarketRepository;
 use App\Module\Betting\Service\PlaceBet;
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Domain\ParticipantRole;
@@ -84,6 +85,7 @@ final class ChristmasPlaytestTest extends KernelTestCase
         $event = $this->evening();
 
         self::assertSame(EventStatus::Open, $event->getStatus());
+        self::assertSame(EventMode::ChristmasLyve, $event->getMode());
         self::assertSame(
             [[1, PhaseKind::Slogans], [2, PhaseKind::TeamMatches], [3, PhaseKind::SloganVote], [4, PhaseKind::Ceremony]],
             \array_map(static fn (Phase $phase): array => [$phase->getPosition(), $phase->getKind()], $this->phases($event)),

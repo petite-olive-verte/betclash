@@ -910,6 +910,26 @@ Supplante en partie [ADR-015](#adr-015--le-draft-se-tient-à-voix-haute--le-comm
 
 ---
 
+## ADR-065 — Le mode de partie « Jeux de Noël Lyve »
+
+**Contexte.** L'Olympiade de Noël de la formation Lyve-in (#275) ne se montait que par la partie de test (`ChristmasFixtures`). Créée par l'assistant, une soirée de Noël demandait de défaire le programme de l'Olympiade, de saisir trois jeux et quatre titres, et elle gardait partout les mots des duels : la grille, le joker, les manches, le draft. Olivier a demandé un mode de partie qui porte tout cela, avec un tuto et une interface à sa mesure (#298).
+
+**Décision.**
+
+1. **Un mode par partie**, `Event::$mode` (`EventMode`) : l'Olympiade, par défaut, ou les Jeux de Noël Lyve. Il se choisit sur le formulaire de création, puis se lit à l'étape 1 et ne change plus. Pour changer de mode, on crée une autre partie.
+2. **Le mode règle le départ et ce qui s'y refuse.** Une partie de Noël naît avec son programme (`Programme::christmas()`, calé sur ses dates), ses trois jeux réglés (`ChristmasCatalogue`, repris par `CatalogueEditorInterface::takeOverTheChristmasGames()`) et ses quatre titres (`ChristmasTitles::KEYS`). Les étapes suivantes restent modifiables, dans les limites du mode, tenues par les services et pas seulement par l'interface : les phases Duels et Vote du meilleur jeu ne s'y ajoutent pas (`Programme::refuseUnlessFitFor()`), un jeu en duel ou en manches ne s'y pose pas (`AddGame`), les joueurs n'y proposent pas de jeux (`EventSetup::chooseGamesMode()`), et seuls les titres qu'elle peut remettre s'y cochent (`EventSetup::titlesFor()`). Une partie relancée garde son mode.
+3. **L'interface suit le programme.** Les écrans du desk, du mur et du téléphone lisent `Event::playsDuels()` et `Event::votesForBestGame()`. Sans duels : ni grille, ni joker, ni classement individuel, ni total, ni bascule 1v1, ni draft, ni vue de duel au mur (`MasterView::offered()`, refusée aussi en envoi), et « l'essentiel » du téléphone tient en trois cartes (points des équipes, jetons, programme). Sans vote du meilleur jeu : ni créateurs, ni minimum de trois jeux. Le mode ne se lit qu'où il dit autre chose que le programme : les mots et les choix de l'assistant, et la victoire d'équipe en un seul nombre (récap, « l'essentiel »).
+4. **Une victoire d'équipe se règle en un nombre** à l'étape des points d'une partie de Noël : chaque score gagnant du barème des matchs le prend, chaque score perdant vaut 0, et `TeamsConfig::pointsForAWin()` le rend.
+5. **Le guide du desk** ne propose le draft (taille, capitaines) qu'avec des duels. Sans duels, il fait vérifier les équipes, et il ne parle de manches que si un jeu d'équipe s'y joue.
+
+**Conséquences.** Une migration (`core_event.mode`, `olympiade` pour les parties d'avant). La partie de test de Noël est en mode Jeux de Noël Lyve, et prend son programme (sans les heures), ses jeux et ses titres aux mêmes sources que l'assistant ; sa dernière phase s'appelle « Cérémonie ». Une Olympiade garde ses écrans, à des mots près :
+
+- devenus neutres : « les matchs d'équipe sont terminés », « le classement des équipes s'ouvrira au premier match réglé », « Les matchs d'équipe » et « Générer les tours d'équipes » sur la page des équipes, « Demande au commissaire de te placer », et les aides des vues Classement (« les dix premiers de chaque classement ») et Draft (« les équipes, et qui reste à placer ») ;
+- le récap de l'assistant gagne une ligne « Mode » ;
+- une Olympiade où l'organisateur choisit les jeux, donc sans vote du meilleur jeu, ne montre plus aux joueurs « les cinq contraintes » d'un jeu à apporter, ni « Créateurs » au classement du desk.
+
+---
+
 ## À trancher (décisions ouvertes)
 
 | Sujet | Options | Échéance |

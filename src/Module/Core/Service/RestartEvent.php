@@ -93,6 +93,8 @@ final readonly class RestartEvent
             // La relance rejoue la même partie : elle en garde les règles, et
             // non celles que `betclash.yaml` donnerait aujourd'hui (#171).
             $event->getRules(),
+            // Une soirée de Noël relancée reste une soirée de Noël (#298).
+            $event->getMode(),
         );
         $restart->open();
         $restart->restarts($event);

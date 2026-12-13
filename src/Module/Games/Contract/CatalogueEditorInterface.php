@@ -57,4 +57,13 @@ interface CatalogueEditorInterface
      * @return int le nombre de jeux entrés ou revenus
      */
     public function takeOverTheOlympiadeGames(Event $event): int;
+
+    /**
+     * Les jeux de Noël entrent au catalogue, réglés : leur mode de score et
+     * leurs paris (#298). Ceux qui y sont déjà ne bougent pas ; ceux qu'on
+     * avait retirés reviennent.
+     *
+     * @return int le nombre de jeux entrés ou revenus
+     */
+    public function takeOverTheChristmasGames(Event $event): int;
 }

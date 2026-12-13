@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Core\Entity;
 
 use App\Module\Core\Domain\DeskDay;
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidDiscard;
 use App\Module\Core\Domain\Exception\InvalidPhase;
@@ -60,6 +61,13 @@ class Event
 
     #[ORM\Column(length: 16, enumType: EventStatus::class)]
     private EventStatus $status = EventStatus::Draft;
+
+    /**
+     * De quelle soirée la partie part (#298), choisi à sa création et fixé
+     * ensuite : l'Olympiade, ou les Jeux de Noël Lyve.
+     */
+    #[ORM\Column(length: 20, enumType: EventMode::class)]
+    private EventMode $mode;
 
     #[ORM\Column(name: 'starts_at', type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $startsAt;
@@ -178,8 +186,10 @@ class Event
         ?\DateTimeImmutable $endsAt,
         JoinCode $joinCode,
         EventRules $rules,
+        EventMode $mode = EventMode::Olympiade,
     ) {
         $this->id = Uuid::v7();
+        $this->mode = $mode;
         $this->name = $name;
         $this->edition = $edition;
         $this->slug = $slug;
@@ -198,6 +208,11 @@ class Event
     public function getId(): Uuid
     {
         return $this->id;
+    }
+
+    public function getMode(): EventMode
+    {
+        return $this->mode;
     }
 
     public function getName(): string
@@ -641,6 +656,22 @@ class Event
         }
 
         return $lineage;
+    }
+
+    /**
+     * La partie joue-t-elle des duels ? Sans eux (les Jeux de Noël Lyve,
+     * #298), ni draft, ni grille, ni classement individuel : les écrans
+     * taisent ce qui s'y rapporte.
+     */
+    public function playsDuels(): bool
+    {
+        return $this->hasPhase(PhaseKind::Duels);
+    }
+
+    /** La partie a-t-elle un vote du meilleur jeu ? */
+    public function votesForBestGame(): bool
+    {
+        return $this->hasPhase(PhaseKind::Vote);
     }
 
     /** Le programme compte-t-il une phase de ce type ? */

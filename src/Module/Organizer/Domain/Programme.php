@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Organizer\Domain;
 
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\PhaseKind;
 use App\Module\Organizer\Domain\Exception\InvalidSetup;
 
@@ -16,6 +17,35 @@ final readonly class Programme
 {
     /** Ce qu'on peut ajouter : la cérémonie est déjà là, et le temps libre n'a pas d'écran. */
     public const array ADDABLE = [PhaseKind::Slogans, PhaseKind::Duels, PhaseKind::TeamMatches, PhaseKind::Vote, PhaseKind::SloganVote];
+
+    /** Les phases que les Jeux de Noël Lyve n'ont pas (#298). */
+    private const array NOT_AT_CHRISTMAS = [PhaseKind::Duels, PhaseKind::Vote];
+
+    /**
+     * Les phases qu'on peut ajouter au programme d'une partie de ce mode.
+     *
+     * @return list<PhaseKind>
+     */
+    public static function addableIn(EventMode $mode): array
+    {
+        return $mode->isChristmas()
+            ? \array_values(\array_filter(self::ADDABLE, static fn (PhaseKind $kind): bool => !\in_array($kind, self::NOT_AT_CHRISTMAS, true)))
+            : self::ADDABLE;
+    }
+
+    /**
+     * @throws InvalidSetup si le programme compte une phase que ce mode n'a pas
+     */
+    public function refuseUnlessFitFor(EventMode $mode): void
+    {
+        foreach ($this->phases as $phase) {
+            if (!$mode->isChristmas() || !\in_array($phase->kind, self::NOT_AT_CHRISTMAS, true)) {
+                continue;
+            }
+
+            throw new InvalidSetup(\sprintf('« %s » ne se joue pas aux Jeux de Noël Lyve.', PhasePlan::labelFor($phase->kind)));
+        }
+    }
 
     /**
      * @param list<PhasePlan> $phases
@@ -62,6 +92,24 @@ final readonly class Programme
             new PhasePlan(PhaseKind::TeamMatches, PhasePlan::labelFor(PhaseKind::TeamMatches), $secondMorning < $endsAt ? $secondMorning : null),
             new PhasePlan(PhaseKind::Vote, PhasePlan::labelFor(PhaseKind::Vote), $endsAt->modify('-2 hours')),
             new PhasePlan(PhaseKind::Ceremony, PhasePlan::labelFor(PhaseKind::Ceremony), $endsAt->modify('-1 hour')),
+        ]);
+    }
+
+    /**
+     * Le programme des Jeux de Noël Lyve (#298), calé sur les dates de la
+     * soirée : les slogans à l'arrivée, les matchs une demi-heure plus tard,
+     * le vote du slogan une heure avant la fin et la remise des prix une
+     * demi-heure avant.
+     */
+    public static function christmas(\DateTimeImmutable $startsAt, \DateTimeImmutable $endsAt): self
+    {
+        $matches = $startsAt->modify('+30 minutes');
+
+        return new self([
+            new PhasePlan(PhaseKind::Slogans, PhasePlan::labelFor(PhaseKind::Slogans), $startsAt),
+            new PhasePlan(PhaseKind::TeamMatches, PhasePlan::labelFor(PhaseKind::TeamMatches), $matches < $endsAt ? $matches : null),
+            new PhasePlan(PhaseKind::SloganVote, PhasePlan::labelFor(PhaseKind::SloganVote), $endsAt->modify('-1 hour')),
+            new PhasePlan(PhaseKind::Ceremony, 'Cérémonie', $endsAt->modify('-30 minutes')),
         ]);
     }
 

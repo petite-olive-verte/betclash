@@ -1,5 +1,7 @@
 {# Les deux onglets de la section Les tours (#149), sur le modèle de « À
-   saisir », « En cours », « Terminés ». `part` est celui qui est ouvert. #}
+   saisir », « En cours », « Terminés ». `part` est celui qui est ouvert.
+   Une partie sans duels (#298) n'a que ses tours d'équipes : pas d'onglets. #}
+{% if event.playsDuels %}
 <nav class="tabs">
     {% for format in ['duel', 'team'] %}
         {% set p = desk_part(format) %}
@@ -10,3 +12,4 @@
         </a>
     {% endfor %}
 </nav>
+{% endif %}

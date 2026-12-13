@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Betting\Domain\Exception;
 
 use App\Module\Betting\Domain\CampCommitment;
+use App\Module\Betting\Domain\SubjectType;
 use App\Module\Core\Domain\EventStatus;
 
 /**
@@ -39,9 +40,10 @@ final class BetRefused extends \RuntimeException
             : \sprintf('La partie est %s : on ne mise plus.', $status->label()));
     }
 
-    public static function marketClosed(): self
+    /** Le guichet a fermé : un match d'équipe se dit match, pas duel (#298). */
+    public static function marketClosed(SubjectType $subject): self
     {
-        return new self('Le guichet est fermé : le duel a commencé.');
+        return new self(SubjectType::TeamMatch === $subject ? 'Le guichet est fermé : le match a commencé.' : 'Le guichet est fermé : le duel a commencé.');
     }
 
     public static function invalidStake(int $amount): self

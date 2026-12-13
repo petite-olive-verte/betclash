@@ -33,6 +33,8 @@
         <li class="board-list__empty">
             {%- if kind == 'bettor' -%}
                 Personne n'a encore parié. Le premier marché ouvert lancera le classement.
+            {%- elseif kind == 'teams' -%}
+                Aucun match réglé : le classement des équipes s'ouvrira au premier verdict.
             {%- else -%}
                 Aucun duel réglé : le classement s'ouvrira au premier verdict.
             {%- endif -%}

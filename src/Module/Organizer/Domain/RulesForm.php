@@ -55,6 +55,20 @@ final class RulesForm
             }
         }
 
+        // Aux Jeux de Noël Lyve (#298), une victoire d'équipe vaut un seul
+        // nombre et une défaite rien : chaque score gagnant du barème prend
+        // ce nombre, chaque score perdant 0, et `TeamsConfig::pointsForAWin()`
+        // le rend.
+        if (\array_key_exists('team_win_points', $form)) {
+            $win = self::integer($form, 'team_win_points', EventRules::fromArray($data)->teams->pointsForAWin());
+
+            foreach (\array_keys($data['teams']['points']) as $score) {
+                [$for, $against] = \array_map('intval', \explode('-', $score));
+
+                $data['teams']['points'][$score] = $for > $against ? $win : 0;
+            }
+        }
+
         $data['duels']['fixed_match_penalty'] = self::integer($form, 'fixed_match_penalty', $data['duels']['fixed_match_penalty']);
         $data['betting']['starting_tokens'] = self::integer($form, 'starting_tokens', $data['betting']['starting_tokens']);
         $data['betting']['max_stake_ratio'] = self::integer($form, 'max_stake_percent', (int) \round($data['betting']['max_stake_ratio'] * 100)) / 100;

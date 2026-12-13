@@ -72,7 +72,7 @@ final class DeskScreenController extends AbstractController
 
             $view = MasterView::tryFrom($request->getPayload()->getString('view'));
 
-            if (!$view instanceof MasterView) {
+            if (!$view instanceof MasterView || !\in_array($view, MasterView::offered($event->playsDuels(), $event->votesForBestGame()), true)) {
                 return $this->page($event, 'Cette vue n\'existe pas.');
             }
 
@@ -150,7 +150,7 @@ final class DeskScreenController extends AbstractController
             'event' => $event,
             'current' => $event->getMasterView(),
             'pinned' => $event->getMasterFocusDuelId()?->toRfc4122(),
-            'views' => MasterView::cases(),
+            'views' => MasterView::offered($event->playsDuels(), $event->votesForBestGame()),
             'theme' => $event->getMasterTheme(),
             // Seuls les duels du tour le plus récent s'épinglent : c'est celui
             // qui se joue, et une liste de cinq tours ne se lit pas debout.

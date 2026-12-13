@@ -502,7 +502,7 @@ final class TeamRoundTest extends KernelTestCase
         $this->generate();
     }
 
-    #[TestDox('Tous les jeux d\'équipe joués : le dimanche est terminé')]
+    #[TestDox('Tous les jeux d\'équipe joués : les matchs d\'équipe sont terminés')]
     public function testOnceEveryTeamGameIsPlayedSundayIsOver(): void
     {
         $this->opensSunday();
@@ -514,7 +514,7 @@ final class TeamRoundTest extends KernelTestCase
         }
 
         $this->expectException(InvalidTeamRound::class);
-        $this->expectExceptionMessage('Tous les jeux d\'équipe du catalogue ont été joués : le dimanche est terminé.');
+        $this->expectExceptionMessage('Tous les jeux d\'équipe du catalogue ont été joués : les matchs d\'équipe sont terminés.');
 
         $this->generate();
     }

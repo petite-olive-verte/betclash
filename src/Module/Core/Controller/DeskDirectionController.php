@@ -358,9 +358,15 @@ final class DeskDirectionController extends AbstractController
         [$title, $engages, $button, $route, $fields] = match ($gesture) {
             self::START => [
                 'Lancer la partie',
-                [
+                // Sans duels (#298), le lancement n'ouvre que des tours
+                // d'équipes et leurs marchés.
+                $event->playsDuels() ? [
                     'Le catalogue se fige : plus aucun jeu ne s\'ajoute ni ne se retire, sauf un jeu d\'équipe le dimanche.',
                     'Les points et les jetons s\'ouvrent : tours, duels et marchés deviennent possibles.',
+                    'La première phase du programme s\'active.',
+                ] : [
+                    'Le catalogue se fige : un jeu d\'équipe s\'ajoute encore à l\'ouverture des matchs d\'équipe, jusqu\'au premier tour publié.',
+                    'Les points et les jetons s\'ouvrent : tours d\'équipes et marchés deviennent possibles.',
                     'La première phase du programme s\'active.',
                 ],
                 'Confirmer le lancement',
@@ -377,7 +383,9 @@ final class DeskDirectionController extends AbstractController
             self::FORFEIT => [
                 'Forfait de '.$nickname,
                 [
-                    $nickname.' sort de l\'appariement : ses duels en suspens sont annulés, et les mises rendues.',
+                    $event->playsDuels()
+                        ? $nickname.' sort de l\'appariement : ses duels en suspens sont annulés, et les mises rendues.'
+                        : $nickname.' ne joue plus et ne parie plus. Il reste inscrit dans son équipe : les matchs d\'équipe ne changent pas.',
                     'Ses points et ses jetons lui restent, et son classement avec.',
                 ],
                 'Confirmer le forfait',
@@ -415,7 +423,9 @@ final class DeskDirectionController extends AbstractController
             self::RESTART => [
                 'Relancer la partie',
                 [
-                    'Tout repart de zéro : les tours, les duels, les points, les marchés, les mises, les équipes, les votes, les titres et les pénalités.',
+                    $event->playsDuels()
+                        ? 'Tout repart de zéro : les tours, les duels, les points, les marchés, les mises, les équipes, les votes, les titres et les pénalités.'
+                        : 'Tout repart de zéro : les tours d\'équipes, les matchs, les points, les marchés, les mises, les équipes, les slogans, le vote du slogan, les titres et les pénalités.',
                     'Les cagnottes reviennent à la mise de départ.',
                     'Les joueurs restent — même pseudo, même avatar, même camp — et leur téléphone aussi : personne ne retape rien.',
                     'La partie en cours est archivée sous un autre code, et la partie neuve reprend celui-ci.',
@@ -455,9 +465,11 @@ final class DeskDirectionController extends AbstractController
      */
     private function admissionEngagement(Event $event, string $nickname): array
     {
-        $engages = [
+        $engages = $event->playsDuels() ? [
             $nickname.' entre dans l\'appariement : ses duels commencent au prochain tour généré. Un tour déjà publié ne change pas.',
             $nickname.' part de zéro point au classement, et garde ses jetons. Comme tout joueur, plus de mise sur ses propres duels.',
+        ] : [
+            $nickname.' devient joueur, et garde ses jetons. Comme tout joueur, plus de mise sur les matchs de son équipe.',
         ];
 
         if ([] !== $this->teams->teams($event)) {

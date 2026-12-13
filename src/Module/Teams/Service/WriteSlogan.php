@@ -42,7 +42,7 @@ final readonly class WriteSlogan
         $team = $this->members->of($event, $author)?->getTeam();
 
         if (null === $team) {
-            throw new InvalidTeam('Tu n\'es dans aucune équipe : le slogan s\'écrit pour la sienne. Demande au desk de te placer.');
+            throw new InvalidTeam('Tu n\'es dans aucune équipe : le slogan s\'écrit pour la sienne. Demande au commissaire de te placer.');
         }
 
         return $this->write($team, $slogan);

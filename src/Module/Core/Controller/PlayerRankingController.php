@@ -77,9 +77,12 @@ final class PlayerRankingController extends AbstractController
 
         // Un classement à la fois (#189), dans l'ordre de l'artboard. Équipes
         // et créateurs n'ont leur pastille qu'une fois qu'ils existent.
+        // Sans duels (#298), pas de classement individuel : les équipes
+        // ouvrent la page, même avant le premier match réglé.
+        $duels = $event->playsDuels();
         $tabs = \array_filter([
-            'individual' => 'Individuel',
-            'teams' => [] === $teams ? null : 'Équipes',
+            'individual' => $duels ? 'Individuel' : null,
+            'teams' => [] === $teams && $duels ? null : 'Équipes',
             'bettor' => 'Parieurs',
             'creator' => [] === $creators ? null : 'Créateurs',
         ]);
@@ -88,7 +91,7 @@ final class PlayerRankingController extends AbstractController
         return $this->render('player/rankings.html.twig', [
             'event' => $event,
             'tabs' => $tabs,
-            'tab' => \array_key_exists($tab, $tabs) ? $tab : 'individual',
+            'tab' => \array_key_exists($tab, $tabs) ? $tab : \array_key_first($tabs),
             'identity' => $identity,
             'rows' => $rows,
             'bettors' => $bettors,

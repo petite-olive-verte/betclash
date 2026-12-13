@@ -26,7 +26,12 @@
           {{ stimulus_controller('slip', {wallet: wallet, cap: allowance.remaining, subject: subject}) }}>
         <div class="market__body">
             <header class="market__top">
-                <a class="market__back" href="{{ path('player_round', {code: event.joinCode}) }}">‹ {{ teamMatch ? 'La grille' : 'Duels du tour' }}</a>
+                {#- Sans duels (#298), pas de grille : on revient à son équipe. -#}
+                {% if event.playsDuels %}
+                    <a class="market__back" href="{{ path('player_round', {code: event.joinCode}) }}">‹ {{ teamMatch ? 'La grille' : 'Duels du tour' }}</a>
+                {% else %}
+                    <a class="market__back" href="{{ path('player', {code: event.joinCode}) }}">‹ Ton équipe</a>
+                {% endif %}
                 {# La `BalancePill` du design system, et son plafond par pari
                    quand on peut encore parier. #}
                 <span class="wallet tnum">

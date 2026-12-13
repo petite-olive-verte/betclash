@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace App\DataFixtures;
 
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\MasterView;
 use App\Module\Core\Domain\Nickname;
 use App\Module\Core\Domain\ParticipantRole;
-use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Service\JoinEvent;
-use App\Module\Games\Contract\ScoringMode;
-use App\Module\Games\Domain\GameFormat;
-use App\Module\Games\Entity\Game;
+use App\Module\Games\Contract\CatalogueEditorInterface;
+use App\Module\Organizer\Domain\ChristmasTitles;
+use App\Module\Organizer\Domain\Programme;
 use App\Module\Teams\Service\ComposeTeams;
-use App\Module\Titles\Domain\TitleKey;
 use App\Shared\Config\BetclashConfig;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * L'Olympiade de Noël de la formation Lyve-in (#282, épique #275), montée
- * d'un coup pour la répéter avant le jour J.
+ * d'un coup pour la répéter avant le jour J. C'est une partie en mode Jeux
+ * de Noël Lyve (#298) : ses jeux et ses titres viennent des mêmes sources
+ * que ceux de l'assistant.
  *
  * Elle reprend ce que l'organisateur a décidé : quatre phases (Slogans,
  * Matchs d'équipe, Vote du slogan, Cérémonie), trois jeux d'équipe, quatre
@@ -50,58 +51,12 @@ final readonly class ChristmasFixtures
     /** Le plus de joueurs qu'une équipe compte : celui de la soirée réelle. */
     public const int PER_TEAM = 5;
 
-    /**
-     * Les titres de la soirée, dans l'ordre de la cérémonie (épique #275).
-     *
-     * @var list<string>
-     */
-    public const array TITLES = [
-        TitleKey::BestSlogan->value,
-        TitleKey::BestBettor->value,
-        TitleKey::TeamChampion->value,
-        TitleKey::WinnerOfWinners->value,
-    ];
-
-    /**
-     * Les jeux de la soirée, tels que l'organisateur les a décrits.
-     *
-     * @var list<array{name: string, material: string, rules: string, win: string, minutes: int, scoring: ScoringMode, bets: bool}>
-     */
-    public const array GAMES = [
-        [
-            'name' => 'Pong-œuf',
-            'material' => 'Des balles, un verre et des boîtes à œufs de 2, 4 et 6',
-            'rules' => 'Chaque joueur lance deux balles. Verre 5 points, boîte de 2 : 4 points, boîte de 4 : 2 points, boîte de 6 : 1 point ; une balle directe, sans rebond, compte double.',
-            'win' => 'L\'équipe qui marque le plus de points',
-            'minutes' => 25,
-            'scoring' => ScoringMode::Points,
-            'bets' => true,
-        ],
-        [
-            'name' => 'Car-ton palet',
-            'material' => 'Des palets et des cartons troués, sur une table haute',
-            'rules' => 'Façon curling : chaque joueur fait glisser ses palets dans les trous des cartons, chaque trou vaut ses points.',
-            'win' => 'L\'équipe qui marque le plus de points',
-            'minutes' => 25,
-            'scoring' => ScoringMode::Points,
-            'bets' => true,
-        ],
-        [
-            'name' => 'Bataille des ballons',
-            'material' => 'Un ballon accroché à la cheville de chacun',
-            'rules' => 'Toutes les équipes ensemble, mélangées : chacun crève les ballons des autres en gardant le sien.',
-            'win' => 'Le dernier ballon intact fait gagner son équipe',
-            'minutes' => 10,
-            'scoring' => ScoringMode::LastStanding,
-            'bets' => false,
-        ],
-    ];
-
     public function __construct(
         private EntityManagerInterface $entityManager,
         private BetclashConfig $config,
         private JoinEvent $join,
         private ComposeTeams $teams,
+        private CatalogueEditorInterface $catalogue,
     ) {
     }
 
@@ -130,28 +85,20 @@ final readonly class ChristmasFixtures
             $now,
             $now->modify('+6 hours'),
             JoinCode::random(),
-            $this->config->defaultRules->withTitles(self::TITLES),
+            $this->config->defaultRules->withTitles(ChristmasTitles::KEYS),
+            EventMode::ChristmasLyve,
         );
         $event->open();
         $this->entityManager->persist($event);
 
-        foreach ([
-            [PhaseKind::Slogans, 'Slogans'],
-            [PhaseKind::TeamMatches, 'Matchs d\'équipe'],
-            [PhaseKind::SloganVote, 'Vote du slogan'],
-            [PhaseKind::Ceremony, 'Cérémonie'],
-        ] as $index => [$kind, $label]) {
-            $this->entityManager->persist(new Phase($event, $index + 1, $kind, $label));
-        }
-
-        foreach (self::GAMES as $entry) {
-            $game = new Game($event, $entry['name'], $entry['material'], $entry['rules'], $entry['win'], GameFormat::Team, $entry['minutes']);
-            $game->configure($entry['scoring'], $entry['bets']);
-            $game->approve();
-            $this->entityManager->persist($game);
+        // Le programme de l'assistant (#298), sans ses heures : la partie de
+        // test se pilote à la main, phase après phase.
+        foreach (Programme::christmas($now, $now->modify('+6 hours'))->phases as $index => $plan) {
+            $this->entityManager->persist(new Phase($event, $index + 1, $plan->kind, $plan->label));
         }
 
         $this->entityManager->flush();
+        $this->catalogue->takeOverTheChristmasGames($event);
         $players = $this->players($event, $perTeam);
 
         // Former la deuxième équipe met le mur sur « Les équipes » : la

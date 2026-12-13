@@ -1,7 +1,8 @@
-{# Ce qui se lit d'un jeu sur une ligne du desk : durée, mode de score et
+{# Ce qui se lit d'un jeu sur une ligne du desk : durée (sauf sans duels,
+   #298), mode de score et
    paris quand ils sortent de l'ordinaire (#276), parrain. Le format est le
    titre de la section qui la porte (#149). #}
-{{- game.legDurationMin }} min ·
+{%- if event.playsDuels %}{{ game.legDurationMin }} min · {% endif %}
 {% if not game.scoring.isDefault %}{{ game.scoring.label }} · {% endif %}
 {%- if not game.opensBets %}sans paris · {% endif %}
 {{ game.sponsor ? 'parrain ' ~ game.sponsor.nickname : 'jeu de l\'organisateur' -}}

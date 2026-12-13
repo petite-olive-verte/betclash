@@ -11,8 +11,10 @@
    qui est repoussée sur `state` à chaque recalcul, ce qui la garde vivante
    sans dupliquer le gabarit du téléphone — une table à six colonnes dont le
    Buchholz ne se lit pas à six mètres. #}
-{% set boards = [{key: 'individual', label: 'Individuel', id: 'master-ranking'}] %}
-{% if teams is not empty %}{% set boards = boards|merge([{key: 'teams', label: 'Équipes', id: 'master-ranking-teams'}]) %}{% endif %}
+{# Une partie sans duels (#298) n'a pas de classement individuel : le mur
+   ouvre sur les équipes, même vides. #}
+{% set boards = playsDuels ? [{key: 'individual', label: 'Individuel', id: 'master-ranking'}] : [] %}
+{% if teams is not empty or not playsDuels %}{% set boards = boards|merge([{key: 'teams', label: 'Équipes', id: 'master-ranking-teams'}]) %}{% endif %}
 {% if bettors|default([]) is not empty %}{% set boards = boards|merge([{key: 'bettors', label: 'Parieurs', id: 'master-ranking-bettors'}]) %}{% endif %}
 {% if creators|default([]) is not empty %}{% set boards = boards|merge([{key: 'creators', label: 'Créateurs', id: 'master-ranking-creators'}]) %}{% endif %}
 <main class="master master--dense master--ranking" data-controller="rotate">
@@ -26,6 +28,7 @@
         </ul>
     </header>
 
+    {% if playsDuels %}
     <ol class="master-ranking" id="master-ranking" data-rotate-target="panel">
         {% for row in rows %}
             {% set movement = row.movement %}
@@ -53,15 +56,18 @@
             <li class="master-grid__meta">Les {{ shown }} premiers sur {{ total }}</li>
         {% endif %}
     </ol>
+    {% endif %}
 
-    {% if teams is not empty %}
-        <ol class="master-ranking" id="master-ranking-teams" data-rotate-target="panel" hidden>
+    {% if teams is not empty or not playsDuels %}
+        <ol class="master-ranking" id="master-ranking-teams" data-rotate-target="panel"{{ playsDuels ? ' hidden' }}>
             {% for row in teams %}
                 <li class="master-rank master-rank--plain{{ row.rank <= 3 ? ' master-rank--podium' }}">
                     <span class="master-rank__rank tnum">{{ row.rank }}</span>
                     <span class="master-rank__name">{{ row.name }}</span>
                     <span class="master-rank__points tnum">{{ row.points }} <span class="master-rank__unit">pt{{ row.points > 1 ? 's' }}</span></span>
                 </li>
+            {% else %}
+                <li class="master-empty">Aucun match réglé : le classement des équipes s'ouvrira au premier verdict.</li>
             {% endfor %}
         </ol>
     {% endif %}
