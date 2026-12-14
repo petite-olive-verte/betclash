@@ -57,7 +57,7 @@ un terme qui n'y figure pas encore s'y ajoute avant d'être employé.
 | **Joueur** | `role = player` | Participant apparié dans les duels. |
 | **Demande pour jouer** | `PlayRequest`, `PlayRequestAnswered`, `InvalidPlayRequest`, `core_participant.play_requested_at`, routes `player_play_request`, `desk_direction_admit`, `desk_direction_decline` | Le retardataire d'une partie lancée entre dans le public et demande à jouer ; le greffier le fait entrer dans l'appariement (« Faire jouer ») ou refuse. Il joue à partir du prochain tour généré (#264). |
 | **Spectateur / Public** | `role = spectator` | Participant qui parie et vote mais ne joue pas ; le dimanche, les équipes qui ne jouent pas sont le public. |
-| **Organisateur** | `owner_user_id`, `Event::giveTo()`, `betclash:event:owner`, `ROLE_ORGANIZER`, module `Organizer`, pare-feu `organizer` | Le compte qui a créé l'évènement. Commissaire de droit. |
+| **Organisateur** | `owner_user_id`, `Event::giveTo()`, `betclash:event:owner`, `betclash:event:create`, `ROLE_ORGANIZER`, module `Organizer`, pare-feu `organizer` | Le compte qui a créé l'évènement. Commissaire de droit. Une partie peut aussi naître en console pour lui (`betclash:event:create`, #302) : le même brouillon que l'assistant, qu'il reprend dans « Mes évènements ». |
 | **Commissaire** | `COMMISSIONER` | Dirige l'évènement : phases, tours, litiges, annulations, pénalités, boosts. Décision finale. |
 | **Greffier** | `SCOREKEEPER` | Saisit manches et scores. Rôle délégué. |
 | **Parrain** | `sponsor_id` | Participant dont le jeu a été retenu ; porte matériel et règle le jour J. |
