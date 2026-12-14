@@ -20,6 +20,7 @@ use App\Module\Duels\Entity\Round;
 use App\Module\Duels\Event\DuelAnnounced;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Duels\Repository\RoundRepository;
+use App\Module\Games\Contract\CatalogueReaderInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -53,6 +54,7 @@ final readonly class PublishRound
         private ParticipantRepository $participants,
         private UnplayedGames $unplayedGames,
         private MessageBusInterface $bus,
+        private CatalogueReaderInterface $catalogue,
     ) {
     }
 
@@ -112,6 +114,10 @@ final readonly class PublishRound
 
         $this->bus->dispatch(new RoundPublished($round->getId(), $event->getId(), $round->getNumber()));
 
+        // Relu au catalogue, et non dans l'aperçu : le réglage a pu changer
+        // entre l'aperçu et la publication (#276).
+        $opensBets = $this->catalogue->find($event, $gameId)->opensBets ?? true;
+
         foreach ($round->getDuels() as $duel) {
             $opponent = $duel->getParticipantB();
 
@@ -127,6 +133,7 @@ final readonly class PublishRound
                 $opponent->getId(),
                 $opponent->getNickname(),
                 $duel->getJoker()?->getId(),
+                $opensBets,
             ));
         }
 

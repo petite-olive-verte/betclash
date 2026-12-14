@@ -24,6 +24,7 @@
             </p>
         {% endif %}
 
+        {% if playersBring %}
         <section class="card games__rules">
             <h2 class="card__eyebrow">Les cinq contraintes</h2>
             <ul class="chips">
@@ -34,15 +35,17 @@
                 <li class="chip">{{ icon('check', 14) }} score net</li>
             </ul>
         </section>
+        {% endif %}
 
         <div class="games__list" id="games-catalogue">
             {% for game in catalogue %}
                 <article class="games__game">
                     <p class="games__head">
                         <span class="games__name">{{ game.name }}</span>
-                        <span class="games__time tnum">~{{ game.legDurationMin }} min la manche</span>
+                        {#- Une soirée sans duels (#298) ne donne pas le temps des jeux. -#}
+                        {% if event.playsDuels %}<span class="games__time tnum">~{{ game.legDurationMin }} min la manche</span>{% endif %}
                     </p>
-                    <p class="games__meta">{{ game.material }} · {{ game.format.label }}{% if game.sponsor %} · apporté par {{ game.sponsor.nickname }}{% endif %}</p>
+                    <p class="games__meta">{{ game.material }}{% if event.playsDuels %} · {{ game.format.label }}{% endif %}{% if game.sponsor %} · apporté par {{ game.sponsor.nickname }}{% endif %}</p>
                 </article>
             {% else %}
                 <p class="list__empty">Le catalogue est vide pour l'instant.</p>

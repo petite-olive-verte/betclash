@@ -86,6 +86,12 @@ final class PlaytestScriptTest extends TestCase
         self::assertCount(6, $opened);
     }
 
+    #[TestDox('Zéro fenêtre de joueur : seule celle du commissaire s\'ouvre, sans erreur')]
+    public function testZeroPlayerWindowsOpensOnlyTheCommissioners(): void
+    {
+        self::assertCount(1, $this->opened($this->playtest(['0', 'lobby'])));
+    }
+
     #[TestDox("Cinq fenêtres tiennent dans la largeur de l'écran, en se chevauchant")]
     public function testFivePlayerWindowsFitTheWidthOfTheScreen(): void
     {

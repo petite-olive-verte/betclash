@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Module\Duels\Controller;
 
+use App\Module\Core\Domain\DeskDay;
 use App\Module\Core\Domain\Launch;
-use App\Module\Core\Domain\PhaseKind;
-use App\Module\Core\Domain\PhaseStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Service\EventFinder;
 use App\Module\Duels\Domain\Exception\InvalidRound;
@@ -148,11 +147,16 @@ final class DeskRoundController extends DeskController
 
     /**
      * L'onglet ouvert : celui que l'adresse demande, sinon celui de la phase
-     * en cours (#149).
+     * en cours (#149). Sans duels, toujours les équipes (#298).
      */
     private function part(Request $request, Event $event): string
     {
         $asked = $request->query->getString('part');
+
+        // Une partie sans duels (#298) n'a que des tours d'équipes.
+        if (!$event->playsDuels()) {
+            return self::TEAM;
+        }
 
         if (\in_array($asked, [self::DUEL, self::TEAM], true)) {
             return $asked;
@@ -162,18 +166,12 @@ final class DeskRoundController extends DeskController
     }
 
     /**
-     * La phase des matchs d'équipe a-t-elle été ouverte ? Active ou close, le
-     * samedi est derrière : la section s'ouvre sur le dimanche.
+     * Le commissaire est-il au jour des équipes (#257) ? La section s'ouvre
+     * alors sur les tours d'équipes, slogans compris (#279).
      */
     private function sundayHasBegun(Event $event): bool
     {
-        foreach ($event->getPhases() as $phase) {
-            if (PhaseKind::TeamMatches === $phase->getKind()) {
-                return PhaseStatus::Pending !== $phase->getStatus();
-            }
-        }
-
-        return false;
+        return DeskDay::Sunday === $event->deskDay();
     }
 
     /**

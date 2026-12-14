@@ -13,6 +13,10 @@ use App\Module\Core\Service\ProjectScreen;
 use App\Module\Duels\Event\DuelSettled;
 use App\Module\Duels\Event\DuelStarted;
 use App\Module\Duels\Event\RoundPublished;
+use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
+use App\Module\Teams\Event\TeamBattleAnnounced;
+use App\Module\Teams\Event\TeamBattleSettled;
+use App\Module\Teams\Event\TeamMatchBetsOpened;
 use App\Module\Teams\Event\TeamMatchSettled;
 use App\Module\Teams\Event\TeamMatchStarted;
 use App\Module\Teams\Event\TeamsFormed;
@@ -42,6 +46,7 @@ final readonly class OnMomentOpened
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ProjectScreen $projector,
+        private ProjectedTeamMatchReaderInterface $battles,
     ) {
     }
 
@@ -122,6 +127,39 @@ final readonly class OnMomentOpened
     }
 
     /**
+     * Une bataille publiée (#278) prend le mur quand plus aucun match n'est à
+     * jouer : le mur suit alors le moment, et le moment, c'est elle. Un match
+     * encore en jeu garde l'écran ; la bataille viendra par la même règle à
+     * son verdict.
+     */
+    #[AsMessageHandler(priority: -100)]
+    public function onTeamBattleAnnounced(TeamBattleAnnounced $announced): void
+    {
+        $event = $this->find($announced->eventId);
+
+        if (!$event instanceof Event || $event->followsTheMatchOfTheMoment() || null === $this->battles->battle($event)) {
+            return;
+        }
+
+        $this->projector->followMatch($event, null);
+    }
+
+    /**
+     * Son verdict garde le mur, le survivant à l'écran, comme le verdict d'un
+     * match (ADR-030) : « Match suivant » au desk, ou le coup d'envoi suivant,
+     * le rend.
+     */
+    #[AsMessageHandler(priority: 100)]
+    public function onTeamBattleSettled(TeamBattleSettled $settled): void
+    {
+        $event = $this->find($settled->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->followMatch($event, $settled->teamBattleId);
+        }
+    }
+
+    /**
      * Les équipes viennent de naître : la salle veut voir les camps.
      *
      * `TeamsFormed`, et non `TeamsComposed` : celui-là part aussi quand un
@@ -131,6 +169,12 @@ final readonly class OnMomentOpened
     #[AsMessageHandler]
     public function onTeamsFormed(TeamsFormed $formed): void
     {
+        // Pendant les slogans (#279), le mur coche les équipes qui ont déposé :
+        // les former ne le ramène pas au draft.
+        if (PhaseKind::Slogans === $this->find($formed->eventId)?->getActivePhase()?->getKind()) {
+            return;
+        }
+
         $this->project($formed->eventId, MasterView::Draft);
     }
 
@@ -160,6 +204,24 @@ final readonly class OnMomentOpened
     }
 
     /**
+     * Le moment des paris d'un match (#294) : le mur s'accroche à ce match,
+     * guichet ouvert, pour que la salle parie depuis ses téléphones. La vue et
+     * l'accroche se posent en une seule écriture.
+     *
+     * `priority: -100` : Betting ouvre le marché sur ce fait, avant que le mur
+     * ne se repeigne avec lui.
+     */
+    #[AsMessageHandler(priority: -100)]
+    public function onTeamMatchBetsOpened(TeamMatchBetsOpened $opened): void
+    {
+        $event = $this->find($opened->eventId);
+
+        if ($event instanceof Event) {
+            $this->projector->followMatch($event, $opened->teamMatchId);
+        }
+    }
+
+    /**
      * Le vote du meilleur jeu s'ouvre : la salle veut voir les jeux en lice.
      * La remise des prix s'ouvre : elle veut la cérémonie, et le commissaire
      * n'a plus qu'à révéler les titres (#255).
@@ -178,7 +240,9 @@ final readonly class OnMomentOpened
         $phase = $this->entityManager->find(Phase::class, $changed->nextPhaseId);
 
         $view = match ($phase instanceof Phase ? $phase->getKind() : null) {
+            PhaseKind::Slogans => MasterView::Slogans,
             PhaseKind::Vote => MasterView::Vote,
+            PhaseKind::SloganVote => MasterView::SloganVote,
             PhaseKind::Ceremony => MasterView::Ceremony,
             default => null,
         };

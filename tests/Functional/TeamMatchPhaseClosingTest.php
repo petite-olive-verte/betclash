@@ -191,7 +191,7 @@ final class TeamMatchPhaseClosingTest extends KernelTestCase
         // la publication d'un tour d'équipes (#148). L'aide est rappelée par
         // les tests après la mise en place, et un seul tour suffit.
         if ([] === self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event)) {
-            self::publishTeamRounds($this->event);
+            self::publishTeamRounds($this->event, withBets: true);
         }
     }
 

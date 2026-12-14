@@ -8,6 +8,7 @@ use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
@@ -48,7 +49,7 @@ final readonly class AddGame
     /**
      * Ce que le commissaire vient de taper, brut, et le jeu qui en sort.
      *
-     * @param array{name: string, material: string, rules: string, win: string, format: string, duration: string, sponsor: string} $draft
+     * @param array{name: string, material: string, rules: string, win: string, format: string, duration: string, sponsor: string, scoring?: string, betting?: string} $draft
      */
     public function __invoke(Event $event, array $draft): Game
     {
@@ -65,7 +66,7 @@ final readonly class AddGame
      * téléphone en attendant le desk (#191). Les mêmes règles pour les deux :
      * la fenêtre, le nom libre, les champs remplis, la durée lisible.
      *
-     * @param array{name: string, material: string, rules: string, win: string, format: string, duration: string} $draft
+     * @param array{name: string, material: string, rules: string, win: string, format: string, duration: string, scoring?: string, betting?: string} $draft
      */
     public function build(Event $event, array $draft, ?Participant $proposedBy): Game
     {
@@ -115,6 +116,22 @@ final readonly class AddGame
             (int) $duration,
             $proposedBy,
         );
+
+        // Le mode de score et les paris (#276). Absents, comme quand un joueur
+        // propose son jeu : manches gagnantes, avec paris.
+        $scoring = ScoringMode::fromChoice($draft['scoring'] ?? '');
+
+        if (!$scoring instanceof ScoringMode) {
+            throw GameRefused::scoringUnknown();
+        }
+
+        // Aux Jeux de Noël Lyve (#298), ni duel ni manches : l'assistant ne
+        // les propose pas, et un envoi fait à la main ne les pose pas non plus.
+        if ($event->getMode()->isChristmas() && (GameFormat::Team !== $format || ScoringMode::Legs === $scoring)) {
+            throw GameRefused::notAtChristmas();
+        }
+
+        $game->configure($scoring, 'no' !== ($draft['betting'] ?? ''));
 
         $this->entityManager->persist($game);
 

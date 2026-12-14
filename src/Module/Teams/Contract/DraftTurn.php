@@ -14,7 +14,7 @@ final readonly class DraftTurn
     public function __construct(
         public string $teamId,
         public string $teamName,
-        public string $captainId,
+        public ?string $captainId,
         /** Le choix en cours, à partir de 1. */
         public int $pick,
         /** Les choix du draft en tout : les joueurs à placer, capitaines exclus. */

@@ -6,18 +6,23 @@
     jetons, le programme. Des listes courtes plutôt que des phrases, et les
     chiffres de la partie, jamais ceux de la maquette.
 
+    Une partie sans duels (les Jeux de Noël Lyve, #298) en a trois : les
+    points des équipes, les jetons, le programme. Pas de joker sans duels.
+
     Le tout vit dans l'en-tête, sous un seul contrôleur. -#}
 {% set betting = event.rules.betting %}
 {% set titles = event.rules.titles %}
 {% set duels = event.rules.duels %}
-{% set cards = 4 %}
+{% set playsDuels = event.playsDuels %}
+{% set deck = playsDuels ? ['points', 'joker', 'tokens', 'programme'] : ['team-points', 'tokens', 'programme'] %}
+{% set cards = deck|length %}
 <button class="essentials-open{{ firstVisit ? ' essentials-open--new' }}" type="button" aria-haspopup="dialog"
         {{ stimulus_action('essentials', 'open') }}>?<span class="visually-hidden"> L'essentiel de la partie</span></button>
 
 {% if firstVisit %}
     <div class="hint" role="status" {{ stimulus_target('essentials', 'hint') }}>
         <p class="hint__title">Première fois ici ?</p>
-        <p class="hint__text">Les points, le joker, les jetons : l'essentiel en une minute. Tu pourras le revoir ici quand tu veux.</p>
+        <p class="hint__text">{{ playsDuels ? 'Les points, le joker, les jetons' : 'Les points, les jetons, le programme' }} : l'essentiel en une minute. Tu pourras le revoir ici quand tu veux.</p>
         <p class="hint__actions">
             <button class="hint__later" type="button" {{ stimulus_action('essentials', 'later') }}>Plus tard</button>
             <button class="hint__see" type="button" {{ stimulus_action('essentials', 'open') }}>Voir</button>
@@ -28,6 +33,7 @@
 <dialog class="essentials" aria-labelledby="essentials-title-1" {{ stimulus_target('essentials', 'sheet') }}
         {{ stimulus_action('essentials', 'outside', 'click') }}>
     {% for card in 1..cards %}
+        {% set kind = deck[card - 1] %}
         <section class="essentials__card" {{ stimulus_target('essentials', 'card') }}{{ card > 1 ? ' hidden' }}>
             <header class="essentials__top">
                 <span class="essentials__steps" aria-label="Carte {{ card }} sur {{ cards }}">
@@ -40,7 +46,19 @@
                 {% endif %}
             </header>
 
-            {% if card == 1 %}
+            {% if kind == 'team-points' %}
+                <h2 class="essentials__title" id="essentials-title-1">Les points</h2>
+                <p class="essentials__lead"><span class="essentials__dot essentials__dot--terrain"></span>Ils font le classement des équipes. Ton équipe les gagne en jouant, jamais en pariant.</p>
+                <ul class="essentials__facts">
+                    {% if event.mode.christmas %}
+                        <li class="tnum">Un match gagné : <b>{{ event.rules.teams.pointsForAWin }} pts</b> pour l'équipe, une défaite rien.</li>
+                    {% else %}
+                        <li class="tnum">Un match gagné rapporte jusqu'à <b>{{ event.rules.teams.pointsForAWin }} pts</b> à l'équipe, selon le score.</li>
+                    {% endif %}
+                    <li>Aux points, l'équipe qui marque le plus gagne. À la bataille, le dernier debout fait gagner la sienne.</li>
+                    {% if event.writesSlogans %}<li>Le slogan de ton équipe se vote aussi : le meilleur a son titre.</li>{% endif %}
+                </ul>
+            {% elseif kind == 'points' %}
                 <h2 class="essentials__title" id="essentials-title-1">Les points</h2>
                 <p class="essentials__lead"><span class="essentials__dot essentials__dot--terrain"></span>Ils font le classement. Tu les gagnes en jouant, jamais en pariant.</p>
                 <ul class="essentials__facts">
@@ -64,7 +82,7 @@
                         </div>
                     {% endif %}
                 </dl>
-            {% elseif card == 2 %}
+            {% elseif kind == 'joker' %}
                 <h2 class="essentials__title">Le joker</h2>
                 <p class="essentials__lead">Il n'existe que si vous êtes un nombre impair : un joueur n'a pas d'adversaire.</p>
                 <ol class="essentials__rules">
@@ -77,24 +95,24 @@
                     <li><span>Le rôle tourne : il va à celui qui l'a le moins tenu.</span></li>
                     <li><span>On parie dessus comme sur n'importe quel duel.</span></li>
                 </ol>
-            {% elseif card == 3 %}
+            {% elseif kind == 'tokens' %}
                 <h2 class="essentials__title">Les jetons</h2>
                 <p class="essentials__lead tnum"><span class="essentials__dot essentials__dot--jeton"></span>Tu en as {{ wallet }}. Ils font ta cagnotte, pas ton classement.</p>
                 <ul class="essentials__facts">
-                    {% if betting.rewards.duelWon > 0 %}<li class="tnum">Un duel gagné : <b>+{{ betting.rewards.duelWon }} jetons</b>.</li>{% endif %}
+                    {% if playsDuels and betting.rewards.duelWon > 0 %}<li class="tnum">Un duel gagné : <b>+{{ betting.rewards.duelWon }} jetons</b>.</li>{% endif %}
                     {% if betting.rewards.teamMatchWon > 0 %}<li class="tnum">Un match d'équipe gagné : <b>+{{ betting.rewards.teamMatchWon }} jetons</b> chacun.</li>{% endif %}
-                    <li>Le reste se gagne en misant sur les duels des autres.</li>
+                    <li>Le reste se gagne en misant sur {{ playsDuels ? 'les duels des autres' : 'les matchs des autres équipes' }}.</li>
                 </ul>
                 {#- Un exemple, pas un marché : deux camps inventés, pour
                     montrer qu'une cote baisse quand les jetons s'y posent. -#}
                 <div class="essentials__odds" aria-hidden="true">
                     <div class="essentials__side">
-                        <span class="essentials__side-name">Alice</span>
+                        <span class="essentials__side-name">{{ playsDuels ? 'Alice' : 'Les Lutins' }}</span>
                         <span class="essentials__side-odds essentials__side-odds--down tnum">1,54 ↓</span>
                         <span class="essentials__side-share tnum">78 % des jetons</span>
                     </div>
                     <div class="essentials__side">
-                        <span class="essentials__side-name">Bob</span>
+                        <span class="essentials__side-name">{{ playsDuels ? 'Bob' : 'Les Rennes' }}</span>
                         <span class="essentials__side-odds essentials__side-odds--up tnum">2,86 ↑</span>
                         <span class="essentials__side-share tnum">22 % des jetons</span>
                     </div>
@@ -102,7 +120,7 @@
                 <ol class="essentials__rules">
                     <li><span>Plus il y a de jetons sur un camp, plus sa cote baisse.</span></li>
                     <li><span>Ta mise est réglée à la cote de <b>fermeture</b> du marché, pas à celle du moment.</span></li>
-                    <li><span class="tnum">{{ (betting.maxStakeRatio * 100)|round }} % de ta cagnotte max par duel. Jamais sur ton propre duel.</span></li>
+                    <li><span class="tnum">{{ (betting.maxStakeRatio * 100)|round }} % de ta cagnotte max par {{ playsDuels ? 'duel. Jamais sur ton propre duel.' : 'match. Jamais sur le match de ton équipe.' }}</span></li>
                 </ol>
             {% else %}
                 <h2 class="essentials__title">Le programme,<br>{{ titles|length }} titre{{ titles|length > 1 ? 's' }}</h2>
@@ -116,7 +134,7 @@
                         <span class="essentials__title-chip{{ loop.last ? ' essentials__title-chip--top' }}">{{ loop.last ? icon('trophy', 14) }}{{ enum('App\\Module\\Titles\\Domain\\TitleKey').from(key).label }}</span>
                     {% endfor %}
                 </p>
-                <p class="essentials__text">Quand ton duel est annoncé, ton écran te le dit. Un doute ? Le commissaire tranche.</p>
+                <p class="essentials__text">{{ playsDuels ? 'Quand ton duel est annoncé, ton écran te le dit.' : 'Avant chaque match, le mur appelle à parier : ton écran te le dit aussi.' }} Un doute ? Le commissaire tranche.</p>
             {% endif %}
 
             {% if card < cards %}

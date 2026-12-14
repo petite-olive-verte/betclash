@@ -43,6 +43,24 @@ open_player_windows() {
   profiles="$1"
   players="$2"
   join_url="$3"
+  urls=()
+
+  while [ "${#urls[@]}" -lt "$players" ]; do
+    urls+=("$join_url")
+  done
+
+  # Zéro fenêtre, zéro URL : le bash du Mac (3.2) refuse un tableau vide sous
+  # « set -u », d'où l'expansion protégée.
+  open_phone_windows "$profiles" ${urls[@]+"${urls[@]}"}
+}
+
+# Une fenêtre au format téléphone par URL, dans l'ordre, chacune son profil :
+#   open_phone_windows <dossier des profils> <URL>...
+# C'est ce qu'ouvre l'Olympiade de Noël (#292) : un lien de reprise par joueur.
+open_phone_windows() {
+  profiles="$1"
+  shift
+  players="$#"
 
   # La largeur de l'écran : donnée, sinon lue sur le bureau du Mac, sinon celle
   # d'un portable de 14 pouces.
@@ -71,8 +89,8 @@ open_player_windows() {
   fi
 
   number=1
-  while [ "$number" -le "$players" ]; do
-    open_window "$profiles/joueur$number" "$window_width,860" "$(( (number - 1) * step )),60" "$join_url"
+  for url in "$@"; do
+    open_window "$profiles/joueur$number" "$window_width,860" "$(( (number - 1) * step )),60" "$url"
     number=$(( number + 1 ))
   done
 }

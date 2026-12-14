@@ -7,6 +7,7 @@ namespace App\Module\Teams\Entity;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Entity\Phase;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Repository\TeamMatchRepository;
@@ -47,7 +48,9 @@ use Symfony\Component\Uid\Uuid;
  * depuis les scores et le barème de l'édition.
  *
  * `legs_to_win` est **copié** de la configuration à l'annonce : le match reste
- * juste même si l'édition change de format en cours de route.
+ * juste même si l'édition change de format en cours de route. `scoring` est
+ * copié du jeu de la même façon (#277) : un match aux points porte dans
+ * `score_a` et `score_b` le total de chaque équipe, saisi en un geste.
  */
 #[ORM\Entity(repositoryClass: TeamMatchRepository::class)]
 #[ORM\Table(name: 'team_match')]
@@ -55,6 +58,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_team_match_event_status', columns: ['event_id', 'status'])]
 class TeamMatch
 {
+    /** Le plus haut total d'un match aux points (ADR-058) : trois chiffres au desk. */
+    public const int MAX_POINTS = 999;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -107,6 +113,10 @@ class TeamMatch
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $relaxations;
 
+    /** Comment il se gagne, copié du jeu à l'annonce (#277). */
+    #[ORM\Column(length: 16, enumType: ScoringMode::class, options: ['default' => 'legs'])]
+    private ScoringMode $scoring;
+
     /** @var Collection<int, TeamMatchLeg> */
     #[ORM\OneToMany(targetEntity: TeamMatchLeg::class, mappedBy: 'match', cascade: ['persist'], orphanRemoval: true)]
     private Collection $legs;
@@ -120,6 +130,20 @@ class TeamMatch
 
     #[ORM\Column(name: 'score_b', type: Types::SMALLINT, options: ['default' => 0])]
     private int $scoreB = 0;
+
+    /**
+     * Le jeu du match ouvre-t-il des paris (#276) ? Sans eux, pas de moment
+     * des paris : le match se lance directement (#294).
+     */
+    #[ORM\Column(name: 'opens_bets', type: Types::BOOLEAN, options: ['default' => true])]
+    private bool $opensBets;
+
+    /**
+     * Quand le desk a ouvert les paris au mur (#294) : le marché du match
+     * n'ouvre qu'à ce moment-là, plus à la publication du tour.
+     */
+    #[ORM\Column(name: 'bets_opened_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $betsOpenedAt = null;
 
     #[ORM\Column(name: 'started_at', type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
     private ?\DateTimeImmutable $startedAt = null;
@@ -149,6 +173,8 @@ class TeamMatch
         int $legsToWin,
         ?TeamRound $round = null,
         array $relaxations = [],
+        ScoringMode $scoring = ScoringMode::Legs,
+        bool $opensBets = true,
     ) {
         if ($teamA->getId()->equals($teamB->getId())) {
             throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
@@ -168,6 +194,8 @@ class TeamMatch
         $this->legsToWin = $legsToWin;
         $this->round = $round;
         $this->relaxations = $relaxations;
+        $this->scoring = $scoring;
+        $this->opensBets = $opensBets;
         $this->legs = new ArrayCollection();
 
         $round?->addMatch($this);
@@ -222,6 +250,97 @@ class TeamMatch
     public function getStatus(): TeamMatchStatus
     {
         return $this->status;
+    }
+
+    /**
+     * Le coup d'envoi, donné au desk (#277) : « Fermer les paris et lancer
+     * le match » (#294). Il ferme le guichet ; un match en manches peut aussi
+     * démarrer à sa première manche, sans ce geste.
+     */
+    public function kickOff(): void
+    {
+        $this->start();
+    }
+
+    public function opensBets(): bool
+    {
+        return $this->opensBets;
+    }
+
+    public function getBetsOpenedAt(): ?\DateTimeImmutable
+    {
+        return $this->betsOpenedAt;
+    }
+
+    /** Le moment des paris (#294) : ouvert par le desk, le match pas encore lancé. */
+    public function isTakingBets(): bool
+    {
+        return null !== $this->betsOpenedAt && TeamMatchStatus::Announced === $this->status;
+    }
+
+    /**
+     * Ouvrir les paris du match, au mur (#294). Seulement avant le lancement,
+     * une seule fois, sur un jeu qui en ouvre, et pas pendant qu'un autre
+     * match se joue : le mur quitterait son score, puis son verdict reprendrait
+     * le mur et ferait tomber l'appel à parier des téléphones.
+     *
+     * @param list<self> $ofTheEvent les matchs de la partie
+     *
+     * @throws InvalidTeamMatch
+     */
+    public function openBets(array $ofTheEvent): void
+    {
+        if (!$this->opensBets) {
+            throw new InvalidTeamMatch('Ce jeu se joue sans paris : lance le match directement.');
+        }
+
+        if (TeamMatchStatus::Cancelled === $this->status) {
+            throw new InvalidTeamMatch('Ce match est annulé : ses paris ne s\'ouvrent plus.');
+        }
+
+        if (TeamMatchStatus::Announced !== $this->status) {
+            throw new InvalidTeamMatch('Ce match est lancé : ses paris ne s\'ouvrent plus.');
+        }
+
+        if (null !== $this->betsOpenedAt) {
+            throw new InvalidTeamMatch('Les paris de ce match sont déjà ouverts.');
+        }
+
+        foreach ($ofTheEvent as $other) {
+            if (TeamMatchStatus::Running === $other->status && !$other->id->equals($this->id)) {
+                throw new InvalidTeamMatch(\sprintf('Le match %d se joue encore : ouvre ces paris quand il est fini.', $other->number));
+            }
+        }
+
+        $this->betsOpenedAt = new \DateTimeImmutable();
+    }
+
+    /** Le desk peut-il encore ouvrir les paris de ce match ? (#294) */
+    public function canOpenBets(): bool
+    {
+        return $this->opensBets && TeamMatchStatus::Announced === $this->status && null === $this->betsOpenedAt;
+    }
+
+    /**
+     * Un match avec paris ne se saisit qu'une fois lancé : sa saisie attend le
+     * moment des paris, puis « Fermer les paris et lancer le match » (#294).
+     * Sans ça, une première manche saisie trop tôt lancerait un match sur
+     * lequel personne n'a pu parier.
+     */
+    public function waitsForKickOff(): bool
+    {
+        return $this->opensBets && TeamMatchStatus::Announced === $this->status;
+    }
+
+    public function getScoring(): ScoringMode
+    {
+        return $this->scoring;
+    }
+
+    /** Réglé à égalité de points : le départage a désigné le vainqueur (#277). */
+    public function wonOnTiebreak(): bool
+    {
+        return TeamMatchStatus::Settled === $this->status && $this->scoreA === $this->scoreB;
     }
 
     public function getLegsToWin(): int
@@ -314,6 +433,10 @@ class TeamMatch
             throw new InvalidTeamMatch(\sprintf('Un match « %s » ne prend pas de manche.', $this->status->value));
         }
 
+        if (ScoringMode::Legs !== $this->scoring) {
+            throw new InvalidTeamMatch('Ce match ne se joue pas en manches : saisis le score de chaque équipe.');
+        }
+
         if ($this->isDecided()) {
             throw new InvalidTeamMatch('Ce match est joué : il reste à confirmer le résultat, pas à saisir une manche.');
         }
@@ -388,6 +511,62 @@ class TeamMatch
 
         $this->settledAt = $this->transitionTo(TeamMatchStatus::Settled);
         $this->winner = $this->getLeader();
+    }
+
+    /**
+     * Le verdict d'un match aux points (#277) : le total de chaque équipe, en
+     * un geste, et le plus haut gagne. À égalité, le départage désigne le
+     * vainqueur et le score reste tel quel, 18–18.
+     *
+     * @throws InvalidTeamMatch hors du mode points, hors d'un match en cours,
+     *                          un total hors bornes, une égalité sans départage
+     */
+    public function settleOnPoints(int $scoreA, int $scoreB, ?Team $tiebreak = null): void
+    {
+        if (ScoringMode::Points !== $this->scoring) {
+            throw new InvalidTeamMatch('Ce match ne se joue pas aux points : saisis ses manches une à une.');
+        }
+
+        if (TeamMatchStatus::Running !== $this->status) {
+            throw new InvalidTeamMatch(\sprintf('Un match « %s » ne prend pas de score.', $this->status->value));
+        }
+
+        foreach ([$scoreA, $scoreB] as $score) {
+            if ($score < 0 || $score > self::MAX_POINTS) {
+                throw new InvalidTeamMatch(\sprintf('Un total va de 0 à %d points.', self::MAX_POINTS));
+            }
+        }
+
+        $winner = $this->winnerOnPoints($scoreA, $scoreB, $tiebreak);
+
+        if (!$winner instanceof Team) {
+            throw new InvalidTeamMatch(\sprintf('Égalité %d–%d : dis quelle équipe a gagné le départage.', $scoreA, $scoreB));
+        }
+
+        $this->scoreA = $scoreA;
+        $this->scoreB = $scoreB;
+        $this->settledAt = $this->transitionTo(TeamMatchStatus::Settled);
+        $this->winner = $winner;
+    }
+
+    /**
+     * Qui gagnerait sur ces totaux : le plus haut, ou à égalité l'équipe du
+     * départage, ou personne tant qu'elle n'est pas désignée. C'est la
+     * question que l'écran de confirmation pose avant d'écrire.
+     *
+     * @throws InvalidTeamMatch une équipe de départage qui ne joue pas ce match
+     */
+    public function winnerOnPoints(int $scoreA, int $scoreB, ?Team $tiebreak = null): ?Team
+    {
+        if ($scoreA !== $scoreB) {
+            return $scoreA > $scoreB ? $this->teamA : $this->teamB;
+        }
+
+        if ($tiebreak instanceof Team && !$this->opposes($tiebreak)) {
+            throw new InvalidTeamMatch('Cette équipe ne joue pas ce match.');
+        }
+
+        return $tiebreak;
     }
 
     /**

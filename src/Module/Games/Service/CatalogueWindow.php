@@ -73,7 +73,7 @@ final readonly class CatalogueWindow
 
         if (PhaseStatus::Active !== $sunday?->getStatus()) {
             return GameFormat::Team === $format && PhaseStatus::Pending === $sunday?->getStatus()
-                ? GameRefused::teamCatalogueNotOpenYet()
+                ? GameRefused::teamCatalogueNotOpenYet($event->playsDuels())
                 : GameRefused::catalogueClosed($event->getStatus());
         }
 

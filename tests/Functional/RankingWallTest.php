@@ -97,6 +97,8 @@ final class RankingWallTest extends KernelTestCase
             'teams' => $teams,
             'bettors' => $bettors,
             'creators' => [],
+            // Le mur d'une Olympiade : avec des duels (#298).
+            'playsDuels' => true,
         ]));
     }
 }

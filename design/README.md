@@ -39,13 +39,14 @@ Un écran ne définit jamais sa propre couleur ni sa propre taille : il pioche d
 tokens. Si un token te manque, dis-le en commentaire de l'issue — ne l'invente pas sur
 place.
 
-**Les deux diffèrent de deux ajouts depuis #139**, à connaître avant de ré-exporter. Le
+**Les deux diffèrent d'ajouts faits depuis #139**, à connaître avant de ré-exporter. Le
 bloc `[data-theme="light"]` est celui de la source, à l'identique. Mais
 `assets/styles/tokens/colors.css` porte en plus les encres `--ink-*` que les trois
 canvas déclarent dans leur `<helmet>` (et que le brief §4 liste), et cinq tokens du
 registre « moment » (`--moment-ink`, `--moment-ring`, `--moment-ring-strong`,
 `--moment-rule`, `--moment-veil`), dont les valeurs étaient écrites en dur dans
-`assets/styles/master.css`. **Un ré-export brut de `_ds/…/tokens/colors.css` les
+`assets/styles/master.css`, et, depuis #283, les quatre couleurs d'équipe `--team-1` à
+`--team-4` (ADR-056). **Un ré-export brut de `_ds/…/tokens/colors.css` les
 écraserait** : les reporter en amont, dans le projet Claude Design, avant de recopier.
 La palette claire du mur, faute d'artboard, vit dans `master.css` et non dans les tokens
 ([ADR-033](../doc/11-decisions.md)).

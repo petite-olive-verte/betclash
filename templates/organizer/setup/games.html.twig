@@ -1,8 +1,13 @@
 {% extends 'organizer/setup/_layout.html.twig' %}
 
-{% block lede %}Tu les ajoutes toi-même, ou tu laisses les joueurs proposer puis voter.{% endblock %}
+{% set christmas = event.mode.christmas %}
+
+{% block lede %}{{ christmas ? 'Les jeux de la soirée de Noël sont déjà là, réglés. Tu peux en ajouter, en retirer ou changer leurs réglages.' : 'Tu les ajoutes toi-même, ou tu laisses les joueurs proposer puis voter.' }}{% endblock %}
 
 {% block step %}
+    {# Les Jeux de Noël Lyve ont leur catalogue (#298) : les joueurs n'y
+       proposent rien, et rien ne se vote. #}
+    {% if not christmas %}
     <fieldset class="organizer-modes">
         <legend class="visually-hidden">Qui fait le catalogue</legend>
         {% for choice in modes %}
@@ -15,10 +20,15 @@
             </label>
         {% endfor %}
     </fieldset>
+    {% endif %}
 
     <div class="organizer-page__head">
         <h2 class="organizer-label">{{ icon('game') }}Déjà dans le catalogue · {{ games|length }}</h2>
-        <button class="button button--quiet organizer-inline" type="submit" name="action" value="game:olympiade">{{ icon('restart') }}Reprendre les jeux de l'Olympiade</button>
+        {% if christmas %}
+            <button class="button button--quiet organizer-inline" type="submit" name="action" value="game:christmas">{{ icon('restart') }}Reprendre les jeux de Noël</button>
+        {% else %}
+            <button class="button button--quiet organizer-inline" type="submit" name="action" value="game:olympiade">{{ icon('restart') }}Reprendre les jeux de l'Olympiade</button>
+        {% endif %}
     </div>
 
     <ul class="organizer-games" role="list">
@@ -26,13 +36,38 @@
             <li class="organizer-game">
                 <div class="organizer-game__top">
                     <span class="organizer-game__name">{{ entry.name }}</span>
-                    <span class="organizer-faint tnum">~{{ entry.minutes }} min</span>
+                    {% if not christmas %}<span class="organizer-faint tnum">~{{ entry.minutes }} min</span>{% endif %}
                 </div>
-                <span class="organizer-faint">{{ icon(entry.formatIcon, 14) }} {{ entry.formatLabel }} · {{ entry.material }}</span>
+                <span class="organizer-faint">{% if not christmas %}{{ icon(entry.formatIcon, 14) }} {{ entry.formatLabel }} · {% endif %}{{ entry.scoring.label }} · {{ entry.opensBets ? 'Avec paris' : 'Sans paris' }} · {{ entry.material }}</span>
+                {# Le mode de score et les paris (#276) se règlent ici, et
+                   s'enregistrent avec n'importe quel bouton de l'étape. Le
+                   dernier survivant n'ouvre jamais de paris, quel que soit le
+                   choix (ADR-057). #}
+                <div class="organizer-pair organizer-game__settings">
+                    {# Un jeu en 1v1 se joue en manches gagnantes : il n'a pas de choix
+                       à offrir, et l'envoi sans ce champ le garde au défaut. #}
+                    {% if entry.forTeams %}
+                        <label class="field">
+                            <span class="field__label">Score<span class="visually-hidden"> de « {{ entry.name }} »</span></span>
+                            <select class="field__input" name="settings[{{ entry.id.toRfc4122 }}][scoring]">
+                                {% for value, label in scorings %}<option value="{{ value }}"{{ entry.scoring.value == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+                                {#- Un jeu déjà réglé hors de cette liste (en manches, posé au desk) garde son réglage. -#}
+                                {% if scorings[entry.scoring.value] is not defined %}<option value="{{ entry.scoring.value }}" selected>{{ entry.scoring.label }}</option>{% endif %}
+                            </select>
+                        </label>
+                    {% endif %}
+                    <label class="field">
+                        <span class="field__label">Paris<span class="visually-hidden"> sur « {{ entry.name }} »</span></span>
+                        <select class="field__input" name="settings[{{ entry.id.toRfc4122 }}][betting]">
+                            <option value="yes"{{ entry.opensBets ? ' selected' }}>Avec paris</option>
+                            <option value="no"{{ not entry.opensBets ? ' selected' }}>Sans paris</option>
+                        </select>
+                    </label>
+                </div>
                 <button class="organizer-icon-button organizer-icon-button--danger organizer-game__retire" type="submit" name="action" value="game:retire:{{ entry.id.toRfc4122 }}">{{ icon('remove', 14) }}<span>Retirer</span><span class="visually-hidden"> « {{ entry.name }} »</span></button>
             </li>
         {% else %}
-            <li class="organizer-faint organizer-games__empty">Le catalogue est vide. Ajoute un jeu, ou reprends ceux de l'Olympiade.</li>
+            <li class="organizer-faint organizer-games__empty">Le catalogue est vide. Ajoute un jeu, ou reprends ceux {{ christmas ? 'de Noël' : 'de l\'Olympiade' }}.</li>
         {% endfor %}
     </ul>
 
@@ -45,18 +80,43 @@
                     <input class="field__input" name="game[name]" value="{{ game.name }}" maxlength="60">
                 </label>
                 <div class="organizer-pair">
+                    {% if christmas %}
+                        <input type="hidden" name="game[format]" value="team">
+                    {% else %}
                     <label class="field">
                         <span class="field__label">Format</span>
                         <select class="field__input" name="game[format]">
                             {% for value, label in formats %}<option value="{{ value }}"{{ game.format == value ? ' selected' }}>{{ label }}</option>{% endfor %}
                         </select>
                     </label>
+                    {% endif %}
+                    {#- Aux Jeux de Noël Lyve (#298), le temps d'un jeu ne se donne pas. -#}
+                    {% if christmas %}
+                        <input type="hidden" name="game[duration]" value="{{ game.duration ?: 10 }}">
+                    {% else %}
                     <label class="field">
                         <span class="field__label">Minutes par manche</span>
                         <input class="field__input tnum" name="game[duration]" value="{{ game.duration }}" inputmode="numeric">
                     </label>
+                    {% endif %}
                 </div>
             </div>
+            <div class="organizer-pair">
+                <label class="field">
+                    <span class="field__label">Score</span>
+                    <select class="field__input" name="game[scoring]">
+                        {% for value, label in scorings %}<option value="{{ value }}"{{ game.scoring == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field__label">Paris</span>
+                    <select class="field__input" name="game[betting]">
+                        <option value="yes"{{ game.betting != 'no' ? ' selected' }}>Avec paris</option>
+                        <option value="no"{{ game.betting == 'no' ? ' selected' }}>Sans paris</option>
+                    </select>
+                </label>
+            </div>
+            <p class="organizer-faint">Points et dernier survivant se jouent en équipe. Le dernier survivant n'ouvre jamais de paris.</p>
             <label class="field">
                 <span class="field__label">Matériel</span>
                 <input class="field__input" name="game[material]" value="{{ game.material }}" placeholder="ex. Douze quilles numérotées">

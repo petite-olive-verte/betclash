@@ -244,8 +244,8 @@ final class DeskTeamRoundTest extends WebTestCase
         self::assertSelectorTextContains('.header__meta', $other->name);
     }
 
-    #[TestDox('Publier pose le tour, ses matchs, et ouvre leurs marchés')]
-    public function testPublishingLaysDownTheRoundItsMatchesAndOpensTheirMarkets(): void
+    #[TestDox('Publier pose le tour et ses matchs ; leurs marchés attendent le moment des paris')]
+    public function testPublishingLaysDownTheRoundAndItsMatchesWithoutMarkets(): void
     {
         $this->opensSunday();
         $this->composes('Alice', 'Bob', 'Chloé', 'David');
@@ -265,7 +265,7 @@ final class DeskTeamRoundTest extends WebTestCase
         self::assertSelectorTextContains('.row__role', '2 matchs · Publié');
         self::assertCount(1, $this->rounds());
         self::assertCount(2, self::getContainer()->get(TeamMatchRepository::class)->ofEvent($this->event()));
-        self::assertCount(2, self::getContainer()->get(MarketRepository::class)->findAll());
+        self::assertCount(0, self::getContainer()->get(MarketRepository::class)->findAll());
 
         // L'aperçu consommé, le desk propose le tour suivant, sans le jeu joué.
         self::assertSelectorTextContains('button', 'Générer le tour 2');

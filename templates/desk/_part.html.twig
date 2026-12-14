@@ -4,8 +4,10 @@
 {% set mine = desk_part(part) %}
 {% set theirs = desk_part(part == 'duel' ? 'team' : 'duel') %}
 {# Un interrupteur à deux positions (#163) : la partie où l'on est, pleine,
-   et l'autre, à un toucher. #}
+   et l'autre, à un toucher. Sans duels (#298), il n'y a pas d'autre partie. #}
+{% if event.playsDuels %}
 <nav class="seg desk-part" aria-label="La partie de la journée">
     <span class="seg__choice seg__choice--on desk-part__name" aria-current="page">{{ icon(mine.icon, 16) }} {{ mine.label }}</span>
     <a class="seg__choice desk-part__other" href="{{ other }}">{{ icon(theirs.icon, 16) }} {{ theirs.label }}</a>
 </nav>
+{% endif %}

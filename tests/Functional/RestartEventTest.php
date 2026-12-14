@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\DataFixtures\ChristmasFixtures;
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Domain\IdempotencyKey;
 use App\Module\Betting\Domain\LedgerKind;
@@ -11,6 +12,7 @@ use App\Module\Betting\Entity\LedgerEntry;
 use App\Module\Betting\Persistence\LedgerGuard;
 use App\Module\Betting\Service\Ledger;
 use App\Module\Betting\Service\Wallet;
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\Exception\InvalidRestart;
 use App\Module\Core\Domain\MasterView;
@@ -27,6 +29,7 @@ use App\Module\Core\Repository\SessionRepository;
 use App\Module\Core\Service\JoinEvent;
 use App\Module\Core\Service\RestartEvent;
 use App\Module\Core\Service\WithdrawParticipant;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Service\AddGame;
@@ -122,6 +125,15 @@ final class RestartEventTest extends KernelTestCase
         self::assertSame(EventStatus::Open, $restart->getStatus());
         self::assertTrue($restart->projects(MasterView::Lobby));
         self::assertSame($this->event->getId()->toRfc4122(), $restart->getRestartedFrom()?->getId()->toRfc4122());
+    }
+
+    #[TestDox('Une soirée de Noël relancée reste une soirée de Noël, et une Olympiade une Olympiade')]
+    public function testTheRestartKeepsTheMode(): void
+    {
+        $christmas = self::getContainer()->get(ChristmasFixtures::class)->load('noel-relance', 'Noël relancé', 1)['event'];
+
+        self::assertSame(EventMode::ChristmasLyve, $this->restart($christmas)->getMode());
+        self::assertSame(EventMode::Olympiade, $this->restart()->getMode());
     }
 
     #[TestDox('La partie relancée garde le mot de passe commissaire de l\'organisateur')]
@@ -287,6 +299,29 @@ final class RestartEventTest extends KernelTestCase
         );
         self::assertSame(110, $this->balanceOf($restart, 'Alice'), 'la prime du parrain repart');
         self::assertSame(100, $this->balanceOf($restart, 'Bob'));
+    }
+
+    #[TestDox('Un jeu relancé garde son mode de score et ses paris')]
+    public function testARestartedGameKeepsItsScoringAndBets(): void
+    {
+        ($this->get(AddGame::class))($this->event, [
+            'name' => 'Bataille des ballons',
+            'material' => 'Un ballon par joueur, une ficelle.',
+            'rules' => 'Chacun garde son ballon à la cheville.',
+            'win' => 'Le dernier ballon intact fait gagner son équipe.',
+            'format' => 'team',
+            'duration' => '10',
+            'sponsor' => '',
+            'scoring' => 'last_standing',
+        ]);
+        $this->get(EntityManagerInterface::class)->flush();
+
+        $restart = $this->restart();
+
+        $copy = $this->get(GameRepository::class)->named($restart, 'Bataille des ballons');
+        self::assertInstanceOf(Game::class, $copy);
+        self::assertSame(ScoringMode::LastStanding, $copy->getScoring());
+        self::assertFalse($copy->opensBets());
     }
 
     #[TestDox('Un jeu retiré du catalogue ne revient pas dans la partie relancée')]

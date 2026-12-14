@@ -18,7 +18,10 @@ use App\Module\Games\Contract\BestGameReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Teams\Contract\ProjectedTeamMatch;
 use App\Module\Teams\Contract\ProjectedTeamMatchReaderInterface;
+use App\Module\Teams\Contract\SloganReaderInterface;
+use App\Module\Teams\Contract\SloganVoteReaderInterface;
 use App\Module\Teams\Contract\TeamReaderInterface;
+use App\Module\Teams\Contract\TeamSlogan;
 use App\Module\Titles\Contract\CeremonyReaderInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -55,6 +58,8 @@ final readonly class MasterScreen
         private CreatorRankingReaderInterface $creators,
         private ParticipantRepository $participants,
         private UrlGeneratorInterface $urls,
+        private SloganReaderInterface $slogans,
+        private SloganVoteReaderInterface $sloganVotes,
     ) {
     }
 
@@ -76,8 +81,10 @@ final readonly class MasterScreen
             MasterView::Duel => $this->duel($event),
             MasterView::Ranking => $this->ranking($event),
             MasterView::Draft => $this->draft($event),
+            MasterView::Slogans => $this->slogans($event),
             MasterView::TeamMatch => $this->teamMatch($event),
             MasterView::Vote => ['ballot' => $this->bestGame->ballot($event)],
+            MasterView::SloganVote => ['board' => $this->sloganVotes->board($event)],
             MasterView::Ceremony => $this->ceremony($event),
         };
     }
@@ -173,6 +180,9 @@ final readonly class MasterScreen
         $teams = $this->teams->ranking($event);
 
         return [
+            // Sans duels (#298), pas de classement individuel : le mur ouvre
+            // sur les équipes.
+            'playsDuels' => $event->playsDuels(),
             'rows' => \array_slice($rows, 0, self::TOP),
             'total' => \count($rows),
             'shown' => self::TOP,
@@ -207,6 +217,20 @@ final readonly class MasterScreen
     }
 
     /**
+     * Les équipes et leur slogan déposé (#279) : une coche, jamais le texte,
+     * qui reste secret jusqu'au vote.
+     *
+     * @return array<string, mixed>
+     */
+    private function slogans(Event $event): array
+    {
+        return ['slogans' => \array_map(
+            static fn (TeamSlogan $team): array => ['name' => $team->name, 'seed' => $team->seed, 'written' => $team->written()],
+            $this->slogans->slogans($event),
+        )];
+    }
+
+    /**
      * Le match d'équipe qui prend le mur, son score et son marché (MVP-22).
      *
      * Le pendant du duel projeté, aux deux différences que le dimanche
@@ -218,15 +242,24 @@ final readonly class MasterScreen
      */
     private function teamMatch(Event $event): array
     {
+        // Une bataille (#278) prend la vue des matchs : toutes les équipes,
+        // puis le survivant. Elle n'a pas de marché.
+        $battle = $this->projectedMatches->battle($event);
+
+        if (null !== $battle) {
+            return ['battle' => $battle, 'match' => null, 'market' => null];
+        }
+
         $match = $this->projectedMatches->projected($event);
 
         if (!$match instanceof ProjectedTeamMatch) {
-            return ['match' => null, 'market' => null];
+            return ['battle' => null, 'match' => null, 'market' => null];
         }
 
         $markets = $this->markets->snapshotsOfTeamMatches($event, [$match->teamMatchId]);
 
         return [
+            'battle' => null,
             'match' => $match,
             'market' => $markets[$match->teamMatchId] ?? null,
         ];

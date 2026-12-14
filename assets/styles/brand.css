@@ -15,3 +15,15 @@
 .logo--md{font-size:var(--text-xl)}
 .logo--lg{font-size:var(--display-md)}
 .logo--xl{font-size:64px}   /* le corps de la maquette */
+
+/* ==========================================================================
+   La couleur d'une équipe (#283, ADR-056) : `team-hue--N` pose la teinte du
+   rang, `team_hue()` ramène le rang de 1 à 4. La pastille devant un nom au
+   desk, le filet du haut d'une colonne au mur. Jamais un texte : le nom reste
+   à l'encre du texte.
+   ========================================================================== */
+.team-hue--1{--team-color:var(--team-1)}
+.team-hue--2{--team-color:var(--team-2)}
+.team-hue--3{--team-color:var(--team-3)}
+.team-hue--4{--team-color:var(--team-4)}
+.team-dot{display:inline-block; width:.7em; height:.7em; margin-right:.45em; border-radius:50%; background:var(--team-color)}

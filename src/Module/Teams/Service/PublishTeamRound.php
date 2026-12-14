@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace App\Module\Teams\Service;
 
 use App\Module\Core\Entity\Event;
+use App\Module\Core\Entity\Phase;
+use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\TeamRoundPreview;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Event\TeamBattleAnnounced;
 use App\Module\Teams\Event\TeamMatchAnnounced;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
@@ -22,9 +27,10 @@ use Symfony\Component\Messenger\MessageBusInterface;
  * et la salle l'apprend (#148, doc/03-flow-partie.md §6).
  *
  * C'est ici, et nulle part ailleurs, qu'un match d'équipe naît. Chacun part
- * `announced` et emporte son `TeamMatchAnnounced` : Betting l'écoute et ouvre
- * le marché avec l'amorce de la maison. Les marchés d'un tour s'ouvrent
- * ensemble et se ferment un par un au coup d'envoi, comme le samedi.
+ * `announced` et emporte son `TeamMatchAnnounced`, qui l'annonce aux
+ * téléphones. Son marché, lui, n'ouvre plus ici : il attend le moment des
+ * paris, que le desk ouvre match par match (`OpenTeamMatchBets`, #294), et il
+ * ferme au coup d'envoi.
  *
  * Tout est écrit dans une transaction : un tour à moitié publié laisserait
  * des équipes sans match et des marchés sans sujet.
@@ -41,6 +47,7 @@ final readonly class PublishTeamRound
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
         private MessageBusInterface $bus,
+        private CatalogueReaderInterface $catalogue,
     ) {
     }
 
@@ -64,12 +71,23 @@ final readonly class PublishTeamRound
             }
         }
         $legsToWin = $event->getRules()->teams->legsToWin;
+        // Le jeu se lit au catalogue, qui est la source de ses réglages
+        // (#276, #277) : son mode de score se copie sur chaque match.
+        $entry = $this->catalogue->find($event, $preview->game->id);
+        $scoring = $entry->scoring ?? ScoringMode::Legs;
+        $opensBets = $entry->opensBets ?? true;
         // L'ordre de passage se compte sur la phase, d'un tour au suivant :
         // c'est lui que le greffier suit et que `TeamMatchFocus` trie.
         $played = $this->matches->lastNumber($phase);
 
+        // Un jeu au dernier survivant ne s'apparie pas : toutes les équipes
+        // jouent une seule bataille, sans marché (#278).
+        if ($scoring->isLastStanding()) {
+            return $this->publishBattle($event, $phase, $preview);
+        }
+
         $round = $this->entityManager->wrapInTransaction(
-            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played): TeamRound {
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview, $teams, $legsToWin, $played, $scoring, $opensBets): TeamRound {
                 $round = new TeamRound($phase, $preview->number, $preview->game->id);
                 $entityManager->persist($round);
 
@@ -83,6 +101,8 @@ final readonly class PublishTeamRound
                         $legsToWin,
                         $round,
                         $pairing->relaxations,
+                        $scoring,
+                        $opensBets,
                     ));
                 }
 
@@ -102,6 +122,26 @@ final readonly class PublishTeamRound
                 $match->getTeamB()->getName(),
             ));
         }
+
+        return $round;
+    }
+
+    private function publishBattle(Event $event, Phase $phase, TeamRoundPreview $preview): TeamRound
+    {
+        $round = $this->entityManager->wrapInTransaction(
+            static function (EntityManagerInterface $entityManager) use ($phase, $preview): TeamRound {
+                $round = new TeamRound($phase, $preview->number, $preview->game->id);
+                $entityManager->persist($round);
+                $entityManager->persist(new TeamBattle($round));
+                $entityManager->flush();
+
+                return $round;
+            },
+        );
+
+        $battle = $round->getBattle();
+        \assert($battle instanceof TeamBattle);
+        $this->bus->dispatch(new TeamBattleAnnounced($battle->getId(), $event->getId()));
 
         return $round;
     }

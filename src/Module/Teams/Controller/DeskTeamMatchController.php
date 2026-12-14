@@ -15,9 +15,14 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Teams\Domain\Exception\InvalidTeamMatch;
 use App\Module\Teams\Domain\TeamMatchStatus;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
+use App\Module\Teams\Service\KickOffTeamMatch;
+use App\Module\Teams\Service\OpenTeamMatchBets;
 use App\Module\Teams\Service\RecordTeamMatchLeg;
+use App\Module\Teams\Service\RecordTeamMatchPoints;
 use App\Module\Teams\Service\UndoLastTeamMatchLeg;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -58,8 +63,12 @@ final class DeskTeamMatchController extends AbstractController
         private readonly ParticipantRepository $participants,
         private readonly CatalogueReaderInterface $catalogue,
         private readonly RecordTeamMatchLeg $recordLeg,
+        private readonly RecordTeamMatchPoints $recordPoints,
+        private readonly KickOffTeamMatch $kickOffMatch,
+        private readonly OpenTeamMatchBets $openBets,
         private readonly UndoLastTeamMatchLeg $undoLastLeg,
         private readonly ProjectScreen $screen,
+        private readonly TeamBattleRepository $battles,
     ) {
     }
 
@@ -68,13 +77,15 @@ final class DeskTeamMatchController extends AbstractController
     {
         return $this->onDesk($this->events, $code, function (Event $event) use ($request): Response {
             $matches = $this->matches->ofEvent($event);
+            $battles = $this->battles->ofEvent($event);
             $tab = $request->query->getString('tab', 'todo');
 
             return $this->render('desk/matches.html.twig', [
                 'event' => $event,
                 'tab' => \in_array($tab, ['todo', 'running', 'done'], true) ? $tab : 'todo',
                 'matches' => $matches,
-                'counts' => $this->counts($matches),
+                'battles' => $battles,
+                'counts' => $this->counts([...$matches, ...$battles]),
                 'games' => $this->gameNames($event),
             ]);
         });
@@ -101,6 +112,11 @@ final class DeskTeamMatchController extends AbstractController
             }
 
             $winner = $this->campOf($match, $teamId);
+
+            // Un match aux points n'a pas de manche décisive (#277).
+            if (!$match->getScoring()->isDefault()) {
+                return $this->backToSheet($event, $match);
+            }
 
             // Plus décisive du tout : le match a bougé entre-temps, ou cette
             // équipe n'en est pas. On renvoie à la saisie plutôt que
@@ -195,6 +211,151 @@ final class DeskTeamMatchController extends AbstractController
         });
     }
 
+    /**
+     * Le score d'un match aux points (#277), premier appui : un `GET` qui rend
+     * l'écran disant ce que le verdict engage (ADR-034 : Turbo avale un `200`
+     * rendu depuis un `POST`). À égalité sans départage, la feuille revient
+     * avec la question et les totaux tapés. Rien ne s'écrit ici.
+     */
+    #[Route('/e/{code}/desk/matches/{matchId}/points', name: 'desk_match_points', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['GET'])]
+    public function points(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            if (!$match->getScoring()->isOnPoints() || !\in_array($match->getStatus(), [TeamMatchStatus::Announced, TeamMatchStatus::Running], true)) {
+                return $this->backToSheet($event, $match);
+            }
+
+            $typed = [$request->query->getString('score_a'), $request->query->getString('score_b')];
+            [$scoreA, $scoreB] = [$this->total($typed[0]), $this->total($typed[1])];
+
+            if (null === $scoreA || null === $scoreB) {
+                return $this->sheet($match, \sprintf('Un total s\'écrit en chiffres, de 0 à %d.', TeamMatch::MAX_POINTS), $typed);
+            }
+
+            $tiebreak = $this->campOf($match, $request->query->getString('tiebreak'));
+            $winner = $match->winnerOnPoints($scoreA, $scoreB, $tiebreak);
+
+            if (!$winner instanceof Team) {
+                return $this->sheet($match, \sprintf('Égalité %d–%d : quelle équipe a gagné le départage ?', $scoreA, $scoreB), $typed, tie: true);
+            }
+
+            return $this->render('desk/match-points-confirm.html.twig', [
+                'event' => $event,
+                'match' => $match,
+                'winner' => $winner,
+                'scoreA' => $scoreA,
+                'scoreB' => $scoreB,
+                'tiebreak' => $scoreA === $scoreB ? $winner : null,
+                'points' => $event->getRules()->teams->pointsForAWin(),
+                'reward' => $event->getRules()->betting->rewards->teamMatchWon,
+                'game' => $this->gameNames($event)[$match->getGameId()->toRfc4122()] ?? null,
+            ]);
+        });
+    }
+
+    /** La confirmation du score : c'est elle qui écrit, règle et paie (#277). */
+    #[Route('/e/{code}/desk/matches/{matchId}/points', name: 'desk_match_points_record', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
+    public function recordPoints(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            $payload = $request->getPayload();
+            $typed = [$payload->getString('score_a'), $payload->getString('score_b')];
+
+            if (!$this->isCsrfTokenValid('desk', $payload->getString('_csrf_token'))) {
+                return $this->sheet($match, 'Le formulaire a expiré. Recommence.', $typed);
+            }
+
+            if ($payload->getInt('version') !== $match->getVersion()) {
+                return $this->render('desk/match-conflict.html.twig', [
+                    'event' => $event,
+                    'match' => $match,
+                ], new Response(status: Response::HTTP_CONFLICT));
+            }
+
+            [$scoreA, $scoreB] = [$this->total($typed[0]), $this->total($typed[1])];
+
+            if (null === $scoreA || null === $scoreB) {
+                return $this->sheet($match, \sprintf('Un total s\'écrit en chiffres, de 0 à %d.', TeamMatch::MAX_POINTS), $typed);
+            }
+
+            try {
+                ($this->recordPoints)($match, $scoreA, $scoreB, $this->campOf($match, $payload->getString('tiebreak')));
+            } catch (InvalidTeamMatch $refusal) {
+                return $this->sheet($match, $refusal->getMessage(), $typed);
+            }
+
+            return $this->backToSheet($event, $match);
+        });
+    }
+
+    /**
+     * Le moment des paris (#294) : le marché du match ouvre, le mur passe sur
+     * lui et les téléphones reçoivent l'appel à parier.
+     */
+    #[Route('/e/{code}/desk/matches/{matchId}/open-bets', name: 'desk_match_open_bets', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
+    public function openBets(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->sheet($match, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                ($this->openBets)($match);
+            } catch (InvalidTeamMatch $refusal) {
+                return $this->sheet($match, $refusal->getMessage());
+            }
+
+            return $this->backToSheet($event, $match);
+        });
+    }
+
+    /**
+     * Le coup d'envoi (#277) : « Fermer les paris et lancer le match » (#294).
+     * Le jeu commence, le guichet ferme. Un appui sans écran de validation.
+     */
+    #[Route('/e/{code}/desk/matches/{matchId}/kick-off', name: 'desk_match_kick_off', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
+    public function kickOff(string $code, string $matchId, Request $request): Response
+    {
+        return $this->onDesk($this->events, $code, function (Event $event) use ($matchId, $request): Response {
+            $match = $this->matchOf($event, $matchId);
+
+            if (!$match instanceof TeamMatch) {
+                return $this->backToList($event);
+            }
+
+            if (!$this->isCsrfTokenValid('desk', $request->getPayload()->getString('_csrf_token'))) {
+                return $this->sheet($match, 'Le formulaire a expiré. Recommence.');
+            }
+
+            try {
+                ($this->kickOffMatch)($match);
+            } catch (InvalidTeamMatch $refusal) {
+                return $this->sheet($match, $refusal->getMessage());
+            }
+
+            return $this->backToSheet($event, $match);
+        });
+    }
+
     #[Route('/e/{code}/desk/matches/{matchId}/undo', name: 'desk_match_undo', requirements: ['code' => self::CODE, 'matchId' => self::UUID], methods: ['POST'])]
     public function undo(string $code, string $matchId, Request $request): Response
     {
@@ -219,8 +380,14 @@ final class DeskTeamMatchController extends AbstractController
         });
     }
 
-    /** L'écran de saisie d'un match. Un refus le re-rend avec son message, en 422. */
-    private function sheet(TeamMatch $match, ?string $error = null): Response
+    /**
+     * L'écran de saisie d'un match. Un refus le re-rend avec son message, en
+     * 422, et un match aux points garde les totaux tapés ; `tie` y pose la
+     * question du départage.
+     *
+     * @param array{string, string} $totals
+     */
+    private function sheet(TeamMatch $match, ?string $error = null, array $totals = ['', ''], bool $tie = false): Response
     {
         $event = $match->getEvent();
 
@@ -229,7 +396,23 @@ final class DeskTeamMatchController extends AbstractController
             'match' => $match,
             'game' => $this->gameNames($event)[$match->getGameId()->toRfc4122()] ?? null,
             'error' => $error,
+            'totals' => $totals,
+            'tie' => $tie,
         ], new Response(status: null === $error ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY));
+    }
+
+    /** Un total tapé au desk : des chiffres, dans les bornes, ou rien. */
+    private function total(string $typed): ?int
+    {
+        $typed = \trim($typed);
+
+        if ('' === $typed || !\ctype_digit($typed) || \strlen($typed) > 4) {
+            return null;
+        }
+
+        $total = (int) $typed;
+
+        return $total <= TeamMatch::MAX_POINTS ? $total : null;
     }
 
     private function backToList(Event $event): Response
@@ -273,7 +456,7 @@ final class DeskTeamMatchController extends AbstractController
      * Combien de matchs dans chaque onglet : le greffier voit le reste à faire
      * avant même d'ouvrir la liste.
      *
-     * @param list<TeamMatch> $matches
+     * @param list<TeamMatch|TeamBattle> $matches
      *
      * @return array{todo: int, running: int, done: int}
      */

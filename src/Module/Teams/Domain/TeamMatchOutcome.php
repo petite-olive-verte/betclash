@@ -34,7 +34,9 @@ final readonly class TeamMatchOutcome
             throw new InvalidTeamMatch('Un match oppose deux équipes, pas une équipe à elle-même.');
         }
 
-        if ($winnerLegs <= $loserLegs) {
+        // À égalité, le départage a désigné le vainqueur (#277) : 18–18 se
+        // règle, 17–18 jamais.
+        if ($winnerLegs < $loserLegs) {
             throw new InvalidTeamMatch(\sprintf('Une équipe gagnante mène au nombre de manches, et celle-ci est menée %d–%d.', $winnerLegs, $loserLegs));
         }
     }

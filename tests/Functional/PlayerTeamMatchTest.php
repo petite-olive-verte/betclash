@@ -381,8 +381,9 @@ final class PlayerTeamMatchTest extends WebTestCase
         }
 
         // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
-        // la publication d'un tour d'équipes (#148).
-        self::publishTeamRounds($event);
+        // la publication d'un tour d'équipes (#148), et son marché au moment
+        // des paris (#294).
+        self::publishTeamRounds($event, withBets: true);
     }
 
     private function market(): Market

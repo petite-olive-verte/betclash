@@ -8,6 +8,8 @@ use App\Module\Core\Entity\Event;
 use App\Module\Games\Contract\CatalogueEditorInterface;
 use App\Module\Games\Contract\CatalogueGame;
 use App\Module\Games\Contract\GameDraft;
+use App\Module\Games\Contract\ScoringMode;
+use App\Module\Games\Domain\ChristmasCatalogue;
 use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\StarterCatalogue;
@@ -42,6 +44,9 @@ final readonly class CatalogueEditor implements CatalogueEditorInterface
                 $game->getFormat()->icon(),
                 $game->getLegDurationMin(),
                 $game->getMaterial(),
+                $game->getScoring(),
+                $game->opensBets(),
+                GameFormat::Team === $game->getFormat(),
             ),
             $this->games->catalogue($event),
         );
@@ -68,12 +73,50 @@ final readonly class CatalogueEditor implements CatalogueEditorInterface
                 'win' => $draft->win,
                 'format' => $draft->format,
                 'duration' => $draft->duration,
+                'scoring' => $draft->scoring,
+                'betting' => $draft->betting,
                 // Pas de parrain : c'est l'organisateur qui ajoute.
                 'sponsor' => '',
             ]);
         } catch (GameRefused $refusal) {
             return $refusal->getMessage();
         }
+
+        return null;
+    }
+
+    public function scorings(): array
+    {
+        $scorings = [];
+
+        foreach (ScoringMode::cases() as $scoring) {
+            $scorings[$scoring->value] = $scoring->label();
+        }
+
+        return $scorings;
+    }
+
+    public function configure(Event $event, Uuid $gameId, string $scoring, string $betting): ?string
+    {
+        $game = $this->games->find($gameId);
+
+        if (!$game instanceof Game || !$game->getEvent()->getId()->equals($event->getId())) {
+            return null;
+        }
+
+        $mode = ScoringMode::fromChoice($scoring);
+
+        if (!$mode instanceof ScoringMode) {
+            return GameRefused::scoringUnknown()->getMessage();
+        }
+
+        try {
+            $game->configure($mode, 'no' !== $betting);
+        } catch (GameRefused $refusal) {
+            return \sprintf('%s : %s', $game->getName(), $refusal->getMessage());
+        }
+
+        $this->entityManager->flush();
 
         return null;
     }
@@ -89,6 +132,28 @@ final readonly class CatalogueEditor implements CatalogueEditorInterface
 
     public function takeOverTheOlympiadeGames(Event $event): int
     {
+        return $this->takeOver($event, \array_map(
+            static fn (array $entry): array => $entry + ['scoring' => null, 'bets' => true],
+            StarterCatalogue::games(),
+        ));
+    }
+
+    public function takeOverTheChristmasGames(Event $event): int
+    {
+        return $this->takeOver($event, \array_map(
+            static fn (array $entry): array => $entry + ['format' => GameFormat::Team],
+            ChristmasCatalogue::games(),
+        ));
+    }
+
+    /**
+     * Des jeux de départ entrent au catalogue. Ceux qui y sont déjà ne
+     * bougent pas ; ceux qu'on avait retirés reviennent.
+     *
+     * @param list<array{name: string, material: string, rules: string, win: string, format: GameFormat, minutes: int, scoring: ?ScoringMode, bets: bool}> $entries
+     */
+    private function takeOver(Event $event, array $entries): int
+    {
         $inCatalogue = \array_map(static fn (Game $game): string => $game->getName(), $this->games->catalogue($event));
         $retired = [];
 
@@ -98,7 +163,7 @@ final readonly class CatalogueEditor implements CatalogueEditorInterface
 
         $count = 0;
 
-        foreach (StarterCatalogue::games() as $entry) {
+        foreach ($entries as $entry) {
             if (\in_array($entry['name'], $inCatalogue, true)) {
                 continue;
             }
@@ -112,6 +177,13 @@ final readonly class CatalogueEditor implements CatalogueEditorInterface
             }
 
             $game = new Game($event, $entry['name'], $entry['material'], $entry['rules'], $entry['win'], $entry['format'], $entry['minutes']);
+
+            // Une entrée réglée l'est dès son arrivée : son mode de score et
+            // ses paris (#298). Les autres gardent ceux d'un jeu neuf.
+            if (null !== $entry['scoring']) {
+                $game->configure($entry['scoring'], $entry['bets']);
+            }
+
             $game->approve();
             $this->entityManager->persist($game);
             ++$count;

@@ -21,6 +21,10 @@ final readonly class CatalogueEntry
         public string $name,
         public string $rules = '',
         public string $winCondition = '',
+        /** Comment le jeu se gagne (#276). */
+        public ScoringMode $scoring = ScoringMode::Legs,
+        /** Si ses matchs ouvrent un marché (#276). */
+        public bool $opensBets = true,
     ) {
     }
 }

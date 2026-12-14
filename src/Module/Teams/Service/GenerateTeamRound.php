@@ -9,6 +9,7 @@ use App\Module\Teams\Domain\Exception\InvalidTeamRound;
 use App\Module\Teams\Domain\RoundRobin;
 use App\Module\Teams\Domain\TeamRoundPreview;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamRepository;
 use App\Module\Teams\Repository\TeamRoundRepository;
@@ -33,6 +34,7 @@ final readonly class GenerateTeamRound
         private TeamRepository $teams,
         private TeamMatchRepository $matches,
         private UnplayedTeamGames $unplayedGames,
+        private TeamBattleRepository $battles,
     ) {
     }
 
@@ -54,11 +56,12 @@ final readonly class GenerateTeamRound
             $names[$team->getId()->toRfc4122()] = $team->getName();
         }
 
-        // Le cran de la rotation est le nombre de tours d'équipes déjà
-        // publiés : les numéros se suivent à partir de 1.
+        // Le cran de la rotation est le nombre de tours à matchs déjà
+        // publiés : une bataille (#278) réunit toutes les équipes et n'avance
+        // pas la rotation, sans quoi des paires sauteraient.
         $pairing = RoundRobin::round(
             \array_map(static fn (Team $team): string => $team->getId()->toRfc4122(), $teams),
-            $number - 1,
+            $number - 1 - \count($this->battles->ofEvent($event)),
             $this->pastOpponents($event),
         );
 

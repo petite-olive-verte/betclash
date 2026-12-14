@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Games\Domain\Exception;
 
 use App\Module\Core\Domain\EventStatus;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\GameFormat;
 
 /**
@@ -46,9 +47,19 @@ final class GameRefused extends \RuntimeException
      * Le samedi, un jeu d'équipe attend : sa fenêtre s'ouvre avec la phase du
      * dimanche, pas avant (#148, ADR-029).
      */
-    public static function teamCatalogueNotOpenYet(): self
+    public static function teamCatalogueNotOpenYet(bool $duels = true): self
     {
-        return new self('La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.');
+        // Sans duels (#298), pas de « dimanche » : la soirée de Noël ouvre
+        // ses matchs après les slogans.
+        return new self($duels
+            ? 'La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute le dimanche, une fois la phase des matchs d\'équipe ouverte.'
+            : 'La partie est lancée : le catalogue ne bouge plus. Un jeu d\'équipe s\'ajoute à l\'ouverture des matchs d\'équipe.');
+    }
+
+    /** Les Jeux de Noël Lyve se jouent en équipe, sans manches (#298). */
+    public static function notAtChristmas(): self
+    {
+        return new self('Aux Jeux de Noël Lyve, un jeu se joue en équipe, aux points ou au dernier survivant.');
     }
 
     /**
@@ -109,6 +120,16 @@ final class GameRefused extends \RuntimeException
     public static function formatUnknown(): self
     {
         return new self(\sprintf('Le format d\'un jeu est « %s » ou « %s ».', GameFormat::Duel->label(), GameFormat::Team->label()));
+    }
+
+    public static function scoringUnknown(): self
+    {
+        return new self('Un jeu se gagne en manches gagnantes, aux points ou au dernier survivant.');
+    }
+
+    public static function scoringNeedsTeams(ScoringMode $scoring, GameFormat $format): self
+    {
+        return new self(\sprintf('Un jeu en %s se joue en manches gagnantes. « %s » oppose des équipes : choisis le format « %s ».', $format->label(), $scoring->label(), GameFormat::Team->label()));
     }
 
     public static function durationUnusable(): self

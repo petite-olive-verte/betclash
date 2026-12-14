@@ -166,6 +166,10 @@ playtest: $(STACK) ## Partie de test + fenêtres Chrome : make playtest joueurs=
 playtest-organisateur: $(STACK) ## Le parcours organisateur à la main, depuis l'inscription : make playtest-organisateur joueurs=5
 	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest-organisateur $(joueurs)
 
+.PHONY: playtest-noel
+playtest-noel: $(STACK) ## L'Olympiade de Noël + fenêtres connectées : make playtest-noel joueurs=8
+	PLAYTEST_CONSOLE="$(CONSOLE)" bin/playtest-noel $(joueurs)
+
 .PHONY: playtest-clean
 playtest-clean: ## Supprime les profils Chrome des parties de test (var/playtest/)
 	rm -rf var/playtest

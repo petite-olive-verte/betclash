@@ -50,6 +50,7 @@ Une surface ne mélange pas les deux registres — sauf un **moment** sur l'écr
 | `--ink-loss` | Une mise perdue | Ajoutée pour ça. |
 | `--gold`, `--gold-strong`, `--gold-line`, `--gold-wash`, `--moment-gold` | Ce qui compte : titres, vainqueur, la règle d'or | Réservé. Si tout est doré, rien ne l'est. |
 | `--rank-1`, `--rank-2`, `--rank-3`, `--ink-rank-1`, `--ink-rank-3` | Podium | |
+| `--team-1`, `--team-2`, `--team-3`, `--team-4` | Couleur d'une équipe, par rang (#283, ADR-056) | Pastille ou filet, jamais un texte ; hors des teintes de l'or, du jeton, des cotes et des rangs |
 | `--success`, `--error`, `--info` + `-wash` | États d'interface (formulaire validé, erreur de saisie) | Jamais pour de l'argent ni du sport. |
 | `--ink-brand`, `--ink-info`, `--ink-meta` | Icônes par rôle | |
 | `--text`, `--text-muted`, `--text-faint` | Hiérarchie du texte | |

@@ -12,9 +12,11 @@ namespace App\Module\Core\Domain;
  */
 enum PhaseKind: string
 {
+    case Slogans = 'slogans';
     case Duels = 'duels';
     case TeamMatches = 'team_matches';
     case Vote = 'vote';
+    case SloganVote = 'slogan_vote';
     case Ceremony = 'ceremony';
     case Free = 'free';
 
@@ -25,9 +27,11 @@ enum PhaseKind: string
     public function icon(): string
     {
         return match ($this) {
+            self::Slogans => 'write',
             self::Duels => 'duel',
             self::TeamMatches => 'team',
             self::Vote => 'vote',
+            self::SloganVote => 'vote',
             self::Ceremony => 'trophy',
             self::Free => 'game',
         };

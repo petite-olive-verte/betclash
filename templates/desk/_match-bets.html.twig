@@ -1,0 +1,28 @@
+{# Le moment des paris d'un match annoncé (#294). Un jeu qui ouvre des paris
+   les ouvre d'abord au mur : la salle parie depuis ses téléphones, puis un seul
+   geste ferme le guichet et lance le match. Un jeu sans paris se lance
+   directement. #}
+{% if match.isTakingBets %}
+    <div class="card push">
+        <p class="card__eyebrow">Paris ouverts au mur</p>
+        <p class="card__text">La salle parie sur {{ match.teamA.name }} – {{ match.teamB.name }} depuis ses téléphones. Quand le jeu commence, ferme le guichet.</p>
+    </div>
+    <form class="push" method="post"
+          action="{{ path('desk_match_kick_off', {code: event.joinCode, matchId: match.id}) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+        <button class="button" type="submit">Fermer les paris et lancer le match</button>
+    </form>
+{% elseif match.canOpenBets %}
+    <form class="push" method="post"
+          action="{{ path('desk_match_open_bets', {code: event.joinCode, matchId: match.id}) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+        <button class="button" type="submit">Ouvrir les paris au mur</button>
+    </form>
+    <p class="card__note">Le mur passe sur ce match et les téléphones proposent de parier.</p>
+{% else %}
+    <form class="push" method="post"
+          action="{{ path('desk_match_kick_off', {code: event.joinCode, matchId: match.id}) }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+        <button class="button" type="submit">Lancer le match</button>
+    </form>
+{% endif %}

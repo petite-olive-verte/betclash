@@ -68,7 +68,7 @@
         {# Partie lancée, on n'entre plus dans l'appariement d'office (#264) :
            on le dit avant l'appui, pas après. #}
         {% if event.running %}
-            <p class="join-late">La partie a commencé : si tu joues, le greffier valide ton entrée, et tu joues les prochains duels. En attendant, tu paries comme le public.</p>
+            <p class="join-late">La partie a commencé : si tu joues, le greffier valide ton entrée, et tu joues {{ event.playsDuels ? 'les prochains duels' : 'avec une équipe' }}. En attendant, tu paries comme le public.</p>
         {% endif %}
 
         <button class="button push" type="submit">Entrer dans la partie</button>

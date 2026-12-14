@@ -6,23 +6,29 @@ namespace App\Tests\Functional;
 
 use App\DataFixtures\OlympiadeFixtures;
 use App\Module\Betting\Persistence\LedgerGuard;
+use App\Module\Core\Domain\MasterView;
+use App\Module\Core\Domain\PhaseKind;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
 use App\Module\Core\Repository\EventRepository;
 use App\Module\Core\Repository\ParticipantRepository;
+use App\Module\Core\Service\ChangePhase;
 use App\Module\Core\Service\WithdrawParticipant;
 use App\Module\Duels\Domain\RankingRow;
 use App\Module\Duels\Entity\RankingSnapshot;
 use App\Module\Teams\Entity\Team;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
+use App\Module\Teams\Service\ComposeTeams;
 use App\Tests\Support\Avatars;
+use App\Tests\Support\PublishesTeamRounds;
 use App\Tests\Support\StartsTheGame;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -34,6 +40,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class DeskTeamsTest extends WebTestCase
 {
+    use PublishesTeamRounds;
     use StartsTheGame;
 
     private const string PASSWORD = 'change-moi';
@@ -313,19 +320,22 @@ final class DeskTeamsTest extends WebTestCase
         self::assertSame('Équipe Alice', $this->allTeams()[0]->getName());
     }
 
-    #[TestDox('Un capitaine ne passe pas dans une autre équipe : sa ligne ne la propose pas, et le serveur la refuse')]
+    #[TestDox('Un capitaine ne passe pas dans une autre équipe : touché, il ne se propose que vers la sortie, et le serveur refuse le reste')]
     public function testACaptainDoesNotMoveToAnotherTeam(): void
     {
         $this->forms('Alice', 'Bob', 'Chloé');
 
         $crawler = $this->client->request('GET', $this->teams());
-        $row = $crawler->filter('form.row')->reduce(static fn ($form): bool => \str_ends_with($form->filter('.row__nickname')->text(), 'Alice'));
+        $chip = $this->chip($crawler, 'Alice');
+        self::assertSame('cap.', \trim($chip->filter('.compose-chip__tag')->text()));
 
-        self::assertSame('cap.', $row->filter('.row__captain')->text());
-        self::assertSame(['— sans équipe —', 'Équipe Alice'], $row->filter('option')->each(static fn ($option): string => $option->text()));
+        $crawler = $this->client->click($chip->link());
+        self::assertSame(['Placer Alice ici — Sans équipe'], $crawler->filter('.compose-card__target')->each(
+            static fn (Crawler $target): string => \trim($target->text()),
+        ));
 
         // Un envoi forgé n'y arrive pas non plus.
-        $values = $row->selectButton('Affecter Alice')->form()->getPhpValues();
+        $values = $crawler->selectButton('Placer Alice ici — Sans équipe')->form()->getPhpValues();
         $this->client->request('POST', $this->teams().'/assign', ['team' => $this->team('Équipe Bob')->getId()->toRfc4122()] + $values);
 
         self::assertResponseStatusCodeSame(422);
@@ -391,6 +401,21 @@ final class DeskTeamsTest extends WebTestCase
         self::assertSelectorTextContains('.card__eyebrow', 'La composition');
     }
 
+    #[TestDox('« Répartir au hasard » rend à son équipe un capitaine qui en était sorti, et place les autres')]
+    public function testSpreadingPutsACaptainBackInTheirOwnTeam(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé');
+        $this->assigns('Alice', null);
+        self::assertNull($this->teamOf('Alice'));
+
+        $this->client->request('GET', $this->teams());
+        $this->client->submitForm('Répartir au hasard');
+
+        self::assertResponseRedirects($this->teams());
+        self::assertSame('Équipe Alice', $this->teamOf('Alice'));
+        self::assertNotNull($this->teamOf('Eva'));
+    }
+
     #[TestDox("L'écran montre l'effectif de chaque équipe, capitaine compris")]
     public function testTheScreenShowsTheHeadcountOfEachTeam(): void
     {
@@ -398,17 +423,17 @@ final class DeskTeamsTest extends WebTestCase
         $this->assigns('Eva', 'Équipe Alice');
 
         $crawler = $this->client->request('GET', $this->teams());
-        $effectifs = $crawler->filter('.row__role')->each(static fn ($row): string => \preg_replace('/\s+/u', ' ', \trim($row->text())) ?? '');
+        $effectifs = $crawler->filter('.compose-card:not(.compose-card--none) .compose-card__count')->each(static fn ($row): string => \preg_replace('/\s+/u', ' ', \trim($row->text())) ?? '');
 
         // Le capitaine compte dans son propre effectif : MVP-21 crédite
         // « chaque membre » du vainqueur, et il est du nombre.
-        self::assertStringStartsWith('2 joueurs · capitaine Alice', $effectifs[0]);
-        self::assertStringStartsWith('1 joueur · capitaine Bob', $effectifs[1]);
+        self::assertSame('2 joueurs', $effectifs[0]);
+        self::assertSame('1 joueur · il lui en faut 2', $effectifs[1]);
+        self::assertSame('cap.', \trim($this->cardOf($crawler, 'Équipe Alice')->filter('.compose-chip__tag')->text()));
+        self::assertSame('cap.', \trim($this->cardOf($crawler, 'Équipe Bob')->filter('.compose-chip__tag')->text()));
 
         // Le minimum de l'organisateur ne se refuse plus une fois les équipes
         // posées : il se signale, équipe par équipe (#137).
-        self::assertStringContainsString('il lui en faut 2', $effectifs[1]);
-        self::assertStringNotContainsString('il lui en faut 2', $effectifs[0]);
     }
 
     #[TestDox('Un envoi sans capitaine du tout est refusé, et ne forme rien')]
@@ -587,8 +612,179 @@ final class DeskTeamsTest extends WebTestCase
 
         // Les matchs naissent tour par tour, dans la section Les tours, une
         // fois le dimanche ouvert (#148). Plus de bouton de rattrapage.
-        self::assertSelectorExists('a:contains("Générer les tours du dimanche, dans Les tours ›")');
+        self::assertSelectorExists('a:contains("Générer les tours d\'équipes, dans Les tours ›")');
         self::assertSelectorNotExists('button:contains("Générer les matchs")');
+    }
+
+    #[TestDox('Créer une équipe nommée la pose sans capitaine, au rang suivant')]
+    public function testCreatingANamedTeamPosesItWithoutACaptainAtTheNextRank(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+
+        self::assertSame(
+            [['Les Rennes Furieux', 1, null], ['Les Lutins', 2, null]],
+            \array_map(
+                static fn (Team $team): array => [$team->getName(), $team->getSeed(), $team->getCaptainId()],
+                $this->allTeams(),
+            ),
+        );
+    }
+
+    #[TestDox('Le nom d\'une équipe se nettoie de ses espaces')]
+    public function testTheNameOfATeamIsTrimmed(): void
+    {
+        $this->names('   Les Pingouins  ');
+
+        self::assertSame('Les Pingouins', $this->allTeams()[0]->getName());
+    }
+
+    #[TestDox('Une équipe sans nom est refusée, et rien ne se crée')]
+    public function testATeamWithoutANameIsRefused(): void
+    {
+        $this->names('   ');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Donne un nom à l\'équipe.');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Un nom déjà pris est refusé, majuscules comprises')]
+    public function testANameAlreadyTakenIsRefusedWhateverTheCase(): void
+    {
+        $this->names('Les Lutins');
+        $this->names('LES LUTINS');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Une équipe s\'appelle déjà « Les Lutins ».');
+        self::assertCount(1, $this->allTeams());
+    }
+
+    #[TestDox('Un nom trop long est refusé')]
+    public function testANameTooLongIsRefused(): void
+    {
+        $this->names(\str_repeat('a', 61));
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', '60 caractères au plus');
+        self::assertSame([], $this->allTeams());
+    }
+
+    #[TestDox('Dans une équipe nommée, tout joueur se place, se déplace et ressort')]
+    public function testInANamedTeamAnyPlayerIsPlacedMovedAndTakenOut(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+
+        $this->assigns('Alice', 'Les Rennes Furieux');
+        self::assertSame('Les Rennes Furieux', $this->teamOf('Alice'));
+
+        $this->assigns('Alice', 'Les Lutins');
+        self::assertSame('Les Lutins', $this->teamOf('Alice'));
+
+        $this->assigns('Alice', null);
+        self::assertNull($this->teamOf('Alice'));
+    }
+
+    #[TestDox('Une équipe nommée ne montre aucune mention de capitaine')]
+    public function testANamedTeamShowsNoCaptainMention(): void
+    {
+        $this->names('Les Lutins');
+        $this->assigns('Alice', 'Les Lutins');
+
+        $this->client->request('GET', $this->teams());
+
+        self::assertSelectorNotExists('.compose-chip__tag');
+        self::assertSelectorTextContains('.compose', 'Les Lutins');
+    }
+
+    #[TestDox('On ajoute encore une équipe nommée après avoir formé les équipes des capitaines')]
+    public function testANamedTeamCanStillBeAddedOnceTheCaptainsTeamsAreFormed(): void
+    {
+        $this->forms('Alice', 'Bob', 'Chloé');
+        $this->names('Les Retardataires');
+
+        self::assertSame(4, $this->team('Les Retardataires')->getSeed());
+    }
+
+    #[TestDox('Une fois le premier tour d\'équipes publié, plus d\'équipe nouvelle')]
+    public function testOnceTheFirstTeamRoundIsPublishedNoNewTeam(): void
+    {
+        $this->names('Les Rennes Furieux');
+        $this->names('Les Lutins');
+        $this->assigns('Alice', 'Les Rennes Furieux');
+        $this->assigns('Bob', 'Les Lutins');
+
+        $event = $this->event();
+        $phases = self::getContainer()->get(ChangePhase::class);
+
+        while (PhaseKind::TeamMatches !== $event->getActivePhase()?->getKind()) {
+            $phases->next($event);
+        }
+
+        self::publishTeamRounds($event);
+
+        $this->client->request('GET', $this->teams());
+        self::assertSelectorNotExists('button:contains("Créer l\'équipe")');
+
+        $this->client->request('POST', $this->teams().'/name', [
+            '_csrf_token' => $this->token(),
+            'name' => 'Les Retardataires',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSelectorTextContains('.field__error', 'Le premier tour d\'équipes est publié : les équipes ne changent plus de nombre.');
+        self::assertCount(2, $this->allTeams());
+    }
+
+    #[TestDox('La deuxième équipe nommée fait naître les équipes : le mur passe sur elles')]
+    public function testTheSecondNamedTeamBringsTheWallToTheTeams(): void
+    {
+        $this->names('Les Rennes Furieux');
+        self::assertNotSame(MasterView::Draft, $this->event()->getMasterView());
+
+        $this->names('Les Lutins');
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::assertSame(MasterView::Draft, $this->event()->getMasterView());
+    }
+
+    #[TestDox('Le téléphone d\'un joueur nomme son équipe telle quelle, sans « Équipe » devant')]
+    public function testThePhoneNamesTheTeamAsItIs(): void
+    {
+        $this->names('Les Lutins');
+
+        // Zoé entre : le navigateur devient son téléphone. Le desk la place.
+        $this->joins('Zoé');
+        $lutins = $this->team('Les Lutins');
+        self::getContainer()->get(ComposeTeams::class)->assign($this->event(), $this->participant('Zoé'), $lutins);
+
+        $this->client->request('GET', '/e/'.$this->code.'/me');
+
+        self::assertSelectorTextContains('.identity__role', 'Les Lutins');
+        self::assertSelectorTextNotContains('.identity__role', 'Équipe Les Lutins');
+    }
+
+    #[TestDox('Un formulaire de nom sans jeton valide ne crée aucune équipe')]
+    public function testANamingFormWithoutAValidTokenCreatesNoTeam(): void
+    {
+        $this->client->request('POST', $this->teams().'/name', [
+            '_csrf_token' => 'périmé',
+            'name' => 'Les Lutins',
+        ]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame([], $this->allTeams());
+    }
+
+    /** Le geste du desk : il tape le nom d'une équipe et la crée. */
+    private function names(string $name): void
+    {
+        $this->client->request('GET', $this->teams());
+        $this->client->submitForm('Créer l\'équipe', ['name' => $name]);
+
+        if ($this->client->getResponse()->isRedirect()) {
+            $this->client->followRedirect();
+        }
     }
 
     /**
@@ -657,14 +853,33 @@ final class DeskTeamsTest extends WebTestCase
         ]);
     }
 
-    /** Le geste suivant : il pose un joueur dans une équipe, ou l'en sort. */
+    /**
+     * Le geste suivant, en deux touches (#295) : le joueur, puis la carte où
+     * il va, ou « Sans équipe » pour l'en sortir.
+     */
     private function assigns(string $nickname, ?string $team): void
     {
-        $this->client->request('GET', $this->teams());
+        $crawler = $this->client->click($this->chip($this->client->request('GET', $this->teams()), $nickname)->link());
 
-        $this->client->submitForm('Affecter '.$nickname, [
-            'team' => null === $team ? '' : $this->team($team)->getId()->toRfc4122(),
-        ]);
+        $this->client->submit($crawler->selectButton(\sprintf('Placer %s ici — %s', $nickname, $team ?? 'Sans équipe'))->form());
+    }
+
+    /** La carte de cette équipe, sur l'écran des équipes. */
+    private function cardOf(Crawler $crawler, string $team): Crawler
+    {
+        $card = $crawler->filter('.compose-card')->reduce(static fn (Crawler $card): bool => \trim($card->filter('.compose-card__name')->text()) === $team);
+        self::assertCount(1, $card, \sprintf('Pas de carte « %s ».', $team));
+
+        return $card;
+    }
+
+    /** La puce de ce joueur, sur l'écran des équipes. */
+    private function chip(Crawler $crawler, string $nickname): Crawler
+    {
+        $chip = $crawler->filter('a.compose-chip')->reduce(static fn (Crawler $chip): bool => \trim($chip->filter('.compose-chip__name')->text()) === $nickname);
+        self::assertCount(1, $chip, \sprintf('%s n\'a pas de puce à toucher.', $nickname));
+
+        return $chip;
     }
 
     /** Le nom de l'équipe d'un joueur, relu en base, ou `null` s'il n'en a pas. */

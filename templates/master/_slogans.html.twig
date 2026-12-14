@@ -1,0 +1,22 @@
+{# Les slogans au mur (#279) : les équipes, et une coche quand la leur est
+   déposée. Jamais le texte : il se découvre au vote du slogan (#280). #}
+{% set written = slogans|filter(team => team.written)|length %}
+<main class="master master--dense">
+    <header class="master-grid__head">
+        <h1 class="master-grid__title">Les slogans</h1>
+        <p class="master-grid__meta">{{ written }} sur {{ slogans|length }} déposé{{ written > 1 ? 's' }}</p>
+    </header>
+
+    <div class="master-teams">
+        {% for team in slogans %}
+            <section class="master-team team-hue--{{ team_hue(team.seed) }}">
+                <h2 class="master-team__name">{{ team.name }}</h2>
+                <p class="master-slogan{{ team.written ? ' master-slogan--written' }}">
+                    {% if team.written %}{{ icon('check', 28) }} Slogan déposé{% else %}On cherche…{% endif %}
+                </p>
+            </section>
+        {% else %}
+            <p class="master-empty">Les équipes ne sont pas encore formées.</p>
+        {% endfor %}
+    </div>
+</main>

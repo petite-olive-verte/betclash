@@ -20,6 +20,10 @@ final readonly class CatalogueGame
         public string $formatIcon,
         public int $minutes,
         public string $material,
+        public ScoringMode $scoring = ScoringMode::Legs,
+        public bool $opensBets = true,
+        /** Un jeu d'équipe : lui seul choisit son mode de score (#276). */
+        public bool $forTeams = false,
     ) {
     }
 }

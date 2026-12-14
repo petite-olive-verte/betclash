@@ -37,10 +37,33 @@ interface CatalogueEditorInterface
     public function retire(Event $event, Uuid $gameId): void;
 
     /**
+     * Les modes de score proposés à l'organisateur (#276), libellés.
+     *
+     * @return array<string, string> valeur => libellé
+     */
+    public function scorings(): array;
+
+    /**
+     * Régler le mode de score et les paris d'un jeu du catalogue (#276).
+     *
+     * @return ?string le refus, écrit pour être montré tel quel, ou null
+     */
+    public function configure(Event $event, Uuid $gameId, string $scoring, string $betting): ?string;
+
+    /**
      * Les jeux de l'Olympiade entrent au catalogue. Ceux qui y sont déjà ne
      * bougent pas ; ceux qu'on avait retirés reviennent.
      *
      * @return int le nombre de jeux entrés ou revenus
      */
     public function takeOverTheOlympiadeGames(Event $event): int;
+
+    /**
+     * Les jeux de Noël entrent au catalogue, réglés : leur mode de score et
+     * leurs paris (#298). Ceux qui y sont déjà ne bougent pas ; ceux qu'on
+     * avait retirés reviennent.
+     *
+     * @return int le nombre de jeux entrés ou revenus
+     */
+    public function takeOverTheChristmasGames(Event $event): int;
 }

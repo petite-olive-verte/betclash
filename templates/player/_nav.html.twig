@@ -10,11 +10,36 @@
    est un mensonge, et la nature d'une phase est une notion de Core — la barre
    n'apprend rien du module Games pour ça. #}
 {% set voting = event.activePhase is not null and event.activePhase.kind.value == 'vote' %}
+{# Pendant la phase Slogans (#279), l'onglet Slogan prend la place de Jeux :
+   c'est le seul geste du moment. #}
+{% set sloganing = event.activePhase is not null and event.activePhase.kind.value == 'slogans' %}
+{# Pendant le vote du slogan (#280), l'onglet Vote mène à son bulletin. #}
+{% set sloganVoting = event.activePhase is not null and event.activePhase.kind.value == 'slogan_vote' %}
 {# L'onglet Vote est neuf tant que ce téléphone n'a pas ouvert la page de ce
    scrutin (#179) : une pastille sur l'onglet, et une bulle qui y mène. La page
    de vote pose `bc_vote_seen` à l'identifiant du scrutin, et les deux
    disparaissent. Sur la page de vote elle-même, rien : on y est. #}
 {% set freshVote = voting and tab != 'vote' and app.request.cookies.get('bc_vote_seen') != event.activePhase.id.toRfc4122 %}
+{% if sloganing and tab != 'slogan' %}
+    <a class="vote-call" href="{{ path('player_slogan', {code: event.joinCode}) }}">
+        <span class="vote-call__icon" aria-hidden="true">{{ icon('write', 20) }}</span>
+        <span class="vote-call__text">
+            <strong>À vous de trouver le slogan</strong>
+            <span>N'importe qui de l'équipe l'écrit, dans l'onglet Slogan.</span>
+        </span>
+        {{ icon('more', 18) }}
+    </a>
+{% endif %}
+{% if sloganVoting and tab != 'slogan-vote' %}
+    <a class="vote-call" href="{{ path('player_slogan_vote', {code: event.joinCode}) }}">
+        <span class="vote-call__icon" aria-hidden="true">{{ icon('vote', 20) }}</span>
+        <span class="vote-call__text">
+            <strong>Le vote du slogan est ouvert</strong>
+            <span>Classe les slogans des autres équipes, dans l'onglet Vote.</span>
+        </span>
+        {{ icon('more', 18) }}
+    </a>
+{% endif %}
 {% if freshVote %}
     <a class="vote-call" href="{{ path('player_vote', {code: event.joinCode}) }}">
         <span class="vote-call__icon" aria-hidden="true">{{ icon('vote', 20) }}</span>
@@ -28,16 +53,24 @@
 <nav class="nav" aria-label="Les pages de la partie">
     {# Cinq onglets. Le troisième est Jeux (#191) ; pendant un scrutin, Vote
        prend sa place : on y vote sur le même catalogue, et la barre ne
-       déborde pas. #}
+       déborde pas. Sans duels (#298), l'accueil est celui de l'équipe, et la
+       grille des duels n'a pas d'onglet. #}
+    {% set duels = event.playsDuels %}
     {% for page in [
-        {route: 'player', key: 'duel', label: 'Ton duel', icon: 'duel'},
-        {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'},
+        duels
+            ? {route: 'player', key: 'duel', label: 'Ton duel', icon: 'duel'}
+            : {route: 'player', key: 'duel', label: 'Ton équipe', icon: 'team'},
+        duels ? {route: 'player_round', key: 'round', label: 'Grille', icon: 'rounds'} : null,
         voting
             ? {route: 'player_vote', key: 'vote', label: 'Vote', icon: 'vote'}
-            : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'},
+            : (sloganing
+                ? {route: 'player_slogan', key: 'slogan', label: 'Slogan', icon: 'write'}
+                : (sloganVoting
+                    ? {route: 'player_slogan_vote', key: 'slogan-vote', label: 'Vote', icon: 'vote'}
+                    : {route: 'player_games', key: 'games', label: 'Jeux', icon: 'game'})),
         {route: 'player_rankings', key: 'rankings', label: 'Classements', icon: 'trophy'},
         {route: 'player_me', key: 'me', label: 'Moi', icon: 'me'},
-    ] %}
+    ]|filter(page => page is not null) %}
         <a class="nav__tab{{ page.key == tab ? ' nav__tab--current' }}"
            href="{{ path(page.route, {code: event.joinCode}) }}"
            {%- if page.key == tab %} aria-current="page"{% endif %}>

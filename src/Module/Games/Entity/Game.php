@@ -6,6 +6,8 @@ namespace App\Module\Games\Entity;
 
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Participant;
+use App\Module\Games\Contract\ScoringMode;
+use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Domain\GameStatus;
 use App\Module\Games\Repository\GameRepository;
@@ -62,6 +64,14 @@ class Game
 
     #[ORM\Column(name: 'leg_duration_min', type: Types::SMALLINT)]
     private int $legDurationMin;
+
+    /** Comment le jeu se gagne (#276) : manches gagnantes par défaut. */
+    #[ORM\Column(length: 16, enumType: ScoringMode::class, options: ['default' => 'legs'])]
+    private ScoringMode $scoring = ScoringMode::Legs;
+
+    /** Si ses matchs ouvrent un marché (#276) : oui par défaut. */
+    #[ORM\Column(name: 'opens_bets', type: Types::BOOLEAN, options: ['default' => true])]
+    private bool $opensBets = true;
 
     #[ORM\Column(length: 16, enumType: GameStatus::class)]
     private GameStatus $status = GameStatus::Proposed;
@@ -123,6 +133,36 @@ class Game
     public function getFormat(): GameFormat
     {
         return $this->format;
+    }
+
+    public function getScoring(): ScoringMode
+    {
+        return $this->scoring;
+    }
+
+    /** Ses matchs ouvrent-ils un marché ? Jamais au dernier survivant. */
+    public function opensBets(): bool
+    {
+        return $this->opensBets;
+    }
+
+    /**
+     * Régler comment le jeu se gagne, et s'il ouvre des paris (#276).
+     *
+     * Un jeu en 1v1 ne se joue qu'en manches gagnantes : les points et le
+     * dernier survivant opposent des équipes. Le dernier survivant n'ouvre
+     * jamais de paris, quoi qu'on demande : son marché n'aurait pas deux camps.
+     *
+     * @throws GameRefused un mode d'équipe sur un jeu en 1v1
+     */
+    public function configure(ScoringMode $scoring, bool $opensBets): void
+    {
+        if ($scoring->needsTeams() && GameFormat::Team !== $this->format) {
+            throw GameRefused::scoringNeedsTeams($scoring, $this->format);
+        }
+
+        $this->scoring = $scoring;
+        $this->opensBets = $opensBets && $scoring->allowsBets();
     }
 
     public function getLegDurationMin(): int

@@ -11,6 +11,7 @@ use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * La lecture du catalogue, réduite à ce dont l'appariement a besoin.
@@ -38,9 +39,16 @@ final readonly class Catalogue implements CatalogueReaderInterface
         return $game instanceof Game ? self::entry($game) : null;
     }
 
+    public function find(Event $event, Uuid $gameId): ?CatalogueEntry
+    {
+        $game = $this->games->find($gameId);
+
+        return $game instanceof Game && $game->getEvent()->getId()->equals($event->getId()) ? self::entry($game) : null;
+    }
+
     private static function entry(Game $game): CatalogueEntry
     {
-        return new CatalogueEntry($game->getId(), $game->getName(), $game->getRules(), $game->getWinCondition());
+        return new CatalogueEntry($game->getId(), $game->getName(), $game->getRules(), $game->getWinCondition(), $game->getScoring(), $game->opensBets());
     }
 
     /**

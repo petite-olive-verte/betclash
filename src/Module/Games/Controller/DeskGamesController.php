@@ -9,6 +9,7 @@ use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Entity\Event;
 use App\Module\Core\Repository\ParticipantRepository;
 use App\Module\Core\Service\EventFinder;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\Exception\GameRefused;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
@@ -78,7 +79,7 @@ final class DeskGamesController extends AbstractController
             /** @var array<string, string> $draft ce que le commissaire vient de taper */
             $draft = [];
 
-            foreach (['name', 'material', 'rules', 'win', 'format', 'duration', 'sponsor'] as $field) {
+            foreach (['name', 'material', 'rules', 'win', 'format', 'duration', 'sponsor', 'scoring', 'betting'] as $field) {
                 $draft[$field] = \trim($request->getPayload()->getString($field));
             }
 
@@ -221,8 +222,11 @@ final class DeskGamesController extends AbstractController
         // Une seule écriture de la règle, la même que celle des services :
         // `CatalogueWindow` dit quel format peut encore bouger, et l'écran
         // n'offre que les gestes qui passeront (ADR-017, ADR-029).
+        // Une partie sans duels (#298) ne connaît que les jeux d'équipe, et
+        // un jeu d'équipe s'y joue aux points ou au dernier survivant.
+        $kinds = $event->playsDuels() ? GameFormat::cases() : [GameFormat::Team];
         $formats = \array_values(\array_filter(
-            GameFormat::cases(),
+            $kinds,
             fn (GameFormat $format): bool => $this->window->isOpenFor($event, $format),
         ));
         $catalogue = $this->games->catalogue($event);
@@ -253,7 +257,7 @@ final class DeskGamesController extends AbstractController
                 'catalogue' => \array_values(\array_filter($catalogue, static fn (Game $game): bool => $format === $game->getFormat())),
                 'retired' => \array_values(\array_filter($retired, static fn (Game $game): bool => $format === $game->getFormat())),
             ],
-            GameFormat::cases(),
+            $kinds,
         );
 
         return $this->render('desk/games.html.twig', [
@@ -277,6 +281,7 @@ final class DeskGamesController extends AbstractController
             // Sans vote, l'organisateur choisit la liste : pas de parrain (#173).
             'sponsored' => AddGame::playersBringGames($event),
             'formats' => $formats,
+            'scorings' => $event->playsDuels() ? ScoringMode::cases() : \array_values(\array_filter(ScoringMode::cases(), static fn (ScoringMode $mode): bool => ScoringMode::Legs !== $mode)),
             // Ce que doc/08-appariement-suisse.md §4 voulait prévenir au
             // lancement, montré là où c'est encore actionnable. Pas un refus :
             // l'appariement garde le sien, chiffré.

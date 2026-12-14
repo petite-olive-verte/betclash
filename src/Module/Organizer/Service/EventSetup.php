@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Module\Organizer\Service;
 
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\EventStatus;
 use App\Module\Core\Domain\JoinCode;
 use App\Module\Core\Domain\PhaseKind;
@@ -11,6 +12,8 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Entity\User;
 use App\Module\Core\Repository\EventRepository;
+use App\Module\Games\Contract\CatalogueEditorInterface;
+use App\Module\Organizer\Domain\ChristmasTitles;
 use App\Module\Organizer\Domain\EventDetails;
 use App\Module\Organizer\Domain\Exception\InvalidSetup;
 use App\Module\Organizer\Domain\GamesMode;
@@ -41,17 +44,27 @@ final readonly class EventSetup
 
     private const string ABSOLUTE_CHAMPION_TITLE = 'absolute_champion';
 
+    /** Le titre que seuls des duels départagent. */
+    private const string DUEL_CHAMPION_TITLE = 'duel_champion';
+
     public function __construct(
         private EntityManagerInterface $entityManager,
         private EventRepository $events,
         private BetclashConfig $config,
         private SluggerInterface $slugger,
+        private CatalogueEditorInterface $catalogue,
     ) {
     }
 
-    /** Le premier « Continuer » : le brouillon naît, avec le programme et les règles par défaut. */
-    public function create(User $owner, EventDetails $details): Event
+    /**
+     * Le premier « Continuer » : le brouillon naît, avec le programme et les
+     * règles de son mode. Les Jeux de Noël Lyve (#298) arrivent montés : leur
+     * programme, leurs trois jeux réglés et leurs quatre titres.
+     */
+    public function create(User $owner, EventDetails $details, EventMode $mode = EventMode::Olympiade): Event
     {
+        $christmas = $mode->isChristmas();
+
         $event = new Event(
             $details->name,
             $details->subtitle,
@@ -60,15 +73,20 @@ final readonly class EventSetup
             $details->startsAt,
             $details->endsAt,
             $this->freeCode(),
-            $this->config->defaultRules,
+            $christmas ? $this->config->defaultRules->withTitles(ChristmasTitles::KEYS) : $this->config->defaultRules,
+            $mode,
         );
         $event->describe($details->name, $details->subtitle, $details->venue, $details->startsAt, $details->endsAt);
         $event->giveTo($owner);
         $event->reachSetupStep(SetupStep::Format->value);
 
-        $this->entityManager->wrapInTransaction(function () use ($event, $details): void {
+        $this->entityManager->wrapInTransaction(function () use ($event, $details, $christmas): void {
             $this->entityManager->persist($event);
-            $this->write($event, Programme::byDefault($details->startsAt, $details->endsAt));
+            $this->write($event, $christmas ? Programme::christmas($details->startsAt, $details->endsAt) : Programme::byDefault($details->startsAt, $details->endsAt));
+
+            if ($christmas) {
+                $this->catalogue->takeOverTheChristmasGames($event);
+            }
         });
 
         return $event;
@@ -89,6 +107,7 @@ final readonly class EventSetup
     public function reshape(Event $event, Programme $programme): void
     {
         $this->refuseUnlessEditable($event);
+        $programme->refuseUnlessFitFor($event->getMode());
 
         $this->entityManager->wrapInTransaction(function () use ($event, $programme): void {
             foreach ($event->getPhases()->toArray() as $phase) {
@@ -117,13 +136,38 @@ final readonly class EventSetup
     }
 
     /**
-     * L'organisateur choisit qui fait le catalogue (#173). Sans vote, le
+     * Les titres que cette partie peut remettre (#298), parmi les options
+     * connues : sans duels, ni champion des duels ni champion absolu, qui en
+     * part ; sans vote du meilleur jeu, pas de meilleur créateur.
+     *
+     * @param array<string, string> $options le libellé de chaque titre, par clé
+     *
+     * @return array<string, string>
+     */
+    public function titlesFor(Event $event, array $options): array
+    {
+        return \array_filter($options, static fn (string $key): bool => match ($key) {
+            self::DUEL_CHAMPION_TITLE, self::ABSOLUTE_CHAMPION_TITLE => $event->playsDuels(),
+            self::CREATOR_TITLE => $event->votesForBestGame(),
+            default => true,
+        }, \ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * L'organisateur choisit qui fait le catalogue (#173), sauf aux Jeux de
+     * Noël Lyve, qui ont le leur (#298). Sans vote, le
      * programme perd sa phase de vote et les règles le titre de meilleur
      * créateur ; avec, ils les retrouvent, le vote juste avant la cérémonie
      * et le titre juste avant celui de champion absolu.
      */
     public function chooseGamesMode(Event $event, GamesMode $mode): void
     {
+        // Les Jeux de Noël Lyve ont leur catalogue et pas de vote du meilleur
+        // jeu (#298) : leurs joueurs ne proposent rien.
+        if ($event->getMode()->isChristmas() && GamesMode::Players === $mode) {
+            throw new InvalidSetup('Les Jeux de Noël Lyve se jouent avec leur catalogue : les joueurs ne proposent pas de jeux.');
+        }
+
         $programme = $this->programmeOf($event);
         $rules = $event->getRules();
 

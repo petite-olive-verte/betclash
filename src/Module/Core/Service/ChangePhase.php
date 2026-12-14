@@ -10,6 +10,8 @@ use App\Module\Core\Entity\Event;
 use App\Module\Core\Entity\Phase;
 use App\Module\Core\Event\EventPhaseChanged;
 use App\Module\Games\Contract\CatalogueReaderInterface;
+use App\Module\Teams\Contract\SloganReaderInterface;
+use App\Module\Teams\Contract\TeamSlogan;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
@@ -43,6 +45,7 @@ final readonly class ChangePhase
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus,
         private CatalogueReaderInterface $catalogue,
+        private SloganReaderInterface $slogans,
     ) {
     }
 
@@ -120,7 +123,22 @@ final readonly class ChangePhase
     /** Ce qui empêche d'ouvrir cette phase — ou rien. */
     public function refusalToOpen(Event $event, Phase $phase): ?string
     {
-        return PhaseKind::Vote === $phase->getKind() ? $this->tooFewGamesToVote($event, 'ouvrir le vote') : null;
+        return match ($phase->getKind()) {
+            PhaseKind::Vote => $this->tooFewGamesToVote($event, 'ouvrir le vote'),
+            PhaseKind::SloganVote => $this->tooFewSlogans($event),
+            default => null,
+        };
+    }
+
+    /** Un vote du slogan départage au moins deux slogans (#280). */
+    private function tooFewSlogans(Event $event): ?string
+    {
+        $written = \count(\array_filter($this->slogans->slogans($event), static fn (TeamSlogan $slogan): bool => $slogan->written()));
+
+        return $written >= 2 ? null : \sprintf(
+            'Le vote du slogan départage au moins deux slogans, et %s : fais-les écrire avant d\'ouvrir le vote.',
+            0 === $written ? 'aucun n\'est déposé' : 'un seul est déposé',
+        );
     }
 
     private function tooFewGamesToVote(Event $event, string $gesture): ?string

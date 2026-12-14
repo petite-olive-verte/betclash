@@ -14,7 +14,7 @@ et elle **bouge à chaque mise**. Plus un camp est chargé, moins il paie. Il n'
 
 ```mermaid
 stateDiagram-v2
-    [*] --> open : DuelAnnounced / TeamMatchAnnounced<br/>+ amorce maison
+    [*] --> open : DuelAnnounced / TeamMatchBetsOpened<br/>+ amorce maison
     open --> closed : DuelStarted (première manche)<br/>ou fermeture manuelle
     closed --> settled : DuelSettled → payouts
     open --> voided : DuelCancelled
@@ -30,6 +30,8 @@ stateDiagram-v2
 | `closed` | — | — | Cotes figées « dernières cotes », « en cours » |
 | `settled` | — | — | Résultat, gains, « +26 » |
 | `voided` | — | — | « Remboursé : {motif} » |
+
+Le marché d'un match d'équipe n'ouvre pas à la publication de son tour, mais au **moment des paris** : le desk l'ouvre au mur, puis « Fermer les paris et lancer le match » le ferme (ADR-063).
 
 ## 3. Calcul des cotes
 

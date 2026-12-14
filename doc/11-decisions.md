@@ -326,6 +326,8 @@ Deux choses que le porteur du projet doit voir. **Le seuil est pris à la lettre
 
 > **Supplantée sur la justification de son item 2 par [ADR-031](#adr-031--un-jeu-est-1v1-ou-équipe-et-le-desk-parle-de-deux-parties)** : un jeu n'a plus qu'un format, et les jeux « Les deux » ont été convertis. Le reste de l'entrée tient.
 
+> **Supplantée en partie par [ADR-057](#adr-057--chaque-jeu-choisit-son-mode-de-score-et-sil-ouvre-des-paris)** : un match d'équipe se joue au format de son jeu (manches gagnantes, points ou dernier survivant), et un jeu sans paris n'ouvre aucun marché. Pour un jeu en manches gagnantes avec paris, l'entrée tient.
+
 **Contexte.** Depuis MVP-21, activer la phase des matchs d'équipe posait d'un coup tout un round robin, 6 matchs pour 4 équipes, et tirait le jeu de chaque match dans le catalogue d'équipe à tour de rôle. Le desk ne choisissait ni le jeu ni le moment, ne relisait rien avant l'ouverture des marchés, et un jeu se retrouvait éparpillé sur quelques matchs au lieu de faire jouer tout le monde. Un match se gagnait en 2 manches, quand les duels sont passés à 3 avec #134. L'organisateur l'a tranché le 29 septembre 2026 (#148) : le dimanche se tient comme le samedi. Le desk génère les tours, un jeu donne un seul tour où chaque équipe joue une fois, et un match se joue au format d'un duel.
 
 **Décision.** Six arbitrages.
@@ -756,6 +758,175 @@ Deux limites déclarées. **L'archive n'est adressable que par sa lignée** : `c
 6. **Un aperçu refusé quitte la session.** Il ne se publiera plus, et le garder ne laissait au desk que « Reprendre l'aperçu », refusé à nouveau : le greffier était coincé. Le piège existait déjà pour un forfait ; la traversée de #264 l'a trouvé. La liste des tours repropose « Générer ».
 
 **Conséquences.** Une colonne nullable, une migration, aucun topic nouveau. Le dimanche, si les équipes sont formées, le nouveau joueur n'en a pas : l'écran de validation le dit, et « Les équipes » le place, ou le draft s'il est encore ouvert. Une relance garde la demande en attente. Le joueur admis n'apparaît au classement qu'au verdict suivant, qui le recalcule. Le réglage `allow_late_join` de doc/02 reste sans code, comme avant.
+
+## ADR-056 — Des équipes nommées, sans capitaine, et une couleur par rang
+
+**Contexte.** Le 11 décembre 2026, Oli prépare l'Olympiade de Noël (#275) : aucun duel, quatre équipes qui se forment entre joueurs et choisissent leur nom (#283). Une équipe ne naissait qu'avec un capitaine tiré du classement des duels, et portait son nom. MVP-20 avait refusé toute couleur d'équipe, faute de token.
+
+**Décision.**
+
+1. **Une équipe peut naître nommée, sans capitaine** (`Team::named()`, `team_team.captain_id` nullable). Le desk tape le nom, l'équipe prend le rang suivant, et il y place ses joueurs avec le sélecteur existant. Le nom est nettoyé, non vide, de 60 caractères au plus, et libre dans la partie sans tenir compte de la casse.
+2. **Elle s'ajoute à côté des autres**, y compris après un draft, ce qui amende ADR-015 (une pose unique) et ADR-028 (on règle une taille, pas un nombre) pour ce seul chemin. La borne est le premier tour d'équipes publié : au-delà, la rotation a commencé sur un nombre d'équipes.
+3. **`TeamsFormed` part aussi à la deuxième équipe nommée**, ce qui amende ADR-020 item 4 : c'est là qu'il y a deux camps à montrer.
+4. **Une équipe nommée ferme le draft des capitaines** : elle n'a personne pour choisir à son tour, et le serpentin compte un capitaine par équipe.
+5. **La couleur se déduit du rang** (`TeamHue`, de 1 à 4 puis en boucle), sur quatre tokens nouveaux, `--team-1` à `--team-4`, choisis hors des teintes qui ont déjà un sens (or, jeton, succès, erreur, info, rangs). Elle marque une pastille ou un filet, jamais un texte. Pas de colonne `color`.
+
+**Conséquences.** Une migration. Le mur titre « Les équipes » quand aucune équipe n'a de capitaine. Le téléphone nomme l'équipe telle quelle, sans « Équipe » devant, ce qui corrige aussi « Équipe Équipe Alice ». Les quatre tokens sont à reporter dans le projet Claude Design avant un ré-export.
+
+## ADR-057 — Chaque jeu choisit son mode de score, et s'il ouvre des paris
+
+Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) : « un match se joue au format d'un duel » et « les marchés d'un tour s'ouvrent ensemble » ne valent plus que pour un jeu en manches gagnantes avec paris.
+
+**Contexte.** L'Olympiade de Noël (#275) mélange un jeu aux points (le pong-œuf), un autre jeu aux points (le car-ton palet) et une bataille des ballons au dernier survivant, sans paris. Le format d'un match était fixé pour toute la partie (`EventRules::$teams`), et chaque match ouvrait son marché (#276).
+
+**Décision.**
+
+1. **Le mode de score est un réglage du jeu** (`ScoringMode` : `legs`, `points`, `last_standing`), dans les contrats de Games, parce que le catalogue l'expose et que Teams le lira pour saisir un score (#277). Par défaut, manches gagnantes : les jeux existants et ceux qu'un joueur propose ne changent pas.
+2. **Points et dernier survivant se jouent en équipe.** `Game::configure()` refuse un mode d'équipe sur un jeu en 1v1, et des `CHECK` posent la même règle sur la ligne. L'assistant ne propose le choix du mode qu'aux jeux d'équipe.
+3. **Les paris sont un réglage du jeu**, oui par défaut. Le dernier survivant n'en ouvre jamais : un marché à deux camps n'y désignerait rien.
+4. **La publication lit le réglage dans le catalogue**, qui en est la source, et le passe dans l'annonce (`opensBets`, sans valeur par défaut : un fait oublié ne doit pas ouvrir de marché). Betting n'ouvre aucun marché quand il vaut `false`.
+5. **Les réglages se posent à l'ajout**, dans l'assistant comme au desk, et se changent dans l'assistant tant que la partie se prépare. Ils ne se modifient pas au desk : le corps de #276 le prévoyait, l'écart est assumé. Un jeu proposé par un joueur garde le défaut. Une relance recopie les réglages, et l'export les écrit.
+
+**Conséquences.** Deux colonnes, trois `CHECK`, une migration. La saisie aux points est #277, le dernier survivant #278.
+
+## ADR-058 — Un match aux points se saisit en un geste, et l'égalité se tranche au départage
+
+Amende [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) après ADR-057 : un match aux points ne se joue pas « au format d'un duel ». Lève aussi le refus de l'égalité dans `TeamMatchOutcome` (MVP-21), pour le seul match gagné au départage.
+
+**Contexte.** À l'Olympiade de Noël (#275), le pong-œuf et le car-ton palet se jouent aux points : chaque équipe marque un total, 23–17. Un match d'équipe ne savait que compter des manches, une à une, et n'admettait pas l'égalité (#277).
+
+**Décision.**
+
+1. **Un match copie le mode de score de son jeu à l'annonce** (`team_match.scoring`), comme il copie `legs_to_win` : il reste juste si le catalogue change ensuite.
+2. **Le coup d'envoi ferme le guichet.** Un match aux points n'a pas de première manche pour fermer les paris : le desk appuie « Coup d'envoi » quand le jeu commence, et le match passe en cours. Sans lui, on parierait jusqu'à la saisie, sur un résultat connu.
+3. **Le desk saisit les deux totaux en un geste.** Le premier appui est un `GET` vers l'écran qui dit ce que le verdict engage (ADR-034), et la confirmation écrit et règle. Une saisie sans coup d'envoi démarre le match au passage. Un total va de 0 à 999.
+4. **À égalité, le desk désigne le vainqueur du départage.** Le score reste 18–18, et la différence compte 0. Sans départage, rien ne se règle, et la feuille garde les totaux tapés.
+5. **Le barème se lit en manches.** Hors manches, une victoire vaut le meilleur gain du barème et une défaite rien (`TeamsConfig::pointsForAWin()`). Une partie qui ne joue qu'aux points se classe donc aux victoires, puis à la différence de points, puis aux points marqués, comme Oli l'a demandé. Un week-end en manches garde son barème. Dans une partie qui mêle les deux modes, la différence additionne des manches et des points : c'est assumé.
+6. **Le mur et les téléphones disent l'unité** (`ScoringMode::unit()`) et « au départage ». Le classement du desk titre sa colonne « Écart ».
+
+**Conséquences.** Une colonne, un `CHECK`, une migration. `TeamMatchOutcome` admet l'égalité, que seul un départage produit. Le verdict se construit au même endroit pour les deux saisies (`TeamMatchSettled::of()`), et `TeamMatchLegRecorded` devient `TeamMatchScoreChanged`, qui dit aussi un score aux points. Les champs `legs`, `legsFor` et `legsDiff` des lectures portent des points pour un match aux points. Un jeu au dernier survivant publié avant #278 retombe en manches : #278 le traite.
+
+## ADR-059 — Le dernier survivant se joue en bataille, toutes les équipes ensemble
+
+**Contexte.** La bataille des ballons de l'Olympiade de Noël (#275) met toutes les équipes dans une seule partie : le dernier ballon intact fait gagner son équipe. Un tour d'équipes ne savait qu'apparier des équipes deux à deux (#278).
+
+**Décision.**
+
+1. **Un tour sur un jeu au dernier survivant publie une bataille** (`TeamBattle`) au lieu de matchs. Elle réunit toutes les équipes de la partie, n'ouvre aucun marché, et l'aperçu le dit. Le tour reste un tour : il consomme son jeu. Il n'avance pas la rotation, dont le cran compte les seuls tours à matchs : sinon, des paires sauteraient.
+2. **Le desk désigne le survivant** parmi les joueurs des équipes, par un `GET` vers l'écran du verdict puis une confirmation (ADR-034). Un joueur sans équipe est refusé. La confirmation porte la version de la bataille et l'équipe annoncée : un autre téléphone qui a réglé entre-temps mène à l'écran de conflit, un joueur changé d'équipe à un refus.
+3. **Une bataille gagnée compte une victoire**, au meilleur gain du barème (ADR-058), sans écart et sans défaite pour les autres équipes. Elle paie la prime d'un match gagné à chaque joueur de l'équipe.
+4. **Le mur la montre** dans la vue des matchs : les équipes en lice, puis le survivant et son équipe. À sa publication, elle prend le mur si plus aucun match n'est à jouer ; sinon elle vient quand le dernier se règle. Son verdict tient le mur comme celui d'un match (ADR-030), jusqu'à « Match suivant » ou au coup d'envoi suivant. Annulée, elle ne retient jamais l'écran.
+5. **La phase qui se ferme annule** une bataille sans survivant, comme un match en attente, et la page Direction la compte dans ce que la clôture annulera.
+
+**Conséquences.** Une table, une migration. Le téléphone ne montre pas encore la bataille : le mur et la voix du desk suffisent pour une soirée. Le survivant est relu par #281 pour le titre « Gagnant des gagnants ».
+
+## ADR-060 — Le slogan appartient à l'équipe, et tout membre l'écrit
+
+**Contexte.** L'Olympiade de Noël (#275) s'ouvre sur une manche de slogans : chaque équipe trouve le sien en cinq minutes, puis la salle les départage par un vote (#280). Les équipes n'ont pas de capitaine (ADR-056).
+
+**Décision.**
+
+1. **Une phase Slogans** (`slogans`) s'ajoute au programme dans l'assistant. À son ouverture, le mur passe sur la vue Les slogans, et le desk passe au jour des équipes : il compose les équipes et lit les slogans.
+2. **Le slogan est une colonne de l'équipe** (`team_team.slogan`, 140 caractères), pas une proposition par joueur : il n'y a qu'un slogan par équipe à voter.
+3. **Tout membre l'écrit ou le remplace**, depuis l'onglet Slogan de son téléphone, et la dernière version gagne. Il n'y a pas de capitaine pour trancher, et l'équipe est autour de la même table. Un joueur sans équipe est refusé.
+4. **Le desk le corrige**, sous les mêmes règles (une faute, un slogan déplacé).
+5. **Le mur ne montre qu'une coche** par équipe, jamais le texte, qui se découvre au vote.
+6. **Il s'écrit dès l'ouverture de la phase**, tant que la partie tourne. Le vote du slogan (#280) le fige à son ouverture.
+
+**Conséquences.** Une migration de deux colonnes. Les autres membres voient le slogan en ouvrant l'onglet : il n'y a pas de poussée en direct vers les téléphones, le mur seul se repeint.
+
+---
+
+## ADR-061 — Le vote du slogan : 3 · 2 · 1 sur les slogans des autres, résultat secret
+
+**Contexte.** Après les matchs d'équipe, la salle élit le meilleur slogan (#275, #280). Le vote du meilleur jeu (ADR-034) a déjà un bulletin 3 · 2 · 1 que les joueurs connaissent.
+
+**Décision.**
+
+1. **Une phase Vote du slogan** (`slogan_vote`) s'ajoute au programme dans l'assistant. À son ouverture, le mur passe sur la vue Le vote du slogan, et l'onglet Vote du téléphone mène au bulletin.
+2. **Chaque joueur actif classe les slogans des autres équipes**, 3 points, 2, puis 1. Le bulletin est complet : trois slogans, ou tous ceux en lice s'il y en a moins. Le slogan de son équipe est refusé, et une équipe sans slogan n'est pas en lice. Un joueur sans équipe vote ; un spectateur ne vote pas : c'est la salle des équipes qui élit son slogan, et le mur compte « N votes sur M joueurs ».
+3. **Le bulletin se réécrit** tant que la phase est ouverte (`CastSloganVote`). Le dépôt verrouille la phase (`PESSIMISTIC_WRITE`) : un bulletin ne passe pas sous une clôture. Réécrire efface les lignes du bulletin et les repose : comme pour `game_vote`, l'append-only est la règle du livre de comptes, pas du bulletin (exception assumée au principe 4 de doc/02).
+4. **Le dépouillement** (`SloganTally`, pur) additionne les points ; à égalité, le plus de premières places, puis de deuxièmes. Une égalité parfaite partage la place ; le rang de l'équipe ne fixe que l'ordre d'affichage. Il ne se lit qu'à la cérémonie (#281), par `SloganVoteReaderInterface::ranking()`.
+5. **Le mur montre les slogans et « N votes sur M »**, jamais qui mène. Avant l'ouverture du vote, la vue reste muette, même choisie par le desk : le texte se découvre au vote (ADR-060).
+6. **À l'ouverture du vote, les slogans et les équipes sont figés** (`Event::slogansAreFrozen()`) : ni un membre ni le desk ne changent un slogan, et le desk ne déplace plus un joueur, dont les points iraient sinon à son nouveau slogan. L'écriture d'un slogan verrouille la phase du vote, comme le dépôt d'un bulletin.
+7. **Le programme impose l'ordre** : un seul vote du slogan, après une phase Slogans. Le vote ne s'ouvre qu'avec au moins deux slogans déposés.
+8. **Une table à part** (`team_slogan_vote`), dans le module Teams, et non le `game_vote` du meilleur jeu : le bulletin y pointe une équipe, pas un jeu, et les gardes ne sont pas les mêmes.
+
+**Conséquences.** Une migration d'une table. L'export garde le dépouillement par équipe, sans les votants, comme pour le meilleur jeu.
+
+---
+
+## ADR-062 — Les titres de Noël, et l'ordre de la cérémonie choisi dans l'assistant
+
+**Contexte.** L'Olympiade de Noël (#275) remet quatre titres, dans cet ordre : Meilleur slogan, Meilleur parieur, Équipe championne, Gagnant des gagnants (#281). Les règles d'une partie portent déjà la liste ordonnée de ses titres (`rules.titles`), mais seul le choix du mode du catalogue y touchait (#173).
+
+**Décision.**
+
+1. **Deux clés de plus** dans `TitleKey` : `best_slogan` lit le dépouillement du vote du slogan (#280), `winner_of_winners` le survivant de la dernière bataille réglée (#278), par un contrat Teams (`BattleSurvivorReaderInterface`). Leur règle est câblée dans l'enum, comme les cinq autres.
+2. **Un titre de Noël sans son jeu n'est pas remis** : sans bulletin ou sans bataille réglée, `ComputeTitles` ne l'enregistre pas, et la cérémonie compte un titre de moins. Un « Non décerné » n'aurait pas de sens dans une partie qui n'a jamais eu ce jeu. Les cinq autres titres gardent leur « Non décerné ».
+3. **L'organisateur choisit les titres et leur ordre** à l'étape des points de l'assistant : une case et un rang par titre. Les cases cochées s'enregistrent dans l'ordre des rangs ; un rang vide, non entier ou en double se refuse, et il faut au moins un titre.
+4. **Le meilleur slogan a sa chorégraphie** : ses marches (chacune avec son slogan et ses joueurs) arrivent 3e, 2e, puis 1re, par des délais d'animation CSS posés par le gabarit. Un seul appui du desk, aucun état de plus côté serveur, et la page comme le fragment poussé se rendent pareil. doc/13-tickets.md §1 avait coupé cette chorégraphie pour les titres du week-end ; elle revient pour celui-ci seulement, parce que le slogan se lit à voix haute.
+5. **Une égalité parfaite au slogan partage la marche** : toutes les équipes classées dans les trois premiers montent, et deux slogans premiers s'écrivent en grand, « ex æquo ». Le titre, lui, garde un seul vainqueur enregistré, la première équipe par rang de création : le palmarès et l'export la nomment. L'épique ne tranche pas au-delà des deuxièmes places.
+6. **Le gagnant des gagnants a son écran** : son avatar, son nom, son équipe, le jeu. S'il y a eu plusieurs batailles réglées, la dernière désignée couronne.
+
+**Conséquences.** Pas de migration : la clé de titre est un `varchar(32)`. Le choix du mode du catalogue remet toujours le titre de meilleur créateur quand les joueurs votent (#173) : un organisateur qui le décoche à l'étape 3 le retrouve s'il choisit ce mode à l'étape 4.
+
+---
+
+## ADR-063 — Le moment des paris : le desk ouvre les paris d'un match au mur, puis les ferme en le lançant
+
+Supplante en partie [ADR-029](#adr-029--le-dimanche-se-tient-comme-le-samedi--un-jeu-déquipe-un-tour-choisi-au-desk) §1 (« les marchés d'un tour s'ouvrent ensemble ») et [ADR-057](#adr-057--chaque-jeu-choisit-son-mode-de-score-et-sil-ouvre-des-paris) §4 (le réglage passe dans l'annonce).
+
+**Contexte.** Jusqu'ici, publier un tour d'équipes ouvrait d'un coup les marchés de tous ses matchs (ADR-029 §1). Au premier essai de l'Olympiade de Noël, la salle ne savait pas quand parier : rien ne l'y appelait, et le mur montrait le match du moment sans dire que son guichet était ouvert. Olivier veut un temps dédié avant chaque match : le mur affiche le moment des paris, chacun parie depuis son téléphone, puis le desk ferme les paris et lance le match (#294).
+
+**Décision.**
+
+1. **Le marché d'un match n'ouvre plus à la publication**, mais au moment des paris, quand le desk appuie sur « Ouvrir les paris au mur » (`OpenTeamMatchBets`, évènement `TeamMatchBetsOpened`). Betting écoute ce fait au lieu de `TeamMatchAnnounced`. `team_match` retient si son jeu ouvre des paris (`opens_bets`, figé à la publication) et quand le desk les a ouverts (`bets_opened_at`).
+2. **Le moment des paris pose le mur** : Core accroche le mur à ce match (`followMatch`), qui devient le match que les téléphones mettent en tête. Le mur affiche « Paris ouverts » et « Pariez sur vos téléphones ! » ; la carte du public porte un badge « Paris ouverts » et son bouton « Parie sur ce match ». C'est le cinquième déclencheur qu'ADR-020 envisageait.
+3. **Un seul geste ferme et lance** : « Fermer les paris et lancer le match » (le coup d'envoi, `KickOffTeamMatch`). Il vaut désormais pour tout match, en manches comme aux points ; un match en manches démarre toujours aussi à sa première manche.
+4. **Un jeu sans paris n'a pas de moment des paris** : le desk propose directement « Lancer le match », et l'ouverture se refuse.
+5. Les paris d'un match ne s'ouvrent **qu'une fois**, plus une fois le match lancé, et **pas pendant qu'un autre match se joue** : le mur quitterait son score, et son verdict reprendrait le mur en faisant tomber l'appel à parier des téléphones.
+6. **Un match avec paris ne se saisit qu'une fois lancé** : la feuille cache la saisie jusqu'à « Fermer les paris et lancer le match ». Une première manche saisie trop tôt lancerait un match sur lequel personne n'a pu parier.
+
+**Conséquences.** La migration marque comme ouverts les matchs déjà publiés qui ont un marché : une partie en cours ne se voit pas proposer d'ouvrir des paris qui le sont. Le coup d'envoi rend le mur à la file (`followMatch(null)`), comme avant. Le réglage « avec paris » du jeu se fige sur le match à la publication (`team_match.opens_bets`) au lieu de voyager dans `TeamMatchAnnounced`, qui le perd. Le guide du desk ajoute deux étapes à la phase des matchs : « Ouvrir les paris au mur », puis « Fermer les paris et lancer le match ».
+
+---
+
+## ADR-064 — Les équipes se composent en cartes et en touches
+
+Supplante en partie [ADR-015](#adr-015--le-draft-se-tient-à-voix-haute--le-commissaire-saisit-les-équipes-au-desk) (« un sélecteur d'équipe par joueur »).
+
+**Contexte.** Au premier essai de l'Olympiade de Noël, composer quatre équipes nommées avec une liste déroulante par joueur et un bouton « Affecter » était lent et peu lisible : on ne voyait pas les équipes se remplir. Olivier a choisi l'option « Cartes et touches », plutôt qu'un glisser-déposer ou qu'une liste simplifiée (#295).
+
+**Décision.**
+
+1. **« Sans équipe » en haut, puis une carte par équipe**, à sa couleur, avec son effectif et une puce par joueur. On touche un joueur (un lien qui le sélectionne, `?player=`), puis la cible « Placer X ici » de la carte où il va, ou de « Sans équipe » pour l'en sortir. Sans JavaScript : chaque touche est un lien ou un formulaire. Un capitaine ne se propose que vers son équipe, ou la sortie.
+2. **« Répartir au hasard »** place les joueurs actifs encore sans équipe : un par un, dans un ordre tiré au sort, chacun dans l'une des plus petites équipes (`TeamSpread`). Les effectifs finissent à un joueur près quand il y a de quoi combler l'écart. Un capitaine sorti retourne d'abord dans la sienne.
+3. **Une équipe se renomme sur sa carte** et garde ses joueurs, son rang et sa couleur. Un nom pris, casse comprise, se refuse. Le premier tour publié, les noms ne changent plus : les matchs, leurs marchés et le mur les portent.
+4. **Les sections du draft** (taille d'équipe, capitaines tirés du classement) ne s'affichent que dans une partie qui a des duels et dont aucune équipe n'est nommée.
+5. **Le même écran sert le week-end et Noël.** Pendant le vote du slogan, rien ne bouge : les puces ne se touchent plus, et la répartition comme le renommage se refusent.
+
+**Conséquences.** Le sélecteur par joueur disparaît, et la contrainte `uniq_team_member_participant` reste le filet contre deux desks en même temps. Le guide de la phase Slogans décrit le geste. Pas de migration.
+
+---
+
+## ADR-065 — Le mode de partie « Jeux de Noël Lyve »
+
+**Contexte.** L'Olympiade de Noël de la formation Lyve-in (#275) ne se montait que par la partie de test (`ChristmasFixtures`). Créée par l'assistant, une soirée de Noël demandait de défaire le programme de l'Olympiade, de saisir trois jeux et quatre titres, et elle gardait partout les mots des duels : la grille, le joker, les manches, le draft. Olivier a demandé un mode de partie qui porte tout cela, avec un tuto et une interface à sa mesure (#298).
+
+**Décision.**
+
+1. **Un mode par partie**, `Event::$mode` (`EventMode`) : l'Olympiade, par défaut, ou les Jeux de Noël Lyve. Il se choisit sur le formulaire de création, puis se lit à l'étape 1 et ne change plus. Pour changer de mode, on crée une autre partie.
+2. **Le mode règle le départ et ce qui s'y refuse.** Une partie de Noël naît avec son programme (`Programme::christmas()`, calé sur ses dates), ses trois jeux réglés (`ChristmasCatalogue`, repris par `CatalogueEditorInterface::takeOverTheChristmasGames()`) et ses quatre titres (`ChristmasTitles::KEYS`). Les étapes suivantes restent modifiables, dans les limites du mode, tenues par les services et pas seulement par l'interface : les phases Duels et Vote du meilleur jeu ne s'y ajoutent pas (`Programme::refuseUnlessFitFor()`), un jeu en duel ou en manches ne s'y pose pas (`AddGame`), les joueurs n'y proposent pas de jeux (`EventSetup::chooseGamesMode()`), et seuls les titres qu'elle peut remettre s'y cochent (`EventSetup::titlesFor()`). Une partie relancée garde son mode.
+3. **L'interface suit le programme.** Les écrans du desk, du mur et du téléphone lisent `Event::playsDuels()` et `Event::votesForBestGame()`. Sans duels : ni grille, ni joker, ni classement individuel, ni total, ni bascule 1v1, ni draft, ni vue de duel au mur (`MasterView::offered()`, refusée aussi en envoi), et « l'essentiel » du téléphone tient en trois cartes (points des équipes, jetons, programme). Sans vote du meilleur jeu : ni créateurs, ni minimum de trois jeux. Le mode ne se lit qu'où il dit autre chose que le programme : les mots et les choix de l'assistant, et la victoire d'équipe en un seul nombre (récap, « l'essentiel »).
+4. **Une victoire d'équipe se règle en un nombre** à l'étape des points d'une partie de Noël : chaque score gagnant du barème des matchs le prend, chaque score perdant vaut 0, et `TeamsConfig::pointsForAWin()` le rend.
+5. **Le guide du desk** ne propose le draft (taille, capitaines) qu'avec des duels. Sans duels, il fait vérifier les équipes, et il ne parle de manches que si un jeu d'équipe s'y joue.
+
+**Conséquences.** Une migration (`core_event.mode`, `olympiade` pour les parties d'avant). La partie de test de Noël est en mode Jeux de Noël Lyve, et prend son programme (sans les heures), ses jeux et ses titres aux mêmes sources que l'assistant ; sa dernière phase s'appelle « Cérémonie ». Une Olympiade garde ses écrans, à des mots près :
+
+- devenus neutres : « les matchs d'équipe sont terminés », « le classement des équipes s'ouvrira au premier match réglé », « Les matchs d'équipe » et « Générer les tours d'équipes » sur la page des équipes, « Demande au commissaire de te placer », et les aides des vues Classement (« les dix premiers de chaque classement ») et Draft (« les équipes, et qui reste à placer ») ;
+- le récap de l'assistant gagne une ligne « Mode » ;
+- une Olympiade où l'organisateur choisit les jeux, donc sans vote du meilleur jeu, ne montre plus aux joueurs « les cinq contraintes » d'un jeu à apporter, ni « Créateurs » au classement du desk.
 
 ---
 

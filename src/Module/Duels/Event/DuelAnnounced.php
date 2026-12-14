@@ -30,7 +30,9 @@ final readonly class DuelAnnounced
          * Celui des deux camps qui tient le joker, quand ce duel en a un
          * (#135) : Betting s'en sert pour le libeller, rien de plus.
          */
-        public ?Uuid $jokerId = null,
+        public ?Uuid $jokerId,
+        /** Le jeu du tour ouvre-t-il des paris ? (#276) */
+        public bool $opensBets,
     ) {
     }
 }

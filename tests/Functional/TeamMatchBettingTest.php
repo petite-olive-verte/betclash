@@ -182,7 +182,7 @@ final class TeamMatchBettingTest extends WebTestCase
 
         // Le dimanche ne pose plus rien à l'activation : les matchs naissent à
         // la publication d'un tour d'équipes (#148).
-        self::publishTeamRounds($event);
+        self::publishTeamRounds($event, withBets: true);
     }
 
     /** Poser une mise, et rendre son montant. */

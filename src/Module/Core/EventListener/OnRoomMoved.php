@@ -10,8 +10,13 @@ use App\Module\Duels\Event\IndividualRankingUpdated;
 use App\Module\Duels\Event\LegRecorded;
 use App\Module\Duels\Event\RoundPublished;
 use App\Module\Games\Event\VoteCast;
+use App\Module\Teams\Event\SloganVoteCast;
+use App\Module\Teams\Event\SloganWritten;
+use App\Module\Teams\Event\TeamBattleAnnounced;
+use App\Module\Teams\Event\TeamBattleCancelled;
+use App\Module\Teams\Event\TeamBattleSettled;
 use App\Module\Teams\Event\TeamMatchCancelled;
-use App\Module\Teams\Event\TeamMatchLegRecorded;
+use App\Module\Teams\Event\TeamMatchScoreChanged;
 use App\Module\Teams\Event\TeamRankingUpdated;
 use App\Module\Teams\Event\TeamsComposed;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -80,9 +85,42 @@ final readonly class OnRoomMoved
     }
 
     #[AsMessageHandler]
-    public function onTeamMatchLegRecorded(TeamMatchLegRecorded $recorded): void
+    public function onTeamMatchScoreChanged(TeamMatchScoreChanged $recorded): void
     {
         $this->announce($recorded->eventId);
+    }
+
+    /** Une bataille annoncée ou réglée (#278) : le mur et les téléphones la suivent. */
+    #[AsMessageHandler]
+    public function onTeamBattleAnnounced(TeamBattleAnnounced $announced): void
+    {
+        $this->announce($announced->eventId);
+    }
+
+    /** Un slogan déposé (#279) : le mur coche l'équipe. */
+    #[AsMessageHandler]
+    public function onSloganWritten(SloganWritten $written): void
+    {
+        $this->announce($written->eventId);
+    }
+
+    /** Un bulletin du vote du slogan (#280) : le mur recompte les votants. */
+    #[AsMessageHandler]
+    public function onSloganVoteCast(SloganVoteCast $cast): void
+    {
+        $this->announce($cast->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamBattleSettled(TeamBattleSettled $settled): void
+    {
+        $this->announce($settled->eventId);
+    }
+
+    #[AsMessageHandler]
+    public function onTeamBattleCancelled(TeamBattleCancelled $cancelled): void
+    {
+        $this->announce($cancelled->eventId);
     }
 
     #[AsMessageHandler]

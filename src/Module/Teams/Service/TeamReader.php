@@ -161,7 +161,7 @@ final readonly class TeamReader implements TeamReaderInterface
         return $players;
     }
 
-    private function playerOf(TeamMember $member, string $captainId): TeamPlayer
+    private function playerOf(TeamMember $member, ?string $captainId): TeamPlayer
     {
         $participant = $member->getParticipant();
         $id = $participant->getId()->toRfc4122();

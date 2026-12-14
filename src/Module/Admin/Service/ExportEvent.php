@@ -24,10 +24,13 @@ use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
 use App\Module\Games\Repository\VoteRepository;
 use App\Module\Teams\Entity\Team;
+use App\Module\Teams\Entity\TeamBattle;
 use App\Module\Teams\Entity\TeamMatch;
 use App\Module\Teams\Entity\TeamMatchLeg;
 use App\Module\Teams\Entity\TeamMember;
 use App\Module\Teams\Entity\TeamRound;
+use App\Module\Teams\Repository\SloganVoteRepository;
+use App\Module\Teams\Repository\TeamBattleRepository;
 use App\Module\Teams\Repository\TeamMatchRepository;
 use App\Module\Teams\Repository\TeamMemberRepository;
 use App\Module\Teams\Repository\TeamRepository;
@@ -63,6 +66,8 @@ final readonly class ExportEvent
         private TeamRepository $teams,
         private TeamMemberRepository $teamMembers,
         private TeamMatchRepository $teamMatches,
+        private TeamBattleRepository $teamBattles,
+        private SloganVoteRepository $sloganVotes,
         private TeamRoundRepository $teamRounds,
         private TitleRepository $titles,
     ) {
@@ -84,10 +89,12 @@ final readonly class ExportEvent
             'teams' => $this->teams($event),
             'teamRounds' => \array_map($this->teamRound(...), $this->teamRounds->of($event)),
             'teamMatches' => \array_map($this->teamMatch(...), $this->teamMatches->findBy(['event' => $event], ['number' => 'ASC'])),
+            'teamBattles' => \array_map($this->teamBattle(...), $this->teamBattles->ofEvent($event)),
             'markets' => \array_map($this->market(...), $this->markets->findBy(['event' => $event], ['id' => 'ASC'])),
             'ledger' => \array_map($this->entry(...), $this->ledger->findBy(['event' => $event], ['id' => 'ASC'])),
             'penalties' => \array_map($this->penalty(...), $this->penalties->ofEvent($event)),
             'ballots' => $this->ballots($event),
+            'sloganBallots' => $this->sloganBallots($event),
             'titles' => \array_map($this->title(...), $this->titles->ofEvent($event)),
         ];
     }
@@ -188,6 +195,8 @@ final readonly class ExportEvent
             'winCondition' => $game->getWinCondition(),
             'format' => $game->getFormat()->value,
             'legDurationMin' => $game->getLegDurationMin(),
+            'scoring' => $game->getScoring()->value,
+            'opensBets' => $game->opensBets(),
             'status' => $game->getStatus()->value,
             'sponsor' => $game->getSponsor()?->getNickname(),
         ];
@@ -273,10 +282,12 @@ final readonly class ExportEvent
             'id' => $team->getId()->toRfc4122(),
             'name' => $team->getName(),
             'seed' => $team->getSeed(),
-            'captain' => $team->getCaptain()->getNickname(),
+            'captain' => $team->getCaptain()?->getNickname(),
             'points' => $team->getPoints(),
             'wins' => $team->getWins(),
             'losses' => $team->getLosses(),
+            'slogan' => $team->getSlogan(),
+            'sloganWrittenAt' => $team->getSloganWrittenAt()?->format(\DATE_ATOM),
             'members' => \array_map(
                 static fn (TeamMember $member): string => $member->getParticipant()->getNickname(),
                 $members,
@@ -304,6 +315,21 @@ final readonly class ExportEvent
     /**
      * @return array<string, mixed>
      */
+    private function teamBattle(TeamBattle $battle): array
+    {
+        return [
+            'id' => $battle->getId()->toRfc4122(),
+            'roundId' => $battle->getRound()->getId()->toRfc4122(),
+            'status' => $battle->getStatus()->value,
+            'survivor' => $battle->getSurvivor()?->getNickname(),
+            'winner' => $battle->getWinner()?->getName(),
+            'cancelReason' => $battle->getCancelReason(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function teamMatch(TeamMatch $match): array
     {
         return [
@@ -312,6 +338,7 @@ final readonly class ExportEvent
             'number' => $match->getNumber(),
             'relaxations' => $match->getRelaxations(),
             'status' => $match->getStatus()->value,
+            'scoring' => $match->getScoring()->value,
             'teamA' => $match->getTeamA()->getName(),
             'teamB' => $match->getTeamB()->getName(),
             'winner' => $match->getWinner()?->getName(),
@@ -425,6 +452,27 @@ final readonly class ExportEvent
                 'phase' => $phase->getLabel(),
                 'ranks' => $ranks,
             ];
+        }
+
+        return $ballots;
+    }
+
+    /**
+     * Le dépouillement du vote du slogan (#280), équipe par équipe, secret
+     * comme celui des jeux : les places reçues, jamais qui les a données.
+     *
+     * @return list<array{phase: string, ranks: array<string, list<int>>}>
+     */
+    private function sloganBallots(Event $event): array
+    {
+        $ballots = [];
+
+        foreach ($event->getPhases() as $phase) {
+            $ranks = $this->sloganVotes->ranksOfPhase($phase);
+
+            if ([] !== $ranks) {
+                $ballots[] = ['phase' => $phase->getLabel(), 'ranks' => $ranks];
+            }
         }
 
         return $ballots;

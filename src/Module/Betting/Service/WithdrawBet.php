@@ -50,7 +50,7 @@ final readonly class WithdrawBet
                 }
 
                 if (!$bet->getMarket()->acceptsBets()) {
-                    throw BetRefused::marketClosed();
+                    throw BetRefused::marketClosed($bet->getMarket()->getSubjectType());
                 }
 
                 if (BetStatus::Active !== $bet->getStatus()) {

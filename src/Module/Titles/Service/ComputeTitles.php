@@ -12,7 +12,11 @@ use App\Module\Duels\Contract\RankingReaderInterface;
 use App\Module\Games\Contract\CatalogueReaderInterface;
 use App\Module\Games\Contract\CreatorRankingReaderInterface;
 use App\Module\Games\Contract\RankedCreator;
+use App\Module\Teams\Contract\BattleSurvivor;
+use App\Module\Teams\Contract\BattleSurvivorReaderInterface;
+use App\Module\Teams\Contract\RankedSlogan;
 use App\Module\Teams\Contract\RankedTeam;
+use App\Module\Teams\Contract\SloganVoteReaderInterface;
 use App\Module\Teams\Contract\TeamPlayer;
 use App\Module\Teams\Contract\TeamReaderInterface;
 use App\Module\Titles\Contract\RankedSum;
@@ -28,16 +32,17 @@ use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Calcule les cinq titres à l'ouverture de la cérémonie (MVP-24,
- * doc/03-flow-partie.md §8).
+ * Calcule les titres à l'ouverture de la cérémonie (MVP-24,
+ * doc/03-flow-partie.md §8), dans l'ordre que les règles de la partie
+ * donnent, celui de l'assistant (#281).
  *
- * Il ne recalcule rien lui-même : les quatre classements existent déjà et se
+ * Il ne recalcule rien lui-même : les classements existent déjà et se
  * lisent par leurs contrats. Son travail est de les **figer** — un classement
  * décerné doit rester celui de l'instant où il l'a été, même si un score se
  * corrige après coup.
  *
- * **Rejouable** : rappelé, il réécrit les mêmes cinq lignes au lieu d'en créer
- * cinq autres. Rien ne le rappelle aujourd'hui ; c'est une propriété qu'on
+ * **Rejouable** : rappelé, il réécrit les mêmes lignes au lieu d'en créer
+ * d'autres. Rien ne le rappelle aujourd'hui ; c'est une propriété qu'on
  * tient, pas un recalcul qu'on promet.
  *
  * Le point 1 du §8 — « un marché ouvert à ce stade est annulé et remboursé » —
@@ -56,6 +61,8 @@ final readonly class ComputeTitles
         private CreatorRankingReaderInterface $creators,
         private CatalogueReaderInterface $catalogue,
         private RankSumReaderInterface $rankSum,
+        private SloganVoteReaderInterface $sloganVotes,
+        private BattleSurvivorReaderInterface $battles,
         private ParticipantRepository $participants,
         private TitleRepository $titles,
         private EntityManagerInterface $entityManager,
@@ -85,6 +92,14 @@ final readonly class ComputeTitles
                     continue;
                 }
 
+                $standings = $this->standings($event, $titleKey);
+
+                // Un titre de Noël sans son jeu (pas de vote du slogan, pas de
+                // bataille réglée) ne s'enregistre pas (#281).
+                if ($titleKey->needsItsGame() && [] === $standings) {
+                    continue;
+                }
+
                 ++$position;
 
                 $title = $known[$key] ?? new Title($event, $titleKey, $position);
@@ -94,8 +109,6 @@ final readonly class ComputeTitles
                 // de ce que personne ne lira jamais. Sauf le champion absolu
                 // (#256) : son tableau montre toute la salle, colonne par
                 // colonne.
-                $standings = $this->standings($event, $titleKey);
-
                 if (TitleKey::AbsoluteChampion !== $titleKey) {
                     $standings = \array_slice($standings, 0, self::PODIUM);
                 }
@@ -127,7 +140,60 @@ final readonly class ComputeTitles
             TitleKey::BestBettor => $this->fromBettors($event),
             TitleKey::BestCreator => $this->fromCreators($event),
             TitleKey::AbsoluteChampion => $this->fromRankSum($event),
+            TitleKey::BestSlogan => $this->fromSlogans($event),
+            TitleKey::WinnerOfWinners => $this->fromSurvivors($event),
         };
+    }
+
+    /**
+     * Le dépouillement du vote du slogan (#280), une marche par équipe : son
+     * slogan et ses joueurs montent avec elle.
+     *
+     * @return list<TitleStanding>
+     */
+    private function fromSlogans(Event $event): array
+    {
+        return \array_map(
+            fn (RankedSlogan $row): TitleStanding => new TitleStanding(
+                $row->rank,
+                $row->teamName,
+                ScoreLabel::votes($row->points),
+                null,
+                $row->teamId,
+                null,
+                $this->roster($event, $row->teamId),
+                slogan: $row->slogan,
+            ),
+            $this->sloganVotes->ranking($event),
+        );
+    }
+
+    /**
+     * Le survivant de la dernière bataille réglée (#278) : une seule marche,
+     * le joueur, et son équipe couronnée avec lui.
+     *
+     * @return list<TitleStanding>
+     */
+    private function fromSurvivors(Event $event): array
+    {
+        $survivor = $this->battles->survivors($event)[0] ?? null;
+
+        if (!$survivor instanceof BattleSurvivor) {
+            return [];
+        }
+
+        $game = $this->catalogue->find($event, Uuid::fromString($survivor->gameId))?->name;
+
+        return [new TitleStanding(
+            1,
+            $survivor->nickname,
+            null === $game ? 'Dernier debout' : 'Dernier debout · '.$game,
+            $survivor->participantId,
+            $survivor->teamId,
+            $survivor->avatar,
+            game: $game,
+            teamName: $survivor->teamName,
+        )];
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Module\Organizer\Controller;
 
 use App\Module\Core\Domain\EmailAddress;
+use App\Module\Core\Domain\EventMode;
 use App\Module\Core\Domain\Exception\InvalidEmailAddress;
 use App\Module\Core\Domain\Exception\InvalidStaffPassword;
 use App\Module\Core\Domain\PhaseKind;
@@ -25,6 +26,7 @@ use App\Module\Organizer\Service\EventAccess;
 use App\Module\Organizer\Service\EventSetup;
 use App\Module\Organizer\Service\Recap;
 use App\Module\Organizer\Service\StaffTeam;
+use App\Module\Titles\Contract\TitleOptionsReaderInterface;
 use App\Shared\Config\BetclashConfig;
 use App\Shared\Config\InvalidRules;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -59,6 +61,7 @@ final class SetupController extends AbstractController
         private readonly Recap $recap,
         private readonly BetclashConfig $config,
         private readonly CatalogueEditorInterface $catalogue,
+        private readonly TitleOptionsReaderInterface $titleOptions,
     ) {
     }
 
@@ -76,7 +79,11 @@ final class SetupController extends AbstractController
         }
 
         try {
-            $event = $this->setup->create($this->organizer(), EventDetails::fromForm($form, $this->config->event->timezone));
+            $event = $this->setup->create(
+                $this->organizer(),
+                EventDetails::fromForm($form, $this->config->event->timezone),
+                EventMode::tryFrom($request->request->getString('mode')) ?? EventMode::Olympiade,
+            );
         } catch (InvalidSetup $refused) {
             return $this->eventStep(null, $form, $refused->getMessage());
         }
@@ -160,7 +167,7 @@ final class SetupController extends AbstractController
      */
     private function saveScoring(Event $event, array $form): string
     {
-        $this->setup->changeRules($event, RulesForm::scoring($event->getRules(), $form));
+        $this->setup->changeRules($event, RulesForm::titles(RulesForm::scoring($event->getRules(), $form), $form, $this->setup->titlesFor($event, $this->titleOptions->options())));
 
         return '';
     }
@@ -179,6 +186,26 @@ final class SetupController extends AbstractController
             $this->setup->chooseGamesMode($event, $mode);
         }
 
+        // Le mode de score et les paris de chaque jeu de la liste (#276),
+        // enregistrés à chaque envoi comme le mode du catalogue : un réglage
+        // changé puis « Continuer » ne se perd pas.
+        foreach (\is_array($form['settings'] ?? null) ? $form['settings'] : [] as $id => $settings) {
+            if (!\is_string($id) || !Uuid::isValid($id) || !\is_array($settings)) {
+                continue;
+            }
+
+            $refusal = $this->catalogue->configure(
+                $event,
+                Uuid::fromString($id),
+                \is_string($settings['scoring'] ?? null) ? $settings['scoring'] : '',
+                \is_string($settings['betting'] ?? null) ? $settings['betting'] : '',
+            );
+
+            if (null !== $refusal) {
+                throw new InvalidSetup($refusal);
+            }
+        }
+
         if ('game:add' === $gesture) {
             $refusal = $this->catalogue->add($event, GameDraft::fromForm(\is_array($form['game'] ?? null) ? $form['game'] : []));
 
@@ -189,6 +216,8 @@ final class SetupController extends AbstractController
             $this->catalogue->retire($event, Uuid::fromString($match[1]));
         } elseif ('game:olympiade' === $gesture) {
             $this->catalogue->takeOverTheOlympiadeGames($event);
+        } elseif ('game:christmas' === $gesture) {
+            $this->catalogue->takeOverTheChristmasGames($event);
         }
 
         return $gesture;
@@ -290,7 +319,11 @@ final class SetupController extends AbstractController
             'starts_at' => $field('starts_at', $event?->getStartsAt()->setTimezone($timezone)->format(EventDetails::INPUT_FORMAT)),
             'ends_at' => $field('ends_at', $event?->getEndsAt()?->setTimezone($timezone)->format(EventDetails::INPUT_FORMAT)),
             'venue' => $field('venue', $event?->getVenue()),
-        ]]);
+        ],
+            // Le mode se choisit à la création, puis se lit (#298).
+            'event_modes' => EventMode::cases(),
+            'event_mode' => $event?->getMode() ?? EventMode::tryFrom(\is_string($form['mode'] ?? null) ? $form['mode'] : '') ?? EventMode::Olympiade,
+        ]);
     }
 
     /**
@@ -314,7 +347,7 @@ final class SetupController extends AbstractController
         if (null !== $event && SetupStep::Format === $step) {
             $context += [
                 'programme' => $this->setup->programmeOf($event),
-                'addable' => Programme::ADDABLE,
+                'addable' => Programme::addableIn($event->getMode()),
                 'max_legs' => RulesForm::MAX_LEGS_TO_WIN,
                 'kind_labels' => \array_combine(
                     \array_map(static fn (PhaseKind $kind): string => $kind->value, PhaseKind::cases()),
@@ -330,7 +363,14 @@ final class SetupController extends AbstractController
                 'modes' => GamesMode::cases(),
                 'mode' => $this->setup->gamesModeOf($event),
                 'game' => GameDraft::fromForm(\is_array($submitted['game'] ?? null) ? $submitted['game'] : []),
-                'formats' => $this->catalogue->formats(),
+                // Aux Jeux de Noël Lyve (#298), tout jeu se joue en équipe, aux
+                // points ou au dernier survivant : ni 1v1 ni manches à offrir.
+                'formats' => $event->getMode()->isChristmas()
+                    ? \array_intersect_key($this->catalogue->formats(), ['team' => true])
+                    : $this->catalogue->formats(),
+                'scorings' => $event->getMode()->isChristmas()
+                    ? \array_diff_key($this->catalogue->scorings(), ['legs' => true])
+                    : $this->catalogue->scorings(),
             ];
         }
 
@@ -352,7 +392,10 @@ final class SetupController extends AbstractController
         }
 
         if (null !== $event && SetupStep::Scoring === $step) {
-            $context += ['team_matches' => $this->setup->programmeOf($event)->has(PhaseKind::TeamMatches)];
+            $context += [
+                'team_matches' => $this->setup->programmeOf($event)->has(PhaseKind::TeamMatches),
+                'title_choices' => RulesForm::titleChoices($event->getRules(), $this->setup->titlesFor($event, $this->titleOptions->options()), \is_array($context['submitted'] ?? null) ? $context['submitted'] : []),
+            ];
         }
 
         return $this->render(

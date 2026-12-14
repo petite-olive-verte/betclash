@@ -240,6 +240,8 @@ final class CancelDuelTest extends KernelTestCase
             'Alice',
             $this->bob->getId(),
             'Bob',
+            jokerId: null,
+            opensBets: true,
         ));
 
         return $duel;

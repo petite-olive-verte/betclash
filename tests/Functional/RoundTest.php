@@ -37,6 +37,7 @@ use App\Module\Duels\Service\GenerateRound;
 use App\Module\Duels\Service\PublishRound;
 use App\Module\Duels\Service\UnplayedGames;
 use App\Module\Games\Contract\CatalogueEntry;
+use App\Module\Games\Contract\ScoringMode;
 use App\Module\Games\Domain\GameFormat;
 use App\Module\Games\Entity\Game;
 use App\Module\Games\Repository\GameRepository;
@@ -332,6 +333,27 @@ final class RoundTest extends KernelTestCase
             static fn (Duel $duel): ?int => $duel->getPosition(),
             $round->getDuels(),
         ));
+    }
+
+    #[TestDox('Un tour de duels sur un jeu sans paris n\'ouvre aucun marché')]
+    public function testADuelRoundOnAGameWithoutBetsOpensNoMarket(): void
+    {
+        $this->players('Alice', 'Bob', 'Chloé', 'David');
+
+        $preview = $this->generate();
+        $game = self::getContainer()->get(GameRepository::class)->find($preview->game->id);
+        self::assertInstanceOf(Game::class, $game);
+        $game->configure(ScoringMode::Legs, false);
+        self::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $round = $this->publish($preview);
+
+        self::assertCount(2, $round->getDuels());
+
+        foreach ($round->getDuels() as $duel) {
+            self::assertNull(self::getContainer()->get(MarketRepository::class)
+                ->findOneBySubject(SubjectType::Duel, $duel->getId(), MarketKind::Winner));
+        }
     }
 
     #[TestDox('Chaque duel annoncé ouvre son marché, amorcé par la maison')]

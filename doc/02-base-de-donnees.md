@@ -145,7 +145,7 @@ Une journée ou un temps fort. Les modules y accrochent leurs tours et matchs.
 | id | uuid PK | |
 | event_id | uuid FK | |
 | position | smallint | ordre |
-| kind | enum `duels · team_matches · vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
+| kind | enum `slogans · duels · team_matches · vote · slogan_vote · ceremony · free` | ce que la phase déclenche. Le draft n'en est pas une : il ouvre `team_matches` (ADR-047) |
 | label | varchar(60) | « Samedi — duels » |
 | status | enum `pending · active · closed` | une seule phase `active` par évènement (index unique partiel) |
 | starts_at | timestamptz nullable | pour le programme |
@@ -268,14 +268,23 @@ Recalculé à chaque `DuelSettled` par `Duels\Service\RecomputeRanking`. Sert au
 ## 5. Module Teams
 
 ### `team_team`
-`id, event_id, name, color, captain_id (uuid → participant), seed (smallint), points, wins, losses, created_at`
+`id, event_id, name, color, captain_id (uuid → participant, nullable), seed (smallint), points, wins, losses, created_at, slogan (varchar 140, nullable), slogan_written_at (nullable)`
 
-`color` **n'est pas créée** (MVP-20) : rien ne dit d'où sortirait sa valeur — ni `TeamsConfig`, ni un token de `assets/styles/`, et l'artboard « Maître · Draft » ne peint pas quatre couleurs, il peint la colonne « au tour de » en or. `design/README.md` demande de signaler un token manquant plutôt que de l'inventer. La colonne reviendra avec sa palette.
+Le slogan (#279) : tout membre l'écrit, la dernière version gagne, le desk le corrige.
+
+`captain_id` est **nullable** depuis #283 : une équipe nommée naît sans capitaine (ADR-056). Une équipe de draft en a toujours un.
+
+`color` **n'est pas créée** : la couleur d'une équipe se déduit de son rang (`TeamHue`, tokens `--team-1` à `--team-4`, ADR-056). Une colonne serait une seconde vérité à tenir d'accord avec `seed`.
 
 ### `team_member`
 `id, event_id, team_id, participant_id, created_at, UNIQUE (team_id, participant_id), UNIQUE (event_id, participant_id)` — un joueur, une équipe. Le capitaine est membre de sa propre équipe : MVP-21 crédite *chaque membre* du vainqueur.
 
 `event_id` est **ajoutée** (MVP-20) : la contrainte `UNIQUE (event_id, participant_id)` ci-dessus l'exige, et l'invariant 2 du §1 la demande de toute table métier. `picked_at_round` n'est **pas créée** : c'est le numéro de tour du draft, et le draft en direct est coupé (ADR-015).
+
+### `team_slogan_vote`
+`id, event_id, phase_id, voter_id (→ participant), team_id, rank (smallint, CHECK 1..3), cast_at, UNIQUE (phase_id, voter_id, rank), UNIQUE (phase_id, voter_id, team_id)`
+
+Le bulletin du vote du slogan (#280, ADR-061) : une ligne par place donnée. Réécrire son bulletin efface les lignes et les repose, comme `game_vote` (ADR-061 §3). Le rang 1 vaut 3 points.
 
 ### `team_draft`
 `id, event_id UNIQUE, mode enum (draft · random · free), status enum (pending · running · completed), order jsonb (liste ordonnée des team_id, ex. serpentin), current_pick smallint, version int`
@@ -310,10 +319,27 @@ Le tour d'équipes (#148, ADR-029), de la forme de `duel_round` : un jeu d'équi
 | game_id | uuid | |
 | status | enum `announced · betting_open · running · settled · cancelled` | même machine que `duel_duel` |
 | legs_to_win | smallint | |
-| winner_team_id | uuid nullable | |
-| score_a, score_b | smallint | |
+| scoring | enum `legs · points · last_standing`, défaut `legs` | copié du jeu à l'annonce (#277, ADR-058), `CHECK` |
+| winner_team_id | uuid nullable | à égalité de points, l'équipe du départage |
+| score_a, score_b | smallint | les manches, ou le total de chaque équipe pour un match aux points (0 à 999) |
 | best_player_id | uuid nullable | désigné par le greffier, résout le pari annexe |
 | started_at, settled_at, cancelled_at | | |
+| version | int | |
+
+### `team_battle`
+
+Une bataille : toutes les équipes dans une seule partie, sur un jeu au dernier survivant (#278, ADR-059). Elle naît d'un tour d'équipes, à la place de ses matchs.
+
+| Colonne | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| event_id, phase_id | uuid FK | |
+| round_id | uuid FK unique | le tour qui l'a posée ; un tour porte des matchs ou une bataille |
+| game_id | uuid | |
+| status | enum `announced · running · settled · cancelled` | les états d'un match ; le verdict passe d'annoncée à réglée en un geste |
+| survivor_id | uuid FK → participant nullable | le dernier debout, désigné au desk |
+| winner_team_id | uuid FK → team nullable | l'équipe du survivant au verdict : elle gagne |
+| settled_at, cancelled_at, cancel_reason | | |
 | version | int | |
 
 ### `team_match_leg`
@@ -330,7 +356,7 @@ Identique à `duel_leg` avec `match_id`.
 | participant_id | uuid FK nullable | **null = la maison** (amorce, boost, centimes absorbés) |
 | amount | int | signé. Jetons entiers, jamais de décimales |
 | kind | enum | voir ci-dessous |
-| reference_type | varchar(32) | `market`, `bet`, `duel`, `team_match`, `game`, `penalty`, `manual` |
+| reference_type | varchar(32) | `market`, `bet`, `duel`, `team_match`, `team_battle`, `game`, `penalty`, `manual` |
 | reference_id | uuid nullable | |
 | idempotency_key | varchar(80) UNIQUE | ex. `settle:market:{id}:bet:{id}`, garantit qu'un règlement rejoué n'écrit pas deux fois |
 | memo | varchar(120) | texte du feed : « +26 · pari sur Bob » |
@@ -438,6 +464,8 @@ Ces mises portent en revanche toutes sur **un seul camp** : un parieur qui tient
 | win_condition | text | |
 | format | enum `duel · team` | un jeu est 1v1 ou équipe, jamais les deux (#149, ADR-031) ; les `both` d'avant ont été convertis |
 | leg_duration_min | smallint | |
+| scoring | enum `legs · points · last_standing`, défaut `legs` | le mode de score (#276, ADR-057) ; `points` et `last_standing` exigent `format = team` (`CHECK`) |
+| opens_bets | boolean, défaut `true` | le jeu ouvre-t-il des marchés (#276) ; toujours `false` pour `last_standing` (`CHECK`) |
 | status | enum `proposed · approved · rejected · retired` | |
 | reviewed_by, reviewed_at | | |
 
@@ -462,7 +490,7 @@ UNIQUE (phase_id, voter_id, rank) et UNIQUE (phase_id, voter_id, game_id). Inter
 |---|---|---|
 | id | uuid PK | |
 | event_id | uuid FK | |
-| key | varchar(32) | `duel_champion`, `team_champion`, `best_bettor`, `best_creator`, `absolute_champion` |
+| key | varchar(32) | `duel_champion`, `team_champion`, `best_bettor`, `best_creator`, `absolute_champion`, `best_slogan`, `winner_of_winners` (#281) |
 | label | varchar(60) | |
 | rule | jsonb | `{"source": "ranking", "ranking": "individual"}` ou `{"source": "composite", "of": ["duel_champion","team_champion","best_bettor","best_creator"], "method": "rank_sum"}` |
 | position | smallint | ordre de révélation |
@@ -527,4 +555,5 @@ GROUP BY participant_id ORDER BY betting_net DESC;
 
 - Migrations Doctrine versionnées, une par PR, jamais éditées après merge.
 - `App\DataFixtures\OlympiadeFixtures` : l'évènement de référence (édition 2) avec sa configuration complète, 24 participants, le catalogue de jeux. C'est le jeu de données des tests fonctionnels et de la démo.
+- `App\DataFixtures\ChristmasFixtures` : l'Olympiade de Noël (#282), que monte `betclash:playtest --noel` : ses quatre phases, ses trois jeux d'équipe, vingt joueurs placés en quatre équipes nommées, et ses titres dans l'ordre de la cérémonie.
 - Un `bin/console betclash:event:seed olympiade-2026` recharge cet évènement en dev.

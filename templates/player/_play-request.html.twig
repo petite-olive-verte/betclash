@@ -6,7 +6,7 @@
     {% if wantsToPlay %}
         <section class="card play-request">
             <h2 class="card__eyebrow">{{ icon('pending', 14) }} Demande envoyée</h2>
-            <p class="card__text">Le greffier doit valider ton entrée. Dès que c'est fait, tu joues les prochains duels.</p>
+            <p class="card__text">Le greffier doit valider ton entrée. Dès que c'est fait, tu joues {{ event.playsDuels ? 'les prochains duels' : 'avec ton équipe, dès que le commissaire t\'en donne une' }}.</p>
             <p class="card__text">En attendant, tu paries comme le public.</p>
         </section>
     {% elseif mayAskToPlay %}

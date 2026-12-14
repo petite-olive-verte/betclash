@@ -242,6 +242,12 @@ final class DeskMenuTest extends WebTestCase
         $list = $this->client->request('GET', '/e/'.$this->code.'/desk/matches');
         $sheet = $list->filter('.row--tap')->first()->link()->getUri();
 
+        // La saisie vient après le moment des paris et le lancement (#294).
+        $this->assertNoMenu($this->client->request('GET', $sheet), 'la feuille du match avant son lancement');
+        $this->client->submitForm('Ouvrir les paris au mur');
+        $this->client->request('GET', $sheet);
+        $this->client->submitForm('Fermer les paris et lancer le match');
+
         $this->assertGestureScreensCarryNoMenu($sheet, 'du match');
     }
 

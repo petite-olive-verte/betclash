@@ -126,6 +126,45 @@ with an organizer, and `bin/playtest-organisateur` opens the windows. The wait l
 an hour and can be changed with `PLAYTEST_ATTENTE` (in seconds). `PLAYTEST_DRY_RUN` and
 `PLAYTEST_CHROME` work the same as for `bin/playtest`.
 
+### The Christmas Olympiad
+
+```bash
+make playtest-noel joueurs=8              # the evening with 8 players, one window per player on their link
+make console c="betclash:playtest --noel" # the evening with 20 players, no window
+```
+
+The command sets up the **Christmas Olympiad** next to the weekend Olympiad, dated today,
+without opening any window:
+
+- the four phases: Slogans, Matchs d'équipe, Vote du slogan, Cérémonie;
+- the three games: Pong-œuf and Car-ton palet, played for points with bets, and the Bataille
+  des ballons, last one standing, without bets;
+- twenty players already placed in four named teams;
+- the titles in ceremony order: Meilleur slogan, Meilleur parieur, Équipe championne,
+  Gagnant des gagnants.
+
+`--joueurs=N` sets the headcount: a multiple of 4, between 4 and 20, a quarter per team.
+
+The test game uses the **Jeux de Noël Lyve** game mode (ADR-065). To set up the real evening,
+create it in the organizer's assistant (`/evenements/nouveau`, or `bin/playtest-organisateur`)
+and tick that mode: the programme, games and titles come ready, and neither the assistant, the
+desk, the wall nor the phones mention duels.
+
+It prints the URLs (wall, desk, Staff, landing page) and, for each player, their team, their
+**recovery link** (ten minutes, single use: once opened, a click on « Reprendre ma place »
+signs the window in) and their **recovery code**: once the link is gone, open the landing
+page, type the nickname, then the code.
+
+`make playtest-noel` (`bin/playtest-noel`) also opens the windows: the commissioner's on the
+Arbitre link, the wall and Direction, then one phone window per player, opened on their link:
+one click on « Reprendre ma place » in each, within ten minutes. This path doesn't print the
+recovery codes; an expired link is renewed in the commissioner space, Direction, « Nouveau
+lien ». `PLAYTEST_DRY_RUN`, `PLAYTEST_CHROME` and `PLAYTEST_LARGEUR` work as for
+`bin/playtest`. A browser holds only one player: one private window or Chrome profile per
+simulated phone. Arbitre joins as a **spectator**: they run the desk, don't vote for a slogan
+and don't bet, otherwise they would enter the bettors' ranking. The wall opens on the welcome
+screen and its QR code. Each run sets up a new evening; the previous one stays in the database.
+
 ### The dress rehearsal, with five real phones
 
 `tests/Functional/RehearsalTest.php` replays the whole weekend on every `make test`:
@@ -156,9 +195,9 @@ venue's network. Allow an hour.
 | 14 | all 5 | phone | rank three games | you can't vote for your own |
 | 15 | commissioner | desk · Direction | close the vote | the count comes in; the winning game's sponsor gets +50 |
 | 16 | commissioner | desk · Équipes | "Former les équipes", then place the rest | captains come from the leaderboard; "0 joueur encore sans équipe" |
-| 17 | commissioner | desk · Direction, then Les tours | open the match phase, then generate and publish round 1 | nothing is set up at opening; the preview names the matches, publishing opens their markets |
-| 18 | the non-players | phone | bet on the current match | members of both sides aren't invited to |
-| 19 | scorekeeper | desk · Matchs | enter the legs | same screen as for duels; each winner gets their bonus |
+| 17 | commissioner | desk · Direction, then Les tours | open the match phase, then generate and publish round 1 | nothing is set up at opening; the preview names the matches, no market opens yet |
+| 18 | commissioner, then the non-players | desk · Matchs, then phone | « Ouvrir les paris au mur », then bet on the match | the wall switches to the match, « Pariez sur vos téléphones ! »; members of both sides aren't invited to |
+| 19 | scorekeeper | desk · Matchs | « Fermer les paris et lancer le match », then enter the legs | the betting window closes in one tap; same screen as for duels; each winner gets their bonus |
 | 20 | all 5 | phone | second vote, then close it | the sponsor of Sunday's winning game gets paid |
 | 21 | commissioner | desk · Direction | open the prize-giving | the wall switches to the ceremony on its own; the winning game isn't named anywhere except in the commissioner's Cérémonie tab |
 | 22 | commissioner | desk · Cérémonie | "Révéler le titre suivant", five times | one title per tap, large on the wall, with the honours list below |

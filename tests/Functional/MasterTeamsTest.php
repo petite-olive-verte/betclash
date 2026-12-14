@@ -88,6 +88,34 @@ final class MasterTeamsTest extends WebTestCase
         self::assertSelectorExists('.master-team__captain');
     }
 
+    #[TestDox('Des équipes nommées : le mur titre « Les équipes », chaque colonne porte la couleur de son rang, sans mention de capitaine')]
+    public function testNamedTeamsOnTheWall(): void
+    {
+        $compose = self::getContainer()->get(ComposeTeams::class);
+        $compose->createNamed($this->event(), 'Les Rennes Furieux');
+        $compose->createNamed($this->event(), 'Les Lutins');
+
+        $crawler = $this->projects();
+
+        self::assertSelectorTextContains('.master-grid__title', 'Les équipes');
+        self::assertSame(
+            ['master-team team-hue--1', 'master-team team-hue--2'],
+            $crawler->filter('.master-team')->each(static fn (Crawler $column): string => (string) $column->attr('class')),
+        );
+        self::assertSame(['Les Rennes Furieux', 'Les Lutins'], $crawler->filter('.master-team__name')->each(static fn (Crawler $name): string => $name->text()));
+        self::assertSelectorNotExists('.master-team__captain');
+    }
+
+    #[TestDox('Avec des capitaines, le mur garde le titre « Draft des équipes »')]
+    public function testWithCaptainsTheWallKeepsTheDraftTitle(): void
+    {
+        $this->forms();
+
+        $this->projects();
+
+        self::assertSelectorTextContains('.master-grid__title', 'Draft des équipes');
+    }
+
     #[TestDox('Le mur range ses colonnes par rang de capitaine')]
     public function testTheWallOrdersItsColumnsByCaptainSeed(): void
     {

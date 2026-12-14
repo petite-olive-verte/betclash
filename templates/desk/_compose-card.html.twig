@@ -1,0 +1,57 @@
+{# Une carte de la composition (#295) : « Sans équipe » quand `team` est nul,
+   une équipe sinon. Un joueur se touche (un lien qui le sélectionne) ; la
+   carte où il peut aller porte alors sa cible, un seul gros bouton. Les
+   cibles permises viennent de Teams (`targets`, `''` pour la sortie). #}
+{% set teamId = team ? team.id.toRfc4122 : '' %}
+<article class="compose-card{{ team ? ' team-hue--' ~ team_hue(team.seed) : ' compose-card--none' }}">
+    <header class="compose-card__head">
+        {% if team %}<span class="team-dot" aria-hidden="true"></span>{% endif %}
+        <h3 class="compose-card__name">{{ name }}</h3>
+        <span class="compose-card__count tnum">
+            {{- roster|length }} joueur{{ roster|length > 1 ? 's' }}
+            {%- if team and roster|length < minimumSize %} · il lui en faut {{ minimumSize }}{% endif -%}
+        </span>
+    </header>
+
+    {% if teamId in targets %}
+        <form method="post" action="{{ path('desk_teams_assign', {code: event.joinCode}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+            <input type="hidden" name="participant" value="{{ touched.id }}">
+            <input type="hidden" name="team" value="{{ teamId }}">
+            <button class="button compose-card__target" type="submit">Placer {{ touched.nickname }} ici<span class="visually-hidden"> — {{ name }}</span></button>
+        </form>
+    {% endif %}
+
+    <ul class="compose-chips">
+        {% for player in roster %}
+            {% set on = touched and touched.id == player.id %}
+            {% set captain = team and team.captainId == player.id.toRfc4122 %}
+            <li>
+                {% if frozen %}
+                    <span class="compose-chip"><span class="compose-chip__glyph" aria-hidden="true">{{ avatar_glyph(player.avatar) }}</span> <span class="compose-chip__name">{{ player.nickname }}</span>{% if captain %} <span class="compose-chip__tag">cap.</span>{% endif %}</span>
+                {% else %}
+                    <a class="compose-chip{{ on ? ' compose-chip--on' }}"
+                       href="{{ on ? path('desk_teams', {code: event.joinCode}) : path('desk_teams', {code: event.joinCode, player: player.id}) }}"
+                       {%- if on %} aria-current="true"{% endif %}><span class="compose-chip__glyph" aria-hidden="true">{{ avatar_glyph(player.avatar) }}</span> <span class="compose-chip__name">{{ player.nickname }}</span>{% if captain %} <span class="compose-chip__tag">cap.</span>{% endif %}</a>
+                {% endif %}
+            </li>
+        {% else %}
+            <li class="compose-chips__empty">{{ team ? 'Personne pour l\'instant.' : 'Tout le monde a son équipe.' }}</li>
+        {% endfor %}
+    </ul>
+
+    {% if team and canRename %}
+        <details class="compose-card__rename">
+            <summary>Renommer<span class="visually-hidden"> {{ team.name }}</span></summary>
+            <form method="post" action="{{ path('desk_teams_rename', {code: event.joinCode}) }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('desk') }}">
+                <input type="hidden" name="team" value="{{ teamId }}">
+                <label class="field">
+                    <span class="field__label">Nouveau nom</span>
+                    <input class="field__input" type="text" name="name" value="{{ team.name }}" maxlength="{{ nameMaxLength }}" autocomplete="off" required>
+                </label>
+                <button class="button button--quiet" type="submit">Renommer<span class="visually-hidden"> {{ team.name }}</span></button>
+            </form>
+        </details>
+    {% endif %}
+</article>

@@ -33,6 +33,16 @@ final readonly class TeamsConfig
     }
 
     /**
+     * Ce que rapporte une victoire hors manches — aux points, au dernier
+     * survivant (#277) : le meilleur gain du barème, celui d'une victoire nette.
+     * Une partie qui ne joue que ces modes se classe donc aux victoires.
+     */
+    public function pointsForAWin(): int
+    {
+        return [] === $this->points ? 1 : \max($this->points);
+    }
+
+    /**
      * Les points d'une équipe qui a gagné $legsFor manches contre
      * $legsAgainst.
      */

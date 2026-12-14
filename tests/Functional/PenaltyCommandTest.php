@@ -232,6 +232,8 @@ final class PenaltyCommandTest extends KernelTestCase
             'Alice',
             $this->bob->getId(),
             'Bob',
+            jokerId: null,
+            opensBets: true,
         ));
 
         $recordLeg = self::getContainer()->get(RecordLeg::class);

@@ -6,7 +6,7 @@
             <section class="card play-request{{ admitted ? ' play-request--admitted' }}">
                 {% if admitted %}
                     <h2 class="card__eyebrow">{{ icon('check', 14) }} Tu joues</h2>
-                    <p class="card__text">Le greffier a validé ton entrée. Ton premier duel arrive au prochain tour.</p>
+                    <p class="card__text">Le greffier a validé ton entrée. {{ participant.event.playsDuels ? 'Ton premier duel arrive au prochain tour.' : 'Tu joues avec ton équipe dès que le commissaire t\'y place.' }}</p>
                 {% else %}
                     <h2 class="card__eyebrow">{{ icon('watch', 14) }} Tu restes dans le public</h2>
                     <p class="card__text">Le greffier n'a pas validé ta demande. Tu peux toujours parier, et lui en parler.</p>

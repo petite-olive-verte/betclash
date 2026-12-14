@@ -38,10 +38,19 @@
                     {% if phase.kind.value == 'duels' %}
                         <p class="organizer-chips"><span class="organizer-chip">Un tour par jeu du catalogue</span><span class="organizer-chip">Appariement : points proches, sans revanche</span></p>
                     {% elseif phase.kind.value == 'team_matches' %}
-                        {#- Le draft n'est pas une phase qu'on range ailleurs : il ouvre celle-ci (ADR-047). -#}
-                        <p class="organizer-chips"><span class="organizer-chip">Le draft d'abord : les capitaines choisissent leurs joueurs</span><span class="organizer-chip">Puis un tour par jeu d'équipe, l'adversaire tourne</span></p>
+                        {#- Le draft n'est pas une phase qu'on range ailleurs : il ouvre celle-ci (ADR-047).
+                            Sans duels (#298), pas de capitaines : les équipes sont nommées. -#}
+                        {% if programme.has(enum('App\\Module\\Core\\Domain\\PhaseKind').Duels) %}
+                            <p class="organizer-chips"><span class="organizer-chip">Le draft d'abord : les capitaines choisissent leurs joueurs</span><span class="organizer-chip">Puis un tour par jeu d'équipe, l'adversaire tourne</span></p>
+                        {% else %}
+                            <p class="organizer-chips"><span class="organizer-chip">Des équipes nommées par le commissaire</span><span class="organizer-chip">Un tour par jeu d'équipe, les paris ouverts avant chaque match</span></p>
+                        {% endif %}
                     {% elseif phase.kind.value == 'vote' %}
                         <p class="organizer-chips"><span class="organizer-chip">Un vote du meilleur jeu, sur tout le catalogue</span></p>
+                    {% elseif phase.kind.value == 'slogans' %}
+                        <p class="organizer-chips"><span class="organizer-chip">Les équipes se composent</span><span class="organizer-chip">Chacune écrit son slogan, depuis les téléphones</span></p>
+                    {% elseif phase.kind.value == 'slogan_vote' %}
+                        <p class="organizer-chips"><span class="organizer-chip">Chacun classe les slogans des autres équipes, 3 · 2 · 1</span></p>
                     {% else %}
                         <p class="organizer-chips"><span class="organizer-chip">Toujours en dernier · {{ rules.titles|length }} titres révélés un à un</span></p>
                     {% endif %}
@@ -67,6 +76,9 @@
         <button class="button button--quiet" type="submit" name="action" value="add">{{ icon('add') }}Ajouter</button>
     </div>
 
+    {# Les Jeux de Noël Lyve (#298) ne se jouent pas en manches : rien à
+       régler ici. #}
+    {% if not event.mode.christmas %}
     <section class="organizer-panel">
         <h2 class="organizer-label">{{ icon('rules') }}Le format des rencontres</h2>
         <div class="organizer-pair">
@@ -92,4 +104,5 @@
         </div>
         <p class="organizer-faint">Changer le nombre de manches redonne le barème par défaut de ce format, que tu règles à l'étape suivante.</p>
     </section>
+    {% endif %}
 {% endblock %}

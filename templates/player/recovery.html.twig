@@ -11,7 +11,7 @@
             <p class="header__brand">{{ event.name }}</p>
             <h1 class="header__title">Tu reprends la place de {{ participant.nickname }}</h1>
             <p class="header__meta">
-                Ce lien ne sert qu'une fois. En confirmant, tu retrouves les jetons, les paris et les duels
+                Ce lien ne sert qu'une fois. En confirmant, tu retrouves les jetons, les paris et les {{ event.playsDuels ? 'duels' : 'matchs' }}
                 de {{ participant.nickname }} — et les autres appareils connectés sous ce pseudo sont déconnectés.
             </p>
         </header>

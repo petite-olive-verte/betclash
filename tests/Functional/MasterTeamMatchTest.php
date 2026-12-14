@@ -106,6 +106,7 @@ final class MasterTeamMatchTest extends WebTestCase
     public function testTheWallShowsTheMatchMarketUnderTheScore(): void
     {
         $this->reachesTheTeamMatchesPhase();
+        self::opensTheBets($this->firstMatch());
 
         $this->projects();
 
@@ -117,6 +118,7 @@ final class MasterTeamMatchTest extends WebTestCase
     public function testARecordedLegMovesTheWallScoreWithoutTouchingIt(): void
     {
         $this->reachesTheTeamMatchesPhase();
+        self::opensTheBets($this->firstMatch());
         $this->project(MasterView::TeamMatch);
 
         $this->records($this->firstMatch());

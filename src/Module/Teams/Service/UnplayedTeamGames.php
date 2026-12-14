@@ -28,7 +28,7 @@ final readonly class UnplayedTeamGames
     /** Les deux raisons de ne pas pouvoir générer de tour, écrites pour le desk. */
     private const string NO_CATALOGUE = 'Aucun jeu d\'équipe n\'est retenu au catalogue : ajoute-en depuis la section « Les jeux ».';
 
-    private const string ALL_PLAYED = 'Tous les jeux d\'équipe du catalogue ont été joués : le dimanche est terminé.';
+    private const string ALL_PLAYED = 'Tous les jeux d\'équipe du catalogue ont été joués : les matchs d\'équipe sont terminés.';
 
     public function __construct(
         private TeamRoundRepository $rounds,

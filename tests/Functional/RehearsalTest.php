@@ -23,7 +23,6 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\DomCrawler\Crawler;
-use Symfony\Component\DomCrawler\Field\ChoiceFormField;
 use Symfony\Component\DomCrawler\Form;
 use Symfony\Component\DomCrawler\Link;
 use Symfony\Component\Mercure\Update;
@@ -358,6 +357,10 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.header__meta', '1 à saisir');
+
+        // Le moment des paris (#294) : le commissaire les ouvre au mur, sur
+        // le match qui passe.
+        $this->opensTheBetsOfTheNextMatch();
 
         // Le public mise sur le match qui passe, et les membres des deux camps
         // ne se le voient pas proposer : l'invitation tombe exactement sur ceux
@@ -823,6 +826,18 @@ final class RehearsalTest extends WebTestCase
         return \array_merge($this->membersOf($camps[0]), $this->membersOf($camps[1]));
     }
 
+    /** Le commissaire ouvre les paris du premier match de la file, au mur. */
+    private function opensTheBetsOfTheNextMatch(): void
+    {
+        $this->onTheDesk();
+        $crawler = $this->client->request('GET', $this->url('/desk/matches'));
+        $this->client->click($crawler->filter('.list a.row--tap')->first()->link());
+        $this->client->submitForm('Ouvrir les paris au mur');
+
+        self::assertResponseRedirects();
+        self::assertStringContainsString('Pariez sur vos téléphones', $this->client->request('GET', $this->url('/master?t='.self::MASTER_TOKEN))->filter('body')->text());
+    }
+
     /**
      * Miser sur le match du dimanche, si l'écran le propose : un membre des
      * deux camps n'y est pas invité (MVP-21). Rend vrai si la mise est passée.
@@ -877,6 +892,11 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
+        // Un seul appui ferme les paris et lance le match (#294) : la saisie
+        // vient après.
+        $this->client->submitForm('Fermer les paris et lancer le match');
+        $crawler = $this->client->followRedirect();
+
         // Le bouton de la manche décisive nomme le vainqueur et son score : on
         // le désigne par ce qu'il a de stable.
         return $this->membersOf($this->leadsToTheVerdict($crawler, 'Confirmer ·'));
@@ -894,19 +914,11 @@ final class RehearsalTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
 
-        $members = [];
-        $rows = $crawler->filter('.list form');
-
-        for ($index = 0; $index < $rows->count(); ++$index) {
-            $row = $rows->eq($index);
-            $chosen = $row->filter('option[value="'.$this->chosenTeam($row->filter('button')->form()).'"]');
-
-            if (1 === $chosen->count() && $team === \trim($chosen->text())) {
-                // Le pseudo est précédé du glyphe de l'avatar : il n'en fait
-                // pas partie.
-                $members[] = \trim((string) \preg_replace('/^\S+\s+/u', '', $row->filter('.row__nickname')->text()));
-            }
-        }
+        // Les puces de la carte de l'équipe (#295).
+        $members = $crawler->filter('.compose-card')
+            ->reduce(static fn (Crawler $card): bool => $team === \trim($card->filter('.compose-card__name')->text()))
+            ->filter('.compose-chip__name')
+            ->each(static fn (Crawler $name): string => \trim($name->text()));
 
         self::assertNotSame([], $members, 'L\'équipe '.$team.' n\'a aucun membre.');
 
@@ -967,31 +979,10 @@ final class RehearsalTest extends WebTestCase
 
         // Deux équipes à deux joueurs, là où la taille figée à quatre équipes
         // donnait une équipe à deux et trois à un seul joueur (#137).
-        $sizes = $crawler->filter('.list .row__role')->each(static fn (Crawler $row): string => \trim($row->text()));
+        $sizes = $crawler->filter('.compose-card:not(.compose-card--none) .compose-card__count')->each(static fn (Crawler $row): string => \trim($row->text()));
 
         self::assertCount(2, $sizes);
         self::assertCount(2, \array_filter($sizes, static fn (string $size): bool => \str_starts_with($size, '2 joueurs')));
-    }
-
-    /**
-     * L'équipe que la liste déroulante d'une ligne porte, vide si le joueur
-     * n'en a pas encore.
-     *
-     * `Form::get()` rend un champ ou un tableau de champs, selon le nom : une
-     * liste simple n'est jamais qu'un champ, et il faut le dire pour que
-     * l'analyse tienne.
-     */
-    private function chosenTeam(Form $form): string
-    {
-        $field = $form->get('team');
-
-        self::assertInstanceOf(ChoiceFormField::class, $field);
-
-        $chosen = $field->getValue();
-
-        self::assertIsString($chosen);
-
-        return $chosen;
     }
 
     /**
@@ -1026,35 +1017,27 @@ final class RehearsalTest extends WebTestCase
     }
 
     /**
-     * Le formulaire du joueur qu'aucune équipe ne porte, prêt à être posté vers
-     * la première équipe : une liste laissée sur « sans équipe » est la seule
-     * marque qu'il reste quelqu'un à placer.
+     * Placer le premier joueur sans équipe, en deux touches (#295) : sa puce
+     * sous « Sans équipe », puis la cible de la carte de cette équipe-là.
+     * Rend le formulaire de la cible, prêt à être posté.
      */
     private function assignmentOfTheUnassigned(Crawler $crawler, int $team = 0): Form
     {
-        $rows = $crawler->filter('.list form');
+        $loose = $crawler->filter('.compose-card--none a.compose-chip');
 
-        for ($index = 0; $index < $rows->count(); ++$index) {
-            $form = $rows->eq($index)->filter('button')->form();
-
-            if ('' !== $this->chosenTeam($form)) {
-                continue;
-            }
-
-            // Les équipes de sa propre ligne : celle d'un capitaine n'offre
-            // que la sienne.
-            $teams = $rows->eq($index)->filter('select[name="team"] option')->reduce(
-                static fn (Crawler $option): bool => '' !== (string) $option->attr('value'),
-            );
-
-            self::assertGreaterThan($team, $teams->count(), 'Aucune équipe où placer le joueur restant.');
-
-            $form->setValues(['team' => (string) $teams->eq($team)->attr('value')]);
-
-            return $form;
+        if (0 === $loose->count()) {
+            self::fail('Tous les joueurs ont déjà une équipe : il n\'y a rien à répartir.');
         }
 
-        self::fail('Tous les joueurs ont déjà une équipe : il n\'y a rien à répartir.');
+        $crawler = $this->client->click($loose->first()->link());
+
+        // Les cibles des cartes d'équipe : celle d'un capitaine n'offre que la
+        // sienne.
+        $targets = $crawler->filter('.compose-card:not(.compose-card--none) .compose-card__target');
+
+        self::assertGreaterThan($team, $targets->count(), 'Aucune équipe où placer le joueur restant.');
+
+        return $targets->eq($team)->form();
     }
 
     /**
