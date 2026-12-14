@@ -352,6 +352,14 @@ bin/console betclash:ledger:adjust <code> <pseudo> <montant> --motif="…" --par
 bin/console betclash:export <code> [--sortie=partie.json]
 ```
 
+To prepare a game for an organizer without a browser, `betclash:event:create` makes the same
+draft as the assistant's first step, for an account created if needed (#302). The organizer
+picks it up in « Mes évènements »:
+
+```bash
+bin/console betclash:event:create <email> "<nom>" --debut=2026-12-15T18:00 --fin=2026-12-15T23:00 --mode=christmas_lyve [--lieu="…"]
+```
+
 The duel ID is the one in the desk URL. `betclash:duel:cancel` is **safe to rerun**: if it
 stops between the cancellation and the refund, running it again finishes the job without
 taking anything back twice.
